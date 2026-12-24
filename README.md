@@ -31,6 +31,8 @@ You begin with one disc, *Kid A* by Radiohead. After that it's your shelf: add r
 
 Drag it, scroll it, or type the first letters of an artist to jump there. From twenty discs on there's a slider too, with a click for every disc it passes. Heart the ones you love, and sort by artist, title, year, when you added them or how long you've listened.
 
+Songs have hearts too. The ones you love are on a disc of their own, newest first.
+
 Burn your own, too. Put any song on a disc of your own, give it a title and a colour, and it stands on the shelf with the rest. It holds what a CD holds.
 
 ### A store that starts from your shelf
@@ -95,7 +97,7 @@ When you first open Seedee it asks where your collection should live. Pick *On t
 | | Shelf | Playing |
 |---|---|---|
 | Mouse or touch | drag, scroll, click a case | the buttons on screen, or the keys on the player itself |
-| Keyboard | arrows, Enter, letters to jump, `/` or Ctrl/⌘ K to search | Space, ← → for tracks, Shift ← → for 10 seconds, ↑ ↓ for volume, M to mute, Esc for the shelf |
+| Keyboard | arrows, Enter, letters to jump, `/` or Ctrl/⌘ K to search | Space, ← → for tracks, Shift ← → for 10 seconds, ↑ ↓ for volume, M to mute, L to heart the song, Esc for the shelf |
 
 Media keys work too, and the app can take [three shortcuts](docs/how-it-works.md#in-the-app) from the whole computer. And if you've seen the disc go in often enough, click, or press Space or Enter, and it hurries up.
 

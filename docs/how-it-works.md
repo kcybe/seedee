@@ -12,7 +12,11 @@ The button at the top shows all your discs or only your favourites, and sorts th
 
 The slider appears from twenty discs on. It shows the letter you're at, or the year, depending on how the shelf is sorted. You can also type letters, and typing more of them quickly narrows it down.
 
-To make a disc a favourite, press the heart by its title: on the shelf, on its page or while it plays. Hearts are kept on the server, so they're the same on every device. Nobody else sees them, and they don't change what is suggested to you.
+To make a disc a favourite, press the heart by its title: on the shelf, on its page or while it plays. Hearts are kept on the server, so they're the same on every device. Nobody else sees them, and they don't change what is suggested to you. While the server is away they can't be changed.
+
+Songs have hearts too: beside the name of the song that plays (or press L), and in a song's row on a record's page, on a mix, in the track list beside the player and among the songs a search finds. With a mouse a row shows its heart when you point at it, or once the song is loved. The songs you love are on a disc of their own, *Loved songs*, which comes to your shelf with the first heart and goes with the last. It holds all of them, newest first, however long that gets, plays like any other disc and can be kept on a device. It writes itself, so there is nothing to change on it, and a song on it goes on a disc you burn like any other. Take a heart away while the disc plays and the music goes on, the song heard to its end.
+
+A song is the same one wherever you see it if it is the same upload, or goes by the same artist and title. So two different songs that share both are taken for one. The same song from another upload under a longer title, such as one ending in *- 2011 Remaster*, is taken for two.
 
 A playlist is a disc you burn. The button beside a song (on a record's page, on a mix, in the track list while it plays, among the songs a search finds) puts it on one of your discs or on a new one. A disc holds 79 minutes and 99 tracks, and a song whose length isn't known counts as four minutes. It stands on the shelf like the others, with a printed cover and the day it was made. *Change disc*, on its page, renames it, colours it, reorders it, takes songs off and throws it away. That works while it plays, too: the music goes on, and a song you take off is heard to its end. Its songs remember which record they're from, so that is what your history counts. The disc belongs to your account, is there on every device and can be kept on any of them.
 
@@ -37,7 +41,7 @@ Each device keeps its own volume. It also notes where a disc is while it's in th
 
 When you add a record, the server fetches its songs in the background and files them in the music folder as `Artist/Album (Year)/01 Song.ext`. From then on the disc plays from there, without YouTube. The disc's page says how far it is, and has *Try saving again* for songs that didn't make it. Saving goes on after a restart.
 
-The files stay in the format YouTube gives, usually M4A, WebM or the embedded player's MP4. Nothing is encoded again. A song that's already in the folder isn't fetched twice, not even for another account. Songs from mixes you keep, and from discs you burn, go to `Songs from mixes/Artist/Song.ext`, once each. Nothing there says whose mix they came from, and they stay when the mix or the disc is gone.
+The files stay in the format YouTube gives, usually M4A, WebM or the embedded player's MP4. Nothing is encoded again. A song that's already in the folder isn't fetched twice, not even for another account. Songs from mixes you keep, from discs you burn and those you love go to `Songs from mixes/Artist/Song.ext`, once each. Nothing there says whose they were, and they stay when the mix, the disc or the heart is gone.
 
 Until a song is saved it's streamed from YouTube, through your server. To get a song's address it asks as one of YouTube's own players would: first one that gets an address it can use as it is, then a television's, whose address YouTube's player script has to finish, then the embedded player. [yt-dlp](https://github.com/yt-dlp/yt-dlp) is the last resort (`server/app/audio/stream.js`). If an upload refuses, the song's other uploads are tried, then others are looked for, and then it's skipped.
 
@@ -83,7 +87,7 @@ Choose how the room looks in your account, or change a look until it's yours. A 
 
 The tray, or the menu bar on a Mac, says what is playing and has Play or Pause, Next, Previous, Eject, *Show Seedee* and *Quit*.
 
-*Mini player*, next to *Eject*, makes the window small: the disc, the title and three keys, above other windows. Drag it by anything that isn’t a button. It stays where you put it, also the next time, and *Full window* or Esc gives the big window its size and place back. It is the same window and the same player, and the room isn’t drawn meanwhile.
+*Mini player*, next to *Eject*, makes the window small: the disc, the title, three keys and the song's heart, above other windows. Drag it by anything that isn’t a button. It stays where you put it, also the next time, and *Full window* or Esc gives the big window its size and place back. It is the same window and the same player, and the room isn’t drawn meanwhile.
 
 Two switches in your account are about the computer you’re at, so they aren’t kept on the server:
 
@@ -105,7 +109,7 @@ Your server asks other services on your behalf. None of them is told who you are
 | ListenBrainz, if you connect it | your token, and what you play from then on: artist, title, record, length and time |
 | Last.fm, if you connect it | the server's key, your permission, and the same about what you play |
 
-Your mixes, the discs you burn and your shelf stay on the server, and so does what you listened to, unless you [connect one of those two](#scrobbling). Their tokens are kept on the server, encrypted with its key, and are never sent back to an app.
+Your mixes, the discs you burn, your hearts and your shelf stay on the server, and so does what you listened to, unless you [connect one of those two](#scrobbling). Their tokens are kept on the server, encrypted with its key, and are never sent back to an app.
 
 Between the app and the server, the app sends a token with what it asks. Songs and pictures can't carry one, so their address has a key that opens only those and stops working when you sign out. Other websites are turned away. A server started by the app answers only to that computer and stops when the app does.
 
