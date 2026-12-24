@@ -16,7 +16,7 @@ To open the page on a phone or another computer on your network, start it with `
 
 ## On Windows
 
-The server and the page run from the repo. There is no finished app for Windows yet, the scripts in `scripts/` are for Mac and Linux, and `npm run tauri dev` hasn’t been tried there.
+`scripts/build-app.sh --bundles nsis`, run in Git Bash, makes the installer. The other scripts in `scripts/` are for Mac and Linux, and `npm run tauri dev` hasn’t been tried there. The server and the page also run from the repo.
 
 Install [Node](https://nodejs.org) 24 or newer and [Git](https://git-scm.com), then in two PowerShell windows:
 
@@ -35,6 +35,8 @@ Open http://localhost:5188 and make your account. If PowerShell says that runnin
 `npm test` in `server/` and in `app/`. The second one needs a Chromium from Playwright, or `CHROME=/path/to/chrome`. Neither touches the internet: YouTube and the other services are made up in `server/tests/`.
 
 On every pull request [a workflow](../.github/workflows/windows.yml) also runs Seedee on Windows: the server’s tests, types and builds, and `app/scripts/try-dev.mjs`, which makes an account in a real browser, adds a song and plays it. That script runs anywhere, against a server nobody has used yet.
+
+When a pull request touches how the downloads are made, the Windows installer is also tried by `scripts/try-download/windows-app.mjs`: it installs it, uses the app, types on other keyboard layouts and closes it again. It moves your music and app data folders while it runs and uninstalls Seedee, so it is for a computer that is thrown away afterwards.
 
 ## Releases
 

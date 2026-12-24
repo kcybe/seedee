@@ -91,7 +91,7 @@ scripts/build-app.sh
 
 At the end it says where the app is. To update, run `git pull` and the script again. Your collection stays.
 
-There is no app for Windows yet. You can [run it from the repo](docs/development.md#on-windows) there and use it in a browser.
+On Windows, run `scripts/build-app.sh --bundles nsis` in Git Bash, then the installer it makes in `app/src-tauri/target/release/bundle/nsis`.
 
 When you first open Seedee it asks where your collection should live. Pick *On this computer* and you're done. Pick *On a server you have* and all your devices share one collection. [That server](docs/server.md) is set up separately.
 
