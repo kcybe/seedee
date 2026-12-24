@@ -1,6 +1,7 @@
 // Finding a song's address (app/audio/stream.js): a made-up YouTube stands in for `fetch`, a little script for yt-dlp,
 // and a player of a few lines goes through the real solver files.
 import './empty_home.js';
+import '../app/services/store.js'; // opened here, and not later in a folder of a test, which Windows then couldn’t delete
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import childProcess from 'node:child_process';
