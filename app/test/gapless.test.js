@@ -360,6 +360,29 @@ suite('a song that stands still', (it) => [
     await track(a, 1); await loaded(a); await past(a, 1);
     assert.deepEqual([await a.title(), await a.page.evaluate(() => [__cd.deck.playing, __cd.deck.el.lag])], ['Part 2', [true, 0]]);
   }),
+  // It also says now and then that it can't play a kept song, before it has read any of it. Here it is made to say so.
+  it('a kept one it refuses before reading any of it is loaded again, three times at most', async ({ s, on }) => {
+    const a = await start(on, await record(s, 1, 30), { first: LINUX });
+    const cured = await a.page.evaluate(async () => {
+      const { deck } = __cd, { el } = deck;
+      window.fails = 0; window.tries = 0;
+      deck.addEventListener('fail', () => fails++);
+      const kept = URL.createObjectURL(await (await fetch(el.src)).blob());
+      deck.cue(kept, 5); deck.play();
+      el.addEventListener('loadstart', () => tries++);
+      Object.defineProperty(el, 'error', { get: () => ({ code: 4 }), configurable: true });
+      el.dispatchEvent(new Event('error'));
+      delete el.error;
+      return kept;
+    });
+    await past(a, 5.5);
+    assert.deepEqual(await a.page.evaluate(() => [fails, __cd.deck.el.src]), [0, cured]);
+    // one that really is broken is told of as before, after the third time
+    await a.page.evaluate(() => { tries = 0; __cd.deck.cue(URL.createObjectURL(new Blob(['nothing to hear'], { type: 'audio/mpeg' }))); __cd.deck.play(); });
+    await a.page.waitForFunction(() => window.fails === 1);
+    await a.page.waitForTimeout(500);
+    assert.deepEqual(await a.page.evaluate(() => [fails, tries]), [1, 4]);
+  }),
   it('other browsers can have a good reason to stand still, and are left to it', async ({ s, on }) => {
     const a = await start(on, await record(s, 1, 30));
     await loads(a); await stand(a);

@@ -105,7 +105,7 @@ export class Deck extends EventTarget {
     // el.error is already gone when this is a late report about the song before. What the other element can't load is nobody's news.
     el.addEventListener('error', () => {
       if (!el.error) return;
-      if (el === this.el) { if (this.current) this.dispatchEvent(new CustomEvent('fail', { detail: this.current })); }
+      if (el === this.el) { if (this.current && !this.#reread(el)) this.dispatchEvent(new CustomEvent('fail', { detail: this.current })); }
       else if (this.#next && el.src === this.#next.url) { this.#drop(); this.#next.failed = true; }
     });
   }
@@ -322,6 +322,18 @@ export class Deck extends EventTarget {
     this.#afresh(); this.#hold(el, 0);
     if (at > 2.5) goOn(el, at - 1); // it says it is about a second further than what was heard of it
     el.play().catch(() => {}); // 'fail' covers the rest
+  }
+
+  // It also says now and then that it can't play a song that is kept here, before it has read any of it, and often says
+  // it again at once. Loaded again it mostly plays, the second or third time if not the first. Three times for each
+  // address, so that a file which really is broken is still told of.
+  #reread(el) {
+    if (!AHEAD || el.error.code !== 4 || el.readyState || !el.src.startsWith('blob:')) return false;
+    if (el.reread !== el.src) { el.reread = el.src; el.rereads = 0; }
+    if (el.rereads++ >= 3) return false;
+    el.load();
+    if (this.meant && !this.#wait) el.play().catch(() => {}); // else play() does it
+    return true;
   }
 
   // `place`: where the song that goes was, if it is to come back there.
