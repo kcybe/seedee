@@ -25,9 +25,9 @@ const TV = { number: '7', client: { clientName: 'TVHTML5', clientVersion: '5.202
 
 // ---------- why not ----------
 const SHOWN = {
-  age: 'This track is age-restricted and needs a signed-in YouTube session.',
-  region: 'This track is not available in this region.',
-  wall: 'YouTube wants a sign-in before it plays this track.',
+  age: 'YouTube only plays this track for adults who are signed in.',
+  region: 'YouTube doesn’t play this track in this country.',
+  wall: 'YouTube wants somebody to sign in first.',
   missing: 'yt-dlp is not installed',
 };
 const TELLING = ['missing', 'said', 'wall', 'region', 'age']; // the later, the more it says; what has no kind says least

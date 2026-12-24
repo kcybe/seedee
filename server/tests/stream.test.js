@@ -240,9 +240,9 @@ test('a way that wants a sign-in is left alone for a while', async (t) => {
 
   // when every way wants one, nobody is asked again for the next song
   const all = await world({ say: { visionos: BOT, tv: BOT, embedded: BOT }, ytdlp: { plain: { err: 'ERROR: Sign in to confirm you’re not a bot\n' }, web_embedded: { err: 'ERROR: Sign in to confirm you’re not a bot\n' } } });
-  await fails(all.stream.audioUrl(SONG), 'YouTube wants a sign-in before it plays this track.');
+  await fails(all.stream.audioUrl(SONG), 'YouTube wants somebody to sign in first.');
   const asked = all.asked.length;
-  await fails(all.stream.audioUrl(OTHER), 'YouTube wants a sign-in before it plays this track.');
+  await fails(all.stream.audioUrl(OTHER), 'YouTube wants somebody to sign in first.');
   assert.deepEqual([all.asked.length, (await all.ytdlp()).length], [asked, 2]);
 });
 
@@ -251,7 +251,7 @@ test('what people are told when nothing works', async () => {
     const w = await world({ say, ytdlp });
     await fails(w.stream.audioUrl(SONG), message);
   };
-  const AGE = 'This track is age-restricted and needs a signed-in YouTube session.', REGION = 'This track is not available in this region.', WALL = 'YouTube wants a sign-in before it plays this track.';
+  const AGE = 'YouTube only plays this track for adults who are signed in.', REGION = 'YouTube doesn’t play this track in this country.', WALL = 'YouTube wants somebody to sign in first.';
   await told({ visionos: no('Sign in to confirm your age', 'LOGIN_REQUIRED'), tv: BOT }, AGE);
   await told({ visionos: BOT, tv: { playabilityStatus: { status: 'UNPLAYABLE', reason: 'Video unavailable', errorScreen: { playerErrorMessageRenderer: { subreason: { runs: [{ text: 'The uploader has not made this video available in your country' }] } } } } } }, REGION);
   await told({ visionos: no('Video unavailable'), tv: BOT, embedded: no('Playback on other websites has been disabled') }, WALL);
