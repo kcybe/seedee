@@ -105,4 +105,24 @@ suite('the desktop app', (it) => [
     await page.waitForFunction(() => __cd.S.loaded === null && document.body.dataset.view === 'browse' && !__cd.S.busy, null, { timeout: 1500 }); // it takes five seconds to watch
     await says(a, { away: false }); await page.waitForFunction(() => !__cd.stage.due);
   }),
+  // WebKit, which is what the app runs in on a Mac and on Linux, pauses what can't be heard yet when its window is hidden,
+  // and plays what played last once it is back. Chromium does neither, so here it is done by hand.
+  it('hiding the window stops no song, and showing it starts none', async ({ s, on }) => {
+    const a = await on({ as: await s.member('Ada'), first: inShell() }), { page } = a, held = Promise.withResolvers();
+    const see = (hidden) => page.evaluate((hidden) => { Object.defineProperty(document, 'hidden', { value: hidden, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }, hidden);
+    const byItself = (what) => page.evaluate(async (what) => { const { el } = __cd.deck; el[what]()?.catch(() => {}); await new Promise((ok) => setTimeout(ok, 300)); return el.paused; }, what);
+    await page.route('**/api/stream/**', async (route) => { await held.promise; await route.fallback(); });
+    await page.click('#load'); await a.view('playing'); await page.waitForFunction(() => __cd.deck.playing && !__cd.deck.el.readyState);
+    await page.evaluate(() => { __cd.deck.el.pause(); Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
+    held.resolve(); await a.playing();
+
+    await says(a, { key: 'toggle' }); await page.waitForFunction(() => __cd.deck.el.paused);
+    await see(false); assert.equal(await byItself('play'), true, 'paused while it was hidden');
+    await says(a, { key: 'toggle' }); await a.playing();
+    assert.equal(await byItself('pause'), true, 'like for a phone call'); await see(true); await see(false); assert.equal(await page.evaluate(() => __cd.deck.el.paused), true);
+    await says(a, { key: 'toggle' }); await a.playing();
+    await see(true); await says(a, { key: 'eject' }); await a.view('browse');
+    await see(false); assert.equal(await byItself('play'), true, 'taken out while it was hidden');
+    await insert(a);
+  }),
 ]);

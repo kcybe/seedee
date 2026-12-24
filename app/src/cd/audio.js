@@ -15,6 +15,8 @@ export class Deck extends EventTarget {
     const el = this.el = new Audio();
     el.crossOrigin = 'anonymous'; el.preload = 'auto';
     this.volume = 0.8; this.playing = false; this.fading = false; this.level = 0; this.current = '';
+    this.meant = false; // whether we want it to play, whatever the browser makes of it
+    let told = false; // of a pause since it last began
     this.bands = new Float32Array(15); this.sounds = new Sounds();
     el.addEventListener('ended', () => this.dispatchEvent(new Event('ended')));
     // el.error is already gone when this is a late report about the song before
@@ -24,6 +26,12 @@ export class Deck extends EventTarget {
     for (const e of ['waiting', 'playing']) el.addEventListener(e, () => say(e));
     // WebKit on Linux can say it waits and never that it plays again, while the music goes on
     el.addEventListener('timeupdate', () => { if (stuck !== null && !el.paused && !el.seeking && el.currentTime > stuck + 0.25) say('playing'); });
+    // WebKit pauses music that can't be heard yet, like a song that still loads, when its window is hidden. That is the pause
+    // the element hasn't told of at this moment. One it has told of, like for a phone call, is left alone.
+    document.addEventListener('visibilitychange', () => { if (document.hidden && this.meant && el.paused && !told && !el.ended) this.play(); });
+    // Once the window is back it plays whatever played last, also what we paused or took out meanwhile.
+    el.addEventListener('play', () => { told = false; if (!this.meant && el.src !== SILENCE) el.pause(); });
+    el.addEventListener('pause', () => { told = el.paused; });
     for (const e of ['play', 'pause', 'playing']) el.addEventListener(e, () => { this.playing = !el.paused && el.src !== SILENCE; this.dispatchEvent(new Event('state')); });
     // The small sounds may be heard from the first press on. Unlike music they leave what else plays on a phone alone.
     const pressed = () => {
@@ -70,7 +78,7 @@ export class Deck extends EventTarget {
   // `place`: where the song that goes was, if it is to come back there.
   clear(place = 0) {
     this.#still();
-    this.current = '';
+    this.current = ''; this.meant = false;
     this.el.pause();
     this.el.removeAttribute('src');
     this.el.load();
@@ -80,11 +88,13 @@ export class Deck extends EventTarget {
     this.dispatchEvent(new Event('state'));
   }
   async play(fade = 0.08) {
+    this.meant = true;
     this.unlock();
     this.#ramp(1, fade);
     try { await this.el.play(); } catch (e) { if (e.name === 'NotAllowedError') this.dispatchEvent(new Event('blocked')); } // 'fail' covers the rest
   }
   pause(fade = 0.12) {
+    this.meant = false;
     if (!this.ctx) return;
     this.#ramp(0, fade);
     this.fading = true; this.t = setTimeout(() => { this.fading = false; this.el.pause(); }, fade * 1000);
