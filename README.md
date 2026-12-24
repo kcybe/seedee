@@ -65,6 +65,7 @@ Studio, Walnut, Jelly, Concrete, Rain, Daylight, Soda, Bubblegum and Night. You 
 - Lyrics in the sleeve, word by word when somebody has timed them, with a translation if you want one
 - Real scans of the disc, the back and the booklet, for records that have them
 - Discs you keep on your phone or laptop play without a connection
+- The app has a tray icon and a mini player, and can [go on with its window closed](docs/how-it-works.md#in-the-app)
 - Several people can use one server, each with their own shelf, hearts and history
 - *Replay* shows what you listened to in any week, month or year, and *Rewind* tells the story of a whole year
 
@@ -91,7 +92,7 @@ When you first open Seedee it asks where your collection should live. Pick *On t
 | Mouse or touch | drag, scroll, click a case | the buttons on screen, or the keys on the player itself |
 | Keyboard | arrows, Enter, letters to jump, `/` or Ctrl/⌘ K to search | Space, ← → for tracks, Shift ← → for 10 seconds, ↑ ↓ for volume, M to mute, Esc for the shelf |
 
-Media keys work too. And if you've seen the disc go in often enough, click, or press Space or Enter, and it hurries up.
+Media keys work too, and the app can take [three shortcuts](docs/how-it-works.md#in-the-app) from the whole computer. And if you've seen the disc go in often enough, click, or press Space or Enter, and it hurries up.
 
 ## Before you use it
 

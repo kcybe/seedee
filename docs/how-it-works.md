@@ -1,6 +1,6 @@
 # How it works
 
-[Accounts](#accounts) · [The shelf](#the-shelf) · [The store](#the-store) · [Where you were](#where-you-were) · [Where songs live](#where-songs-live) · [Without a connection](#without-a-connection) · [Lyrics](#lyrics) · [Scans](#scans) · [What you play](#what-you-play) · [Looks](#looks) · [What goes out](#what-goes-out) · [Limits](#limits)
+[Accounts](#accounts) · [The shelf](#the-shelf) · [The store](#the-store) · [Where you were](#where-you-were) · [Where songs live](#where-songs-live) · [Without a connection](#without-a-connection) · [Lyrics](#lyrics) · [Scans](#scans) · [What you play](#what-you-play) · [Looks](#looks) · [In the app](#in-the-app) · [What goes out](#what-goes-out) · [Limits](#limits)
 
 ## Accounts
 
@@ -69,6 +69,17 @@ It's remembered for your account, on your server. A song counts from thirty seco
 
 Choose how the room looks in your account, or change a look until it's yours. A link shares it with somebody else.
 
+## In the app
+
+The tray, or the menu bar on a Mac, says what is playing and has Play or Pause, Next, Previous, Eject, *Show Seedee* and *Quit*.
+
+*Mini player*, next to *Eject*, makes the window small: the disc, the title and three keys, above other windows. Drag it by anything that isn’t a button. It stays where you put it, also the next time, and *Full window* or Esc gives the big window its size and place back. It is the same window and the same player, and the room isn’t drawn meanwhile.
+
+Two switches in your account are about the computer you’re at, so they aren’t kept on the server:
+
+- *Keep playing when the window is closed.* Closing then hides the window, and the music and your server go on. The tray brings it back, and so does starting Seedee again. *Quit* really quits. Where there is no tray to come back from, closing still quits.
+- *Shortcuts everywhere on this computer.* Ctrl+Alt+Shift+P plays or pauses, with N it skips and with B it goes back. On a Mac those are Control, Option and Shift. If the system won’t hand them over, the row says so.
+
 ## What goes out
 
 Your server asks other services on your behalf. None of them is told who you are, unless you give yt-dlp your cookies.
@@ -93,6 +104,8 @@ Between the app and the server, the app sends a token with what it asks. Songs a
 - Saved songs are only as good as the YouTube stream there was. On a shared address where only the embedded player works, that's the sound of a 360p MP4. If no upload allows it, the song can't be saved. The disc says so and offers to try again.
 - What comes from YouTube, the lyrics services, Google Translate and Shazam can change or stop working any day.
 - Recognising a song works best close to the speaker. In a noisy room it often finds nothing.
+- On Wayland an app can’t take keys from the whole computer, keep its window above others or say where it goes. So there are no shortcuts, and the mini player lies wherever the desktop puts it. Media keys work as before.
+- Some Linux desktops, such as GNOME without an extension for it, have no tray. There closing the window quits.
 - In the Linux app, songs with one channel (mono) can't be played from the folder: WebKit there goes down when a stereo song follows one.
 - Node's `vm` is not a sandbox. The player code from youtube.com runs with the server's own rights.
 - Artwork and recordings belong to their owners.
