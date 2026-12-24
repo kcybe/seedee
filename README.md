@@ -78,7 +78,9 @@ Studio, Walnut, Jelly, Concrete, Rain, Daylight, Soda, Bubblegum and Night. You 
 
 ## Get it
 
-There's nothing to download yet, so you build it yourself. The first time takes several minutes, later ones are faster.
+Download it for Mac, Linux or Windows from [the latest release](https://github.com/kcybe/seedee/releases/latest). The builds aren't signed yet, so a Mac or Windows computer warns you the first time: [how to open it](docs/install.md).
+
+You can also build it yourself. The first time takes several minutes, later ones are faster.
 
 You need [Node](https://nodejs.org) 24 or newer and [Rust](https://rustup.rs). On a Mac, also Apple's command line tools (`xcode-select --install`). On Linux, also [what Tauri needs](https://tauri.app/start/prerequisites/).
 
@@ -89,8 +91,6 @@ scripts/build-app.sh
 ```
 
 At the end it says where the app is. To update, run `git pull` and the script again. Your collection stays.
-
-There is no app for Windows yet. You can [run it from the repo](docs/development.md#on-windows) there and use it in a browser.
 
 When you first open Seedee it asks where your collection should live. Pick *On this computer* and you're done. Pick *On a server you have* and all your devices share one collection. [That server](docs/server.md) is set up separately.
 
