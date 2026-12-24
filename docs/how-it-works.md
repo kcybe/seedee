@@ -1,6 +1,6 @@
 # How it works
 
-[Accounts](#accounts) · [The shelf](#the-shelf) · [The store](#the-store) · [Where you were](#where-you-were) · [Where songs live](#where-songs-live) · [Without a connection](#without-a-connection) · [Lyrics](#lyrics) · [Scans](#scans) · [What you play](#what-you-play) · [Scrobbling](#scrobbling) · [Looks](#looks) · [In the app](#in-the-app) · [What goes out](#what-goes-out) · [Limits](#limits)
+[Accounts](#accounts) · [The shelf](#the-shelf) · [The store](#the-store) · [Where you were](#where-you-were) · [Where songs live](#where-songs-live) · [From one song to the next](#from-one-song-to-the-next) · [Without a connection](#without-a-connection) · [Lyrics](#lyrics) · [Scans](#scans) · [What you play](#what-you-play) · [Scrobbling](#scrobbling) · [Looks](#looks) · [In the app](#in-the-app) · [What goes out](#what-goes-out) · [Limits](#limits)
 
 ## Accounts
 
@@ -46,6 +46,12 @@ The files stay in the format YouTube gives, usually M4A, WebM or the embedded pl
 Until a song is saved it's streamed from YouTube, through your server. To get a song's address it asks as one of YouTube's own players would: first one that gets an address it can use as it is, then a television's, whose address YouTube's player script has to finish, then the embedded player. [yt-dlp](https://github.com/yt-dlp/yt-dlp) is the last resort (`server/app/audio/stream.js`). If an upload refuses, the song's other uploads are tried, then others are looked for, and then it's skipped.
 
 For your own files, press *Add your music* in the collection. MP3, M4A, MP4, AAC, FLAC, WAV, Ogg, Opus and WebM work, and no file is ever written over. Files you put in the folder yourself are found as well and show up in the store. If a song is in the folder it plays from there, also on a disc that came from the store.
+
+## From one song to the next
+
+A song that ends by itself is followed by the next one without a gap. The player has two `<audio>` elements going into one Web Audio graph. During the last 25 seconds of a song (8 to 25 for one shorter than 50) the other element buffers the next, starts it a second and a half early and holds it back by just what is left (`app/src/cd/audio.js`). The end is timed on the clock of the audio and not of the page, so it holds in a hidden window too. In the Linux app, WebKit counts a song as over about a second before it has been heard out, so the player measures by how much and waits.
+
+If the next song isn’t there in time, or won’t load, it begins as soon as the one before has ended, as if it had been chosen then.
 
 ## Without a connection
 
@@ -109,6 +115,8 @@ Your server asks other services on your behalf. None of them is told who you are
 | ListenBrainz, if you connect it | your token, and what you play from then on: artist, title, record, length and time |
 | Last.fm, if you connect it | the server's key, your permission, and the same about what you play |
 
+A song that isn’t in the music folder is streamed from YouTube while it plays. The next one on the disc is looked up as a song starts, and fetched only in its last half minute, so a song that is skipped early costs nothing more.
+
 Your mixes, the discs you burn, your hearts and your shelf stay on the server, and so does what you listened to, unless you [connect one of those two](#scrobbling). Their tokens are kept on the server, encrypted with its key, and are never sent back to an app.
 
 Between the app and the server, the app sends a token with what it asks. Songs and pictures can't carry one, so their address has a key that opens only those and stops working when you sign out. Other websites are turned away. A server started by the app answers only to that computer and stops when the app does.
@@ -123,6 +131,7 @@ Between the app and the server, the app sends a token with what it asks. Songs a
 - Recognising a song works best close to the speaker. In a noisy room it often finds nothing.
 - On Wayland an app can’t take keys from the whole computer, keep its window above others or say where it goes. So there are no shortcuts, and the mini player lies wherever the desktop puts it. Media keys work as before.
 - Some Linux desktops, such as GNOME without an extension for it, have no tray. There closing the window quits.
+- One disc doesn’t run into the next, and silence that a file has at its own ends stays. Where songs meet, a few thousandths of a second can be off; in the Linux app a few hundredths, and more on a computer that is very busy.
 - In the Linux app, songs with one channel (mono) can't be played from the folder: WebKit there goes down when a stereo song follows one.
 - Node's `vm` is not a sandbox. The player code from youtube.com runs with the server's own rights.
 - Artwork and recordings belong to their owners.

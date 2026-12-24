@@ -1,0 +1,250 @@
+// One song after another without a hole between them, and everything somebody can do in the moment where they meet.
+import assert from 'node:assert/strict';
+import { songFile } from '../../server/tests/youtube.js';
+import { suite } from './device.js';
+import { collection, press, somebody, until } from './steps.js';
+
+const RATE = 48_000, HZ = 443.3, LOUD = 0.5;
+// One unbroken tone, cut into songs: song `n` of `long` seconds each. None begins where a wave does.
+function tone(n, long) {
+  const frames = RATE * long, b = Buffer.alloc(44 + frames * 4);
+  b.write('RIFF', 0); b.writeUInt32LE(36 + frames * 4, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(2, 22);
+  b.writeUInt32LE(RATE, 24); b.writeUInt32LE(RATE * 4, 28); b.writeUInt16LE(4, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(frames * 4, 40);
+  for (let i = 0; i < frames; i++) { const v = Math.round(32767 * LOUD * Math.sin((2 * Math.PI * HZ * (n * frames + i)) / RATE)); b.writeInt16LE(v, 44 + i * 4); b.writeInt16LE(v, 46 + i * 4); }
+  return b;
+}
+// Somebody whose own record it is, on the server `s`.
+async function record(s, songs, long) {
+  const ada = await somebody(s);
+  let id;
+  for (let n = 0; n < songs; n++) {
+    const body = await songFile({ artist: 'Tone', album: 'Unbroken', title: `Part ${n + 1}`, trackNumber: n + 1, sound: tone(n, long) });
+    const r = await fetch(`${s.url}/api/music?name=${n + 1}.wav`, { method: 'POST', headers: { authorization: `Bearer ${ada.person.token}`, 'content-type': 'application/octet-stream' }, body });
+    ({ id } = await r.json());
+  }
+  await collection(s, ada.person, id);
+  return { ...ada, id };
+}
+const start = async (on, { person, id }, how) => { const a = await on({ as: person, at: `/album/${id}`, ...how }); await press(a, 'Play disc'); await a.view('playing'); await a.playing(); return a; };
+
+// Somebody’s record of four songs, the first three of them loved, which puts them on the disc of loved songs in their order.
+async function loved(s) {
+  const ada = await record(s, 4, 8), me = s.call.as(ada.person), { data } = await me('/api/shelf', { method: 'POST', body: { id: ada.id } });
+  const songs = data.album.tracks.map((t) => ({ by: 'Tone', title: t.title, yt: t.yt })), from = (t) => ({ disc: ada.id, song: t.yt[0], title: t.title });
+  let disc;
+  for (const n of [2, 1, 0]) ({ data: { disc } } = await me('/api/loved', { method: 'POST', body: from(songs[n]) }));
+  return { person: ada.person, id: disc.id, songs: songs.map((t) => [t, from(t)]) };
+}
+// a heart put on a song or taken away, as the button does it
+const heart = (a, [song, from], on) => a.page.evaluate(([song, from, on]) => __cd.collection.loveSong(song, from, on), [song, from, on]);
+const listed = () => __cd.collection.lovedDisc.tracks.map((t) => t.title);
+// Writes down what comes out of the player, from here on.
+const listen = (a) => a.page.evaluate(async () => {
+  const { ctx, an } = __cd.deck, got = window.got = [], code = 'registerProcessor("tap", class extends AudioWorkletProcessor { process([[x]]) { this.port.postMessage(x ? x.slice() : new Float32Array(128)); return true; } });';
+  await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })));
+  const tap = new AudioWorkletNode(ctx, 'tap');
+  tap.port.onmessage = (e) => got.push(e.data); an.connect(tap).connect(ctx.destination);
+});
+// Where it is not the one tone: for each such place, how many milliseconds of it. A pure tone follows from its last two samples; a hole or two songs at once don't.
+const broken = (a) => a.page.evaluate((hz) => {
+  const x = new Float32Array(got.length * 128), rate = __cd.deck.ctx.sampleRate, k = 2 * Math.cos((2 * Math.PI * hz) / rate), places = [];
+  got.forEach((part, i) => x.set(part, i * 128));
+  let end = x.length - 1; while (end && Math.abs(x[end]) < 0.01) end--;
+  for (let i = 2; i < end - 100; i++) {
+    if (Math.abs(x[i] - k * x[i - 1] + x[i - 2]) < 0.01) continue;
+    const last = places.at(-1);
+    if (last && i - last[1] < rate / 2) last[1] = i; else places.push([i, i]);
+  }
+  return { seconds: end / rate, places: places.map(([from, to]) => ((to - from) / rate) * 1000) };
+}, HZ);
+
+// The element that isn't heard, and whether it has begun
+const spare = () => __cd.deck.els.find((e) => e !== __cd.deck.el);
+const begun = (a) => a.page.waitForFunction(`(${spare})() && !(${spare})().paused`, null, { polling: 5 });
+// Until it holds the next song, all of it. The silence it was primed with doesn't count.
+const waiting = (a) => a.page.waitForFunction(`((e) => e.readyState === 4 && e.src.startsWith('http'))((${spare})())`);
+// Takes the song to so many seconds before its end, once it is there to be taken.
+const nearly = (a, left) => a.page.evaluate((left) => { __cd.deck.el.currentTime = __cd.deck.el.duration - left; }, left);
+const state = (a) => a.page.evaluate(() => ({ track: __cd.S.track, on: __cd.deck.on, at: __cd.deck.el.currentTime, both: __cd.deck.els.map((e) => e.paused) }));
+const track = (a, n) => a.page.waitForFunction((n) => __cd.S.track === n && __cd.deck.playing && __cd.deck.el.currentTime > 0.1, n);
+
+suite('one song after another', (it) => [
+  it('the songs of a record meet without a hole, and each counts once', async ({ s, on }) => {
+    const ada = await record(s, 6, 4), a = await start(on, ada);
+    await listen(a);
+    await a.page.waitForFunction(() => document.querySelector('#t-note').textContent.startsWith('End of disc'), null, { timeout: 40_000 });
+    await a.page.waitForFunction(() => !__cd.deck.playing);
+    assert.equal((await state(a)).track, 5);
+    assert.ok(await a.page.evaluate(() => __cd.deck.el.duration - __cd.deck.place < 0.05), 'and the clock got to the end of it');
+    const { places, seconds } = await broken(a), sorted = places.toSorted((x, y) => x - y), why = places.map((ms) => ms.toFixed(1)).join(', ');
+    assert.ok(places.length <= 5, `five joins: ${why}`);
+    assert.ok(seconds > 22 && seconds < 24.2, `${seconds} s of sound`);
+    // on a quiet computer each is under a millisecond; this leaves room for a busy one
+    assert.ok((sorted[places.length >> 1] ?? 0) < 20 && (sorted.at(-1) ?? 0) < 80, `milliseconds at each join: ${why}`);
+    const heard = await until(async () => { const r = await ada.all(); return r.songs.length === 6 && r; });
+    assert.deepEqual(heard.songs.map((x) => [x.pick.title, x.plays]).sort(), Array.from({ length: 6 }, (_, n) => [`Part ${n + 1}`, 1]));
+    for (const x of heard.songs) assert.ok(x.ms > 3000 && x.ms <= 4000, `${x.pick.title}: ${x.ms}`);
+  }),
+  it('what the player says and shows goes over to the next song as it is heard', async ({ s, on }) => {
+    const a = await start(on, await record(s, 3, 6));
+    await a.page.evaluate(() => { window.seen = []; const look = () => { seen.push([__cd.S.track, navigator.mediaSession.metadata?.title, navigator.mediaSession.playbackState, document.querySelector('#t-note').textContent, __cd.deck.el.duration]); }; __cd.deck.addEventListener('state', look); __cd.deck.addEventListener('playing', () => queueMicrotask(look)); });
+    await nearly(a, 3); await track(a, 1);
+    assert.equal(await a.title(), 'Part 2');
+    await a.page.waitForFunction(() => navigator.mediaSession.metadata?.title === 'Part 2' && document.querySelector('#t-end').textContent === '0:06');
+    assert.deepEqual(await a.page.evaluate(() => seen.filter(([n, , state, note]) => n === 1 && (state !== 'playing' || note))), []);
+    assert.equal(await a.page.evaluate(() => __cd.deck.el === __cd.deck.els[1] && !__cd.deck.el.paused), true, 'it was ready and waiting');
+  }),
+  it('a song that follows by itself is remembered as the place in the disc', async ({ s, on }) => {
+    const a = await start(on, await record(s, 3, 6));
+    await nearly(a, 3); await track(a, 1); await a.page.waitForTimeout(500);
+    await a.page.click('#play'); await a.page.waitForFunction(() => !__cd.deck.playing);
+    const [n, at, place] = await a.page.evaluate(() => { const [p] = Object.values(JSON.parse(localStorage.getItem('seedee.places') ?? '{}')); return [p?.n, p?.at, __cd.deck.place]; });
+    assert.deepEqual([n, at], [1, Math.floor(place)]);
+  }),
+  it('the next song isn’t fetched until this one is nearly over', async ({ s, on }) => {
+    s.yt.lasting(600);
+    const a = await on(), asked = [];
+    a.page.on('request', (r) => { const u = new URL(r.url()); if (u.pathname.startsWith('/api/stream/') && !u.searchParams.has('preload')) asked.push(u.pathname); });
+    await a.page.click('#load'); await a.view('playing'); await a.playing(); await a.page.waitForTimeout(1500);
+    assert.equal(new Set(asked).size, 1, 'somebody who skips costs nothing');
+    await nearly(a, 40); await a.page.waitForTimeout(1000);
+    assert.equal(new Set(asked).size, 1);
+    await nearly(a, 20); await until(() => new Set(asked).size === 2);
+    assert.equal(await a.page.evaluate(() => __cd.deck.playing), true);
+  }),
+  it('a next song that won’t come leaves this one alone, and is tried as before', async ({ s, on }) => {
+    const a = await on();
+    const [first, second] = await a.page.evaluate(() => __cd.catalog[0].tracks[1].yt);
+    s.yt.refused.add(first);
+    let tried = 0;
+    a.page.on('request', (r) => { if (r.url().includes(`/api/stream/${first}`) && !r.url().includes('preload')) tried++; });
+    await a.page.click('#load'); await a.view('playing'); await a.playing();
+    await a.page.evaluate(() => { window.stops = 0; for (const e of ['pause', 'emptied', 'error', 'waiting']) __cd.deck.el.addEventListener(e, () => { if (__cd.S.track === 0 && !__cd.deck.el.ended) stops++; }); });
+    await until(() => tried); await a.page.waitForTimeout(1000);
+    assert.deepEqual([await a.page.evaluate(() => [stops, __cd.deck.playing, __cd.S.track, document.querySelector('#t-note').textContent]), tried], [[0, true, 0, ''], 1], 'once, and nothing is made of it');
+    await track(a, 1);
+    assert.equal(await a.upload(), second); await a.noted('');
+  }),
+  it('a pause just as they meet holds both, and play goes on from there', async ({ s, on }) => {
+    const a = await start(on, await record(s, 3, 6));
+    await nearly(a, 3); await begun(a);
+    await a.page.click('#play'); await a.page.waitForTimeout(600);
+    const was = await state(a);
+    assert.deepEqual([was.on, was.both], [false, [true, true]]);
+    await a.page.waitForTimeout(600);
+    assert.deepEqual(await state(a), was, 'it stays that way');
+    await a.page.click('#play'); await track(a, 1);
+    assert.equal(await a.title(), 'Part 2');
+  }),
+  it('a jump back from the last second stays on the song, which meets the next one later', async ({ s, on }) => {
+    const a = await start(on, await record(s, 3, 6));
+    await nearly(a, 3); await begun(a);
+    await nearly(a, 4); await a.page.waitForTimeout(500);
+    assert.deepEqual(await a.page.evaluate(() => [__cd.S.track, __cd.deck.playing, __cd.deck.els.find((e) => e !== __cd.deck.el).paused, __cd.deck.els.find((e) => e !== __cd.deck.el).currentTime]), [0, true, true, 0]);
+    await track(a, 1);
+  }),
+  it('a jump back when the element has ended, with some of the song still to be heard, plays on', async ({ s, on }) => {
+    const a = await start(on, await record(s, 2, 6));
+    await nearly(a, 3); await track(a, 1); // the last one, and held back, as it met the one before
+    await a.page.waitForFunction(() => { const { el } = __cd.deck; if (!el.ended) return false; el.currentTime = 1; return true; }, null, { polling: 5 });
+    await a.page.waitForTimeout(1500);
+    const { track: n, on: playing, at, both } = await state(a);
+    assert.deepEqual([n, playing, both.filter((p) => !p).length, await a.page.evaluate(() => [__cd.deck.playing, document.querySelector('#t-note').textContent])], [1, true, 1, [true, '']]);
+    assert.ok(at > 1.5 && at < 4, `${at}`);
+  }),
+  it('a skip or another track just as they meet goes where it was asked to', async ({ s, on }) => {
+    const a = await start(on, await record(s, 4, 6));
+    await nearly(a, 3); await begun(a);
+    await a.page.click('#next'); await track(a, 1);
+    assert.ok((await state(a)).at < 3, 'from its beginning');
+    await nearly(a, 3); await begun(a);
+    await a.page.locator('#tracks li > button:first-child').nth(3).click(); await track(a, 3);
+    await a.page.waitForTimeout(500);
+    assert.deepEqual(await a.page.evaluate(() => [__cd.S.track, __cd.deck.els.filter((e) => !e.paused).length, __cd.deck.el.duration]), [3, 1, 6]);
+  }),
+  it('a disc that is ejected just as they meet is quiet', async ({ s, on }) => {
+    const a = await start(on, await record(s, 3, 6));
+    await nearly(a, 3); await begun(a);
+    await a.page.click('#eject'); await a.view('browse');
+    await a.page.waitForFunction(() => !__cd.S.busy && __cd.S.loaded === null);
+    assert.deepEqual(await a.page.evaluate(() => [__cd.deck.els.map((e) => [e.paused, e.getAttribute('src')]), __cd.deck.playing]), [[[true, null], [true, null]], false]);
+  }),
+  it('a burned disc that is changed just as they meet goes on with what follows now', async ({ s, on }) => {
+    const ada = await record(s, 3, 6), me = s.call.as(ada.person), { data } = await me('/api/shelf', { method: 'POST', body: { id: ada.id } });
+    let disc;
+    for (const t of data.album.tracks) {
+      const from = { disc: ada.id, song: t.yt[0] };
+      disc = (await me(disc ? `/api/discs/${encodeURIComponent(disc.id)}/songs` : '/api/discs', { method: 'POST', body: disc ? from : { name: 'Road', from, day: '2026-01-02' } })).data;
+    }
+    const a = await start(on, { person: ada.person, id: disc.id });
+    await a.page.evaluate(() => { window.seen = []; __cd.deck.addEventListener('playing', () => queueMicrotask(() => seen.push(navigator.mediaSession.metadata?.title, __cd.S.playing.title))); });
+    await nearly(a, 3);
+    // the second song is taken off while it is already on its way
+    await a.page.waitForFunction((id) => {
+      if (__cd.deck.els.find((e) => e !== __cd.deck.el).paused) return false;
+      const disc = __cd.collection.discs.find((d) => d.id === id);
+      __cd.collection.put({ ...disc, tracks: disc.tracks.toSpliced(1, 1) });
+      return true;
+    }, disc.id, { polling: 5 });
+    await track(a, 1);
+    assert.equal(await a.title(), 'Part 3');
+    assert.deepEqual(await a.page.evaluate(() => [seen.includes('Part 2'), __cd.deck.els.filter((e) => !e.paused).length]), [false, 1]);
+  }),
+  it('a last song that is taken off the disc while it waits is not started', async ({ s, on }) => {
+    const a = await start(on, await record(s, 2, 8));
+    await a.page.evaluate(() => { window.begun = []; const { play } = HTMLMediaElement.prototype; HTMLMediaElement.prototype.play = function () { if (this !== __cd.deck.el) begun.push(this.currentSrc); return play.call(this); }; });
+    await nearly(a, 6);
+    await waiting(a);
+    // as if it had been burned, and somebody took the second song off meanwhile
+    await a.page.evaluate(() => { const disc = __cd.catalog[__cd.S.loaded]; disc.tracks = disc.tracks.slice(0, 1); __cd.collection.dispatchEvent(new CustomEvent('edit', { detail: { album: disc, before: [...disc.tracks] } })); });
+    await a.page.waitForFunction(() => document.querySelector('#t-note').textContent.startsWith('End of disc'));
+    assert.deepEqual(await a.page.evaluate(() => [begun, __cd.deck.playing]), [[], false]);
+  }),
+  it('hearts that change the next song while it waits are followed', async ({ s, on }) => {
+    const ada = await loved(s), a = await start(on, ada);
+    await a.page.evaluate(() => { window.seen = []; __cd.deck.addEventListener('playing', () => queueMicrotask(() => seen.push(__cd.S.playing.title))); });
+    await nearly(a, 6); await waiting(a);
+    await heart(a, ada.songs[3], true); await heart(a, ada.songs[1], false);
+    assert.deepEqual(await a.page.evaluate(listed), ['Part 4', 'Part 1', 'Part 3']);
+    await track(a, 2);
+    assert.deepEqual(await a.page.evaluate(() => [__cd.S.playing.title, seen.includes('Part 2'), __cd.deck.el.lag > 0.5]), ['Part 3', false, true]);
+  }),
+  it('a heart put on just as they meet leaves the meeting as it was', async ({ s, on }) => {
+    const ada = await loved(s), a = await start(on, ada);
+    await nearly(a, 3); await begun(a);
+    await heart(a, ada.songs[3], true);
+    await track(a, 2); // the new one went to the front
+    assert.deepEqual(await a.page.evaluate(() => [__cd.S.playing.title, __cd.deck.el.lag > 0.5]), ['Part 2', true]);
+  }),
+  it('a heart taken from the next song just as they meet lets the one after follow', async ({ s, on }) => {
+    const ada = await loved(s), a = await start(on, ada);
+    await a.page.evaluate(() => { window.seen = []; __cd.deck.addEventListener('playing', () => queueMicrotask(() => seen.push(__cd.S.playing.title))); });
+    await nearly(a, 3);
+    // as the disc comes back from the server, at that very moment
+    await a.page.waitForFunction(() => {
+      if (__cd.deck.els.find((e) => e !== __cd.deck.el).paused) return false;
+      const disc = __cd.collection.lovedDisc;
+      __cd.collection.put({ ...disc, tracks: disc.tracks.toSpliced(1, 1) });
+      return true;
+    }, null, { polling: 5 });
+    await track(a, 1);
+    assert.deepEqual(await a.page.evaluate(() => [__cd.S.playing.title, seen.includes('Part 2'), __cd.deck.els.filter((e) => !e.paused).length]), ['Part 3', false, 1]);
+  }),
+  // WebKit plays whatever played last once a hidden window is shown again (see desktop.test.js). Here it is done by hand.
+  it('the element that waits is not started behind our back', async ({ s, on }) => {
+    const a = await start(on, await record(s, 3, 6));
+    await nearly(a, 4);
+    await waiting(a);
+    assert.equal(await a.page.evaluate(async () => { const e = __cd.deck.els.find((e) => e !== __cd.deck.el); await e.play().catch(() => {}); await new Promise((ok) => setTimeout(ok, 100)); return e.paused; }), true);
+    await track(a, 1);
+    assert.equal(await a.title(), 'Part 2');
+  }),
+  it('what takes the sound just as they meet gets it, and gives it back', async ({ s, on }) => {
+    const a = await start(on, await record(s, 3, 6));
+    await nearly(a, 3); await begun(a);
+    await a.page.evaluate(async () => { window.back = (await import('/src/lib/player.ts')).hush(); });
+    await a.page.waitForTimeout(1200);
+    assert.deepEqual([(await state(a)).on, (await state(a)).both], [false, [true, true]]);
+    await a.page.evaluate(() => window.back()); await track(a, 1);
+  }),
+]);

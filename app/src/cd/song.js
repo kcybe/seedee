@@ -26,6 +26,16 @@ export class Song {
     this.#ids = uploadsOf(album, track); this.#asked = false; this.#album = album; this.#track = track;
     this.#try(0, from);
   }
+  // Have the song that comes next buffered in the deck’s other element. Whatever goes wrong there is nobody’s
+  // news: start() then does it all again.
+  async prepare(album, track) {
+    const [id] = uploadsOf(album, track), name = id && this.#address(id);
+    if (!name || !this.#deck.expect(name)) return;
+    const got = await source(name).catch(() => null);
+    if (got) this.#deck.prepare(name, got.src, got.free);
+  }
+  // The disc was written again: what the other element has may not be what comes next any more.
+  follow(album, track) { if (!track) this.#deck.forget(); else if (this.#deck.expecting) this.prepare(album, track); }
   stop() { this.#turn++; this.#src = ''; this.#broken = false; this.over = false; }
   /** The upload that plays. */
   get upload() { return this.#ids[this.#at]; }
@@ -63,9 +73,10 @@ export class Song {
       if (i >= this.#ids.length) { this.over = true; this.#on.gaveUp(); return; }
     }
     this.#at = i; this.#from = from;
-    this.#on.note(i ? 'Trying another upload…' : 'Loading…');
-    const { src, free } = await source(this.#address(this.#ids[i]));
-    if (turn !== this.#turn) return free();
+    const name = this.#address(this.#ids[i]), ready = from ? null : this.#deck.ready?.(name);
+    if (!ready) this.#on.note(i ? 'Trying another upload…' : 'Loading…');
+    const { src, free } = ready ?? await source(name); // one that is ready is there at once, without a moment in between
+    if (turn !== this.#turn) return free?.();
     this.#src = this.#deck.cue(src, from, free);
     this.#deck.play(0.15);
   }

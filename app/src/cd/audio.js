@@ -7,32 +7,46 @@ export const SILENCE = 'data:audio/wav;base64,UklGRiwAAABXQVZFZm10IBAAAAABAAIAQB
 // where each bar of the display begins among the frequencies
 const EDGES = Array.from({ length: 16 }, (_, i) => Math.floor(1.5 * 1.42 ** i));
 
-// One <audio> element through Web Audio, so the player's display can show the
-// real spectrum. The small sounds (sounds.js) go the same way out, past the display.
+// How near the end a song is when the next one is buffered, when the meeting of the two is timed (before the element
+// says it is over), and when the next one is started: so early that a page busy drawing is still in time. LATEST is
+// the longest a song can be held back.
+const NEAR = 25, PLAN = 4, LEAD = 1.5, LATEST = 3; // seconds
+const median = (all) => all.toSorted((a, b) => a - b)[all.length >> 1];
+// WebKit on Linux, which the app there runs in, says it is further in a song than what is heard of it, by about a second.
+// By how much is measured there, and only there: elsewhere a slow moment would pass for it.
+const AHEAD = /X11.*AppleWebKit(?!.*(Chrome|Chromium))/.test(navigator.userAgent);
+const lead = (s) => (AHEAD && s > 0.1 ? Math.min(2.5, s) : 0);
+
+// Two <audio> elements through Web Audio, so the player's display can show the real spectrum, and so that one
+// song can follow another without a gap: while one is heard, the other buffers the next, starts it a moment
+// before the end and holds it back by just so much that the two meet. `el` is the one that is heard, and all
+// that is asked about the song goes by it. The small sounds (sounds.js) go the same way out, past the display.
 export class Deck extends EventTarget {
+  #next = null;      // what the other element has: { name, src, url, failed }
+  #hand = null;      // the meeting that is planned: { end, bias, alarm, going }, with `end` on the clock of the audio
+  #clocks = [];      // that clock less the place in the song, the last few times
+  #began = null;     // when the song was last told to play, and where it was then
+  #stuck = null;     // where it waits for more of the song
+  #bias = 0;         // by how much it is ahead of itself: it says a song ended while that still sounds
+  #primed = new Set();
+  #turning = false;  // the end is here, and what follows is asked for
+  #cut = false;      // paused just as it ended: play goes on to the next
+
   constructor() {
     super();
-    const el = this.el = new Audio();
-    el.crossOrigin = 'anonymous'; el.preload = 'auto';
+    this.els = [new Audio(), new Audio()]; this.el = this.els[0];
     this.volume = 0.8; this.playing = false; this.fading = false; this.level = 0; this.current = '';
     this.meant = false; // whether we want it to play, whatever the browser makes of it
-    let told = false; // of a pause since it last began
     this.bands = new Float32Array(15); this.sounds = new Sounds();
-    el.addEventListener('ended', () => this.dispatchEvent(new Event('ended')));
-    // el.error is already gone when this is a late report about the song before
-    el.addEventListener('error', () => { if (el.error && this.current) this.dispatchEvent(new CustomEvent('fail', { detail: this.current })); });
-    let stuck = null; // where it waits for more of the song
-    const say = (e) => { stuck = e === 'waiting' ? el.currentTime : null; if (this.current) this.dispatchEvent(new Event(e)); };
-    for (const e of ['waiting', 'playing']) el.addEventListener(e, () => say(e));
-    // WebKit on Linux can say it waits and never that it plays again, while the music goes on
-    el.addEventListener('timeupdate', () => { if (stuck !== null && !el.paused && !el.seeking && el.currentTime > stuck + 0.25) say('playing'); });
+    for (const el of this.els) this.#follow(el);
     // WebKit pauses music that can't be heard yet, like a song that still loads, when its window is hidden. That is the pause
     // the element hasn't told of at this moment. One it has told of, like for a phone call, is left alone.
-    document.addEventListener('visibilitychange', () => { if (document.hidden && this.meant && el.paused && !told && !el.ended) this.play(); });
-    // Once the window is back it plays whatever played last, also what we paused or took out meanwhile.
-    el.addEventListener('play', () => { told = false; if (!this.meant && el.src !== SILENCE) el.pause(); });
-    el.addEventListener('pause', () => { told = el.paused; });
-    for (const e of ['play', 'pause', 'playing']) el.addEventListener(e, () => { this.playing = !el.paused && el.src !== SILENCE; this.dispatchEvent(new Event('state')); });
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden || !this.meant) return;
+      const { el } = this, spare = this.#spare;
+      if (el.paused && !el.told && !el.ended) this.play();
+      else if (this.#hand?.going && spare.paused && !spare.told) this.#drop(); // the meeting is timed anew
+    });
     // The small sounds may be heard from the first press on. Unlike music they leave what else plays on a phone alone.
     const pressed = () => {
       const { audioSession: session, userActivation: allowed } = navigator;
@@ -42,15 +56,54 @@ export class Deck extends EventTarget {
     };
     for (const e of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(e, pressed, { capture: true, passive: true });
   }
+  #follow(el) {
+    el.crossOrigin = 'anonymous'; el.preload = 'auto'; el.lag = 0; // how long it is held back
+    const heard = (e, f) => el.addEventListener(e, () => { if (el === this.el) f(); });
+    const say = (e) => { this.#stuck = e === 'waiting' ? el.currentTime : null; if (this.current) this.dispatchEvent(new Event(e)); };
+    heard('ended', () => this.#ended());
+    heard('waiting', () => { this.#afresh(); say('waiting'); });
+    heard('playing', () => say('playing'));
+    heard('seeking', () => {
+      const over = el.paused && !!this.#hand; // it had ended, and is wanted again after all
+      this.#afresh(); this.#hold(el, 0);
+      if (over) this.play();
+    });
+    heard('timeupdate', () => {
+      // WebKit on Linux can say it waits and never that it plays again, while the music goes on
+      if (this.#stuck !== null && !el.paused && !el.seeking && el.currentTime > this.#stuck + 0.25) say('playing');
+      this.#watch();
+    });
+    // an element that ends says it is paused, which is nothing to tell while the end of the song is still to be heard
+    for (const e of ['play', 'pause', 'playing']) heard(e, () => { if (!(el.ended && (this.#hand || el.lag + this.#bias))) this.#state(!el.paused && el.src !== SILENCE); });
+    // Once the window is back it plays whatever played last, also what we paused or took out meanwhile, or the one that waits.
+    el.addEventListener('play', () => { el.told = false; if (el.src !== SILENCE && !(el === this.el ? this.meant : this.#hand?.going)) el.pause(); });
+    el.addEventListener('pause', () => { el.told = el.paused; });
+    // el.error is already gone when this is a late report about the song before. What the other element can't load is nobody's news.
+    el.addEventListener('error', () => {
+      if (!el.error) return;
+      if (el === this.el) { if (this.current) this.dispatchEvent(new CustomEvent('fail', { detail: this.current })); }
+      else if (this.#next && el.src === this.#next.url) { this.#drop(); this.#next.failed = true; }
+    });
+  }
+  #state(playing) { this.playing = playing; this.dispatchEvent(new Event('state')); }
+  get #spare() { return this.els[this.el === this.els[0] ? 1 : 0]; }
+  /** Where the song is that is heard. One that met the song before it is held back a little, until it is sought in. */
+  get place() {
+    const { el, ctx } = this, at = Math.max(0, el.currentTime - el.lag);
+    if (el.seeking) return el.currentTime;
+    // over for the element, but what is held back of it is still to be heard
+    return el.ended ? Math.max(at, el.duration - Math.max(0, (this.#hand?.end ?? 0) - ctx.currentTime)) : at;
+  }
   // Whether the listener wants music. That is over once pause is pressed, though the sound still fades.
-  get on() { return !this.el.paused && !this.fading; }
+  get on() { return (!this.el.paused || (this.el.ended && !!this.#hand)) && !this.fading; }
   wake() {
     if (!this.ctx) {
       const c = this.ctx = new AudioContext();
       this.an = c.createAnalyser(); this.an.fftSize = 1024; this.an.smoothingTimeConstant = 0.78;
       this.gain = c.createGain(); this.gain.gain.value = 0;
       this.master = c.createGain(); this.master.gain.value = this.volume ** 2; // as setVolume has it
-      c.createMediaElementSource(this.el).connect(this.an);
+      this.sources = this.els.map((el) => c.createMediaElementSource(el));
+      this.delays = this.els.map((_, i) => this.#delay(i));
       this.an.connect(this.gain).connect(this.master).connect(c.destination);
       this.bins = new Uint8Array(this.an.frequencyBinCount);
       this.sounds.out = this.master;
@@ -62,42 +115,172 @@ export class Deck extends EventTarget {
     this.wake();
     if (navigator.audioSession) navigator.audioSession.type = 'playback'; // sound even with the ring switch on silent
     // Safari only lets an element play later if it has already played inside a tap
-    if (!this.primed && !this.current) {
-      this.primed = true;
-      this.el.src = SILENCE; this.el.play().then(() => { if (this.el.src === SILENCE) this.el.pause(); }).catch(() => { this.primed = false; });
+    for (const el of this.els) if (!this.#primed.has(el) && !(el === this.el ? this.current : this.#next)) {
+      this.#primed.add(el);
+      el.src = SILENCE; el.play().then(() => { if (el.src === SILENCE) el.pause(); }).catch(() => this.#primed.delete(el));
     }
   }
   // Start buffering, to play from `from`. A song that is already buffering carries on; one that failed is tried again.
-  // `free` is called once `src` is no longer needed.
+  // `free` is called once `src` is no longer needed. What the other element has ready is taken from there.
   cue(src, from = 0, free = null) {
-    this.current = new URL(src, location.href).href;
-    if (this.el.src !== this.current || this.el.error) { this.el.src = src; this.el.currentTime = from; }
-    this.free?.(); this.free = free;
-    return this.current;
+    const url = new URL(src, location.href).href, took = !from && this.#next?.url === url && !!this.ready(this.#next.name);
+    this.current = url; this.#cut = false;
+    if (took) this.#take();
+    else {
+      this.#drop();
+      if (this.#next?.failed) this.#next = null;
+      if (this.el.src !== url || this.el.error) { this.el.src = src; this.el.currentTime = from; this.#hold(this.el, 0); }
+      this.el.free?.(); this.el.free = free;
+    }
+    this.#clocks = []; this.#began = null; this.#stuck = null;
+    // It has been playing for a moment, unheard, so it says nothing of that by itself. Said once who asked for it has its address.
+    if (took && !this.el.paused) queueMicrotask(() => this.el.dispatchEvent(new Event('playing')));
+    return url;
   }
+  #take() {
+    const was = this.el, now = this.#spare;
+    if (this.#turning) {
+      this.#silence(this.#hand.alarm); this.#hand = null;
+      setTimeout(() => { if (this.el !== was) was.pause(); }, (now.lag + 0.3) * 1000); // its length may have been told short
+    } else { this.#drop(); was.pause(); }
+    this.el = now; this.#next = null;
+  }
+  // The other element is to get the song called `name`, unless it has it, had it and that failed, or still sounds.
+  expect(name) {
+    if (this.#next?.name === name) return false;
+    this.forget();
+    if (!this.#spare.paused) return false;
+    this.#next = { name };
+    return true;
+  }
+  get expecting() { return !!this.#next; }
+  // What was to come next isn't any more. The end of a song that is still being heard out stays as it is.
+  forget() { if (!this.#hand?.tail) this.#drop(); this.#next = null; }
+  prepare(name, src, free) {
+    const el = this.#spare;
+    if (this.#next?.name !== name || this.#next.url) return free();
+    el.src = src; this.#hold(el, 0);
+    el.free?.(); el.free = free;
+    Object.assign(this.#next, { src, url: el.src });
+  }
+  /** What the other element has of the song called `name`, if it can be played from there. */
+  ready(name) { const n = this.#next, el = this.#spare; return n?.url && n.name === name && !n.failed && !el.error && this.#primed.has(el) ? { src: n.src } : null; }
+
+  // ---------- from one song to the next ----------
+  #delay(i) { const d = this.ctx.createDelay(LATEST); d.delayTime.value = this.els[i].lag; this.sources[i].connect(d).connect(this.an); return d; }
+  #hold(el, s) { el.lag = Math.min(LATEST, Math.max(0, s)); if (this.delays) this.delays[this.els.indexOf(el)].delayTime.value = el.lag; }
+  // As the song goes on: where its end will be on the clock of the audio, and what is to be done by then.
+  #watch() {
+    const { el, ctx } = this, { currentTime: at, duration } = el;
+    if (!ctx || !this.on || el.seeking || this.#stuck !== null || !Number.isFinite(duration)) return;
+    // how far ahead it says it is shows a moment after it was told to play. A wait for the file only hides it.
+    if (this.#began && ctx.currentTime - this.#began[0] > 0.3) { const [t, from] = this.#began; this.#bias = lead(at - from - (ctx.currentTime - t)) || this.#bias; this.#began = null; }
+    if (at < duration - 0.05) { this.#clocks.push(ctx.currentTime - at); if (this.#clocks.length > 8) this.#clocks.shift(); }
+    if (duration - at < Math.min(NEAR, Math.max(8, duration / 2))) this.dispatchEvent(new Event('near'));
+    if (this.#hand?.going || !this.#clocks.length || !this.ready(this.#next?.name) || this.#spare.readyState < 4) return;
+    const end = median(this.#clocks) + duration + this.#bias + el.lag;
+    if (end - this.#bias - el.lag - ctx.currentTime > PLAN) return;
+    this.#drop();
+    const hand = this.#hand = { end, bias: this.#bias };
+    // A busy page hears from its alarm late, so what is due is done now and not left to a new one each time.
+    if (end - LEAD <= ctx.currentTime) this.#go(hand); else hand.alarm = this.#alarm(end - LEAD, () => this.#go(hand));
+  }
+  // A call at a moment on the clock of the audio, which the timers of a hidden page are not held to.
+  #alarm(at, then) {
+    const n = this.ctx.createConstantSource();
+    n.offset.value = 0; n.connect(this.ctx.destination);
+    n.onended = () => { n.disconnect(); then(); };
+    n.start(); n.stop(Math.max(this.ctx.currentTime, at));
+    return n;
+  }
+  #silence(alarm) { alarm.onended = null; alarm.stop(); alarm.disconnect(); }
+  // The next song starts now, held back until the end of this one.
+  #go(hand) {
+    if (this.#hand !== hand || hand.going) return;
+    const el = this.#spare, called = this.ctx.currentTime;
+    hand.going = true;
+    this.#hold(el, hand.end - called);
+    el.play().catch(() => { if (this.#hand === hand) { this.#drop(); this.#next.failed = true; } });
+    hand.alarm = this.#alarm(hand.end, () => this.#turn(hand));
+    // How long to hold it is known better once it moves. What both elements are ahead of themselves by falls out.
+    const seen = [], measure = () => {
+      if (this.#hand !== hand) return;
+      if (!el.paused && el.currentTime > 0) seen.push(this.ctx.currentTime - el.currentTime);
+      if (seen.length < 6 && this.ctx.currentTime < hand.end - 0.02) return setTimeout(measure, 10);
+      if (!seen.length) return;
+      const zero = median(seen), read = called - zero; // where it says it was when it was told to play
+      this.#hold(el, hand.end - hand.bias - zero);
+      this.#bias = lead(read) || this.#bias; // one that hasn't jumped ahead yet tells nothing
+      if (Math.abs(this.#bias - hand.bias) > 0.1) { this.#silence(hand.alarm); hand.end += this.#bias - hand.bias; hand.bias = this.#bias; hand.alarm = this.#alarm(hand.end, () => this.#turn(hand)); }
+    };
+    setTimeout(measure, 10);
+  }
+  // The end is here. Whoever listens says what follows; if that is what the other element plays, it is taken over as it is.
+  #turn(hand) {
+    if (this.#hand !== hand) return;
+    const was = this.el;
+    this.#turning = true; this.dispatchEvent(new Event('ended')); this.#turning = false;
+    if (this.el !== was) return;
+    this.#drop();
+    if (was.ended) this.#state(false); // nothing has followed, not yet at least
+  }
+  #ended() {
+    const { el, ctx } = this, hand = this.#hand;
+    // The meeting is under way and says so itself. Unless the song ended long before it was due: then its length was wrong.
+    if (hand && ctx.currentTime > hand.end - hand.bias - el.lag - 0.5) {
+      if (!hand.tail && ctx.currentTime >= hand.end - LEAD) this.#go(hand); // it is due, and the alarm for it still on its way
+      return void setTimeout(() => this.#turn(hand), (hand.end - ctx.currentTime) * 1000 + 250); // should that one not come
+    }
+    this.#drop();
+    if (this.fading && this.#next) return void (this.#cut = true);
+    // What is still to be heard of it: what is held back, or hasn't come out yet. Until then it can be paused like any other.
+    const rest = el.lag + this.#bias;
+    if (this.fading || !rest) return void this.dispatchEvent(new Event('ended'));
+    const tail = this.#hand = { end: ctx.currentTime + rest, bias: this.#bias, tail: true };
+    tail.alarm = this.#alarm(tail.end, () => this.#turn(tail));
+  }
+  // No meeting after all. One that had started goes back to its beginning, and stays buffered.
+  #drop() {
+    const hand = this.#hand;
+    if (!hand) return;
+    this.#hand = null; this.#silence(hand.alarm);
+    if (!hand.going) return;
+    const el = this.#spare;
+    el.pause(); el.currentTime = 0; el.lag = 0;
+    // and with a new delay, so that nothing of it is left to come out later
+    const i = this.els.indexOf(el);
+    this.sources[i].disconnect(); this.delays[i].disconnect(); this.delays[i] = this.#delay(i);
+  }
+  #afresh() { this.#drop(); this.#clocks = []; this.#began = null; }
+
   // `place`: where the song that goes was, if it is to come back there.
   clear(place = 0) {
-    this.#still();
-    this.current = ''; this.meant = false;
-    this.el.pause();
-    this.el.removeAttribute('src');
-    this.el.load();
-    this.free?.(); this.free = null;
+    this.#still(); this.#afresh();
+    this.current = ''; this.meant = false; this.#next = null; this.#cut = false;
+    for (const el of this.els) { el.pause(); el.removeAttribute('src'); el.load(); el.free?.(); el.free = null; this.#hold(el, 0); }
     this.el.currentTime = place;
-    this.playing = false;
-    this.dispatchEvent(new Event('state'));
+    this.#state(false);
   }
   async play(fade = 0.08) {
     this.meant = true;
+    if (this.#cut) { this.#cut = false; if (this.el.ended) return void this.dispatchEvent(new Event('ended')); }
     this.unlock();
     this.#ramp(1, fade);
+    if (this.el.paused) this.#began = [this.ctx.currentTime, this.el.currentTime];
     try { await this.el.play(); } catch (e) { if (e.name === 'NotAllowedError') this.dispatchEvent(new Event('blocked')); } // 'fail' covers the rest
   }
   pause(fade = 0.12) {
     this.meant = false;
     if (!this.ctx) return;
+    this.#afresh();
     this.#ramp(0, fade);
-    this.fading = true; this.t = setTimeout(() => { this.fading = false; this.el.pause(); }, fade * 1000);
+    this.fading = true; this.t = setTimeout(() => {
+      const { el } = this;
+      this.fading = false; el.pause();
+      if (el.lag && !el.ended) el.currentTime = this.place; // what was still on its way out is heard again
+      this.#hold(el, 0);
+      if (el.ended) { this.#cut = !!this.#next; this.#state(false); } // it was over already, or got there while it faded
+    }, fade * 1000);
   }
   #still() { clearTimeout(this.t); this.fading = false; }
   #ramp(v, s) {

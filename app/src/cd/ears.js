@@ -12,6 +12,7 @@ export class Ears {
   #song = null; #disc = null;      // what is on: a play, but for when it began and what was heard; and the disc in the player
   #for = null;                     // who is listening
   #at = 0; #heard = 0; #told = 0;
+  #el = null;                      // the element that was listened to
   #length = 0;                     // of what plays, which can differ from what the record says
   #place = 0; #then = 0;           // where the song was when we last listened, and when that was
 
@@ -19,9 +20,13 @@ export class Ears {
   // play that counts goes on; `rest` when it is over, or may be. It also gets the disc that begin() was given.
   constructor(deck, who, tell, clock = Date) {
     this.#deck = deck; this.#who = who; this.#tell = tell; this.#clock = clock;
-    for (const e of ['timeupdate', 'playing', 'seeking', 'seeked']) deck.el.addEventListener(e, () => this.#listen());
-    deck.el.addEventListener('pause', () => this.rest());
-    deck.el.addEventListener('ended', () => { this.#listen(); this.#over(); });
+    // the player has two elements, and one of them at a time is heard
+    for (const el of deck.els ?? [deck.el]) {
+      const on = (e, f) => el.addEventListener(e, () => { if (el === deck.el) f(); });
+      for (const e of ['timeupdate', 'playing', 'seeking', 'seeked']) on(e, () => this.#listen());
+      on('pause', () => this.rest());
+      on('ended', () => { this.#listen(); this.#over(); });
+    }
   }
   // Another song begins. The player still has the one before it.
   begin(song, disc) { this.#listen(); this.#over(); this.#song = song; this.#disc = disc; }
@@ -29,9 +34,11 @@ export class Ears {
 
   get #ms() { return this.#length || this.#song?.ms || 0; }
   #listen() {
-    const { currentTime: place, seeking, duration } = this.#deck.el, now = this.#clock.now(), who = this.#who();
-    const went = (place - this.#place) * 1000, jumped = seeking || went > now - this.#then + 500; // sound takes its time
-    this.#place = place; this.#then = now;
+    const el = this.#deck.el, { currentTime: place, seeking, duration } = el, now = this.#clock.now(), who = this.#who();
+    // One that met the song before it has played a moment unheard, and holds that back: all of it is still to be heard.
+    const met = el !== this.#el && el.lag > 0;
+    const went = (place - (met ? 0 : this.#place)) * 1000, jumped = seeking || (!met && went > now - this.#then + 500); // sound takes its time
+    this.#el = el; this.#place = place; this.#then = now;
     if (who !== this.#for) { this.#over(); this.#for = who; }
     if (!this.#song || !who) return;
     if (went < 0 && place < 1 && counts(this.#heard, this.#ms)) this.#over(); // from the beginning again

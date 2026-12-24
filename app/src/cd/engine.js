@@ -398,6 +398,8 @@ export async function start(canvas, collection, ask) {
     const id = track && uploadsOf(a, track)[0];
     if (id && id !== ahead && !isHere(`/api/stream/${id}`)) fetch(at(`/api/stream/${ahead = id}?preload`), { priority: 'low' }).catch(() => {});
   }
+  // Which song comes after this one, or null at the end of the disc. This is the one place that says so.
+  const following = () => (S.track + 1 < inside().tracks.length ? S.track + 1 : null);
   const nameTrack = () => player.display.track(`${isOn(playing()) ? String(S.track + 1).padStart(2, '0') : '--'} ${playing().title}`);
   function startTrack(n, from) {
     const a = inside(), t = a.tracks[n] ?? a.tracks[0]; // it may have lost songs on its way in
@@ -428,8 +430,8 @@ export async function start(canvas, collection, ask) {
   function remember() {
     const a = inside();
     if (S.loaded === null || S.busy || !heard || by !== listener() || a.radio || collection.visitors.includes(a)) return;
-    if (isOn(playing())) keepPlace(by, a, S.track, deck.el.currentTime);
-    else if (S.track + 1 < a.tracks.length) keepPlace(by, a, S.track + 1, 0); // it was taken off the disc: what comes after it is next
+    if (isOn(playing())) keepPlace(by, a, S.track, deck.place);
+    else if (following() !== null) keepPlace(by, a, following(), 0); // it was taken off the disc: what comes after it is next
     else forgetPlace(by, a);
   }
   setInterval(remember, 5000);
@@ -446,7 +448,7 @@ export async function start(canvas, collection, ask) {
     else go('This track won’t play here. Skipping…');
   }
   function skip(d) {
-    if (d < 0 && deck.el.currentTime > 3) { deck.el.currentTime = 0; return; }
+    if (d < 0 && deck.place > 3) { deck.el.currentTime = 0; return; }
     const n = inside().tracks.length, from = d < 0 && !isOn(playing()) ? S.track + 1 : S.track;
     playTrack((from + d + n) % n);
   }
@@ -461,10 +463,13 @@ export async function start(canvas, collection, ask) {
 
   deck.addEventListener('ended', () => {
     if (S.loaded === null || S.busy) return;
-    if (S.track + 1 < inside().tracks.length) return startTrack(S.track + 1);
+    const n = following();
+    if (n !== null) return startTrack(n);
     heard = false; forgetPlace(listener(), inside()); // heard to its end
     note('End of disc. Press eject to pick another.');
   });
+  // The song is near its end, so the next one is buffered, to follow without a gap. Not sooner: somebody who skips would have asked for it in vain.
+  deck.addEventListener('near', () => { const n = S.loaded === null || S.busy ? null : following(); if (n !== null) song.prepare(inside(), inside().tracks[n]); });
   deck.addEventListener('waiting', () => note('Loading…'));
   deck.addEventListener('playing', () => {
     if (S.loaded === null) return;
@@ -472,7 +477,7 @@ export async function start(canvas, collection, ask) {
     heard ||= song.cued;
     note('');
     if (since) { clearTimeout(quiet); quiet = setTimeout(() => { since = ''; if (cd.now.note === GOING_ON) note(''); }, 5000); }
-    resolveAhead(inside(), inside().tracks[S.track + 1]);
+    resolveAhead(inside(), inside().tracks[following()]);
   });
   deck.addEventListener('blocked', () => note('Tap play to start the music.'));
   deck.addEventListener('state', () => {
@@ -486,7 +491,7 @@ export async function start(canvas, collection, ask) {
   });
   function tellPosition() {
     const duration = trackLength();
-    if (duration) outside.tell({ place: { duration, position: Math.min(deck.el.currentTime, duration) } });
+    if (duration) outside.tell({ place: { duration, position: Math.min(deck.place, duration) } });
   }
   function setVolume(v) { deck.setVolume(v); cd.set({ volume: v }); keepVolume(v); }
   // What a key changed is shown on the player for a moment, and told to a screen reader once the key is let be.
@@ -499,7 +504,7 @@ export async function start(canvas, collection, ask) {
   function toVolume(v) { setVolume(v); const n = Math.round(v * 100); report(v ? `VOL ${n}` : 'MUTE', v ? `Volume ${n}%` : 'Muted'); }
   function jump(by) {
     if (S.loaded === null || S.busy) return;
-    seekTo(deck.el.currentTime + by);
+    seekTo(deck.place + by);
     const at = Math.round(deck.el.currentTime), time = `${Math.floor(at / 60)}:${String(at % 60).padStart(2, '0')}`;
     report(time, `At ${time}`);
   }
@@ -516,7 +521,7 @@ export async function start(canvas, collection, ask) {
   const seekTo = (t) => { if (S.loaded === null || S.busy) return; deck.el.currentTime = Math.max(0, Math.min(trackLength(), t)); tellPosition(); };
   const outside = soundOf({
     play: () => deck.on || press('play'), pause: () => deck.on && press('play'), previoustrack: () => press('prev'), nexttrack: () => press('next'),
-    seekbackward: (d) => seekTo(deck.el.currentTime - (d.seekOffset ?? 10)), seekforward: (d) => seekTo(deck.el.currentTime + (d.seekOffset ?? 10)), seekto: (d) => seekTo(d.seekTime),
+    seekbackward: (d) => seekTo(deck.place - (d.seekOffset ?? 10)), seekforward: (d) => seekTo(deck.place + (d.seekOffset ?? 10)), seekto: (d) => seekTo(d.seekTime),
   });
 
   // ---------- what the page shows ----------
@@ -546,7 +551,8 @@ export async function start(canvas, collection, ask) {
     if (at >= 0) S.track = at;
     else { const was = before.findIndex(isSong(t)); S.track = before.slice(0, was < 0 ? S.track + 1 : was).filter(isOn).length - 1; }
     if (!S.busy) { nameTrack(); if (a.room !== lit) room(a.room); } // or the player is busy with another disc
-    resolveAhead(a, a.tracks[S.track + 1]);
+    resolveAhead(a, a.tracks[following()]);
+    song.follow(a, a.tracks[following()]);
     cd.set({ track: at >= 0 ? at : -1, songs: a.tracks.length });
     remember(); // the place goes by the song's number, which may be another one now
   }
@@ -816,7 +822,7 @@ export async function start(canvas, collection, ask) {
     if (byHand) swish(now);
     deck.analyse(dt);
     if (player.update(dt)) stir();
-    if (player.display.update(now, deck.el.currentTime, deck.bands)) stir();
+    if (player.display.update(now, deck.place, deck.bands)) stir();
     stage.bg.uPulse.value = calm ? 0 : deck.level;
     if (!calm) {
       stage.sway.x = ease(stage.sway.x, (Math.abs(ptr.x) > 1 ? 0 : ptr.x * 3) + (shot === 'playing' ? Math.sin(now / 5200) * 2.4 : 0), 0.04, dt, 0.001);
@@ -833,7 +839,7 @@ export async function start(canvas, collection, ask) {
     if (settling > 0) { settling--; stage.renderer.shadowMap.needsUpdate = true; stir(); }
     stage.frame();
     if (!drag.on && !asleep() && (stage.due || aimed)) { pick(); canvas.style.cursor = hover >= 0 || hoverKey ? 'pointer' : ''; }
-    if (S.loaded !== null) clock.set({ now: deck.el.currentTime, end: trackLength() });
+    if (S.loaded !== null) clock.set({ now: deck.place, end: trackLength() });
     if (worn.now.look !== stage.look && (!hidden || now > chosen + 120)) dressUp(hidden);
     if (!hidden) { // by a page
       if (stage.was && !coming) comeOut();
