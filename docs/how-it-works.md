@@ -37,7 +37,7 @@ When you add a record, the server fetches its songs in the background and files 
 
 The files stay in the format YouTube gives, usually M4A, WebM or the embedded player's MP4. Nothing is encoded again. A song that's already in the folder isn't fetched twice, not even for another account. Songs from mixes you keep go to `Songs from mixes/Artist/Song.ext`, once each. Nothing there says whose mix they came from, and they stay when the mix leaves the shelf.
 
-Until a song is saved it's streamed from YouTube (`server/app/audio/stream.js`, after [Meiro](https://github.com/elianiva/meiro)). If an upload refuses, the song's other uploads are tried, then others are looked for, and then it's skipped.
+Until a song is saved it's streamed from YouTube, through your server. To get a song's address it asks as one of YouTube's own players would: first one that gets an address it can use as it is, then a television's, whose address YouTube's player script has to finish, then the embedded player. [yt-dlp](https://github.com/yt-dlp/yt-dlp) is the last resort (`server/app/audio/stream.js`). If an upload refuses, the song's other uploads are tried, then others are looked for, and then it's skipped.
 
 For your own files, press *Add your music* in the collection. MP3, M4A, MP4, AAC, FLAC, WAV, Ogg, Opus and WebM work, and no file is ever written over. Files you put in the folder yourself are found as well and show up in the store. If a song is in the folder it plays from there, also on a disc that came from the store.
 
@@ -71,11 +71,12 @@ Choose how the room looks in your account, or change a look until it's yours. A 
 
 ## What goes out
 
-Your server asks other services on your behalf. None of them is told who you are.
+Your server asks other services on your behalf. None of them is told who you are, unless you give yt-dlp your cookies.
 
 | Who | What it gets |
 |---|---|
 | YouTube Music | which records and songs are looked for |
+| YouTube | which song is to be played or saved, a visitor id that YouTube hands out itself, and for its embedded player `reddit.com` as the page that player sits on. With yt-dlp, your cookies too if you put them in `cookies.txt` |
 | the lyrics services | a song's title, artist, album and length, or its YouTube id |
 | Google Translate | the text of the lyrics |
 | MusicBrainz, Cover Art Archive | which record to find pictures of |

@@ -1,6 +1,6 @@
 lib.min.js and core.min.js are the minified yt-dlp-ejs bundles (v0.9.0), copied unmodified
 from the yt-dlp/ejs release that yt-dlp 2026.12.12 ships. They prepare YouTube's player
-JavaScript for the challenge solver in server/stream.mjs.
+JavaScript for the challenge solver in server/app/audio/stream.js.
 
 Upstream: https://github.com/yt-dlp/ejs
 License: Unlicense (the generated files say so in their headers; bundled astring is MIT,

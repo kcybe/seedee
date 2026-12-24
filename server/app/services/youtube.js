@@ -1,4 +1,4 @@
-// Reads YouTube Music's catalogue: search, artists, album track lists, covers. Audio is stream.mjs.
+// Reads YouTube Music's catalogue: search, artists, album track lists, covers. Audio is audio/stream.js.
 import { COPY, NOISE, core, fold, lead, likeness, words } from './names.js';
 
 const FILTER = {
@@ -47,7 +47,7 @@ class Line {
       signal,
     });
   }
-  // Meiro introduces itself with a visitor id first; YouTube is noticeably kinder to requests that carry one.
+  // It introduces itself with a visitor id first; YouTube is noticeably kinder to requests that carry one.
   #introduce() {
     return shared.visitor || (this.#visitor ??= this.#post('visitor_id', {}, '').then((r) => (r.ok ? r.json() : {})).then((d) => (shared.visitor = d.responseContext?.visitorData ?? '')).catch(() => ''));
   }

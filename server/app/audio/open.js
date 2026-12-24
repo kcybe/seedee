@@ -1,6 +1,6 @@
 // Opens a song on YouTube, for the page that plays it (proxy.js) and for the copy that is kept of it
 // (services/downloads.ts).
-const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
+export const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
 const ANSWER_MS = 15_000;
 
 async function ask(url, range, gone) {
