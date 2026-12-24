@@ -153,7 +153,10 @@ test('the server', { concurrency: 6 }, async (t) => {
       const from = (origin, how = {}) => fetch(`${url}/api/server`, { headers: { origin }, ...how });
       for (const origin of ['tauri://localhost', 'http://tauri.localhost', 'https://music.example.com', url]) { const r = await from(origin); assert.deepEqual([r.status, r.headers.get('access-control-allow-origin')], [200, origin], origin); }
       for (const origin of ['https://evil.example', 'null', 'http://localhost:3000', 'https://tauri.localhost.evil.example']) { const r = await from(origin); assert.deepEqual([r.status, r.headers.get('access-control-allow-origin')], [403, null], origin); }
-      assert.equal((await call('/api/sign-up', post({ name: 'E', email: 'e@example.com', password: 'correct horse' }, { headers: { origin: 'https://evil.example' } }))).status, 403);
+      const turned = await call('/api/sign-up', post({ name: 'E', email: 'e@example.com', password: 'correct horse' }, { headers: { origin: 'https://evil.example' } }));
+      assert.equal(turned.status, 403);
+      assert.match(turned.data.error, /npm run dev.*SEEDEE_ORIGINS/, 'it says what to do');
+      assert.ok(!turned.data.error.includes('evil'), 'and nothing of what it was told');
       const form = await fetch(`${url}/api/sign-up`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: 'name=E&email=e@example.com&password=correct+horse' });
       assert.equal(form.status, 422, 'a form on another page says nothing');
       assert.equal((await call('/api/server')).data.fresh, true);
