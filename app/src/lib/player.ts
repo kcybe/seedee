@@ -10,6 +10,7 @@ export type Key = 'prev' | 'play' | 'next' | 'eject' | 'shuffle' | 'repeat';
 export type Scan = 'disc' | 'back' | 'tray' | 'booklet';
 
 export const cd = new Live({
+  undrawn: false,                // the room can't be drawn here, so there is no player
   front: null as Album | null,   // the disc in front on the shelf
   first: true, last: true,       // whether that is where the shelf begins or ends
   sweeps: false,                 // others are shown now, or in another order, but what stands there is still what was
@@ -52,7 +53,7 @@ export interface Engine {
   touch(): void;                         // call inside the tap that will start music, or phones stay silent
 }
 
-let engine: Engine | null = null, starting: Promise<Engine> | null = null;
+let engine: Engine | null = null, starting: Promise<Engine | null> | null = null; // none, where the room can't be drawn
 const code = import('~/cd/engine.js'); // it is big, so it starts at once and doesn't wait for the page
 // What the player can't do itself.
 export interface Ask { search(): void; say(text: string): void }

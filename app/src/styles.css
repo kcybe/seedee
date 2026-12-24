@@ -305,6 +305,10 @@ section + .finds { margin-top: clamp(32px, 4vw, 48px); padding-top: clamp(32px, 
 .welcome progress::-webkit-progress-bar { background: var(--hair); } .welcome progress::-webkit-progress-value { background: var(--ink); border-radius: 2px; transition: width .3s; }
 
 /* Which parts are on in which view */
+[data-view=undrawn] :is(.browse, .mark, .top-right) { opacity: 1; visibility: visible; translate: 0 0; transition-delay: 0s; } [data-view=undrawn] #stage { display: none; }
+.browse.undrawn { inset: 0; display: grid; place-items: center; justify-content: stretch; overflow-y: auto; pointer-events: auto; padding-top: 100px; }
+.undrawn > div { width: min(100%, 640px); display: grid; justify-items: center; gap: 14px; text-align: center; }
+.undrawn h2 { font-size: clamp(30px, 3.5vw, 52px); line-height: 1.04; text-wrap: balance; } .undrawn p { max-width: 46ch; color: var(--soft); font-size: 17px; text-wrap: balance; } .undrawn .cta { margin-top: 12px; }
 [data-view=browse] :is(.browse, .mark, .lead > .chooser, .mini, .top-right),
 [data-view=playing] :is(.sleeve, .transport, .back) { opacity: 1; visibility: visible; translate: 0 0; transition-delay: 0s; }
 [data-view=loading] .mark { opacity: 1; visibility: visible; transition-delay: 0s; }

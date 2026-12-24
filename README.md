@@ -108,6 +108,8 @@ Media keys work too, and the app can take [three shortcuts](docs/how-it-works.md
 
 ## Before you use it
 
+The room is drawn with WebGL. Where that isn’t working, as can happen on a virtual machine or a remote desktop, Seedee says so and discs don’t play.
+
 Songs that aren't your own files come from YouTube, and one can stop playing any day.
 
 Your server keeps what you listen to and tells nobody who you are, unless you connect ListenBrainz or Last.fm to your account: those are told what you play, as you. [What it asks other services](docs/how-it-works.md#what-goes-out) and [what doesn't work](docs/how-it-works.md#limits) are written down in full.

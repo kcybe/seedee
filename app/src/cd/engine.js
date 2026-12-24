@@ -35,7 +35,13 @@ import { soundOf } from '../lib/system.ts';
 // Builds the scene on the canvas and keeps it going. `collection` is the shelf; `ask` opens the search. Returns what the page may tell the player (Engine in lib/player.ts).
 export async function start(canvas, collection, ask) {
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const stage = new Stage(canvas, worn.now.look);
+  let stage;
+  // Without WebGL there is no room, and the player is part of it: the page says so, and nothing here goes on.
+  try { stage = new Stage(canvas, worn.now.look); } catch (e) {
+    console.error(e);
+    cd.set({ undrawn: true }); document.body.dataset.view = 'undrawn';
+    return null;
+  }
   const { scene, camera } = stage;
   const player = new Player();
   const wear = (look, record) => { stage.wear(look); player.wear(look, () => stage.stir()); stage.setRoom(tones(look, record)); };

@@ -6,6 +6,7 @@ import { followDownloads, useOffline, type Offline } from '~/lib/downloads';
 import { canPlay, followKept, useHere } from '~/lib/keeping';
 import { listenFor } from '~/lib/listening';
 import { followRadio } from '~/lib/radio';
+import { isApp } from '~/lib/server';
 import { cd, clock, greet, startEngine, tell, type Scan } from '~/lib/player';
 import { useLive } from '~/lib/live';
 import type { Album } from '~/lib/types';
@@ -73,8 +74,9 @@ function Top() {
 }
 
 function Browse() {
-  const { front, first, last, loaded } = useLive(cd), own = useCollection();
+  const { front, first, last, loaded, undrawn } = useLive(cd), own = useCollection();
   useHere(front);
+  if (undrawn) return <Undrawn />;
   const away = !!front && loaded !== front && !canPlay(front);
   return (
     <section className="browse" id="browse" tabIndex={-1} aria-label="Choose a disc">
@@ -107,6 +109,20 @@ function Browse() {
         </div>
       )}
       <div className="sr" aria-live="polite">{front && document.activeElement?.id !== 'slider' /* which says it itself */ && `${front.title}, ${front.artist}`}</div>
+    </section>
+  );
+}
+
+// Where the room would be, when it can't be drawn.
+function Undrawn() {
+  return (
+    <section className="browse undrawn" id="browse" tabIndex={-1} aria-labelledby="undrawn">
+      <div>
+        <h2 id="undrawn">Seedee can’t draw its player here</h2>
+        <p>The player is drawn in 3D, with WebGL, and that isn’t working. Without it discs don’t play. Your collection, the store and your account still work.</p>
+        <p>{!isApp && 'Check whether graphics acceleration is switched on in your browser’s settings. '}A remote desktop or a virtual machine often can’t draw in 3D, and an old graphics driver can be the reason too.</p>
+        <button className="cta" type="button" onClick={() => location.reload()}>Try again</button>
+      </div>
     </section>
   );
 }

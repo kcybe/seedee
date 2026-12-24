@@ -102,6 +102,7 @@ export function useDiscs() {
       touch();
       if (!user && !collection.withSong(d) && !collection.find(d)) return void signIn(d, !song ? -1 : 'at' in song ? song.at : song.id);
       const a = await wholeDisc(collection, d), t = song && a.tracks['at' in song ? song.at : trackOf(a, song)];
+      if (cd.now.undrawn) return void navigate({ to: '/' }); // where it says why nothing plays
       if (!cd.now.loaded) return void await playDisc(collection, a, t && a.tracks.indexOf(t));
       if (!join(waiting(a, t), next)) return say('The line is full.');
       const name = t?.title ?? a.title;
