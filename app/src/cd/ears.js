@@ -41,7 +41,7 @@ export class Ears {
     this.#el = el; this.#place = place; this.#then = now;
     if (who !== this.#for) { this.#over(); this.#for = who; }
     if (!this.#song || !who) return;
-    if (went < 0 && place < 1 && counts(this.#heard, this.#ms)) this.#over(); // from the beginning again
+    if (went < 0 && place < 1 && el.readyState !== 0 && counts(this.#heard, this.#ms)) this.#over(); // from the beginning again, and not just loading
     if (Number.isFinite(duration)) this.#length = Math.round(duration * 1000);
     if (jumped || went <= 0 || !this.#deck.volume) return;
     this.#at ||= Math.round(now - went);

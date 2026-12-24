@@ -53,6 +53,8 @@ A song that ends by itself is followed by the next one without a gap. The player
 
 If the next song isn’t there in time, or won’t load, it begins as soon as the one before has ended, as if it had been chosen then.
 
+In the Linux app WebKit now and then stands still on a song it has all it needs of: a moment into it, after a jump, or going on from a place. A song that hasn’t moved for about three seconds is loaded afresh and goes on from where it was. After three tries it’s left alone.
+
 ## Shuffle and repeat
 
 The player has a SHUFFLE and a REPEAT key, small ones under the others, and both are beside it on the screen too (S and R on a keyboard). REPEAT goes through off, the whole disc and this one song. The display says SHUF, REP or REP 1. They stay as you pressed them until you press them again. That is kept on the device and not in your account: they are keys on this player, and whoever uses it finds them as they were left.

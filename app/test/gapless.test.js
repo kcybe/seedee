@@ -299,3 +299,69 @@ suite('one song after another', (it) => [
     await a.page.evaluate(() => window.back()); await track(a, 1);
   }),
 ]);
+
+// In the Linux app a song now and then stands still: not paused, all of it there, and no sound (WebKit’s doing). Here one
+// is made to, by a speed of nothing, which loading it afresh puts right.
+const LINUX = () => Object.defineProperty(Navigator.prototype, 'userAgent', { get: () => 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/60.5 Safari/605.1.15' });
+// Counts how often the element that is heard is loaded from here on.
+const loads = (a) => a.page.evaluate(() => { window.loads = 0; __cd.deck.el.addEventListener('emptied', () => loads++); });
+const stand = (a) => a.page.evaluate(() => { __cd.deck.el.playbackRate = 0; return __cd.deck.el.currentTime; });
+const loaded = (a, n = 1) => a.page.waitForFunction((n) => window.loads === n, n);
+const past = (a, s) => a.page.waitForFunction((s) => !__cd.deck.el.paused && __cd.deck.el.currentTime > s, s);
+const untouched = async (a) => { await a.page.waitForTimeout(5000); assert.equal(await a.page.evaluate(() => loads), 0); };
+
+suite('a song that stands still', (it) => [
+  it('it is loaded again and goes on from where it was, and counts once', async ({ s, on }) => {
+    const ada = await record(s, 2, 12), a = await start(on, ada, { first: LINUX });
+    await loads(a);
+    await stand(a); // a moment into it: from the beginning
+    await loaded(a); await past(a, 0.5);
+    assert.ok((await state(a)).at < 2.5);
+    await past(a, 7); // by now it counts. Back to near the beginning, so that there is enough left to count twice
+    await a.page.evaluate(() => { __cd.deck.el.currentTime = 4; });
+    await past(a, 4.5);
+    const was = await stand(a);
+    await loaded(a, 2); await past(a, was - 1);
+    const { at, on: playing } = await state(a);
+    assert.ok(at > 2.5 && at < was + 2, `${was} → ${at}`);
+    assert.equal(playing, true);
+    await a.noted('');
+    await track(a, 1); await a.page.waitForTimeout(500);
+    const heard = await until(async () => { const r = await ada.all(); return r.songs.some((x) => x.pick.title === 'Part 1') && r; });
+    assert.deepEqual(heard.songs.filter((x) => x.pick.title === 'Part 1').map((x) => x.plays), [1]);
+  }),
+  it('it is left as it is while paused, seeking, or waiting for more of the file', async ({ s, on }) => {
+    const a = await start(on, await record(s, 1, 60), { first: LINUX });
+    await loads(a);
+    await stand(a); await a.page.click('#play');
+    await untouched(a);
+    await a.page.evaluate(() => { Object.defineProperty(__cd.deck.el, 'seeking', { get: () => true, configurable: true }); });
+    await a.page.click('#play');
+    await untouched(a);
+    await a.page.evaluate(() => { const { el } = __cd.deck; delete el.seeking; Object.defineProperty(el, 'buffered', { get: () => ({ length: 1, start: () => 0, end: () => el.currentTime + 0.5 }), configurable: true }); });
+    await untouched(a);
+    await a.page.evaluate(() => { delete __cd.deck.el.buffered; });
+    await loaded(a); await past(a, 1); // all else was as it is when it stands still
+  }),
+  it('one that never gets going is left alone after a few tries', async ({ s, on }) => {
+    const a = await start(on, await record(s, 1, 30), { first: LINUX });
+    await loads(a);
+    await a.page.evaluate(() => { __cd.deck.el.defaultPlaybackRate = 0; });
+    await stand(a);
+    await a.page.waitForFunction(() => window.loads === 3, null, { timeout: 30_000 });
+    await a.page.waitForTimeout(5000);
+    assert.equal(await a.page.evaluate(() => loads), 3);
+  }),
+  it('the next one, standing still from where the two met, is loaded again once it is the one that is heard', async ({ s, on }) => {
+    const a = await start(on, await record(s, 2, 8), { first: LINUX });
+    await nearly(a, 3); await begun(a);
+    await a.page.evaluate(() => { const el = __cd.deck.els.find((e) => e !== __cd.deck.el); window.loads = 0; el.playbackRate = 0; el.addEventListener('emptied', () => loads++); });
+    await track(a, 1); await loaded(a); await past(a, 1);
+    assert.deepEqual([await a.title(), await a.page.evaluate(() => [__cd.deck.playing, __cd.deck.el.lag])], ['Part 2', [true, 0]]);
+  }),
+  it('other browsers can have a good reason to stand still, and are left to it', async ({ s, on }) => {
+    const a = await start(on, await record(s, 1, 30));
+    await loads(a); await stand(a);
+    await untouched(a);
+  }),
+]);

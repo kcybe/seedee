@@ -18,6 +18,8 @@ const median = (all) => all.toSorted((a, b) => a - b)[all.length >> 1];
 // By how much is measured there, and only there: elsewhere a slow moment would pass for it.
 const AHEAD = /X11.*AppleWebKit(?!.*(Chrome|Chromium))/.test(navigator.userAgent);
 const lead = (s) => (AHEAD && s > 0.1 ? Math.min(2.5, s) : 0);
+// whether the element has the song from `at` on for more than a moment, so that it isn't the file that it waits for
+const has = ({ buffered: b }, at) => Array.from({ length: b.length }, (_, i) => b.start(i) <= at && b.end(i) > at + 2).includes(true);
 
 // Two <audio> elements through Web Audio, so the player's display can show the real spectrum, and so that one
 // song can follow another without a gap: while one is heard, the other buffers the next, starts it a moment
@@ -39,6 +41,7 @@ export class Deck extends EventTarget {
   #wait = null;      // until it is known how loud the song is that was cued, and it may be started
   #owed = false;     // play had to wait for that, and the element hasn't started since
   #gains = [0, 0, 0, 0, 0]; // of the tone control
+  #seen = {};        // where the song was at the last look, since when, and how often it was loaded afresh
 
   constructor() {
     super();
@@ -118,6 +121,7 @@ export class Deck extends EventTarget {
       this.gain.connect(this.master).connect(c.destination);
       this.bins = new Uint8Array(this.an.frequencyBinCount);
       this.sounds.out = this.master;
+      if (AHEAD) this.#look();
     }
     if (this.ctx.state !== 'running') { this.sounds.woken = performance.now(); this.ctx.resume().catch(() => {}); }
   }
@@ -146,7 +150,7 @@ export class Deck extends EventTarget {
       if (this.el.src !== url || this.el.error) { this.el.src = src; this.el.currentTime = from; this.#hold(this.el, 0); this.#await(this.el, level); }
       this.el.free?.(); this.el.free = free;
     }
-    this.#clocks = []; this.#began = null; this.#stuck = null;
+    this.#clocks = []; this.#began = null; this.#stuck = null; this.#seen = {};
     // It has been playing for a moment, unheard, so it says nothing of that by itself. Said once who asked for it has its address.
     if (took && !this.el.paused) queueMicrotask(() => this.el.dispatchEvent(new Event('playing')));
     return url;
@@ -288,6 +292,27 @@ export class Deck extends EventTarget {
     (this.#trims[i] ?? this.sources[i]).disconnect(this.delays[i]); this.delays[i].disconnect(); this.delays[i] = this.#delay(i);
   }
   #afresh() { this.#drop(); this.#clocks = []; this.#began = null; }
+
+  // ---------- a song that won't get going ----------
+  // WebKit on Linux now and then stands still a moment into a song, or after a jump: not paused, all of it there, and
+  // silent. Only loading it afresh gets it going. A look every second, by the clock of the audio, which a hidden window
+  // doesn't slow. Three tries, so that nothing goes round for ever.
+  #look() {
+    const { el, ctx } = this, { currentTime: at, src } = el, seen = this.#seen, other = src !== seen.src;
+    if (other || at > seen.stood + 3) seen.tries = 0; // 3 s: more than it can claim without having got going (see lead)
+    if (other || at !== seen.at || !this.meant || el.paused || el.seeking || !has(el, at)) Object.assign(seen, { src, at, since: ctx.currentTime });
+    else if (ctx.currentTime - seen.since > 2.5 && seen.tries < 3) { seen.tries++; seen.stood = at; seen.since = ctx.currentTime; this.#reload(at); }
+    this.#alarm(ctx.currentTime + 1, () => this.#look());
+  }
+  #reload(at) {
+    const { el } = this, { src } = el;
+    el.load();
+    this.#afresh(); this.#hold(el, 0);
+    // It says it is about a second further than what was heard of it. And the place is set only once the song is
+    // known: set at once, it never gets going either.
+    if (at > 2.5) el.addEventListener('loadedmetadata', () => { if (el.src === src) el.currentTime = at - 1; }, { once: true });
+    el.play().catch(() => {}); // 'fail' covers the rest
+  }
 
   // `place`: where the song that goes was, if it is to come back there.
   clear(place = 0) {
