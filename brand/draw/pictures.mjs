@@ -25,6 +25,9 @@ for (const [name, to, w, more] of [
   ['icon', source, 1024, { fill: GRID }],
 ]) await picture(name, to, w, more);
 await fs.copyFile(path.join(BRAND, 'icon.svg'), icon('icon.svg'));
+const tray = (f) => path.join(APP, 'src-tauri/tray', f);
+await fs.mkdir(tray('.'), { recursive: true });
+await picture('tray', tray('icon.png'), 48); await picture('tray-template', tray('template.png'), 44);
 await b.close();
 execFileSync('npx', ['tauri', 'icon', source, '--output', path.join(tmp, 'all')], { cwd: APP, stdio: 'ignore' });
 const icons = path.join(APP, 'src-tauri/icons'); for (const f of await fs.readdir(icons)) await fs.copyFile(path.join(tmp, 'all', f), path.join(icons, f));

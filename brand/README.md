@@ -13,6 +13,7 @@ Seedee is said like "CD". The logo is a CD player that looks a bit bored and sti
 | [`word.svg`](word.svg), [`word-pink.svg`](word-pink.svg), [`word-white.svg`](word-white.svg) | the name alone, for small places such as the corner of the app |
 | [`icon.svg`](icon.svg), [`icon-square.svg`](icon-square.svg) | the app's icon, with round corners and without |
 | [`icon-black.svg`](icon-black.svg) | the same face on black |
+| [`tray.svg`](tray.svg), [`tray-template.svg`](tray-template.svg) | the disc alone, for the tray of a Linux panel and the menu bar of a Mac |
 | [`banner.svg`](banner.svg) | the top of the README |
 
 PNGs of the most used ones are in [`png/`](png).

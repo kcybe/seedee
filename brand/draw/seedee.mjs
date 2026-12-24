@@ -68,3 +68,9 @@ file('logo-moving', 704, 640, [css, logo(true)], -20, -20);
 
 // ---------- the top of the README: the same on GitHub's light and dark pages, because it brings its own black ----------
 file('banner', 1280, 560, [p('M28 0 L1252 0 Q1280 0 1280 28 L1280 532 Q1280 560 1252 560 L28 560 Q0 560 0 532 L0 28 Q0 0 28 0 Z', INK), '<svg x="376" y="54" width="528" height="480" viewBox="-20 -20 704 640">', css, logo(true), '</svg>']);
+
+// ---------- the tray and the menu bar: the disc by itself, which still reads when it is as small as a letter ----------
+const ring = (r0, r) => oval(512, 512, r) + oval(512, 512, r0), glints = (r0, r) => [160, -20].map((a) => slice(512, 512, r0, r, a - 17, a + 17));
+// pink with an ink edge, for a Linux panel of either shade; a Mac paints its own colour over the black one, whose glints are holes
+file('tray', 1024, 1024, [p(ring(96, 512), INK, eo), p(ring(170, 436), PINK, eo), glints(170, 436).map((d) => p(d, W))]);
+file('tray-template', 1024, 1024, p(ring(150, 490) + glints(220, 420).join(''), INK, eo));
