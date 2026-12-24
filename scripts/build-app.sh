@@ -45,4 +45,4 @@ if [[ "$(uname)" == Linux && " $* " == *appimage* ]]; then
   npx tauri bundle ${debug[@]+"${debug[@]}"} --bundles appimage --config "$inside" --config "$libraries"
 fi
 
-echo; if [[ ${#kind[@]} == 0 ]]; then echo "Ready: in $out/bundle"; elif [[ "$(uname)" == Darwin ]]; then echo "Ready: open \"$out/bundle/macos/Seedee.app\""; else echo "Ready: $out/seedee"; fi
+echo; if [[ ${#kind[@]} == 0 ]]; then echo "Ready: in $out/bundle"; elif [[ "$(uname)" == Darwin ]]; then echo "Ready: open \"$out/bundle/macos/Seedee.app\""; elif [[ "${OS:-}" == Windows_NT ]]; then echo "Ready: $out/seedee.exe"; else echo "Ready: $out/seedee"; fi
