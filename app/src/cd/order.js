@@ -68,6 +68,8 @@ export class Order {
     this.now = key; this.#round = null;
     if (this.past.length > 2 * this.#keys.length + 100) this.past.splice(0, this.past.length - this.#keys.length - 100); // somebody who leaves it on for days
   }
+  /** This one was heard out of turn, and has had its turn. */
+  took(key) { if (this.ahead.includes(key)) this.ahead.splice(this.ahead.indexOf(key), 1); this.#round = null; }
   /** The song that was heard before this one plays again, and this one is next again. Null where there is none. */
   back() {
     let key;

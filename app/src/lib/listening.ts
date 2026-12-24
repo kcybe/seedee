@@ -5,6 +5,7 @@ import { forgetPlays, sendPlays } from './api';
 import { leadOf, recordOf } from './collection';
 import { Ears } from '../cd/ears.js';
 import { playedHere } from './keeping';
+import { lineFor } from './line.ts';
 import { whose } from './kept.ts';
 import { preferences } from './preferences';
 import { link, server } from './server.ts';
@@ -25,6 +26,7 @@ export const listener = () => me?.whose ?? '';
 export function listenFor(user?: User | null) {
   const now = user ? whose(server.place, user) : '';
   if (now !== (me?.whose ?? '')) me = user ? { whose: now, user: user.id } : null;
+  lineFor(now);
   void tellServer();
 }
 

@@ -17,6 +17,7 @@ export const cd = new Live({
   sleeve: null as Album | null,  // the disc whose tracks are shown; stays while it is being ejected
   track: 0,                      // -1 once the song that plays was taken off a burned disc
   song: null as Track | null,    // what plays
+  elsewhere: null as Album | null, // its record, when it came out of the line and not off the disc (lib/line.ts)
   songs: 0,                      // how many the disc in the player has; a radio gets more
   volume: firstVolume,           // the one that counts: the slider, the keys, the deck and Discover all go by it
   shuffle: firstModes.shuffle,
