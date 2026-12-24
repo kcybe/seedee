@@ -12,6 +12,7 @@ export const Up = () => <Icon d="M5 15l7-7 7 7" />;
 export const Down = () => <Icon d="M5 9l7 7 7-7" />;
 export const Radio = () => <Icon d="M12 12h.01M8.8 15.2a4.5 4.5 0 010-6.4M15.2 8.8a4.5 4.5 0 010 6.4M5.6 18.4a9 9 0 010-12.8M18.4 5.6a9 9 0 010 12.8" />;
 export const ToDisc = () => <Icon d="M12 3.5a8.5 8.5 0 108.5 8.5M12 10.5a1.5 1.5 0 100 3 1.5 1.5 0 000-3M18.5 3v6M15.5 6h6" />;
+export const Queue = () => <Icon d="M4 6h16M4 11h8M4 16h8M15.5 11.5v8l5.5-4z" />;
 export const Cross = () => <Icon d="M7 7l10 10M17 7L7 17" />;
 export const Shuffle = () => <Icon d="M3.5 7h3c5 0 6 10 11 10h3M3.5 17h3c5 0 6-10 11-10h3M17.5 4l3 3-3 3M17.5 14l3 3-3 3" />;
 export const Repeat = ({ one }: { one?: boolean }) => <Icon d={`M4 12v-1.5a4 4 0 014-4h11M16 3.5l3 3-3 3M20 12v1.5a4 4 0 01-4 4H5M8 14.5l-3 3 3 3${one ? 'M11 10.8l1.6-1.3v5' : ''}`} />;

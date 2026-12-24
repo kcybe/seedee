@@ -10,6 +10,7 @@ import { say, useCollection, useDiscs, useSource, useUser } from '~/lib/use';
 import { isLovedDisc } from '../../../server/app/services/cd.js';
 import { AddToDisc } from './Burn';
 import { Mark, useAway } from './Device';
+import { QueueButton } from './Line';
 import { Burned, SongRadio } from './discovery';
 import { Check, Heart as Shape, Play, Plus } from './icons';
 
@@ -82,6 +83,7 @@ export function Songs({ discs, sub = (d) => [d.artist, d.title] }: { discs: Disc
         <li key={`${idOf(d)} ${d.pick!.id}`}>
           <Link {...albumLink(d)}><Picture className="cover" name={d.title} src={d.art} /><span><strong>{d.pick!.title}</strong><span>{line(sub(d))}</span></span></Link>
           <SongHeart song={{ by: d.artist, title: d.pick!.title, yt: [d.pick!.id] }} from={{ disc: idOf(d), song: d.pick!.id, title: d.pick!.title }} />
+          <QueueButton disc={d} song={d.pick} name={d.pick!.title} />
           <AddToDisc from={{ disc: idOf(d), song: d.pick!.id, title: d.pick!.title }} />
           <SongRadio from={{ song: d.pick!.id, title: d.pick!.title, artist: d.artist }} />
           <Job className="dot" aria-label={`Play ${d.pick!.title} by ${d.artist}`} title="Play" job={() => play(d, d.pick)}><Play /></Job>

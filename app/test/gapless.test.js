@@ -13,17 +13,21 @@ function tone(n, long) {
   for (let i = 0; i < frames; i++) { const v = Math.round(32767 * LOUD * Math.sin((2 * Math.PI * HZ * (n * frames + i)) / RATE)); b.writeInt16LE(v, 44 + i * 4); b.writeInt16LE(v, 46 + i * 4); }
   return b;
 }
-// Somebody whose own record it is, on the server `s`.
-async function record(s, songs, long) {
-  const ada = await somebody(s);
+// A record of somebody's own, on their shelf, of these pieces of the tone. Its songs are called after `word`.
+async function cut(s, ada, album, word, pieces, long) {
   let id;
-  for (let n = 0; n < songs; n++) {
-    const body = await songFile({ artist: 'Tone', album: 'Unbroken', title: `Part ${n + 1}`, trackNumber: n + 1, sound: tone(n, long) });
-    const r = await fetch(`${s.url}/api/music?name=${n + 1}.wav`, { method: 'POST', headers: { authorization: `Bearer ${ada.person.token}`, 'content-type': 'application/octet-stream' }, body });
+  for (const [i, n] of pieces.entries()) {
+    const body = await songFile({ artist: 'Tone', album, title: `${word} ${i + 1}`, trackNumber: i + 1, sound: tone(n, long) });
+    const r = await fetch(`${s.url}/api/music?name=${album}${i + 1}.wav`, { method: 'POST', headers: { authorization: `Bearer ${ada.person.token}`, 'content-type': 'application/octet-stream' }, body });
     ({ id } = await r.json());
   }
   await collection(s, ada.person, id);
-  return { ...ada, id };
+  return id;
+}
+// Somebody whose own record it is, on the server `s`.
+async function record(s, songs, long) {
+  const ada = await somebody(s);
+  return { ...ada, id: await cut(s, ada, 'Unbroken', 'Part', [...Array(songs).keys()], long) };
 }
 const start = async (on, { person, id }, how) => { const a = await on({ as: person, at: `/album/${id}`, ...how }); await press(a, 'Play disc'); await a.view('playing'); await a.playing(); return a; };
 
@@ -84,6 +88,25 @@ suite('one song after another', (it) => [
     const heard = await until(async () => { const r = await ada.all(); return r.songs.length === 6 && r; });
     assert.deepEqual(heard.songs.map((x) => [x.pick.title, x.plays]).sort(), Array.from({ length: 6 }, (_, n) => [`Part ${n + 1}`, 1]));
     for (const x of heard.songs) assert.ok(x.ms > 3000 && x.ms <= 4000, `${x.pick.title}: ${x.ms}`);
+  }),
+  it('a song from another record, in line, is met on both sides', async ({ s, on }) => {
+    // the disc in the player has the first and the third piece of the tone, and the record from elsewhere the one between
+    const ada = await somebody(s), id = await cut(s, ada, 'Unbroken', 'Part', [0, 2], 8);
+    await cut(s, ada, 'Elsewhere', 'Between', [1], 8);
+    const a = await start(on, { ...ada, id }), { page } = a;
+    await page.click('#play'); await page.waitForFunction(() => !__cd.deck.playing); // there is no hurry while it is found
+    await page.click('#back'); await a.view('browse');
+    await page.locator('.top').getByRole('link', { name: 'Collection' }).click(); await page.locator('a.tile', { hasText: 'Elsewhere' }).first().click();
+    await page.getByRole('button', { name: 'Put Between 1 in line' }).click(); await page.locator('.picker').getByRole('button', { name: 'Play next' }).click();
+    await page.click('#store-close'); await a.closed(); await page.click('#mini'); await a.view('playing');
+    await page.evaluate(() => { window.went = []; __cd.deck.addEventListener('playing', () => went.push(document.querySelector('#t-title').textContent)); });
+    await page.click('#play'); await a.playing(); await page.waitForTimeout(500); await listen(a);
+    await page.waitForFunction(() => document.querySelector('#t-note').textContent.startsWith('End of disc'), null, { timeout: 40_000 });
+    await page.waitForFunction(() => !__cd.deck.playing);
+    const { places, seconds } = await broken(a), why = places.map((ms) => ms.toFixed(1)).join(', ');
+    assert.deepEqual((await page.evaluate(() => went)).filter((t, i, all) => t !== all[i - 1]), ['Part 1', 'Between 1', 'Part 2']);
+    assert.ok(seconds > 18 && seconds < 24.2, `${seconds} s of sound`);
+    assert.ok(places.length <= 2 && places.every((ms) => ms < 80), `milliseconds at each join: ${why}`);
   }),
   it('what the player says and shows goes over to the next song as it is heard', async ({ s, on }) => {
     const a = await start(on, await record(s, 3, 6));

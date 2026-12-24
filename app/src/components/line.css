@@ -1,0 +1,17 @@
+/* What comes next: the button for a whole disc, and the list beside the player. That is the list of a burned disc being changed (burn.css), made to fit. */
+.buttons > .dot.queue { width: 48px; height: 48px; background: none; } .buttons > .dot.queue:hover { background: var(--fill); } .dot.queue svg { stroke-width: 1.8; }
+/* A button more in every row. Where there is little room, a record's page leaves out how long its songs are,
+   and a song that was found has its buttons under its name. */
+@media (max-width: 500px) {
+  .list:has(.queue) time { display: none; }
+  .songs li:has(.queue) { flex-wrap: wrap; justify-content: flex-end; row-gap: 0; padding-bottom: 8px; } .songs li:has(.queue) > a { flex-basis: 100%; }
+}
+.queued { display: flex; flex-direction: column; min-height: 0; }
+.queued ol { list-style: none; padding: 0; overflow-y: auto; min-height: 0; scrollbar-width: none; }
+.queued li > span { font-size: 15px; } .queued li > span, .queued small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.queued .changing .dot { width: 32px; height: 32px; }
+@media (max-width: 940px) { .queued li > i { display: none; } }
+.queued .text-btn { align-self: flex-start; min-height: 40px; }
+.queued .none { color: var(--soft); }
+/* three tabs take more of the title's line than two */
+@media (max-aspect-ratio: 1/1) { .sleeve:has(.panes button:nth-child(3)) h2 { padding-right: 200px; } }

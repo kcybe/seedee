@@ -4,6 +4,7 @@ import { AddToDisc, Changing, roomLeft } from '~/components/Burn';
 import { Whereabouts } from '~/components/Device';
 import { Heart, Jewel, Job, Section, Some, SongHeart, artistLink, count } from '~/components/discs';
 import { Origin, SongRadio, StartRadio, songRadio } from '~/components/discovery';
+import { QueueButton } from '~/components/Line';
 import { getAlbum, getArtist } from '~/lib/api';
 import { idOf, leadOf, seenOn, starter, sung, trackOf } from '~/lib/collection';
 import { forMembers } from '~/lib/members';
@@ -68,10 +69,11 @@ function Page({ album: a, at = -1 }: { album: Disc & Partial<Pick<Album, 'tracks
           {burned && own && <button type="button" className="cta quiet" onClick={() => setChanged(changing ? '' : a.id!)}>{changing ? 'Finish changing' : 'Change disc'}</button>}
           {!mix && tracks.length > 0 && <StartRadio from={at >= 0 ? songRadio(tracks[at], a.artist) : { disc: idOf(a) }} />}
           <Heart key={idOf(a)} disc={a} />
+          <QueueButton disc={a} name={a.title} />
         </div>
         {own && <Whereabouts disc={own}>{!isWritten(a) && <Job className="text-btn" job={add}>Remove from collection</Job>}</Whereabouts>}
         {changing ? <Changing disc={own} /> : <ol className={mix ? 'list mix' : 'list'}>
-          {tracks.map((t, n) => <li key={n}>{mix && <Origin mix={a as Album} track={t} />}<Job title="Play from here" aria-current={n === at} job={() => play(a, { at: n })}><i>{n + 1}</i><span>{t.title}{mix && <small>{t.by}</small>}</span>{t.ms > 0 && <time>{time(t.ms)}</time>}</Job><AddToDisc from={{ disc: idOf(a), song: t.yt[0], title: t.title }} /><SongRadio from={{ song: t.yt[0], title: t.title, artist: t.by ?? a.artist }} /><SongHeart song={sung(a, t)} from={seenOn(a as Album, t)} /></li>)}
+          {tracks.map((t, n) => <li key={n}>{mix && <Origin mix={a as Album} track={t} />}<Job title="Play from here" aria-current={n === at} job={() => play(a, { at: n })}><i>{n + 1}</i><span>{t.title}{mix && <small>{t.by}</small>}</span>{t.ms > 0 && <time>{time(t.ms)}</time>}</Job><QueueButton disc={a} song={{ at: n }} name={t.title} /><AddToDisc from={{ disc: idOf(a), song: t.yt[0], title: t.title }} /><SongRadio from={{ song: t.yt[0], title: t.title, artist: t.by ?? a.artist }} /><SongHeart song={sung(a, t)} from={seenOn(a as Album, t)} /></li>)}
         </ol>}
       </div>
     </article>

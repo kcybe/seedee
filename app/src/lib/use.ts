@@ -4,6 +4,7 @@ import { getAlbum, type From } from './api';
 import { idOf, starter, trackOf, type Collection, type Sung, type View } from './collection';
 import { startRadio, type RadioFrom } from './discovery';
 import { canPlay, whyNot } from './keeping';
+import { join, waiting } from './line';
 import { settle } from './listening';
 import { Live } from './live';
 import { cd, play, show, touch } from './player';
@@ -95,6 +96,16 @@ export function useDiscs() {
       if (router.state.location.href !== from) return; // went on to something else meanwhile
       navigate({ to: '/' });
       await playDisc(collection, a, !song ? undefined : 'at' in song ? song.at : trackOf(a, song));
+    },
+    /** Puts a disc, or a song of it, in line: `next` for before the rest. With nothing in the player it just plays. */
+    async queue(d: Disc, song: { at: number } | { id: string; title: string } | undefined, next: boolean) {
+      touch();
+      if (!user && !collection.withSong(d) && !collection.find(d)) return void signIn(d, !song ? -1 : 'at' in song ? song.at : song.id);
+      const a = await wholeDisc(collection, d), t = song && a.tracks['at' in song ? song.at : trackOf(a, song)];
+      if (!cd.now.loaded) return void await playDisc(collection, a, t && a.tracks.indexOf(t));
+      if (!join(waiting(a, t), next)) return say('The line is full.');
+      const name = t?.title ?? a.title;
+      say(!next ? `${name} is in line` : t ? `${name} plays next` : `${name} goes in after this disc`);
     },
     /** Brings one of somebody's own to the front of the shelf. */
     show: (a: Album) => show(collection.reveal(a)),

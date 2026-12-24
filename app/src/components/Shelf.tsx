@@ -1,7 +1,7 @@
 // The room: the canvas with the shelf and the player on it, and the controls around them.
 import { Link, useRouter, useRouterState } from '@tanstack/react-router';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { SHOWS, idOf, seenOn, sung } from '~/lib/collection';
+import { SHOWS, idOf, recordOf, seenOn, sung } from '~/lib/collection';
 import { followDownloads, useOffline, type Offline } from '~/lib/downloads';
 import { canPlay, followKept, useHere } from '~/lib/keeping';
 import { listenFor } from '~/lib/listening';
@@ -15,6 +15,7 @@ import { Avatar } from './Avatar';
 import { AddToDisc } from './Burn';
 import { Heart, SongHeart } from './discs';
 import { Keep } from './discovery';
+import { Line, QueueButton } from './Line';
 import { Glass, Head, Left, Right, Wordmark } from './icons';
 import { Lyrics } from './Lyrics';
 import { RepeatKey, ShuffleKey } from './Modes';
@@ -120,10 +121,10 @@ function sourceOf(a: Album | null, o: Offline | null, here: boolean) {
 }
 
 function Sleeve() {
-  const { sleeve: a, track, song, scans } = useLive(cd), list = useRef<HTMLOListElement>(null), pane = usePane();
+  const { sleeve: a, track, song, elsewhere, scans } = useLive(cd), list = useRef<HTMLOListElement>(null), pane = usePane();
   useCollection(); // a burned disc can be changed while it is in the player
-  // the song that was taken off the disc while it played is still heard, and its lyrics with it
-  const off = useMemo(() => (track < 0 && a && song ? { ...a, tracks: [song] } : null), [a, track, song]);
+  // a song that isn't on the disc, out of the line or taken off while it played, is still heard, and its lyrics with it
+  const off = useMemo(() => (track < 0 && a && song ? { ...(elsewhere ?? a), tracks: [song] } : null), [a, track, song, elsewhere]);
   const [scan, setScan] = useState<Scan | null>(null);
   useEffect(() => { list.current?.scrollTo(0, 0); }, [a]);
   useEffect(() => { list.current?.children[track]?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, [a, track, pane]);
@@ -136,8 +137,9 @@ function Sleeve() {
         <div className="maker"><p id="s-artist">{a && metaLine(a)}</p>{a && <Heart key={idOf(a)} disc={a} />}</div>
         <Panes />
         {pane === 'lyrics' && (off ? <Lyrics album={off} track={0} /> : a?.tracks[track] && <Lyrics album={a} track={track} />)}
+        {pane === 'line' && <Line />}
         {pane === 'songs' && <><ol id="tracks" ref={list}>
-          {a?.tracks.map((t, n) => <li key={n}><button title={t.title} aria-current={n === track} onClick={() => tell((e) => e.playTrack(n))}><i>{n + 1}</i><span>{t.title}{a.kind === 'Mix' && <small>{t.by}</small>}</span></button><AddToDisc from={{ disc: idOf(a), song: t.yt[0], title: t.title }} /><SongHeart song={sung(a, t)} from={seenOn(a, t)} /></li>)}
+          {a?.tracks.map((t, n) => <li key={n}><button title={t.title} aria-current={n === track} onClick={() => tell((e) => e.playTrack(n))}><i>{n + 1}</i><span>{t.title}{a.kind === 'Mix' && <small>{t.by}</small>}</span></button><QueueButton disc={a} song={{ at: n }} name={t.title} /><AddToDisc from={{ disc: idOf(a), song: t.yt[0], title: t.title }} /><SongHeart song={sung(a, t)} from={seenOn(a, t)} /></li>)}
         </ol>
         <div className="credit"><p><span>{source}{kinds.length > 0 && ', scans from Cover Art Archive'}<br /></span>{a?.link && <a id="s-link" target="_blank" rel="noreferrer" href={a.link}>{a.kind === 'Video' ? 'Open on YouTube' : 'Full album on YouTube Music'}</a>}</p><Keep disc={a} /></div>
         <div className="scans" id="scans" hidden={!kinds.length} aria-label="Case artwork">
@@ -181,13 +183,13 @@ function useLoveKey() {
 }
 
 function Transport() {
-  const { sleeve, song, track, playing, note, volume, said } = useLive(cd);
+  const { sleeve, song, track, elsewhere, playing, note, volume, said } = useLive(cd), from = elsewhere ?? sleeve; // the record of what plays
   useLoveKey();
   return (
     <section className="transport" aria-label="Playback">
       <div className="now">
-        <p><strong id="t-title">{song?.title}</strong><span id="t-note" role="status">{note || (sleeve?.kind === 'Mix' && song?.by)}</span></p>
-        {sleeve && song && <SongHeart id="t-heart" song={sung(sleeve, song)} from={seenOn(sleeve, song, track >= 0)} />}
+        <p><strong id="t-title">{song?.title}</strong><span id="t-note" role="status">{note || (elsewhere && song ? `From ${recordOf(elsewhere, song).title ?? elsewhere.title}` : sleeve?.kind === 'Mix' && song?.by)}</span></p>
+        {from && song && <SongHeart id="t-heart" song={sung(from, song)} from={seenOn(from, song, !!elsewhere || track >= 0)} />}
       </div>
       <div className="keys">
         <ShuffleKey />

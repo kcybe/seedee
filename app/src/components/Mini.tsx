@@ -26,11 +26,11 @@ export function Mini() {
 
 function Small() {
   const box = useRef<HTMLDialogElement>(null), play = useRef<HTMLButtonElement>(null);
-  const { sleeve, loaded, song, track, playing, note, scans, said: changed } = useLive(cd), said = useLive(toast); // the store's line at the bottom can't be seen from here
-  const a = loaded && sleeve, t = a ? song : null;
+  const { sleeve, loaded, song, track, elsewhere, playing, note, scans, said: changed } = useLive(cd), said = useLive(toast); // the store's line at the bottom can't be seen from here
+  const a = loaded && sleeve, t = a ? song : null, of = a && (elsewhere ?? a); // the record of what plays, if it isn't the disc's own
   // modal, so that neither the keyboard nor a screen reader finds the room behind it; closing gives the focus back
   useLayoutEffect(() => { const el = box.current!; el.showModal(); play.current!.focus(); return () => el.close(); }, []);
-  const from = a && t ? recordOf(a, t) : null, art = scans.disc ?? (from && (from.art ?? (a!.slug ? `/art/${a!.slug}.jpg` : null)));
+  const from = of && t ? recordOf(of, t) : null, art = (elsewhere ? null : scans.disc) ?? (from && (from.art ?? (of!.slug ? `/art/${of!.slug}.jpg` : null)));
   return (
     <dialog
       ref={box} className="mini-player" id="mini-player" aria-label="Mini player"
@@ -50,7 +50,7 @@ function Small() {
       <div className="spins" data-playing={playing || undefined} aria-hidden="true">{art && <Art key={art} src={art} />}</div>
       <p className="what">
         <strong title={t?.title}>{t?.title ?? 'Nothing playing'}</strong>
-        <span role="status">{(said.on && said.text) || note || (a && (t?.by ?? a.artist))}</span>
+        <span role="status">{(said.on && said.text) || note || (of && (t?.by ?? of.artist))}</span>
       </p>
       <div className="keys">
         <ShuffleKey disabled={!a} />
@@ -59,7 +59,7 @@ function Small() {
         <button aria-label="Next track" disabled={!a} onClick={() => press('next')}><svg viewBox="0 0 32 32"><path d="M5 8.2v15.6L15.9 16zM16.5 8.2v15.6L27.4 16z" /></svg></button>
         <RepeatKey disabled={!a} />
       </div>
-      {a && t && <SongHeart song={sung(a, t)} from={seenOn(a, t, track >= 0)} />}
+      {of && t && <SongHeart song={sung(of, t)} from={seenOn(of, t, !!elsewhere || track >= 0)} />}
       <button className="full" aria-label="Full window" title="Full window (Esc)" onClick={() => void setMini(false)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5h5v5M19 5l-6 6M10 19H5v-5M5 19l6-6" /></svg></button>
       {a && <Far />}
       <p className="sr" role="status">{changed}</p>
