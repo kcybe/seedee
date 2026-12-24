@@ -4,9 +4,9 @@ import { desk, lookForTray, setKeep, setKeys } from '~/lib/desktop';
 import { useLive } from '~/lib/live';
 import { Switch } from './settings';
 
-const mac = () => /Mac/.test(navigator.platform);
+const mac = () => /Mac/.test(navigator.platform), windows = () => /Win/.test(navigator.platform);
 // the keys are those of app/src-tauri/src/desktop.rs
-const combo = (key: string) => (mac() ? `⌃⌥⇧${key}` : `Ctrl+Alt+Shift+${key}`);
+const combo = (key: string) => (mac() ? `⌃⌥⇧${key}` : `Ctrl+Alt+${windows() ? 'Win' : 'Shift'}+${key}`);
 
 export function AppSwitches() {
   const { keep, keys, refused, tray } = useLive(desk);

@@ -114,7 +114,7 @@ The tray, or the menu bar on a Mac, says what is playing and has Play or Pause, 
 Two switches in your account are about the computer you’re at, so they aren’t kept on the server:
 
 - *Keep playing when the window is closed.* Closing then hides the window, and the music and your server go on. The tray brings it back, and so does starting Seedee again. *Quit* really quits. Where there is no tray to come back from, closing still quits.
-- *Shortcuts everywhere on this computer.* Ctrl+Alt+Shift+P plays or pauses, with N it skips and with B it goes back. On a Mac those are Control, Option and Shift. If the system won’t hand them over, the row says so.
+- *Shortcuts everywhere on this computer.* Ctrl+Alt+Shift+P plays or pauses, with N it skips and with B it goes back. On a Mac those are Control, Option and Shift, and on Windows the Windows key takes the place of Shift, so that AltGr goes on typing its letters. If the system won’t hand them over, the row says so.
 
 ## What goes out
 

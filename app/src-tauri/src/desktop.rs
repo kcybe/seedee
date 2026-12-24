@@ -12,7 +12,10 @@ use tauri_plugin_global_shortcut::{Builder, Code, GlobalShortcut, GlobalShortcut
 
 const SMALL: LogicalSize<f64> = LogicalSize { width: 360.0, height: 132.0 };
 const EDGE: f64 = 24.0; // how far from the corner a small window starts
-/// With Ctrl, Alt and Shift: three keys that little else wants. The account page shows them (app/src/components/Desktop.tsx).
+/// Held with three other keys, which little else wants. On Windows those are Ctrl, Alt and Win: AltGr is Ctrl and Alt
+/// there, so with Shift it types capitals such as Ń and Ñ on many keyboards. The account page shows the keys
+/// (app/src/components/Desktop.tsx).
+const HELD: Modifiers = Modifiers::CONTROL.union(Modifiers::ALT).union(if cfg!(windows) { Modifiers::SUPER } else { Modifiers::SHIFT });
 const KEYS: [(Code, &str); 3] = [(Code::KeyP, "toggle"), (Code::KeyN, "next"), (Code::KeyB, "prev")];
 
 /// What the page is told.
@@ -242,7 +245,7 @@ pub fn take_keys(app: AppHandle, on: bool) -> Result<(), String> {
     let _ = shortcuts.unregister_all();
     if !on { return Ok(()); }
     for (key, _) in KEYS {
-        if shortcuts.register(Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT | Modifiers::SHIFT), key)).is_err() {
+        if shortcuts.register(Shortcut::new(Some(HELD), key)).is_err() {
             let _ = shortcuts.unregister_all();
             return Err("The system wouldn’t give these keys. Another program may have them.".into());
         }
