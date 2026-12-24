@@ -19,7 +19,10 @@ const LIMIT: u64 = 600 << 20;
 
 #[derive(Default)]
 pub struct Running(Mutex<Option<Process>>);
-struct Process { child: Child, stdin: Option<ChildStdin>, address: String }
+struct Process {
+    child: Child, stdin: Option<ChildStdin>, address: String,
+    #[cfg(windows)] _all: Option<std::os::windows::io::OwnedHandle>, // the job; letting go of it ends what is left
+}
 
 #[derive(Serialize, Clone)]
 pub struct News { done: u64, total: u64 }
@@ -156,7 +159,10 @@ fn start(app: &AppHandle, running: State<Running>) -> Answer<String> {
     #[cfg(windows)] { use std::os::windows::process::CommandExt; command.creation_flags(0x0800_0000); } // no console window
     let mut child = command.spawn().map_err(said("The server didn’t start"))?;
     let stdin = child.stdin.take();
-    let mut process = Process { child, stdin, address: format!("http://127.0.0.1:{port}") };
+    let mut process = Process {
+        #[cfg(windows)] _all: keep_together(&child).ok(),
+        child, stdin, address: format!("http://127.0.0.1:{port}"),
+    };
 
     let began = Instant::now();
     loop {
@@ -171,6 +177,24 @@ fn start(app: &AppHandle, running: State<Running>) -> Answer<String> {
     let address = process.address.clone();
     *now = Some(process);
     Ok(address)
+}
+/// Windows ends what a program started only if somebody sees to it. Node does for its own children and lets theirs
+/// go, and yt-dlp.exe starts itself again: so the server is put in a job that keeps all of it, and ends with the app.
+#[cfg(windows)]
+fn keep_together(child: &Child) -> io::Result<std::os::windows::io::OwnedHandle> {
+    use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
+    use windows_sys::Win32::System::JobObjects::*;
+    let mut limits = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
+    limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+    // SAFETY: the handles are open for as long as they are used, and `limits` is as long as it is said to be
+    unsafe {
+        let job = CreateJobObjectW(std::ptr::null(), std::ptr::null());
+        if job.is_null() { return Err(io::Error::last_os_error()); }
+        let job = OwnedHandle::from_raw_handle(job);
+        let set = SetInformationJobObject(job.as_raw_handle(), JobObjectExtendedLimitInformation, (&raw const limits).cast(), size_of_val(&limits) as u32);
+        if set == 0 || AssignProcessToJobObject(job.as_raw_handle(), child.as_raw_handle()) == 0 { return Err(io::Error::last_os_error()); }
+        Ok(job)
+    }
 }
 fn answers(port: u16) -> bool {
     let ask = || -> io::Result<bool> {
