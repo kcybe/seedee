@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import starter from '../../server/resources/starter.json' with { type: 'json' };
 import { home, suite } from './device.js';
-import { cable, collection, gone, somebody, until } from './steps.js';
+import { cable, collection, gone, line, press, somebody, stored, until } from './steps.js';
 
 const KID = starter[0].tracks, ids = KID.map((t) => t.yt[0]), names = KID.map((t) => t.title);
 const OK = 'MPREb_okcomp', TITLE = 'Loved songs';
@@ -70,7 +70,7 @@ suite('loved songs', (it) => [
     await open(a); await beats(a, names[1], true);
     await toStore(a, '/album/kid-a'); await heart(a, names[1]).click(); await beats(a, names[1], false); await holds(ada);
     await toStore(a, `/album/${encodeURIComponent(burnt.id)}`); await beats(a, names[1], false);
-    assert.equal((await a.shelf()).includes(TITLE), false);
+    await until(async () => !(await a.shelf()).includes(TITLE));
   }),
   it('the loved disc plays on while hearts come and go, and what comes next is right', async ({ s, on }) => {
     const ada = await somebody(s);
@@ -90,13 +90,14 @@ suite('loved songs', (it) => [
 
     // the heart of what plays is taken away: it is heard to its end, and the one after it is next
     await page.click('#t-heart'); await holds(ada, names[5], names[2], names[0]);
+    await until(async () => (await sleeve(a)).length === 3); // the server has it a moment before the app hears
     assert.deepEqual([await a.title(), await a.upload(), await page.evaluate(() => __cd.deck.playing)], [names[1], heard, true]);
     await page.click('#next'); await page.waitForFunction(() => __cd.S.track === 2 && __cd.deck.playing && !__cd.S.busy);
     assert.equal(await a.title(), names[0]);
 
     // the last heart goes, and the disc stays for as long as it is in the player
     for (const t of [names[5], names[2], names[0]]) { await page.locator('#tracks li', { hasText: t }).hover(); await heart(a, t, '#tracks').click(); }
-    await until(async () => !(await lovedDisc(ada)));
+    await page.waitForFunction(() => !__cd.collection.lovedDisc);
     await big(a, false);
     assert.deepEqual([await a.title(), await page.evaluate(() => [__cd.deck.playing, __cd.collection.lovedDisc, __cd.collection.visitors.length])], [names[0], [true, undefined, 1]]);
     // loved again before it is ejected, it is the same disc
@@ -119,6 +120,17 @@ suite('loved songs', (it) => [
     await page.reload(); await a.view('browse');
     await page.goto(home + path); await play(a);
     assert.deepEqual([await a.title(), await at(a)], [names[1], '2,true']);
+  }),
+  it('kept on the device, it takes new songs along and lets go of the others, down to the last', async ({ s, on }) => {
+    const ada = await somebody(s);
+    for (const n of [0, 1]) await love(ada, n);
+    const path = `/album/${encodeURIComponent((await lovedDisc(ada)).id)}`, a = await on({ as: ada.person, at: path });
+    const streams = async () => (await stored(a, 'files')).filter((n) => n.startsWith('/api/stream/')).map((n) => n.slice('/api/stream/'.length)).sort();
+    const keeps = (...n) => until(async () => (await streams()).join() === n.map((i) => ids[i]).sort().join()).catch(async () => assert.deepEqual(await streams(), n.map((i) => ids[i]).sort()));
+    await press(a, 'Keep on this device'); await line(a, 'On this device'); await keeps(0, 1);
+    await toStore(a, '/album/kid-a'); await heart(a, names[5]).click(); await keeps(0, 1, 5);
+    await heart(a, names[0]).click(); await keeps(1, 5);
+    await heart(a, names[1]).click(); await heart(a, names[5]).click(); await keeps();
   }),
   it('what the server doesn’t take goes back, and offline or on an older server it says why', async ({ s, on }) => {
     const ada = await somebody(s), a = await on({ as: ada.person, at: '/album/kid-a' }), { page } = a;
