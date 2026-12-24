@@ -2,10 +2,11 @@ import type { HttpContext } from '@adonisjs/core/http'
 import vine from '@vinejs/vine'
 import { aiArtists } from '#services/ai'
 import { burnedOf } from '#services/burned'
-import { isBurned } from '#services/cd'
+import { isWritten } from '#services/cd'
 import { catalogue } from '#services/catalogue'
 import { fail } from '#services/errors'
-import { BURN_ID, MIX_ID, VIDEO_ID } from '#services/ids'
+import { BURN_ID, LOVED_ID, MIX_ID, VIDEO_ID } from '#services/ids'
+import { lovedOf } from '#services/loved'
 import { mixOf } from '#services/mixes'
 import { ownDiscs, ownFound, recordOf, refresh, sameRecord, takeIn } from '#services/music'
 import { cased, tile } from '#services/pictures'
@@ -22,7 +23,7 @@ export default class StoreController {
   async front({ auth }: HttpContext) {
     const shelf = auth.user ? await discsOf(auth.user.id) : starter
     if (auth.user) await refresh(3000).catch(() => {})
-    const own = auth.user ? ownDiscs().filter((d) => !shelf.some((a) => !isBurned(a) && sameRecord(a, d))).map(tile) : []
+    const own = auth.user ? ownDiscs().filter((d) => !shelf.some((a) => !isWritten(a) && sameRecord(a, d))).map(tile) : []
     const front = await catalogue.front(shelf, auth.user?.preferences.skipAi ? aiArtists() : undefined).catch((e) => { if (!own.length) throw e; return { yours: false, fresh: [], discs: [], artists: [] } }) // the folder is there without YouTube too
     return { ...front, own }
   }
@@ -34,6 +35,7 @@ export default class StoreController {
   artist = ({ request }: HttpContext) => { const { id, name } = request.qs(); return catalogue.artist(id ? { id: needed(id, 40) } : { name: needed(name, 160) }) }
   album = async ({ request, params, auth }: HttpContext) => {
     if (BURN_ID.test(params.id) && auth.user) return cased(await burnedOf(auth.user.id, params.id))
+    if (LOVED_ID.test(params.id) && auth.user) return cased(await lovedOf(auth.user.id, params.id))
     return MIX_ID.test(params.id) && auth.user ? cased(await mixOf(auth.user, params.id)) : catalogue.album(needed(params.id, 60), hint(request.qs()))
   }
 

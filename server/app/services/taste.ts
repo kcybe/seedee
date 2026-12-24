@@ -4,8 +4,9 @@ import db from '@adonisjs/lucid/services/db'
 import type User from '#models/user'
 import type { Album, Lead, Track } from '../types.ts'
 import { aiArtists } from './ai.ts'
+import { isLovedDisc } from './cd.js'
 import { idOf } from './ids.js'
-import { bare, core, fold, lead } from './names.js'
+import { bare, fold, lead, songKey } from './names.js'
 import { playsOf } from './plays.ts'
 import { discsOf } from './shelf.ts'
 
@@ -23,8 +24,7 @@ export interface Taste {
 }
 
 export const who = (name: string) => bare(lead(name))
-// The same song on a single, an album and its deluxe edition is one song.
-export const songKey = (by: string, title: string) => `${who(by)}|${bare(core(title))}`
+export { songKey }
 const ago = (at: number, now: number, half: number) => 0.5 ** (Math.max(0, now - at) / (half * DAY)) // counts half after `half` days
 
 /** The songs of a record, each with what is known about it. */
@@ -47,6 +47,7 @@ export async function tasteOf(user: User, now = Date.now()): Promise<Taste> {
   }
   // A disc somebody chose says something, and more so when it is new. What they really play says more.
   for (const a of shelf) {
+    if (isLovedDisc(a)) continue // hearts don't change what is suggested
     if (a.kind !== 'Video' && a.kind !== 'Mix') love(a.lead ?? { name: a.artist }, 0.5 + ago(a.at ?? 0, now, 60))
     for (const s of songsOf(a)) learn(s, 0.3)
   }

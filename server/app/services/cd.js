@@ -9,3 +9,7 @@ export const lengthOf = (t) => t.ms || 240_000;
 export const taken = (tracks) => tracks.reduce((n, t) => n + lengthOf(t), 0);
 /** A disc that somebody burned themselves. @param {{ id?: string }} disc */
 export const isBurned = (disc) => !!disc.id?.startsWith('burn:');
+/** The disc of the songs somebody loves, which writes itself. @param {{ id?: string }} disc */
+export const isLovedDisc = (disc) => !!disc.id?.startsWith('loved:');
+/** One of those two: it can be written again, and it is nobody's record. @param {{ id?: string }} disc */
+export const isWritten = (disc) => isBurned(disc) || isLovedDisc(disc);

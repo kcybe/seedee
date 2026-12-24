@@ -23,6 +23,6 @@ export default class HomeController {
     if (!(await auth.check())) return { user: null, own: null, closed: !about.fresh, server: about }
     const u = auth.getUserOrFail(), { starters, added, favourites } = await shelfOf(u.id)
     const played = await heardOn(u.id, [...starter.filter((a) => starters.includes(a.slug!)), ...added])
-    return { user: { id: String(u.id), name: u.name, email: u.email, since: u.createdAt.toMillis(), owner: u.owner, preferences: u.preferences }, own: { starters, added: added.map(cased), favourites, played }, closed: false, server: about }
+    return { user: { id: String(u.id), name: u.name, email: u.email, since: u.createdAt.toMillis(), owner: u.owner, preferences: u.preferences }, own: { starters, added: added.map(cased), favourites, played }, songHearts: true, closed: false, server: about }
   }
 }

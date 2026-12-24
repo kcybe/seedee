@@ -6,6 +6,7 @@ import db from '@adonisjs/lucid/services/db'
 import User from '#models/user'
 import { forgetBurned } from '#services/burned'
 import { fail } from '#services/errors'
+import { forgetLoved } from '#services/loved'
 import { keyOf } from '#services/media_key'
 import { isFresh, letOthersIn, letsOthersIn } from '#services/owner'
 import { wantPlays } from '#services/plays'
@@ -93,6 +94,7 @@ export default class AccountsController {
     await this.#sure(user, password)
     if (user.owner && (await db.from('users').whereNot('id', user.id).first())) throw fail(409, 'This server is yours and others use it. Their accounts have to go first.')
     await forgetBurned(user.id) // while the collection still says which are theirs
+    await forgetLoved(user.id)
     await user.delete()
     return { ok: true }
   }

@@ -7,7 +7,7 @@ import { cased } from '#services/pictures'
 import { dayOf, songId } from './discovery_controller.ts'
 
 const line = (max: number) => vine.string().trim().minLength(1).maxLength(max)
-const from = () => ({ disc: line(60), song: songId(), title: line(300).optional() })
+export const from = () => ({ disc: line(60), song: songId(), title: line(300).optional() })
 const aSong = vine.create(from())
 const aDisc = vine.create({ name: line(TITLE), from: vine.object(from()) })
 const changes = vine.create({ title: line(TITLE).optional(), room: vine.string().regex(/^#[0-9a-f]{6}$/i).optional(), order: vine.array(songId()).maxLength(SONGS).optional() })

@@ -6,7 +6,7 @@ import env from '#start/env'
 import { openAudio } from '../audio/open.js'
 import { audioUrl } from '../audio/stream.js'
 import type { Album, DownloadJob, DownloadState, Track } from '../types.ts'
-import { isBurned } from './cd.js'
+import { isWritten } from './cd.js'
 import { catalogue } from './catalogue.ts'
 import type { Told } from './errors.ts'
 import { OWN_ID, idOf } from './ids.js'
@@ -22,7 +22,7 @@ const changed = new Map<string, Album>() // discs that got songs while they were
 /** Saves the songs of a record that aren't in the folder yet. Comes back at once; the work waits its turn. */
 export function saveRecord(album: Album) {
   const id = idOf(album)
-  if (underWay(jobs.get(id))) return void (isBurned(album) && changed.set(id, album))
+  if (underWay(jobs.get(id))) return void (isWritten(album) && changed.set(id, album))
   if (!env.get('SEEDEE_DOWNLOADS') || OWN_ID.test(id) || filesFor(album).every(Boolean)) return
   const job: DownloadJob = { status: 'queued', done: 0, total: album.tracks.length, current: '', failed: 0, error: '' }
   jobs.set(id, job)

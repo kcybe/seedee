@@ -2,7 +2,8 @@
 import db from '@adonisjs/lucid/services/db'
 import type { Album, Home } from '../types.ts'
 import { saveRecord } from './downloads.ts'
-import { isBurned } from './cd.js'
+import { isBurned, isLovedDisc } from './cd.js'
+import { fail } from './errors.ts'
 import { ownRecord, refresh } from './music.ts'
 import { isStarter, starter } from './starter.ts'
 
@@ -40,6 +41,7 @@ export async function putOnShelf(userId: number, disc: string, album?: Album) {
 }
 
 export async function takeOffShelf(userId: number, disc: string) {
+  if (isLovedDisc({ id: disc })) throw fail(422, 'This disc goes once no song on it has a heart') // or its hearts would go with it, unseen
   const had = Number(await db.from('collection').where({ user_id: userId, disc }).delete())
   if (had && isBurned({ id: disc })) await db.from('records').where('id', disc).delete() // thrown away: it was on no other shelf
   await db.from('mixes').where({ user_id: userId, id: disc }).update({ at: Date.now() }) // it can be put back for as long as a new one (tidy.ts)

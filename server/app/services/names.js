@@ -14,6 +14,11 @@ export const plain = (s) => fold(unbracketed(s)).trim() || fold(s).trim();
 export const lead = (artist) => artist.split(/,|&/)[0].trim();
 export const keyFor = (artist, title) => `${plain(lead(artist))}|${plain(title)}`;
 
+// How a song is known wherever it is: "daft punk|one more time". On a single, an album and its deluxe edition it is one song.
+export const songKey = (by, title) => `${bare(lead(by))}|${bare(core(title))}`;
+/** Whether two are one song to somebody who loves it: they share an upload, or go by the same artist and title. @param {{ by: string, title: string, yt: string[] }} a @param {{ by: string, title: string, yt: string[] }} b */
+export const sameSong = (a, b) => a.yt.some((id) => b.yt.includes(id)) || songKey(a.by, a.title) === songKey(b.by, b.title);
+
 // Release titles carry edition names ("COLLECTORS EDITION.", "Deluxe", "Remastered 2011") that
 // MusicBrainz keeps on the release and often not on the release group. Compare without them.
 const EDITION_WORDS = /\b(deluxe|expanded|collector'?s?|edition|anniversary|special|remaster(?:ed)?|bonus(?: tracks?)?|explicit|clean|version|international|int'?l|complete)\b/gi;

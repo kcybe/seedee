@@ -4,7 +4,7 @@ import { DateTime, IANAZone } from 'luxon'
 import db from '@adonisjs/lucid/services/db'
 import type { Album, Colored, Disc, Heard, Lead, Replay, Rewind, Span } from '../types.ts'
 import { catalogue } from './catalogue.ts'
-import { isBurned } from './cd.js'
+import { isWritten } from './cd.js'
 import { idOf } from './ids.js'
 import { namesOf, ownRecord } from './music.ts'
 import { fold } from './names.js'
@@ -69,7 +69,7 @@ const asSong = (r: Row): Disc & Heard => ({ ...named(r), pick: { id: r.song, tit
  * another id, such as their own files of it, counts for the disc with the same name. A disc they never played isn't in it. */
 export async function heardOn(userId: number, shelf: Album[]): Promise<Record<string, number>> {
   const rows = await all<{ disc: string; title: string; artist: string; ms: number }>('select p.disc, p.album as title, p.artist, t.ms from (select max(id) as last, sum(heard) as ms from plays where user_id = ? and disc is not null group by disc) t join plays p on p.id = t.last', [userId])
-  const there = new Set(shelf.map(idOf)), named = new Map(shelf.flatMap((a) => (isBurned(a) ? [] : namesOf(a).map((n) => [n, idOf(a)])))), heard: Record<string, number> = {}
+  const there = new Set(shelf.map(idOf)), named = new Map(shelf.flatMap((a) => (isWritten(a) ? [] : namesOf(a).map((n) => [n, idOf(a)])))), heard: Record<string, number> = {}
   for (const { ms, ...d } of rows) {
     const id = there.has(d.disc) ? d.disc : namesOf(d).map((n) => named.get(n)).find(Boolean)
     if (id) heard[id] = (heard[id] ?? 0) + ms

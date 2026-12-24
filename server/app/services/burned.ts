@@ -10,7 +10,8 @@ import { catalogue } from './catalogue.ts'
 import { ROOMS, ROOM_ON_DISC, SONGS, lengthOf, taken } from './cd.js'
 import { saveRecord } from './downloads.ts'
 import { fail } from './errors.ts'
-import { BURN_ID, MIX_ID, idOf } from './ids.js'
+import { BURN_ID, LOVED_ID, MIX_ID, idOf } from './ids.js'
+import { lovedOf } from './loved.ts'
 import { mixDisc, mixOf } from './mixes.ts'
 import { bare, core } from './names.js'
 import { discsOf } from './shelf.ts'
@@ -23,10 +24,11 @@ const DISCS = 200 // for each account
 export interface From { disc: string; song: string; title?: string }
 
 const discFor = async (user: User, id: string): Promise<Album> => (BURN_ID.test(id) ? burnedOf(user.id, id)
+  : LOVED_ID.test(id) ? lovedOf(user.id, id)
   : MIX_ID.test(id) ? mixOf(user, id)
   : starter.find((a) => a.slug === id) ?? (await discsOf(user.id)).find((a) => idOf(a) === id) ?? catalogue.record(id))
 
-async function songOn(user: User, { disc, song, title }: From): Promise<Song> {
+export async function songOn(user: User, { disc, song, title }: From): Promise<Song> {
   const songs = songsOf(await discFor(user, disc))
   // a search can know a song by an upload its record doesn't have, and then it goes by its name
   const found = songs.find((t) => t.yt.includes(song)) ?? (title ? songs.find((t) => bare(core(t.title)) === bare(core(title))) : undefined)
