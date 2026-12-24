@@ -1,4 +1,4 @@
-# What a script can't ask Windows from Node: windows and processes, keys, the tray, the media controls. For
+# What a script can't ask Windows from Node: windows and processes, keys, the screen. For
 # windows-app.mjs, which runs it once and talks to it in lines of JSON: {"do":"windows"} in, an answer out.
 #   win.ps1            answer until the input ends
 #   win.ps1 watch out  write every window that is shown from now on into `out`, one a line
@@ -7,7 +7,7 @@
 param([string]$mode = 'serve', [string]$at = '')
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Console]::InputEncoding = New-Object System.Text.UTF8Encoding $false
-Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes, System.Runtime.WindowsRuntime
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 Add-Type -TypeDefinition @'
 using System;
 using System.Collections.Generic;
@@ -24,6 +24,8 @@ public static class Win {
   [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
   [StructLayout(LayoutKind.Sequential)] public struct RECT { public int left, top, right, bottom; }
   [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+  [StructLayout(LayoutKind.Sequential)] public struct POINT { public int x, y; }
+  [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr h, ref POINT p);
   [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] static extern IntPtr GetWindowLongPtr(IntPtr h, int i);
   [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int what, out int v, int size);
   [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
@@ -84,27 +86,13 @@ public static class Win {
       var title = new StringBuilder(512); GetWindowText(h, title, 512);
       uint pid; GetWindowThreadProcessId(h, out pid);
       RECT r; GetWindowRect(h, out r);
-      long style = GetWindowLongPtr(h, -16).ToInt64(), ex = GetWindowLongPtr(h, -20).ToInt64();
+      long ex = GetWindowLongPtr(h, -20).ToInt64();
       int cloaked = 0; DwmGetWindowAttribute(h, 14, out cloaked, 4);
-      all.Add(new object[] { h.ToInt64(), pid, cls.ToString(), title.ToString(), r.left, r.top, r.right - r.left, r.bottom - r.top, (ex & 8) != 0, (style & 0x00C00000) == 0x00C00000, seen, cloaked != 0 });
+      var inside = new POINT(); ClientToScreen(h, ref inside); // how far down the content begins: a title bar, or none
+      all.Add(new object[] { h.ToInt64(), pid, cls.ToString(), title.ToString(), r.left, r.top, r.right - r.left, r.bottom - r.top, (ex & 8) != 0, inside.y - r.top, seen, cloaked != 0 });
       return true;
     }, IntPtr.Zero);
     return all;
-  }
-
-  // Restart Manager is how Windows installers ask a program to close: it sends the messages of a session that ends.
-  [StructLayout(LayoutKind.Sequential)] struct RM_UNIQUE_PROCESS { public int pid; public System.Runtime.InteropServices.ComTypes.FILETIME started; }
-  [DllImport("rstrtmgr.dll", CharSet = CharSet.Unicode)] static extern int RmStartSession(out uint session, int flags, StringBuilder key);
-  [DllImport("rstrtmgr.dll", CharSet = CharSet.Unicode)] static extern int RmRegisterResources(uint session, uint files, string[] names, uint apps, RM_UNIQUE_PROCESS[] processes, uint services, string[] serviceNames);
-  [DllImport("rstrtmgr.dll")] static extern int RmShutdown(uint session, uint flags, IntPtr progress);
-  [DllImport("rstrtmgr.dll")] static extern int RmEndSession(uint session);
-  public static int Shutdown(string file, bool force) {
-    uint session; var key = new StringBuilder(64);
-    int e = RmStartSession(out session, 0, key); if (e != 0) return e;
-    try {
-      e = RmRegisterResources(session, 1, new[] { file }, 0, null, 0, null); if (e != 0) return e;
-      return RmShutdown(session, force ? 1u : 0u, IntPtr.Zero);
-    } finally { RmEndSession(session); }
   }
 }
 '@
@@ -112,7 +100,7 @@ public static class Win {
 function WindowList([bool]$hidden) {
   $names = @{}; Get-Process | ForEach-Object { $names[[uint32]$_.Id] = $_.ProcessName }
   [Win]::Windows($hidden) | ForEach-Object {
-    [pscustomobject]@{ hwnd = $_[0]; pid = $_[1]; name = $names[$_[1]]; cls = $_[2]; title = $_[3]; x = $_[4]; y = $_[5]; w = $_[6]; h = $_[7]; topmost = $_[8]; caption = $_[9]; visible = $_[10]; cloaked = $_[11] }
+    [pscustomobject]@{ hwnd = $_[0]; pid = $_[1]; name = $names[$_[1]]; cls = $_[2]; title = $_[3]; x = $_[4]; y = $_[5]; w = $_[6]; h = $_[7]; topmost = $_[8]; above = $_[9]; visible = $_[10]; cloaked = $_[11] }
   }
 }
 
@@ -166,53 +154,6 @@ function Click($x, $y, [bool]$right) {
   [Win]::mouse_event($down, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 60; [Win]::mouse_event($up, 0, 0, 0, [UIntPtr]::Zero)
 }
 
-$AE = [System.Windows.Automation.AutomationElement]
-$all = [System.Windows.Automation.Condition]::TrueCondition
-function ByClass($name) { $AE::RootElement.FindFirst('Children', (New-Object System.Windows.Automation.PropertyCondition ($AE::ClassNameProperty), $name)) }
-function Buttons($root) { if ($root) { $root.FindAll('Descendants', $all) | Where-Object { $_.Current.ClassName -like 'SystemTray.*' -or $_.Current.AutomationId -eq 'NotifyItemIcon' } } }
-function Ours($root, $pattern) { Buttons $root | Where-Object { $_.Current.AutomationId -eq 'NotifyItemIcon' -and $_.Current.Name -match $pattern } | Select-Object -First 1 }
-function Centre($e) { $r = $e.Current.BoundingRectangle; [int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2) }
-
-# The icon is on the taskbar, or in the little window of hidden ones that the arrow beside it opens.
-function TrayIcon($pattern) {
-  $bar = ByClass 'Shell_TrayWnd'
-  $icon = Ours $bar $pattern
-  if ($icon) { return @{ icon = $icon; where = 'on the taskbar' } }
-  $arrow = Buttons $bar | Where-Object { $_.Current.Name -match 'Hidden Icons' } | Select-Object -First 1
-  if (-not $arrow) { throw 'There is no tray icon on the taskbar, and no arrow to hidden ones' }
-  $x, $y = Centre $arrow; Click $x $y $false
-  for ($i = 0; $i -lt 40; $i++) {
-    Start-Sleep -Milliseconds 100
-    $icon = Ours (ByClass 'TopLevelWindowForOverflowXamlIsland') $pattern
-    if ($icon) { return @{ icon = $icon; where = 'among the hidden icons' } }
-  }
-  $names = (@(Buttons $bar) + @(Buttons (ByClass 'TopLevelWindowForOverflowXamlIsland')) | ForEach-Object { $_.Current.Name }) -join ' | '
-  Press @(0x1B)
-  throw "No tray icon named like $pattern. There are: $names"
-}
-
-# Opens the icon's menu with the right button, says what is in it, and presses one entry if asked to.
-function TrayMenu($pattern, $press) {
-  $found = TrayIcon $pattern
-  $x, $y = Centre $found.icon
-  $named = $found.icon.Current.Name
-  Click $x $y $true
-  $menu = $null
-  for ($i = 0; $i -lt 40 -and -not $menu; $i++) { Start-Sleep -Milliseconds 100; $menu = ByClass '#32768' }
-  if (-not $menu) { throw "A right click on the tray icon ($named) opened no menu" }
-  Start-Sleep -Milliseconds 300
-  $items = @($menu.FindAll('Descendants', (New-Object System.Windows.Automation.PropertyCondition ($AE::ControlTypeProperty), ([System.Windows.Automation.ControlType]::MenuItem))))
-  $said = @($items | ForEach-Object { @{ text = $_.Current.Name; on = $_.Current.IsEnabled } })
-  Screen (Join-Path $env:SHOTS 'tray-menu.png')
-  if ($press) {
-    $item = $items | Where-Object { $_.Current.Name -eq $press } | Select-Object -First 1
-    if (-not $item) { Press @(0x1B); throw "The menu has no '$press': $(($said | ForEach-Object { $_.text }) -join ' | ')" }
-    $x, $y = Centre $item; Click $x $y $false
-  } else { Press @(0x1B) }
-  Start-Sleep -Milliseconds 300
-  @{ named = $named; where = $found.where; items = $said }
-}
-
 function Screen($file) {
   $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
   $bitmap = New-Object System.Drawing.Bitmap $b.Width, $b.Height
@@ -242,25 +183,6 @@ function Typed($layout, $keys) {
   }
 }
 
-# ---------- the media controls of Windows, where the volume keys and the lock screen get their song from ----------
-$asTask = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' })[0]
-function Await($job, $type) { $task = $asTask.MakeGenericMethod($type).Invoke($null, @($job)); if (-not $task.Wait(8000)) { throw 'Windows did not answer' }; $task.Result }
-function Media($what) {
-  $null = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager, Windows.Media.Control, ContentType = WindowsRuntime]
-  $manager = Await ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]::RequestAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager])
-  $sessions = @($manager.GetSessions() | ForEach-Object {
-    $props = Await ($_.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties])
-    @{ app = $_.SourceAppUserModelId; title = $props.Title; artist = $props.Artist; album = $props.AlbumTitle; status = "$($_.GetPlaybackInfo().PlaybackStatus)"; session = $_ }
-  })
-  if ($what) {
-    $one = $sessions | Select-Object -First 1
-    if (-not $one) { throw 'Windows knows of nothing that plays' }
-    $job = switch ($what) { 'toggle' { $one.session.TryTogglePlayPauseAsync() } 'next' { $one.session.TrySkipNextAsync() } 'previous' { $one.session.TrySkipPreviousAsync() } }
-    if (-not (Await $job ([bool]))) { throw "Windows could not $what" }
-  }
-  @($sessions | ForEach-Object { $_.Remove('session'); $_ })
-}
-
 while ($null -ne ($line = [Console]::In.ReadLine())) {
   try {
     $c = $line | ConvertFrom-Json
@@ -274,15 +196,10 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
       }
       'integrity' { @{ level = [Win]::Integrity((Get-Process -Id $c.pid).Handle) } }
       'kill' { Stop-Process -Id $c.pid -Force; @{} }
-      'rm' { @{ error = [Win]::Shutdown($c.file, [bool]$c.force) } }
       'keys' { Press @($c.keys); @{} }
       'type' { Typed $c.layout @($c.keys) }
-      'scan' { $h = [Win]::LoadKeyboardLayout($c.layout, 0); @{ scan = [Win]::VkKeyScanEx([char]$c.char, $h) } }
-      'tray' { TrayMenu $c.pattern $c.press }
-      'media' { , @(Media $c.press) }
+      'area' { $a = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea; @{ x = $a.X; y = $a.Y; w = $a.Width; h = $a.Height } }
       'screen' { Screen $c.file; @{} }
-      'explorers' { , @((New-Object -ComObject Shell.Application).Windows() | ForEach-Object { @{ path = $_.Document.Folder.Self.Path; hwnd = $_.HWND } }) }
-      'quitexplorers' { (New-Object -ComObject Shell.Application).Windows() | ForEach-Object { $_.Quit() }; @{} }
       default { throw "No such thing to do: $($c.do)" }
     }
     [Console]::Out.WriteLine((ConvertTo-Json -Compress -Depth 6 -InputObject @{ ok = $true; value = $out }))

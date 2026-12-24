@@ -1,5 +1,6 @@
 // The installed Windows app, used through its own window the way somebody new would, and what only Windows can get
-// wrong on the way: a console window, a server that can't be unpacked or is left running, keys taken from typing.
+// wrong on the way: a console window, a server that can't be unpacked or is left running, keys taken from typing, a
+// window that is away or small, installing over it while it runs, and uninstalling.
 //   node windows-app.mjs <setup.exe> <stand-in yt-dlp.exe> <shots>
 // GitHub's runners do everything as an administrator, whose web view takes nothing from the environment. So either the
 // app is started here without those rights (AS=user), as people start it, or the computer's own setting for the web
@@ -77,9 +78,12 @@ async function killAll() {
 }
 /** The app’s own window, shown or not. */
 async function frame() {
-  const { app: [one] } = await processes();
-  return one && (await win('windows', { hidden: true })).find((w) => w.pid === one.pid && w.title === 'Seedee');
+  const pids = (await processes()).app.map((p) => p.pid);
+  return pids.length ? (await win('windows', { hidden: true })).find((w) => pids.includes(w.pid) && w.title === 'Seedee') : undefined;
 }
+const closeIt = async () => win('close', { hwnd: (await frame()).hwnd });
+const gone = () => until('the window to go', async () => !(await frame())?.visible, 20_000);
+const shown = () => until('the window to be there', async () => (await frame())?.visible, 30_000);
 
 // ---------- the app ----------
 let page, browser, failed = 0, said = [];
@@ -384,15 +388,53 @@ try {
     assert.equal(asked, 1, `it asked ${asked} times`);
   });
 
+  // ---------- the window away, and small ----------
+  const KEEP = 'Keep playing when the window is closed';
+  await check('closed with the switch on, it goes on playing, and a second start brings the window back', async () => {
+    const ids = async () => { const p = await processes(); return [p.app.map((x) => x.pid), p.server.map((x) => x.pid)]; };
+    await accountPage(); await switchTo(KEEP, true);
+    await playDisc(); await closeIt(); await gone();
+    const was = await ids(), a = await state(); await wait(5000);
+    const b = await state();
+    assert.ok(b.playing && (b.time > a.time + 2 || b.title !== a.title), `the music stands still: ${a.time} then ${b.time}`);
+    await launch(); await shown();
+    await wait(5000);
+    assert.deepEqual(await ids(), was, 'there is a second app or server');
+    await sounding();
+  });
+
+  await check('the small window is small, on top and on the screen, and gives the big one back', async () => {
+    await playDisc();
+    const big = await frame();
+    await page.getByRole('button', { name: 'Mini player' }).click();
+    const small = await until('a small window', async () => { const w = await frame(); return w.w < 600 && w; }, 20_000);
+    await wait(1500); await win('screen', { file: path.join(shots, 'mini.png') });
+    const area = await win('area');
+    console.log(`     ${small.w}×${small.h} at ${small.x},${small.y} of ${area.w}×${area.h}`);
+    assert.ok(small.topmost && small.above < 15 && small.h < 260, `it is not a small window on top without a title bar: ${JSON.stringify(small)}`);
+    assert.ok(small.x >= area.x && small.y >= area.y && small.x + small.w <= area.x + area.w && small.y + small.h <= area.y + area.h, `it is off the screen: ${JSON.stringify(small)}`);
+    const mini = page.locator('#mini-player');
+    await mini.getByRole('button', { name: 'Pause' }).click(); await paused();
+    await mini.getByRole('button', { name: 'Play' }).click(); await sounding();
+    await mini.getByRole('button', { name: 'Full window' }).click();
+    const again = await until('the big window', async () => { const w = await frame(); return w.w > 600 && w; }, 20_000);
+    assert.ok(!again.topmost && again.above > 20 && Math.abs(again.w - big.w) < 20 && Math.abs(again.h - big.h) < 20, `${JSON.stringify(big)} became ${JSON.stringify(again)}`);
+  });
+
   // ---------- closing, and opening again ----------
-  await check('closed while yt-dlp is at work, nothing is left running', async () => {
+  // a stand-in yt-dlp that is still at work, with its own program, when the app goes
+  const whileFetching = async (id) => {
     const tools = path.join(data, 'home', 'Tools');
     fs.writeFileSync(path.join(tools, 'hold'), '40'); fs.rmSync(path.join(tools, 'asked'), { force: true });
     const { src } = await state();
-    void page.evaluate((url) => fetch(url).then((r) => r.status, () => 0), src.replace(/stream\/[^?]+/, 'stream/standinslow')).catch(() => {});
+    void page.evaluate((url) => fetch(url).then((r) => r.status, () => 0), src.replace(/stream\/[^?]+/, `stream/${id}`)).catch(() => {});
     await until('the stand-in to be asked', () => fs.existsSync(path.join(tools, 'asked')), 90_000);
     assert.ok((await processes()).fetching.length >= 2);
-    await win('close', { hwnd: (await frame()).hwnd });
+  };
+  await check('closed while yt-dlp is at work, nothing is left running', async () => {
+    await accountPage(); await switchTo(KEEP, false);
+    await whileFetching('standinslow');
+    await closeIt();
     await nothingLeft('closing the window');
   });
 
@@ -401,13 +443,41 @@ try {
     const there = await onShelf();
     for (const name of ['Sine waves', 'NUL']) assert.ok(there.includes(name), `${name} is not on the shelf, which has ${there.join(', ')}`);
     await playDisc(); await shot('again');
-    await win('close', { hwnd: (await frame()).hwnd });
+    await closeIt();
     await nothingLeft('closing the window');
   });
 
-  await check('uninstalling leaves the collection and the music', async () => {
+  await check('killed as from Task Manager while yt-dlp is at work, nothing is left running', async () => {
+    await start(); await signedIn(); await playDisc();
+    await whileFetching('standinkill');
+    await win('kill', { pid: (await processes()).app[0].pid });
+    await nothingLeft('killing the app');
+  });
+
+  // how a newer version arrives: somebody runs its installer, and the old one may well be playing in the tray
+  await check('installed over itself while it plays with the window closed, it is closed, and everything is there afterwards', async () => {
+    await start(); await signedIn();
+    await accountPage(); await switchTo(KEEP, true);
+    await playDisc(); await wait(5000); // the web view writes the switch down a moment later
+    await closeIt(); await gone();
+    const had = songsOnDisk();
+    await install(setup); // without its pages, which close the app without asking
+    await nothingLeft('the installer');
+    await start(); await signedIn();
+    const there = await onShelf();
+    for (const name of ['Sine waves', 'NUL']) assert.ok(there.includes(name), `${name} is not on the shelf`);
+    assert.deepEqual(songsOnDisk(), had, 'the music is not what it was');
+    await accountPage();
+    assert.ok(await page.getByRole('switch', { name: KEEP }).isChecked(), `“${KEEP}” is off`);
+    await playDisc();
+  });
+
+  await check('uninstalling takes the unpacked server away, and leaves the collection and the music', async () => {
+    await killAll(); await nothingLeft('killing it');
     const had = songsOnDisk();
     await uninstall(installed);
+    // the server goes after the program, and it is some thousands of files
+    await until('the unpacked server to be gone', () => !fs.existsSync(path.join(data, 'server')), 120_000);
     assert.ok(fs.readdirSync(path.join(data, 'home')).length, 'the collection is gone');
     assert.deepEqual(songsOnDisk(), had, 'music is gone');
   });
