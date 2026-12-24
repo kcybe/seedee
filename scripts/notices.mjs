@@ -101,6 +101,8 @@ function parts() {
   const app = crates();
   app.push({ name: 'Rust’s standard library', licence: 'MIT OR Apache-2.0', texts: [], by: ['© The Rust Project contributors'] });
   if (process.platform === 'win32') app.push({ name: 'Microsoft Edge WebView2 loader', licence: 'BSD-3-Clause', texts: [read(at('scripts/licences/webview2.txt'))], by: ['Copyright (C) Microsoft Corporation'] });
+  // Tauri puts it beside the app in every Linux package, already built
+  if (process.platform === 'linux') app.push({ name: 'Tauri’s GStreamer plugin (libgsttauriasset.so)', licence: 'MIT', texts: [], by: ['© Tauri Programme within The Commons Conservancy'], note: 'Its source: https://github.com/tauri-apps/tauri-gstreamer-plugin' });
   const server = packages('server');
   // those that keep their licence files are in the server’s folder with them
   const bare = server.filter((e) => !e.texts.length && !vips(e.name));

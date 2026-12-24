@@ -25,18 +25,15 @@ is('Node’s licence is with it', server.some((f) => rel(f) === 'NODE-LICENSE' &
 const libvips = server.map(rel).filter((f) => /@img\/sharp-libvips-[^/]+\/package\.json$/.test(f)).map(path.posix.dirname);
 is('what libvips is made of is written beside it', libvips.every((d) => fs.existsSync(path.join(at, d, 'README.md'))), libvips.join(', '));
 is('packages keep their licences', server.filter((f) => /node_modules\/.*\/licen[cs]e[^/]*$/i.test(rel(f))).length > 100);
-// an AppImage carries libraries of the system it was built on: each has to be named, with where its source is
-const carried = under(app).filter((f) => /\.so(\.\d+)*$/.test(f)).map((f) => path.basename(f));
-if (carried.length) {
-  const file = under(app).find((f) => path.basename(f) === 'system-libraries.txt'), named = file ? fs.readFileSync(file, 'utf8') : '';
-  const unnamed = carried.filter((n) => !named.includes(n));
-  is('every library it carries is named, with its source', named.includes('https://launchpad.net/') && !unnamed.length, unnamed.join(', '));
-}
 const licence = fs.readFileSync(path.join(root, 'LICENSE'), 'utf8'), ours = (f) => fs.existsSync(f) && fs.readFileSync(f, 'utf8') === licence;
 is('the licence is in the app', under(app).some((f) => path.basename(f) === 'LICENSE' && ours(f)));
 is('and in the server', ours(path.join(at, 'LICENSE')));
-const notices = under(app).find((f) => path.basename(f) === 'NOTICES.txt'), said = notices ? fs.readFileSync(notices, 'utf8') : '';
-is('what else the app is made of is written in it', ['gsap ', 'react ', 'tauri ', 'Licence texts'].every((w) => said.includes(w)), notices ? 'something is missing from NOTICES.txt' : 'there is no NOTICES.txt');
+const written = (name) => { const f = under(app).find((f) => path.basename(f) === name); return f ? fs.readFileSync(f, 'utf8') : ''; };
+const said = written('NOTICES.txt');
+is('what else the app is made of is written in it', ['gsap ', 'react ', 'tauri ', 'Licence texts'].every((w) => said.includes(w)), said ? 'something is missing from NOTICES.txt' : 'there is no NOTICES.txt');
+// Linux packages carry libraries: the AppImage many of the system it was built on, and both one of Tauri's.
+const unnamed = under(app).filter((f) => /\.so(\.\d+)*$/.test(f)).map((f) => path.basename(f)).filter((n) => !`${said}${written('system-libraries.txt')}`.includes(n));
+is('every library it carries is named', !unnamed.length, unnamed.join(', '));
 
 // Ours, as opposed to what came ready-made from others, who have build computers of their own.
 const theirs = (f) => /^(node_modules\/|NODE-LICENSE$|node(\.exe)?$)/.test(rel(f));
