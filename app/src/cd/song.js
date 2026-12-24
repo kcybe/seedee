@@ -1,4 +1,4 @@
-import { ask, isHere, link, source, uploadsOf } from '../lib/server.ts';
+import { ask, isHere, link, look, source, uploadsOf } from '../lib/server.ts';
 
 // Plays one song. It can have several uploads on YouTube: when one refuses the next is tried,
 // then the server is asked for others, and only then is the song given up. Whatever happens, it goes on
@@ -8,13 +8,17 @@ export async function findUploads(album, track, not) {
   return (await ask(`/api/match?${q}`)).ids;
 }
 
+// How long a song waits for a server that doesn’t answer. Music that came on long after it was asked for would be a surprise.
+const PATIENCE = 60_000;
+
 export class Song {
   #deck; #on; #find; #level;
   #turn = 0; #ids = []; #at = 0; #asked = false; #album; #track; #src = '';
   #from = 0; // where the upload that plays was taken up
   #broken = false; // it broke while paused, and is taken up again once somebody wants to go on
   #again = new Map(); // how often an upload was asked for again
-  over = false; // true once every upload has refused
+  over = false; // true once every upload has refused, or there was none to ask
+  waiting = false; // it was asked for, and waits for the server to answer
 
   // on.note(text): what to tell the listener. on.gaveUp(): nothing plays this song.
   // level(album, track, upload): what the deck is to do about how loud it is (lib/loudness.ts).
@@ -37,7 +41,19 @@ export class Song {
   }
   // The disc was written again: what the other element has may not be what comes next any more.
   follow(album, track) { if (!track) this.#deck.forget(); else if (this.#deck.expecting) this.prepare(album, track); }
-  stop() { this.#turn++; this.#src = ''; this.#broken = false; this.over = false; }
+  stop() { this.#turn++; this.#src = ''; this.#broken = false; this.over = false; this.waiting = false; }
+  // Nothing has refused the song: the server just doesn’t answer, as one that has only started may not for a while.
+  // What was asked for waits, and starts by itself from where it was.
+  async wait(ms = PATIENCE) {
+    const turn = this.#turn;
+    this.waiting = true; this.#on.note('Loading…');
+    for (const end = Date.now() + ms; !link.now.up && Date.now() < end && turn === this.#turn; ) { void look(); await new Promise((ok) => setTimeout(ok, 1000)); }
+    if (turn !== this.#turn) return;
+    this.waiting = false;
+    if (link.now.up) this.resume(); else this.#on.note('The server can’t be reached. Press play once it is back.');
+  }
+  // Not wanted after all. Play asks for it again.
+  hush() { this.#turn++; this.waiting = false; this.#on.note(''); }
   /** The upload that plays. */
   get upload() { return this.#ids[this.#at]; }
   /** Whether the deck has this song by now, and not still the one before. */

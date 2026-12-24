@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Song } from '../src/cd/song.js';
+import { setLink } from '../src/lib/server.ts';
 
 // A deck on which only the uploads in `good` play.
 class FakeDeck extends EventTarget {
@@ -59,4 +60,18 @@ test('a late answer does not touch the song that came after', async () => {
   s.deck.dispatchEvent(new CustomEvent('fail', { detail: '/api/stream/old' })); await settle();
   assert.deepEqual(s.deck.cued, ['z']);
   assert.equal(s.gaveUp, 0);
+});
+
+test('a song doesn’t wait for ever for a server that says nothing', async () => {
+  const s = setup(['a']);
+  globalThis.document = {}; // a greeting’s time limit asks whether the page is hidden, and outlives the test
+  setLink(false);
+  try {
+    s.song.start(album, { title: 't', yt: ['a'] }); await settle();
+    assert.deepEqual([s.deck.cued, s.gaveUp], [[], 1], 'there is nothing to ask for');
+    const waited = s.song.wait(10);
+    assert.deepEqual([s.song.waiting, s.said.at(-1)], [true, 'Loading…']);
+    await waited;
+    assert.deepEqual([s.song.waiting, s.song.over, s.said.at(-1)], [false, true, 'The server can’t be reached. Press play once it is back.']);
+  } finally { setLink(true); }
 });

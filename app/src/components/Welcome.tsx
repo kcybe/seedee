@@ -5,7 +5,8 @@ import { installHere, lookHere, startHere, type Here } from '~/lib/here';
 import { HERE, chosen, connectTo, forgetServer, greet, isApp, opensAlone, setLink } from '~/lib/server';
 import { Left, Wordmark } from './icons';
 
-type Step = { is: 'wait'; text?: string } | { is: 'choose' } | { is: 'address' } | { is: 'install'; part: number; done: number } | { is: 'down'; text: string; place: string };
+// `silent`: the address at which nothing answered
+type Step = { is: 'wait'; text?: string } | { is: 'choose' } | { is: 'address' } | { is: 'install'; part: number; done: number } | { is: 'down'; text: string; place: string; silent?: string };
 
 const wordsOf = (e: unknown) => (typeof e === 'string' ? e : (e as Error).message) || 'Something went wrong. Try again.';
 
@@ -30,7 +31,7 @@ export function Welcome({ onReady }: { onReady(): void }) {
       const address = place === HERE ? await startHere() : place, alone = await opensAlone(place);
       if (await greet(address, alone ? 3000 : 8000)) go(place, address);
       else if (alone) { setLink(false); go(place, address); } // there are discs on this device to go on with
-      else setStep({ is: 'down', place, text: place ? `Nothing answers at ${new URL(address).host}. Is that computer on, and are you on the same network?` : 'The server isn’t answering. Try again in a moment.' });
+      else setStep({ is: 'down', place, silent: address, text: place ? `Nothing answers at ${new URL(address).host}. Is that computer on, and are you on the same network?` : 'The server isn’t answering. Try again in a moment.' });
     } catch (e) { setStep({ is: 'down', place, text: wordsOf(e) }); }
   }
   async function install() {
@@ -49,6 +50,19 @@ export function Welcome({ onReady }: { onReady(): void }) {
     const place = chosen();
     if (place === null) setStep({ is: 'choose' }); else void (place === HERE ? install() : open(place));
   }, []);
+
+  // It may only be slow, as a server that has just started can be, so the card goes on asking and goes on by itself.
+  useEffect(() => {
+    if (step.is !== 'down' || step.silent === undefined) return;
+    let over = false;
+    void (async () => {
+      while (!over) {
+        if (await greet(step.silent!) && !over) return go(step.place, step.silent!);
+        await new Promise((ok) => setTimeout(ok, 2000));
+      }
+    })();
+    return () => { over = true; };
+  }, [step]);
 
   if (step.is === 'wait') return <Card quiet={!step.text}><p className="late" role="status">{step.text}</p></Card>;
   if (step.is === 'install') return (

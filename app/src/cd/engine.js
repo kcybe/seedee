@@ -15,7 +15,7 @@ import { letGo, surface } from './surfaces.js';
 import { ease } from './watch.js';
 import { COLS, columns } from './dots.js';
 import { cd, clock, glass } from '../lib/player.ts';
-import { at, isHere, link, source, uploadsOf } from '../lib/server.ts';
+import { at, isHere, link, look, source, uploadsOf } from '../lib/server.ts';
 import { kept, songHere } from '../lib/kept.ts';
 import { canPlay, whyNot } from '../lib/keeping.ts';
 import { recordOf } from '../lib/collection.ts';
@@ -342,7 +342,7 @@ export async function start(canvas, collection, ask) {
   async function load(i) {
     const c = cases[i];
     if (S.busy || !c || waits(() => load(cases.indexOf(c)))) return;
-    if (S.loaded !== i && !canPlay(c.album)) { asked = null; return ask.say(whyNot(c.album)); }
+    if (S.loaded !== i && !canPlay(c.album)) { asked = null; void look(); return ask.say(whyNot(c.album)); } // it may be back by the next press
     const a = c.album, chosen = c.start;
     deck.unlock();
     c.start = undefined;
@@ -502,7 +502,7 @@ export async function start(canvas, collection, ask) {
   }
   function begin(a, t, from) {
     clearTimeout(skipTimer);
-    spent = false; by = listener();
+    spent = false; sounded = false; by = listener();
     clearTimeout(quiet); since = from === undefined ? '' : GOING_ON;
     nameTrack();
     showTrack();
@@ -524,6 +524,7 @@ export async function start(canvas, collection, ask) {
   // Where this disc is, for when the app is closed with it in the player. Only a song that has been heard counts,
   // or one that is still loading, or that nothing plays, would take the place of where somebody really was.
   let heard = false, by = ''; // and who asked for it
+  let sounded = false; // it has been heard since somebody last asked for it
   function remember() {
     const a = inside();
     if (S.loaded === null || S.busy || !heard || by !== listener() || a.radio || collection.visitors.includes(a)) return;
@@ -548,8 +549,9 @@ export async function start(canvas, collection, ask) {
     };
     const next = after();
     const on = (why) => { note(why); skipTimer = setTimeout(() => { const next = after(); if (next?.n !== undefined) startTrack(next.n, undefined, !was); else if (next) go(next); }, 1600); };
-    if (deck.el.currentTime > 0) note('The music was cut off. Press play to go on from here.'); // halfway a song is no time to skip it
-    else if (away && !next) note('The server can’t be reached. Press play once it is back.');
+    // halfway a song is no time to skip it. Without the server, though, only one that was playing has been cut off.
+    if (deck.el.currentTime > 0 && (sounded || !away)) note('The music was cut off. Press play to go on from here.');
+    else if (away && !next) song.wait();
     else if (away) on('This track isn’t on this device. Skipping…');
     else if (++failures >= 3) note('YouTube isn’t giving us audio right now. Press play to try again.');
     else if (!next) note('This track won’t play here. Choose another track or disc.');
@@ -581,7 +583,9 @@ export async function start(canvas, collection, ask) {
   }
   function toggle() {
     if (deck.on) return deck.pause();
+    if (song.waiting) return song.hush();
     if (song.over) { failures = 0; failed.clear(); clearTimeout(skipTimer); }
+    sounded = false;
     song.resume();
   }
   // Shuffle or repeat was changed, and so what comes next may be another song. The one that plays goes on.
@@ -625,7 +629,7 @@ export async function start(canvas, collection, ask) {
   deck.addEventListener('playing', () => {
     if (S.loaded === null) return;
     failures = 0; failed.clear(); spent = false;
-    heard ||= song.cued;
+    heard ||= song.cued; sounded ||= song.cued;
     note('');
     if (since) { clearTimeout(quiet); quiet = setTimeout(() => { since = ''; if (cd.now.note === GOING_ON) note(''); }, 5000); }
     resolveAhead(...songOf(following()));
@@ -671,7 +675,7 @@ export async function start(canvas, collection, ask) {
   }
   const seekTo = (t) => { if (S.loaded === null || S.busy) return; deck.el.currentTime = Math.max(0, Math.min(trackLength(), t)); tellPosition(); };
   const outside = soundOf({
-    play: () => deck.on || press('play'), pause: () => deck.on && press('play'), previoustrack: () => press('prev'), nexttrack: () => press('next'),
+    play: () => deck.on || song.waiting || press('play'), pause: () => (deck.on || song.waiting) && press('play'), previoustrack: () => press('prev'), nexttrack: () => press('next'),
     seekbackward: (d) => seekTo(deck.place - (d.seekOffset ?? 10)), seekforward: (d) => seekTo(deck.place + (d.seekOffset ?? 10)), seekto: (d) => seekTo(d.seekTime),
   });
 

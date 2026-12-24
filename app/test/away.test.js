@@ -13,6 +13,23 @@ const lyricsHere = async (a) => (await stored(a, 'files')).filter((n) => n.start
 const lyrics = async (a) => { if (await a.page.getByRole('button', { name: 'Lyrics' }).getAttribute('aria-pressed') !== 'true') await a.page.getByRole('button', { name: 'Lyrics' }).click(); };
 const says = (a, text) => a.page.waitForFunction((t) => document.querySelector('.lyrics-note')?.textContent === t, text);
 const keepOkComputer = async (s, who, on) => { await collection(s, who.person, 'MPREb_okcomp'); const a = await on({ as: who.person, at: '/album/MPREb_okcomp' }); await press(a, 'Keep on this device'); await line(a, 'On this device'); return a; };
+// The server is there and says nothing, as one that has only just started may. Gives how to have it speak again.
+async function silence(a) {
+  const held = []; let mute = true;
+  await a.page.route('**/api/**', (r) => (mute ? void held.push(r) : r.fallback()));
+  return () => { mute = false; for (const r of held.splice(0)) r.fallback().catch(() => {}); }; // one that was given up meanwhile is gone
+}
+// Left at 40 seconds, and the app opened again.
+async function left(a) {
+  await a.page.click('#load'); await a.view('playing'); await a.playing();
+  await a.page.evaluate(() => { __cd.deck.el.currentTime = 40; }); await a.page.waitForFunction(() => __cd.deck.playing && __cd.deck.el.currentTime > 41);
+  await a.page.reload(); await there(a);
+}
+// Asks for the disc, and the app gives its server up while the disc is still going in.
+const askAndLose = (a) => a.page.evaluate(async () => { const { setLink } = await import('/src/lib/server.ts'); document.querySelector('#load').click(); setLink(false); });
+const where = (a) => a.page.evaluate(() => [__cd.deck.playing, Math.floor(__cd.deck.el.currentTime), document.querySelector('#t-note').textContent]);
+const waits = async (a) => { await a.view('playing'); await a.noted('Loading…'); assert.deepEqual(await where(a), [false, 41, 'Loading…']); };
+const goesOn = (a) => a.page.waitForFunction(() => __cd.deck.playing && __cd.deck.el.currentTime > 41.5);
 const play = async (s, a) => { await a.page.goto(`${home}/album/MPREb_okcomp`); await there(a); await wind(s, a); await press(a, 'Play disc'); await a.view('playing'); };
 
 suite('without the server', (it) => [
@@ -133,5 +150,41 @@ suite('without the server', (it) => [
       await row(a, 'Delete account'); await a.page.getByLabel('Password').fill(bob.person.password); await a.page.getByRole('button', { name: 'Delete account and collection' }).click();
       await a.page.getByRole('link', { name: 'Sign in' }).waitFor(); await hear(a, 1); assert.deepEqual(await waiting(a), ['Airbag']);
     } finally { await a.page.goto('about:blank'); await other.close(); }
+  }),
+  it('a disc asked for while the server says nothing waits for it, and starts by itself where it was left', async ({ s, on }) => {
+    s.yt.lasting(120);
+    const a = await on({ as: (await somebody(s)).person });
+    await left(a);
+    const speak = await silence(a);
+    await askAndLose(a); await waits(a);
+    speak(); await goesOn(a);
+    // one that was playing has been cut off, and says so. Asked for again, it waits as well.
+    const again = await silence(a), broken = (r) => r.abort();
+    await a.page.route('**/api/stream/**', broken);
+    await a.page.evaluate(async () => { (await import('/src/lib/server.ts')).setLink(false); __cd.deck.dispatchEvent(new CustomEvent('fail', { detail: __cd.deck.current })); });
+    await a.noted('The music was cut off.');
+    await a.page.unroute('**/api/stream/**', broken);
+    const at = (await where(a))[1];
+    await a.page.click('#play'); await a.noted('Loading…');
+    again(); await a.page.waitForFunction((at) => __cd.deck.playing && __cd.deck.el.currentTime > at + 0.5, at);
+  }),
+  it('the waiting is over at a press of play, and the next one asks again', async ({ s, on }) => {
+    s.yt.lasting(120);
+    const a = await on({ as: (await somebody(s)).person });
+    await left(a);
+    const speak = await silence(a);
+    await askAndLose(a); await waits(a);
+    await a.page.click('#play'); await a.page.waitForFunction(() => !document.querySelector('#t-note').textContent.startsWith('Loading'));
+    await a.page.click('#play'); await a.noted('Loading…'); // and once more, to leave it alone
+    await a.page.click('#play');
+    speak(); await a.page.waitForTimeout(3000);
+    assert.equal((await where(a))[0], false, 'it doesn’t start by itself any more');
+    await a.page.click('#play'); await goesOn(a);
+  }),
+  it('an app whose first question gets no answer goes on by itself once there is one', async ({ s, on }) => {
+    const a = await on({ as: (await somebody(s)).person }), speak = await silence(a);
+    await a.page.reload();
+    await a.page.getByRole('heading', { name: 'No answer' }).waitFor({ timeout: 30_000 });
+    speak(); await there(a);
   }),
 ]);
