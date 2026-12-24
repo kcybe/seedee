@@ -1,11 +1,15 @@
-// Fills the draft of a release on GitHub with what .github/workflows/release.yml built. It never publishes: that
-// is a button somebody presses after looking. It needs `gh`, signed in, and GITHUB_SHA for the commit that was built.
+// Fills the draft of a release on GitHub with what .github/workflows/release.yml built, and release-apple-silicon.yml
+// beside it. It never publishes: that is a button somebody presses after looking. It needs `gh`, signed in, and the
+// commit that was built, in COMMIT or else in GITHUB_SHA.
 //   node scripts/release.mjs version          the version the four files agree on
 //   node scripts/release.mjs draft            one draft for that version, emptied and marked as not ready; `go=false`
 //                                             for the workflow when the version is published already, or when BEFORE
 //                                             (the commit a push started from) already had it
+//   node scripts/release.mjs wanted           `go=false` once there is no draft of this version for this commit
 //   node scripts/release.mjs upload <file…>   files into the draft
-//   node scripts/release.mjs finish           sees that everything is there, adds SHA256SUMS and takes the mark off
+//   node scripts/release.mjs finish           once everything is there, adds SHA256SUMS and takes the mark off; until
+//                                             then the draft says what is missing and why, and `again=true` asks for
+//                                             another go at Apple silicon, when GitHub had no Mac for it (GO of 8)
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
@@ -20,6 +24,8 @@ const stop = (why) => { throw new Stop(why); };
 // What a release is made of. Nothing gets to be ready with one of these missing, or with something else beside them.
 const files = (v) => ['mac-apple-silicon.dmg', 'mac-intel.dmg', 'linux-x64.AppImage', 'linux-x64-AppImage-sources.tar', 'linux-x64.deb', 'windows-x64-setup.exe'].map((end) => `Seedee-${v}-${end}`);
 const SUMS = 'SHA256SUMS';
+// how often release-apple-silicon.yml starts itself before it gives up
+const APPLE = 'mac-apple-silicon', GOES = 8;
 
 function version() {
   const found = {
@@ -36,10 +42,11 @@ function version() {
 
 const gh = (...args) => execFileSync('gh', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'], maxBuffer: 1 << 26 });
 const lines = (text) => text.split('\n').filter(Boolean);
-const commit = () => process.env.GITHUB_SHA || stop('GITHUB_SHA says which commit was built, and it is not set.');
+const commit = () => process.env.COMMIT || process.env.GITHUB_SHA || stop('COMMIT or GITHUB_SHA says which commit was built, and neither is set.');
+const repository = () => process.env.GITHUB_REPOSITORY || stop('GITHUB_REPOSITORY is not set.');
 
 // Every release of this version. Drafts are only listed to those who may write them, and there can be several with one tag.
-const releases = (tag) => lines(gh('api', '--paginate', 'repos/{owner}/{repo}/releases', '--jq', '.[] | {tag_name, draft, target_commitish, assets: [.assets[].name]}'))
+const releases = (tag) => lines(gh('api', '--paginate', 'repos/{owner}/{repo}/releases', '--jq', '.[] | {tag_name, draft, target_commitish, body, assets: [.assets[].name]}'))
   .map((l) => JSON.parse(l)).filter((r) => r.tag_name === tag);
 /** The one draft, or nothing. Stops when the version is out already, or when there is no telling which draft is meant. */
 function draftOf(v) {
@@ -57,8 +64,10 @@ function ours(v) {
 const edit = (v, title, notes) => gh('release', 'edit', `v${v}`, '--tag', `v${v}`, '--target', commit(), '--title', title, '--notes', notes);
 
 const UNFINISHED = 'This draft is still being filled, or filling it failed. Don’t publish it: run the Release workflow again.';
-/** Tells the workflow whether there is anything to build. */
-const goOn = (go) => { if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `go=${go}\n`); };
+/** Tells the workflow what it asked about. */
+const output = (name, value) => { if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `${name}=${value}\n`); };
+/** Whether there is anything to build. */
+const goOn = (go) => output('go', go);
 /** The version the app had at a commit. */
 const versionAt = (sha) => JSON.parse(gh('api', '-H', 'Accept: application/vnd.github.raw+json', `repos/{owner}/{repo}/contents/app/src-tauri/tauri.conf.json?ref=${sha}`)).version;
 function draft() {
@@ -80,6 +89,13 @@ function draft() {
   goOn(true);
 }
 
+/** For the run that builds on its own: whether the draft it was started for is still there to be filled. */
+function wanted() {
+  const v = version(), found = releases(`v${v}`), go = found.length === 1 && found[0].draft && found[0].target_commitish === commit();
+  if (!go) console.log(`::notice::There is no draft of v${v} for this commit any more, so there is nothing left to do.`);
+  goOn(go);
+}
+
 function upload(paths) {
   const v = version();
   if (!paths.length) stop('No files to upload.');
@@ -88,16 +104,39 @@ function upload(paths) {
   gh('release', 'upload', `v${v}`, ...paths, '--clobber');
 }
 
-/** The systems whose build job never got a runner from GitHub: such a job has no steps at all. */
-const unserved = () => lines(gh('api', '--paginate', `repos/{owner}/{repo}/actions/runs/${process.env.GITHUB_RUN_ID}/attempts/${process.env.GITHUB_RUN_ATTEMPT}/jobs`, '--jq', '.jobs[] | select(.steps | length == 0) | .name'));
+/** The jobs of this run. One that GitHub gave no runner has no steps at all. */
+const jobs = () => lines(gh('api', '--paginate', `repos/{owner}/{repo}/actions/runs/${process.env.GITHUB_RUN_ID}/attempts/${process.env.GITHUB_RUN_ATTEMPT}/jobs`, '--jq', '.jobs[] | {name, steps: (.steps | length)}')).map((l) => JSON.parse(l));
+
+/**
+ * The draft goes on saying it isn’t ready, and now what is missing. This run can tell why for what its own jobs build,
+ * which are named after the system. For the rest it keeps what the other run wrote.
+ */
+function unfinished(v, draft, missing) {
+  const ran = jobs(), go = Number(process.env.GO || 1), url = `https://github.com/${repository()}/actions/runs/${process.env.GITHUB_RUN_ID}`;
+  const said = (draft.body ?? '').split(/\r?\n/);
+  let failed = false, again = false;
+  const why = missing.map((name) => {
+    const job = ran.find((j) => name.startsWith(`Seedee-${v}-${j.name}`)), line = `- \`${name}\`: `;
+    // what release.yml could not even start has nobody else to say so
+    if (!job && process.env.APPLE_STARTED === 'failure' && name.includes(APPLE)) { failed = true; return `${line}its build could not be started (${url}). Run the Release workflow again.`; }
+    if (!job) return said.find((l) => l.startsWith(line)) ?? `${line}is built in a run of its own.`;
+    if (job.steps) { failed = true; return `${line}its build failed (${url}). Run the Release workflow again.`; }
+    if (job.name !== APPLE) return `${line}GitHub had no runner free for it (${url}). Run the Release workflow again.`;
+    again = go < GOES;
+    return `${line}GitHub had no Mac with Apple silicon free (${url}). ${again ? `It is tried again by itself: that was go ${go} of ${GOES}.` : `That was the last of ${GOES} goes: run the Release workflow again.`}`;
+  });
+  edit(v, `Seedee ${v}: not ready, don’t publish`, ['This draft is not complete. Don’t publish it.', '', ...why].join('\n'));
+  output('again', again);
+  // nothing was tried and nothing broke where GitHub had no runner, so that is a note and not a failure
+  if (failed) stop(`The draft is not complete. Missing: ${missing.join(', ')}.`);
+  console.log(`::warning title=The draft is not ready::${why.join(' ').replaceAll('- ', '').replaceAll('`', '')}`);
+}
+
 function finish() {
-  const v = version(), tag = `v${v}`, want = files(v), there = ours(v).assets.filter((n) => n !== SUMS);
+  const v = version(), tag = `v${v}`, want = files(v), draft = ours(v), there = draft.assets.filter((n) => n !== SUMS);
   const missing = want.filter((n) => !there.includes(n)), extra = there.filter((n) => !want.includes(n));
-  // nothing was tried and nothing broke, so it is a note and not a failure. The draft goes on saying it isn’t ready.
-  const without = missing.length && !extra.length ? unserved().filter((system) => missing.some((n) => n.startsWith(`Seedee-${v}-${system}`))) : [];
-  if (without.length && missing.every((n) => without.some((system) => n.startsWith(`Seedee-${v}-${system}`))))
-    return console.log(`::warning title=The draft is not ready::GitHub gave no runner for ${without.join(', ')}, so ${missing.join(', ')} is not in it. Run the Release workflow again.`);
-  if (missing.length || extra.length) stop(`The draft is not complete.${missing.length ? ` Missing: ${missing.join(', ')}.` : ''}${extra.length ? ` Should not be there: ${extra.join(', ')}.` : ''}`);
+  if (extra.length) stop(`The draft has what should not be there: ${extra.join(', ')}.`);
+  if (missing.length) return unfinished(v, draft, missing);
   // summed from what GitHub has, which is what people will get
   const at = fs.mkdtempSync(path.join(os.tmpdir(), 'seedee-release-'));
   try {
@@ -106,12 +145,11 @@ function finish() {
     fs.writeFileSync(sums, want.map((n) => `${createHash('sha256').update(fs.readFileSync(path.join(at, n))).digest('hex')}  ${n}\n`).join(''));
     gh('release', 'upload', tag, sums, '--clobber');
   } finally { fs.rmSync(at, { recursive: true, force: true }); }
-  const repo = process.env.GITHUB_REPOSITORY || stop('GITHUB_REPOSITORY is not set.');
-  const notes = read('.github/release-notes.md').replaceAll('{version}', v).replaceAll('{guide}', `https://github.com/${repo}/blob/${commit()}/docs/install.md`);
+  const notes = read('.github/release-notes.md').replaceAll('{version}', v).replaceAll('{guide}', `https://github.com/${repository()}/blob/${commit()}/docs/install.md`);
   edit(v, `Seedee ${v}`, notes);
 }
 
-const commands = { version: () => console.log(version()), draft, upload, finish };
+const commands = { version: () => console.log(version()), draft, wanted, upload, finish };
 const [name, ...rest] = process.argv.slice(2);
 try {
   if (!Object.hasOwn(commands, name ?? '')) stop(`Say what to do: ${Object.keys(commands).join(', ')}.`);

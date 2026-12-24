@@ -1,0 +1,94 @@
+name: Release for Apple silicon
+run-name: Release for Apple silicon, go ${{ inputs.go }}
+
+# The part of a release that needs a Mac with Apple silicon, which GitHub often has none free of. It cancels the job
+# then, and mails whoever started the run about it. release.yml starts this with its own run’s token, and a run the
+# token started mails nobody, so it can also start itself again (8 goes, scripts/release.mjs counts them). It builds the
+# commit the draft was made for, and gives up once that draft is gone, published or made anew for another one.
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: The commit the draft was made for
+        required: true
+      go:
+        description: Which go this is
+        default: '1'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: mac-apple-silicon # by this name release.mjs knows what this run builds
+    runs-on: macos-26
+    timeout-minutes: 60
+    continue-on-error: true # what is missing from the draft is judged by `finish`, which says why
+    permissions:
+      contents: write
+    env:
+      COMMIT: ${{ inputs.commit }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
+      - id: draft
+        run: node scripts/release.mjs wanted
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - if: steps.draft.outputs.go == 'true'
+        uses: ./.github/actions/build
+        with:
+          system: mac-apple-silicon
+      - name: Put it into the draft
+        if: steps.draft.outputs.go == 'true'
+        run: node scripts/release.mjs upload download/*
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  finish:
+    needs: build
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read # to tell a build that failed from one GitHub had no runner for
+    concurrency:
+      group: release-finish # one at a time with release.yml’s, so that the last one sees everything
+      queue: max
+    outputs:
+      again: ${{ steps.finish.outputs.again }}
+    env:
+      COMMIT: ${{ inputs.commit }}
+      GO: ${{ inputs.go }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
+      - id: draft
+        run: node scripts/release.mjs wanted
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - id: finish
+        if: steps.draft.outputs.go == 'true'
+        run: node scripts/release.mjs finish
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  again:
+    needs: finish
+    # without a status function of its own a job is skipped when any before it was cancelled, as the build was
+    if: ${{ !cancelled() && needs.finish.outputs.again == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - run: gh workflow run release-apple-silicon.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" -f commit="$COMMIT" -f go="$((GO + 1))"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ inputs.commit }}
+          GO: ${{ inputs.go }}

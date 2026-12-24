@@ -1,9 +1,10 @@
 name: Release
 
 # Builds the downloads and puts them into a draft release for the version in the repo. It never publishes: that is the
-# button on the Releases page. Nothing is tried here, because main was tried before it was merged (try.yml). It builds
-# when a merge to main raises the version, or by hand. A version that is published already is left alone, and by hand
-# the files of a draft that is still open are replaced.
+# button on the Releases page. Nothing is tried here, because main was tried before it was merged (try.yml, which for
+# now leaves Apple silicon out). It builds when a merge to main raises the version, or by hand. A version that is
+# published already is left alone, and by hand the files of a draft that is still open are replaced. Apple silicon is
+# built in a run of its own (release-apple-silicon.yml).
 on:
   push:
     branches: [main]
@@ -27,6 +28,9 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write
+    concurrency:
+      group: release-finish # not while a run of release-apple-silicon.yml is writing into the draft this empties
+      queue: max
     outputs:
       go: ${{ steps.draft.outputs.go }}
     steps:
@@ -42,6 +46,20 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BEFORE: ${{ github.event.before }} # empty when started by hand
 
+  # its run is started with this run’s token, so that GitHub having no Mac for it mails nobody
+  apple-silicon:
+    name: start Apple silicon
+    needs: draft
+    if: needs.draft.outputs.go == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - run: gh workflow run release-apple-silicon.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" -f commit="$GITHUB_SHA"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
   build:
     name: ${{ matrix.system }}
     needs: draft
@@ -50,7 +68,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { system: mac-apple-silicon, os: macos-26 }
           - { system: mac-intel, os: macos-26-intel }
           # the oldest Ubuntu with WebKitGTK 4.1, so it runs on more systems. GitHub takes this runner away on 17 April 2027
           - { system: linux-x64, os: ubuntu-22.04 }
@@ -74,13 +91,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
 
   finish:
-    needs: [draft, build]
+    needs: [draft, apple-silicon, build]
     if: ${{ !cancelled() && needs.draft.outputs.go == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
       contents: write
       actions: read # to tell a build that failed from one GitHub had no runner for
+    concurrency:
+      group: release-finish # one at a time with release-apple-silicon.yml’s, so that the last one sees everything
+      queue: max
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -88,3 +108,4 @@ jobs:
       - run: node scripts/release.mjs finish
         env:
           GH_TOKEN: ${{ github.token }}
+          APPLE_STARTED: ${{ needs.apple-silicon.result }}

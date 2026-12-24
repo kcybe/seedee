@@ -8,6 +8,7 @@ on:
     paths:
       - .github/actions/build/**
       - .github/workflows/release.yml
+      - .github/workflows/release-apple-silicon.yml
       - .github/workflows/try.yml
       - .github/block-outside.ps1
       - .github/release-notes.md
@@ -61,12 +62,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { system: mac-apple-silicon, os: macos-26 }
-          - { system: mac-intel, os: macos-26-intel }
-          - { system: linux-x64, os: ubuntu-22.04 }
-          - { system: windows-x64, os: windows-2025 }
-    runs-on: ${{ matrix.os }}
+        # GitHub often has no Mac with Apple silicon free, and a try it gives none ends red. So pull requests leave that
+        # one out until February 2027, or until the shortage is over. Started by hand, all four are tried.
+        system: ${{ fromJSON(github.event_name == 'pull_request' && '["mac-intel","linux-x64","windows-x64"]' || '["mac-apple-silicon","mac-intel","linux-x64","windows-x64"]') }}
+    runs-on: ${{ fromJSON('{"mac-apple-silicon":"macos-26","mac-intel":"macos-26-intel","linux-x64":"ubuntu-22.04","windows-x64":"windows-2025"}')[matrix.system] }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
