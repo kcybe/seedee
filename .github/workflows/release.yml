@@ -1,0 +1,90 @@
+name: Release
+
+# Builds the downloads and puts them into a draft release for the version in the repo. It never publishes: that is the
+# button on the Releases page. Nothing is tried here, because main was tried before it was merged (try.yml). It builds
+# when a merge to main raises the version, or by hand. A version that is published already is left alone, and by hand
+# the files of a draft that is still open are replaced.
+on:
+  push:
+    branches: [main]
+    paths:
+      - app/src-tauri/tauri.conf.json
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# one draft being filled at a time
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  # The draft is there, empty and marked as not ready, before anything goes into it, so one that is left half filled
+  # says so. `go` is false when the version is out already, and then nothing else runs.
+  draft:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    outputs:
+      go: ${{ steps.draft.outputs.go }}
+    steps:
+      - name: Only main is released
+        if: github.ref != 'refs/heads/main'
+        run: echo "::error::A release is made from main."; exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: draft
+        run: node scripts/release.mjs draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }} # empty when started by hand
+
+  build:
+    name: ${{ matrix.system }}
+    needs: draft
+    if: needs.draft.outputs.go == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { system: mac-apple-silicon, os: macos-26 }
+          - { system: mac-intel, os: macos-26-intel }
+          # the oldest Ubuntu with WebKitGTK 4.1, so it runs on more systems. GitHub takes this runner away on 17 April 2027
+          - { system: linux-x64, os: ubuntu-22.04 }
+          - { system: windows-x64, os: windows-2025 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    continue-on-error: true # what is missing from the draft is judged by `finish`, which says why
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/build
+        with:
+          system: ${{ matrix.system }}
+      - name: Put them into the draft
+        shell: bash
+        run: node scripts/release.mjs upload download/*
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  finish:
+    needs: [draft, build]
+    if: ${{ !cancelled() && needs.draft.outputs.go == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read # to tell a build that failed from one GitHub had no runner for
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: node scripts/release.mjs finish
+        env:
+          GH_TOKEN: ${{ github.token }}

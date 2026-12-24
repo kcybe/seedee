@@ -1,0 +1,82 @@
+# The one way a download is built, for a release and for the tries, so that what was tried is what gets released.
+# The system it runs on is the system it builds for. Needs the repo checked out.
+name: Build the downloads
+description: Builds the downloads for the system it runs on, into download/, named as in a release
+inputs:
+  system:
+    description: mac-apple-silicon, mac-intel, linux-x64 or windows-x64
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: 24
+        check-latest: true # this Node goes into the app, so the one with the latest fixes
+        package-manager-cache: false
+
+    - name: Get what Tauri needs
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev patchelf \
+          gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav # these three go into the AppImage
+
+    # Cargo's registry and the compiled crates. Only a run on main saves them, and GitHub lets a run read just what its
+    # own branch and main saved: nothing a pull request wrote can reach a release.
+    - id: rust
+      shell: bash
+      run: echo "version=$(rustc --version | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
+    - id: cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/.cargo/registry/index
+          ~/.cargo/registry/cache
+          ~/.cargo/git/db
+          app/src-tauri/target
+        key: cargo-${{ inputs.system }}-${{ steps.rust.outputs.version }}-${{ hashFiles('app/src-tauri/Cargo.lock') }}
+        restore-keys: cargo-${{ inputs.system }}-${{ steps.rust.outputs.version }}-
+
+    - name: Build
+      shell: bash
+      env:
+        APPLE_SIGNING_IDENTITY: '-' # ad hoc: no certificate, but Apple silicon runs nothing that isn't signed at all
+      run: |
+        # so that the binary doesn't say where on the building computer the crates were
+        home="$HOME"; if [[ "$RUNNER_OS" == Windows ]]; then home="$(cygpath -w "$HOME")"; fi
+        export RUSTFLAGS="--remap-path-prefix=$home=~"
+        case "$RUNNER_OS" in macOS) bundles=app,dmg ;; Linux) bundles=deb,appimage ;; Windows) bundles=nsis ;; esac
+        scripts/build-app.sh --bundles "$bundles"
+
+    - name: Name the downloads
+      shell: bash
+      env:
+        SYSTEM: ${{ inputs.system }}
+      run: |
+        v="$(node scripts/release.mjs version)"; from=app/src-tauri/target/release/bundle; mkdir download
+        case "$SYSTEM" in
+          mac-*) cp "$from"/dmg/*.dmg "download/Seedee-$v-$SYSTEM.dmg" ;;
+          linux-*) cp "$from"/appimage/*.AppImage "download/Seedee-$v-linux-x64.AppImage"; cp "$from"/deb/*.deb "download/Seedee-$v-linux-x64.deb" ;;
+          windows-*) cp "$from"/nsis/*-setup.exe "download/Seedee-$v-windows-x64-setup.exe" ;;
+        esac
+        ls -l download
+
+    # A pull request can read what is cached, so nothing of the app itself may be in it: it isn't released yet.
+    - name: Keep only other people's crates
+      if: github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        cd app/src-tauri
+        cargo clean --release --package seedee
+        find target/release -mindepth 1 -maxdepth 1 ! -name deps ! -name build ! -name .fingerprint -exec rm -rf {} +
+    - if: github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/.cargo/registry/index
+          ~/.cargo/registry/cache
+          ~/.cargo/git/db
+          app/src-tauri/target
+        key: ${{ steps.cache.outputs.cache-primary-key }}
