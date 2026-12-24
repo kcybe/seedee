@@ -105,11 +105,22 @@ fn install(p: &Places, from: Source, sum: &str, news: &Channel<News>) -> Answer<
     let _ = fs::remove_dir_all(&fresh);
     tar::Archive::new(flate2::read::GzDecoder::new(fs::File::open(&file).map_err(said("Could not open the download"))?))
         .unpack(&fresh).map_err(said("Could not unpack the server. Is the disk full?"))?;
-    fs::rename(&fresh, &p.program).map_err(said("Could not put the server in its place"))?;
+    put(&fresh, &p.program).map_err(said("Could not put the server in its place"))?;
     let _ = fs::remove_file(&file);
     // the servers of earlier versions have no use any more
     for old in fs::read_dir(&p.programs).into_iter().flatten().flatten().filter(|e| e.path() != p.program) { let _ = fs::remove_dir_all(old.path()); }
     Ok(())
+}
+
+// On Windows a virus scanner reads what was just written, and while it has a file open the folder can't be moved.
+fn put(fresh: &Path, place: &Path) -> io::Result<()> {
+    let began = Instant::now();
+    loop {
+        match fs::rename(fresh, place) {
+            Err(_) if cfg!(windows) && began.elapsed() < Duration::from_secs(60) => std::thread::sleep(Duration::from_millis(200)),
+            done => return done,
+        }
+    }
 }
 
 #[tauri::command]
