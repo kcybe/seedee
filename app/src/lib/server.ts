@@ -36,9 +36,17 @@ export async function letGo() {
 export const link = new Live({ up: true, refused: 0 }); // `refused`: how often it didn't know us any more
 let looking: Promise<boolean> | null = null, looked = -Infinity, wait = 0, next: ReturnType<typeof setTimeout> | undefined, away = new AbortController();
 
+// A time limit of which only the part counts that the page could have heard an answer in. A page that is busy
+// drawing overruns a plain one with the answer already there, and then takes a server next door for gone.
+function patience(ms: number) {
+  const over = new AbortController();
+  const wait = (left: number) => setTimeout(() => (left > 0 ? wait(left - 100) : over.abort()), 100);
+  wait(ms - 100);
+  return over.signal;
+}
 // Is there a Seedee server at this address?
 export async function greet(address: string, ms = 8000): Promise<ServerInfo | null> {
-  const r = await fetch(`${address}/api/server`, { credentials: 'omit', signal: AbortSignal.timeout(ms) }).catch(() => null);
+  const r = await fetch(`${address}/api/server`, { credentials: 'omit', signal: patience(ms) }).catch(() => null);
   const d = r?.ok ? await r.json().catch(() => null) as ServerInfo | null : null;
   return d?.seedee ? d : null;
 }
