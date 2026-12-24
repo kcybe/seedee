@@ -2,7 +2,7 @@
 import type { Collection } from './collection';
 import { Live } from './live';
 import type { Look } from './looks';
-import type { Album } from './types';
+import type { Album, Track } from './types';
 import { firstVolume } from './volume';
 
 export type Key = 'prev' | 'play' | 'next' | 'eject';
@@ -14,7 +14,8 @@ export const cd = new Live({
   sweeps: false,                 // others are shown now, or in another order, but what stands there is still what was
   loaded: null as Album | null,  // the disc in the player
   sleeve: null as Album | null,  // the disc whose tracks are shown; stays while it is being ejected
-  track: 0,
+  track: 0,                      // -1 once the song that plays was taken off a burned disc
+  song: null as Track | null,    // what plays
   songs: 0,                      // how many the disc in the player has; a radio gets more
   volume: firstVolume,           // the one that counts: the slider, the keys, the deck and Discover all go by it
   playing: false,

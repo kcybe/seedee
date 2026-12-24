@@ -4,7 +4,7 @@ import type { Album, Disc, Sample, Track } from './types.ts';
 
 const post = <T = { ok: true }>(path: string, body: unknown = {}, method = 'POST') => ask<T>(path, { method, body });
 // A day begins at four in the morning, for those who are still up.
-const today = () => { const d = new Date(Date.now() - 4 * 36e5); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-'); };
+export const today = () => { const d = new Date(Date.now() - 4 * 36e5); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-'); };
 
 export const getMixes = () => ask<Album[]>(`/api/store/mixes?day=${today()}`);
 

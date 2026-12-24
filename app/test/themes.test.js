@@ -190,7 +190,7 @@ suite('looks', (it) => [
     const a = await on({ as: await s.member('Ada'), at: '/album/MPREb_okcomp' }), { page } = a, songs = () => page.evaluate(() => __cd.catalog[__cd.S.loaded].tracks.length), shelf = ['Airbag radio', 'Kid A'];
     s.yt.lasting(200); let more; const held = new Promise((ok) => { more = ok; }); await page.route('**/api/store/radio/*', async (r) => { await held; return r.fallback(); });
     await page.locator('.list').getByRole('button', { name: 'Start radio from Airbag' }).click(); await a.view('playing'); await a.playing();
-    const n = await songs(); await page.locator('#tracks button').nth(n - 2).click(); await a.playing(); const title = await a.title();
+    const n = await songs(); await page.locator('#tracks li > button:first-child').nth(n - 2).click(); await a.playing(); const title = await a.title();
     await page.evaluate(() => { window.stops = 0; __cd.deck.el.addEventListener('pause', () => { window.stops++; }); document.querySelector('a[href="/account"]').click(); });
     await pick(a, 'Walnut'); await dressed(a, 'walnut'); more(); await pick(a, 'Rain'); await page.waitForFunction((n) => __cd.catalog[__cd.S.loaded].tracks.length > n, n); await dressed(a, 'rain'); await pick(a, 'Jelly'); await dressed(a, 'jelly');
     assert.deepEqual([await a.shelf(), await a.title(), await page.evaluate(() => [__cd.deck.playing, window.stops])], [shelf, title, [true, 0]]);

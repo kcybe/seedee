@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { burnedCover } from '~/cd/burned.js';
 import { getMixes, type RadioFrom } from '~/lib/discovery';
 import { recordOf } from '~/lib/collection';
+import { isBurned } from '../../../server/app/services/cd.js';
 import { useLive } from '~/lib/live';
 import { cd } from '~/lib/player';
 import { link } from '~/lib/server';
@@ -70,7 +71,7 @@ export function Origin({ mix, track }: { mix: Album; track: Track }) {
 }
 export function Keep({ disc }: { disc: Album | null }) {
   const collection = useCollection(), user = useUser(), { up } = useLive(link);
-  if (!user || !up || !disc || !collection.visitors.includes(disc)) return null;
+  if (!user || !up || !disc || !collection.visitors.includes(disc) || isBurned(disc)) return null; // a burned one that was thrown away is gone
   const keep = () => collection.add(disc).catch((e: Error) => { cd.set({ note: e.message }); });
   return <Job className="text-btn keep" job={keep}>Add to collection</Job>;
 }

@@ -1,6 +1,6 @@
 // The room: the canvas with the shelf and the player on it, and the controls around them.
 import { Link, useRouter, useRouterState } from '@tanstack/react-router';
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { SHOWS, idOf } from '~/lib/collection';
 import { followDownloads, useOffline, type Offline } from '~/lib/downloads';
 import { canPlay, followKept, useHere } from '~/lib/keeping';
@@ -12,6 +12,7 @@ import type { Album } from '~/lib/types';
 import { PANES, usePane } from '~/lib/pane';
 import { say, useCollection, useSource, useUser } from '~/lib/use';
 import { Avatar } from './Avatar';
+import { AddToDisc } from './Burn';
 import { Heart } from './discs';
 import { Keep } from './discovery';
 import { Glass, Head, Left, Right, Wordmark } from './icons';
@@ -50,12 +51,12 @@ export function Shelf() {
 }
 
 function Top() {
-  const router = useRouter(), user = useUser(), { show } = useCollection().view, { loaded, playing, track } = useLive(cd);
+  const router = useRouter(), user = useUser(), { show } = useCollection().view, { loaded, playing, song } = useLive(cd);
   return (
     <header className="top">
       <div className="lead"><h1 className="mark"><Wordmark /></h1><View /></div>
       <button className="text-btn back" id="back" onClick={() => tell((e) => e.toShelf())}><Left />{SHOWS[user ? show : 'all']}</button>
-      <button className="mini" id="mini" hidden={!loaded} onClick={() => tell((e) => e.toPlayer())}><span>{loaded && `${playing ? 'Playing' : 'Paused'}: ${loaded.tracks[track]?.title}`}</span></button>
+      <button className="mini" id="mini" hidden={!loaded} onClick={() => tell((e) => e.toPlayer())}><span>{loaded && `${playing ? 'Playing' : 'Paused'}: ${song?.title ?? ''}`}</span></button>
       <nav className="top-right" aria-label="Main">
         <Link className="text-btn" to="/collection">Collection</Link>
         <Link className="text-btn" to="/store">Store</Link>
@@ -118,7 +119,10 @@ function sourceOf(a: Album | null, o: Offline | null, here: boolean) {
 }
 
 function Sleeve() {
-  const { sleeve: a, track, scans } = useLive(cd), list = useRef<HTMLOListElement>(null), pane = usePane();
+  const { sleeve: a, track, song, scans } = useLive(cd), list = useRef<HTMLOListElement>(null), pane = usePane();
+  useCollection(); // a burned disc can be changed while it is in the player
+  // the song that was taken off the disc while it played is still heard, and its lyrics with it
+  const off = useMemo(() => (track < 0 && a && song ? { ...a, tracks: [song] } : null), [a, track, song]);
   const [scan, setScan] = useState<Scan | null>(null);
   useEffect(() => { list.current?.scrollTo(0, 0); }, [a]);
   useEffect(() => { list.current?.children[track]?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, [a, track, pane]);
@@ -130,9 +134,9 @@ function Sleeve() {
         <h2 id="s-title">{a?.title}</h2>
         <div className="maker"><p id="s-artist">{a && metaLine(a)}</p>{a && <Heart key={idOf(a)} disc={a} />}</div>
         <Panes />
-        {pane === 'lyrics' && a?.tracks[track] && <Lyrics album={a} track={track} />}
+        {pane === 'lyrics' && (off ? <Lyrics album={off} track={0} /> : a?.tracks[track] && <Lyrics album={a} track={track} />)}
         {pane === 'songs' && <><ol id="tracks" ref={list}>
-          {a?.tracks.map((t, n) => <li key={n}><button title={t.title} aria-current={n === track} onClick={() => tell((e) => e.playTrack(n))}><i>{n + 1}</i><span>{t.title}{a.kind === 'Mix' && <small>{t.by}</small>}</span></button></li>)}
+          {a?.tracks.map((t, n) => <li key={n}><button title={t.title} aria-current={n === track} onClick={() => tell((e) => e.playTrack(n))}><i>{n + 1}</i><span>{t.title}{a.kind === 'Mix' && <small>{t.by}</small>}</span></button><AddToDisc from={{ disc: idOf(a), song: t.yt[0], title: t.title }} /></li>)}
         </ol>
         <div className="credit"><p><span>{source}{kinds.length > 0 && ', scans from Cover Art Archive'}<br /></span>{a?.link && <a id="s-link" target="_blank" rel="noreferrer" href={a.link}>{a.kind === 'Video' ? 'Open on YouTube' : 'Full album on YouTube Music'}</a>}</p><Keep disc={a} /></div>
         <div className="scans" id="scans" hidden={!kinds.length} aria-label="Case artwork">
@@ -160,10 +164,10 @@ function BigScan({ src, name, of, onClose }: { src?: string | null; name: string
 }
 
 function Transport() {
-  const { sleeve, track, playing, note, volume, said } = useLive(cd);
+  const { sleeve, song, playing, note, volume, said } = useLive(cd);
   return (
     <section className="transport" aria-label="Playback">
-      <p className="now"><strong id="t-title">{sleeve?.tracks[track]?.title}</strong><span id="t-note" role="status">{note || (sleeve?.kind === 'Mix' && sleeve.tracks[track]?.by)}</span></p>
+      <p className="now"><strong id="t-title">{song?.title}</strong><span id="t-note" role="status">{note || (sleeve?.kind === 'Mix' && song?.by)}</span></p>
       <div className="keys">
         <button id="prev" aria-label="Previous track" onClick={() => tell((e) => e.press('prev'))}><svg viewBox="0 0 32 32"><path d="M15.5 8.2v15.6L4.6 16zM27 8.2v15.6L16.1 16z" /></svg></button>
         <button id="play" aria-label={playing ? 'Pause' : 'Play'} onClick={() => tell((e) => e.press('play'))}><svg className="i-play" viewBox="0 0 32 32"><path d="M9 5.4v21.2L27 16z" /></svg><svg className="i-pause" viewBox="0 0 32 32"><path d="M8.5 6h5v20h-5zM18.5 6h5v20h-5z" /></svg></button>

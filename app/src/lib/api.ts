@@ -17,6 +17,12 @@ export const getAlbum = (id: string, seen?: Pick<Disc, 'title' | 'artist'>) => a
 export const addDisc = (id: string, seen?: { title?: string; artist?: string }) => post<{ at: number; album: Album | null }>('/api/shelf', { id, title: seen?.title, artist: seen?.artist });
 export const removeDisc = (id: string) => post(`/api/shelf/${encodeURIComponent(id)}`, undefined, 'DELETE');
 export const loveDisc = (id: string, favourite: boolean) => post(`/api/shelf/${encodeURIComponent(id)}`, { favourite }, 'PATCH');
+// A disc somebody burns holds songs that are on other discs. All that is said of a song is where it was seen: the server knows the rest.
+export interface From { disc: string; song: string; title?: string }
+export const burnDisc = (name: string, from: From, day: string) => post<Album>('/api/discs', { name, from, day });
+export const addSong = (id: string, from: From) => post<Album>(`/api/discs/${encodeURIComponent(id)}/songs`, from);
+export const takeSong = (id: string, song: string) => post<Album>(`/api/discs/${encodeURIComponent(id)}/songs/${encodeURIComponent(song)}`, undefined, 'DELETE');
+export const editDisc = (id: string, change: { title?: string; room?: string; order?: string[] }) => post<Album>(`/api/discs/${encodeURIComponent(id)}`, change, 'PATCH');
 // Which discs are saved for offline listening, and how far saving has got.
 export const getDownloads = () => ask<DownloadState>('/api/downloads');
 export const retryDownload = (id: string) => post(`/api/downloads/${encodeURIComponent(id)}`);

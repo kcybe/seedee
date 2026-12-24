@@ -1,11 +1,11 @@
-// The cover and the disc of a mix or a radio, which nobody designed. Set in type, on the colour of its room,
+// The cover and the disc of a mix, a radio or a disc somebody burned, which nobody designed. Set in type, on the colour of its room,
 // with a disc in the same colour looking in from the corner. The shelf and the store draw it with this.
 import { inkFor } from '../lib/colour.ts';
 
 const font = (weight, px) => `${weight} ${px}px "Instrument Sans Variable", sans-serif`;
 const ring = (g, x, y, from, to) => { g.beginPath(); g.arc(x, y, to, 0, Math.PI * 2); g.arc(x, y, from, 0, Math.PI * 2, true); g.fill(); };
-// "2026-12-23" on the back of the id
-const dayOf = (a) => new Date(`${a.id.slice(4, 14)}T12:00:00`).toLocaleDateString('en', { day: 'numeric', month: 'long' });
+// "2026-12-23" in the id, after "mix:" or "burn:"
+const dayOf = (a) => new Date(`${a.id.split(':')[1]}T12:00:00`).toLocaleDateString('en', { day: 'numeric', month: 'long' });
 
 // As large as it can be in so many lines.
 function lines(g, text, width, most, px) {

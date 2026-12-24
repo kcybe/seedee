@@ -44,7 +44,7 @@ suite('discovery', (it) => [
     await a.view('playing'); await a.playing();
     assert.deepEqual(await visitors(a), ['Airbag radio']);
     const first = await songs();
-    await a.page.locator('#tracks button').nth(first.length - 2).click(); await a.playing();
+    await a.page.locator('#tracks li > button:first-child').nth(first.length - 2).click(); await a.playing();
     await a.page.waitForFunction((n) => document.querySelectorAll('#tracks li').length > n, first.length);
     const more = await songs();
     assert.deepEqual(more.slice(0, first.length), first); assert.equal(new Set(more).size, more.length, 'no song twice');
@@ -153,7 +153,7 @@ suite('discovery', (it) => [
     const ada = await somebody(s), a = await on({ as: ada.person, at: '/store' }), { page } = a;
     const mix = page.locator('.mixes li', { hasText: 'Daily Mix 1' }).getByRole('button'); await mix.waitFor(); await wind(s, a); await mix.click(); await a.view('playing');
     const [n, t] = await page.evaluate(() => { const { tracks } = __cd.catalog[__cd.S.loaded], n = tracks.findIndex((t) => t.on && t.by !== 'Radiohead'); return [n, tracks[n]]; });
-    await page.locator('#tracks button').nth(n).click(); await page.waitForFunction((n) => __cd.S.track === n && !__cd.S.busy, n);
+    await page.locator('#tracks li > button:first-child').nth(n).click(); await page.waitForFunction((n) => __cd.S.track === n && !__cd.S.busy, n);
     await hear(a, 40); await pause(a); await until(async () => (await ada.all()).plays);
     const { artists: [artist, ...others], discs, songs: [song] } = await ada.all(), seen = (d) => [d.id, d.title, d.artist, d.art.split('&key=')[0]];
     assert.deepEqual([artist.name, artist.id, artist.plays, others], [t.by, t.byId, 1, []]);
@@ -185,7 +185,7 @@ suite('discovery', (it) => [
     await page.route('**/api/store/radio/*', async (r) => { await held; return r.fallback(); });
     const start = page.locator('.list').getByRole('button', { name: 'Start radio from Airbag' }); await start.waitFor(); await wind(s, a); await start.click(); await a.view('playing');
     const n = (await songs()).length - 1, [last] = (await songs()).slice(-1), line = (text) => page.waitForFunction((t) => document.querySelector('.line[aria-current]')?.textContent === t, text);
-    await page.locator('#tracks button').nth(n).click(); await page.waitForFunction((n) => __cd.S.track === n && !__cd.S.busy, n);
+    await page.locator('#tracks li > button:first-child').nth(n).click(); await page.waitForFunction((n) => __cd.S.track === n && !__cd.S.busy, n);
     await page.getByRole('button', { name: 'Lyrics' }).click(); await hear(a, 20); await line(`${last.title}, line 2`);
     await page.evaluate(() => { window.pane = document.querySelector('.lines'); });
     const before = asked.length; more(); await page.waitForFunction((n) => __cd.catalog[__cd.S.loaded].tracks.length > n, n + 1);

@@ -6,6 +6,7 @@ import { refreshDownloads, useOffline, type Offline } from '~/lib/downloads';
 import { at, isHere, link } from '~/lib/server';
 import type { Album, Disc, Lead, Person } from '~/lib/types';
 import { say, useCollection, useDiscs, useSource } from '~/lib/use';
+import { AddToDisc } from './Burn';
 import { Mark, useAway } from './Device';
 import { Burned, SongRadio } from './discovery';
 import { Check, Heart as Shape, Play, Plus } from './icons';
@@ -78,6 +79,7 @@ export function Songs({ discs, sub = (d) => [d.artist, d.title] }: { discs: Disc
       {discs.map((d) => (
         <li key={`${idOf(d)} ${d.pick!.id}`}>
           <Link {...albumLink(d)}><Picture className="cover" name={d.title} src={d.art} /><span><strong>{d.pick!.title}</strong><span>{line(sub(d))}</span></span></Link>
+          <AddToDisc from={{ disc: idOf(d), song: d.pick!.id, title: d.pick!.title }} />
           <SongRadio from={{ song: d.pick!.id, title: d.pick!.title, artist: d.artist }} />
           <Job className="dot" aria-label={`Play ${d.pick!.title} by ${d.artist}`} title="Play" job={() => play(d, d.pick)}><Play /></Job>
         </li>

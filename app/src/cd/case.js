@@ -202,6 +202,12 @@ export class Case {
     if (!this.disc) { this.disc = new Disc(this.prints.disc ?? this.prints.cover); this.disc.group.visible = false; this.slot.add(this.disc.group); }
     return this.disc.group;
   }
+  // The disc says something else now. A case that isn't built yet will say it when it is.
+  reprint() {
+    if (!this.group) return;
+    this.print('spine', spineTexture(this.album));
+    if (this.inside && !this.prints.booklet) this.print('page', pageTexture(this.album));
+  }
   #paste(material, tex) { const first = !material.map; material.map = tex; material.color.set(0xffffff); if (first) material.needsUpdate = true; }
   // It isn't here, or it is again.
   fade(gone) { if (gone === !!this.gone.value) return; this.gone.value = Number(gone); this.changed(); }

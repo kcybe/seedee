@@ -24,8 +24,8 @@ export function Mini() {
 
 function Small() {
   const box = useRef<HTMLDialogElement>(null), play = useRef<HTMLButtonElement>(null);
-  const { sleeve, loaded, track, playing, note, scans } = useLive(cd);
-  const a = loaded && sleeve, t = a?.tracks[track];
+  const { sleeve, loaded, song, playing, note, scans } = useLive(cd);
+  const a = loaded && sleeve, t = a ? song : null;
   // modal, so that neither the keyboard nor a screen reader finds the room behind it; closing gives the focus back
   useLayoutEffect(() => { const el = box.current!; el.showModal(); play.current!.focus(); return () => el.close(); }, []);
   const from = a && t ? recordOf(a, t) : null, art = scans.disc ?? (from && (from.art ?? (a!.slug ? `/art/${a!.slug}.jpg` : null)));

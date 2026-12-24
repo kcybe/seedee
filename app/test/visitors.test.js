@@ -145,7 +145,7 @@ suite('visitors', (it) => [
   it('a radio that was refused more songs asks for them again', async ({ s, on }) => {
     const a = await on({ as: await s.member('Ada'), at: '/album/kid-a' }), { page } = a, c = await cable(a), songs = async () => (await loaded(a)).tracks.length;
     await page.locator('.album').getByRole('button', { name: 'Start radio', exact: true }).click(); await a.view('playing'); await a.playing();
-    const n = await songs(); c.cut = true; await page.locator('#tracks button').nth(n - 1).click(); // and the app doesn’t know yet that nobody is there
+    const n = await songs(); c.cut = true; await page.locator('#tracks li > button:first-child').nth(n - 1).click(); // and the app doesn’t know yet that nobody is there
     await until(() => page.evaluate(async () => !(await import('/src/lib/server.ts')).link.now.up)); assert.ok(c.asked.some((p) => /radio./.test(p))); assert.equal(await songs(), n);
     c.cut = false; await back(a); await until(async () => await songs() > n);
   }),
@@ -154,7 +154,7 @@ suite('visitors', (it) => [
     const a = await on({ as: ada, at: '/album/MPREb_okcomp' }), { page } = a, c = await cable(a), at = () => page.evaluate(() => __cd.S.track), songs = async () => (await loaded(a)).tracks.length;
     await press(a, 'Keep on this device'); await line(a, 'On this device');
     await page.locator('.album').getByRole('button', { name: 'Start radio', exact: true }).click(); await a.view('playing'); await a.playing();
-    const n = await songs(); await page.locator('#tracks button').nth(n - 6).click(); await a.playing(); // more are only asked for in a moment
+    const n = await songs(); await page.locator('#tracks li > button:first-child').nth(n - 6).click(); await a.playing(); // more are only asked for in a moment
     await page.evaluate(() => { window.said = []; new MutationObserver(() => said.push(document.querySelector('#t-note').textContent)).observe(document.querySelector('#t-note'), { childList: true, characterData: true, subtree: true }); });
     c.cut = true; await page.click('#next'); await a.noted('The server can’t be reached. Press play once it is back.');
     await page.locator('.sleeve').getByRole('button', { name: 'Add to collection' }).waitFor({ state: 'detached' });

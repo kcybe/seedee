@@ -106,8 +106,8 @@ h2 { font-weight: var(--heading-weight, 600); letter-spacing: -.035em; line-heig
 .sleeve .maker { margin: 8px 0 22px; } #s-artist { color: var(--soft); }
 #tracks { list-style: none; padding: 0; overflow-y: auto; min-height: 0; scrollbar-width: none; margin: 0 -12px; -webkit-mask: linear-gradient(transparent, #000 14px, #000 calc(100% - 26px), transparent); mask: linear-gradient(transparent, #000 14px, #000 calc(100% - 26px), transparent); padding: 12px 0 26px; }
 #tracks::-webkit-scrollbar { display: none; }
-#tracks button { width: 100%; display: grid; grid-template-columns: 30px 1fr; text-align: left; padding: 9px 12px; border-radius: 10px; transition: background .2s; }
-#tracks button:hover { background: color-mix(in srgb, var(--tint, var(--ink)) 9%, transparent); }
+#tracks li > button:first-child { width: 100%; display: grid; grid-template-columns: 30px 1fr; text-align: left; padding: 9px 12px; border-radius: 10px; transition: background .2s; }
+#tracks li > button:first-child:hover { background: color-mix(in srgb, var(--tint, var(--ink)) 9%, transparent); }
 #tracks i { font-style: normal; font-variant-numeric: tabular-nums; color: var(--soft); }
 #tracks li { scroll-margin-block: 34px; }
 #tracks span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -156,7 +156,7 @@ dialog[open] { display: flex; }
 .scan figcaption { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-top: 12px; font-size: 14px; }
 
 /* Collection and store, and what opens over the room in their colours */
-.store, .menu {
+.store, .menu, .picker-card {
   --ink: var(--sheet-ink, #1d1d1f); --room: var(--sheet-room, #f6f6f8); --soft: var(--sheet-soft, #5c5c62); --hair: var(--sheet-hair, #dcdce1); --fill: var(--sheet-fill, #e9e9ed);
   --on-ink: var(--sheet-on-ink, #fff); --raised: var(--sheet-raised, #fff); --pressed: var(--sheet-pressed, #dadae0); --blank: var(--sheet-blank, #d8d8dd); --faint: var(--sheet-faint, #77777f); --alarm: var(--sheet-alarm, #b3261e); --slab: var(--sheet-slab, var(--ink)); --on-slab: var(--sheet-on-slab, var(--on-ink)); --heart: var(--sheet-heart, #e0243b);
   --heading: var(--sheet-heading); color-scheme: var(--sheet-scheme, only light); color: var(--ink);
@@ -307,7 +307,7 @@ section + .finds { margin-top: clamp(32px, 4vw, 48px); padding-top: clamp(32px, 
   .title { max-width: 100%; } .title .maker { justify-content: center; } .title .maker p { -webkit-line-clamp: 1; }
   .sleeve { left: var(--pad); width: auto; top: 45%; padding: 0; bottom: calc(178px + var(--b)); justify-content: flex-start; translate: 0 18px; }
   .sleeve h2 { font-size: 22px; -webkit-line-clamp: 2; } .sleeve .maker { margin: 3px 0 4px; } .sleeve #s-artist { -webkit-line-clamp: 1; }
-  #tracks button { padding: 8px 12px; } .credit { margin-top: 2px; } .credit span { display: none; }
+  #tracks li > button:first-child { padding: 8px 12px; } .credit { margin-top: 2px; } .credit span { display: none; }
   .scans { margin-top: 8px; }
   .transport { grid-template-columns: 1fr auto; }
   .now { grid-row: 1; grid-column: 1; } .side { grid-row: 1; grid-column: 2; } .side svg, #vol { display: none; }
@@ -323,7 +323,7 @@ section + .finds { margin-top: clamp(32px, 4vw, 48px); padding-top: clamp(32px, 
   .title h2 { font-size: 24px; } .title { max-width: 25vw; } .title p { font-size: 14px; } .title .maker { margin-top: 4px; }
   .pick { gap: 4px; } .round, .cta { height: 40px; } .round { width: 40px; } .cta { padding: 0 18px; }
   .sleeve { width: 31vw; padding: 44px 0 104px; } .sleeve h2 { font-size: 20px; -webkit-line-clamp: 2; } .sleeve .maker { margin: 2px 0 4px; }
-  #tracks button { padding: 6px 12px; } .credit { font-size: 11px; margin-top: 4px; }
+  #tracks li > button:first-child { padding: 6px 12px; } .credit { font-size: 11px; margin-top: 4px; }
   .transport { bottom: calc(8px + var(--b)); row-gap: 0; } .now { font-size: 14px; } .keys { gap: 10px; }
   .keys button, #play { width: 40px; height: 40px; } .keys svg { width: 24px; } #play svg { width: 28px; } #vol { width: 70px; }
 }

@@ -5,7 +5,7 @@
 import { scansOf } from '~/cd/scans.js';
 import { findUploads } from '~/cd/song.js';
 import { lyricsAt } from './api';
-import { faceOf, idOf, leadOf, type Collection } from './collection';
+import { faceOf, idOf, leadOf, type Collection, type Edit } from './collection';
 import { followServer, refreshDownloads, serverDone } from './downloads';
 import { NotKept, bytesHere, bytesOf, dropRow, dropStrays, isKept, keepFile, kept, partOf, putRow, rows, saveSettings, settings, songHere, songKey, stir, type Row } from './kept.ts';
 import { useLive } from './live.ts';
@@ -227,6 +227,16 @@ async function work() {
   } catch (e) { if (e instanceof NotKept) trouble = e.why; } finally { busy = false; fetching = ''; stir(); void sing(); if (more) void work(); }
 }
 
+// A burned disc was written again: what came off it makes room, and what came on it is still to be fetched, lyrics and all.
+async function rewritten(e: Event) {
+  const { album: a, before } = (e as CustomEvent<Edit>).detail, row = rowOf(a);
+  if (!row) return;
+  const stays = new Set(a.tracks.map(songKey)), songs = { ...row.songs }, off = new Set<string>();
+  for (const key of before.map(songKey)) if (!stays.has(key) && songs[key]) { off.add(nameOf(`/api/stream/${songs[key]}`)); delete songs[key]; }
+  await change(a, { songs, names: row.names.filter((n) => !off.has(n)), lyrics: false, done: false, trouble: undefined });
+  void work();
+}
+
 // ---------- for as long as somebody is signed in ----------
 function afresh() { trouble = ''; ceiling = Infinity; rest = misses = hush = bad = 0; for (const m of [later, lost, silent]) m.clear(); }
 export function followKept(collection: Collection) {
@@ -234,9 +244,9 @@ export function followKept(collection: Collection) {
   const keep = () => void shelfChanged(collection.discs, collection.loved), changed = () => { keep(); void work(); };
   const stops = [link.follow(() => { if (link.now.up) { void refreshDownloads(); void work(); } }), followServer(() => void work())];
   shelf = collection; afresh(); stir();
-  collection.addEventListener('change', changed); collection.addEventListener('heart', keep);
+  collection.addEventListener('change', changed); collection.addEventListener('heart', keep); collection.addEventListener('edit', rewritten);
   void work();
-  return () => { shelf = null; stops.forEach((f) => f()); collection.removeEventListener('change', changed); collection.removeEventListener('heart', keep); };
+  return () => { shelf = null; stops.forEach((f) => f()); collection.removeEventListener('change', changed); collection.removeEventListener('heart', keep); collection.removeEventListener('edit', rewritten); };
 }
 
 /** A disc was played on this device, as the history counts it. What that is longest ago for makes room first. A disc that is only visiting has no part in that. */

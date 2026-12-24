@@ -2,7 +2,9 @@
 // device. Tells 'change' (with what came and went), 'order' when others are shown or in another order, and 'heart'.
 // Visitors stand there too: whatever is played and isn't somebody's own, be it a record or a mix. They are on
 // this device alone, and gone once they are ejected or the app is closed.
+// One that somebody burned can be written again: that tells 'edit', with what was on it before.
 import { addDisc, loveDisc, removeDisc } from './api';
+import { isBurned } from '../../../server/app/services/cd.js';
 import starterDiscs from '../../../server/resources/starter.json';
 import type { Album, Disc, Home, Lead, Source, Track } from './types';
 
@@ -20,6 +22,8 @@ const songs = new WeakMap<Track, string>(); // there are thousands, and every le
 const songWords = (t: Track) => songs.get(t) ?? (songs.set(t, loose(`${t.title} ${t.by ?? ''}`)), songs.get(t)!);
 
 export const idOf = (a: Disc) => (a.id ?? a.slug)!;
+const written = (a: Album) => JSON.stringify([a.title, a.room, a.artist, a.tracks.map((t) => t.yt[0])]);
+export interface Edit { album: Album; before: Track[] }
 export const leadOf = (a: Disc): Lead => a.lead ?? { name: a.artist };
 export const faceOf = (a: Lead) => `/api/face?${new URLSearchParams(a.id ? { id: a.id } : { name: a.name })}`;
 /** The record a song is from. On a mix that isn't the disc in the player, and nothing at all if it isn't known. */
@@ -82,14 +86,22 @@ export class Collection extends EventTarget {
     if (begin) this.view = remembered();
     if (another) { this.played = home.own?.played ?? {}; this.#linger.clear(); this.#wishes = new Map(); }
     this.#hearts = new Set(home.own?.favourites);
-    const now = [...starter.filter((a) => !home.own || home.own.starters.includes(a.slug!)), ...(home.own?.added ?? [])].map((a) => { const old = had.get(idOf(a)); return old && old.tracks.length !== a.tracks.length ? Object.assign(old, a) : old ?? a; });
+    const edits: Edit[] = [];
+    const now = [...starter.filter((a) => !home.own || home.own.starters.includes(a.slug!)), ...(home.own?.added ?? [])].map((a) => {
+      const old = had.get(idOf(a));
+      if (!old || old === a) return a;
+      if (isBurned(a) && written(old) !== written(a)) edits.push({ album: old, before: old.tracks });
+      else if (old.tracks.length === a.tracks.length) return old;
+      return Object.assign(old, a);
+    });
     for (const a of this.visitors) if (another || now.includes(a)) this.#visitors.delete(a); // somebody else's, or kept on another device
     // taken off the shelf on another device while it plays here: it is a visitor until it is ejected
     if (!another) owned.forEach((a, i) => { if (!now.includes(a) && this.stays(a)) this.#visitors.set(a, owned.slice(i).find((b) => now.includes(b))); });
     this.discs.splice(0, this.discs.length, ...now);
     this.#sort();
     const added = this.shelf.filter((a) => !there.includes(a)), removed = there.filter((a) => !this.shelf.includes(a));
-    if (added.length || removed.length || now.length !== owned.length || now.some((a) => !owned.includes(a))) this.#tell('change', { added, removed });
+    for (const edit of edits) this.#tell('edit', edit);
+    if (added.length || removed.length || edits.length || now.length !== owned.length || now.some((a) => !owned.includes(a))) this.#tell('change', { added, removed });
     else if (this.loved.join() !== loved) this.#tell('heart');
   }
   /** Whether a disc has its place on the shelf as it is shown now. */
@@ -147,16 +159,27 @@ export class Collection extends EventTarget {
     } finally { wishes.delete(id); show(); }
   }
 
-  // The disc on the shelf that is this record, if there is one.
+  /** A disc somebody burned, as the server has it now: a new one, or one of theirs written again. */
+  put(fresh: Album) {
+    const a = this.discs.find((d) => idOf(d) === idOf(fresh));
+    if (!a) { this.discs.push(fresh); this.#linger.add(fresh); this.#sort(); this.#tell('change', { added: [fresh], removed: [] }); return fresh; }
+    if (written(a) === written(fresh)) return a;
+    const before = a.tracks;
+    Object.assign(a, fresh); // it stays the same object, which may be playing
+    this.#sort(); this.#tell('edit', { album: a, before }); this.#tell('change', { added: [], removed: [] });
+    return a;
+  }
+
+  // The disc on the shelf that is this record, if there is one. A burned disc is nobody's record, whatever it is called.
   find(d: Disc) {
     const id = idOf(d);
     if (d.kind === 'Mix') return this.discs.find((a) => idOf(a) === id); // every day has a “Daily Mix 1”
-    return this.discs.find((a) => idOf(a) === id) ?? this.discs.find((a) => plain(a.title) === plain(d.title) && plain(a.artist) === plain(d.artist));
+    return this.discs.find((a) => idOf(a) === id) ?? this.discs.find((a) => !isBurned(a) && plain(a.title) === plain(d.title) && plain(a.artist) === plain(d.artist));
   }
   // The disc that already has a song from the search on it, whichever edition that is.
   withSong(d: Disc) {
     const who = plain(leadOf(d).name), pick = d.pick;
-    return pick && this.discs.find((a) => plain(leadOf(a).name) === who && a.tracks.some((t) => t.yt.includes(pick.id) || tune(t.title) === tune(pick.title)));
+    return pick && this.discs.find((a) => !isBurned(a) && plain(leadOf(a).name) === who && a.tracks.some((t) => t.yt.includes(pick.id) || tune(t.title) === tune(pick.title)));
   }
   /** What somebody has that fits what they type: each word begins one in the title or the artist, in any order. If nothing does, the
    * songs are looked through as well, and `song` is the one a disc was found by. Best first, and otherwise as they stand on the shelf. */
@@ -214,9 +237,9 @@ export class Collection extends EventTarget {
     if (!this.#jobs.has(id)) this.#jobs.set(id, job(id).finally(() => this.#jobs.delete(id)));
     return this.#jobs.get(id) as Promise<T>;
   }
-  #tell(what: 'change' | 'order' | 'heart', detail?: { added: Album[]; removed: Album[] } | Partial<View>) { this.version++; this.dispatchEvent(new CustomEvent(what, { detail })); }
+  #tell(what: 'change' | 'order' | 'heart' | 'edit', detail?: { added: Album[]; removed: Album[] } | Partial<View> | Edit) { this.version++; this.dispatchEvent(new CustomEvent(what, { detail })); }
   follow = (f: () => void) => {
-    for (const e of ['change', 'order', 'heart']) this.addEventListener(e, f);
-    return () => { for (const e of ['change', 'order', 'heart']) this.removeEventListener(e, f); };
+    for (const e of ['change', 'order', 'heart', 'edit']) this.addEventListener(e, f);
+    return () => { for (const e of ['change', 'order', 'heart', 'edit']) this.removeEventListener(e, f); };
   };
 }

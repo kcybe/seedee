@@ -1,5 +1,6 @@
 import { Await, Link, createFileRoute, useRouterState } from '@tanstack/react-router';
-import { Suspense, useRef } from 'react';
+import { Suspense, useRef, useState } from 'react';
+import { AddToDisc, Changing, roomLeft } from '~/components/Burn';
 import { Whereabouts } from '~/components/Device';
 import { Heart, Jewel, Job, Section, Some, artistLink, count } from '~/components/discs';
 import { Origin, SongRadio, StartRadio, songRadio } from '~/components/discovery';
@@ -7,6 +8,7 @@ import { getAlbum, getArtist } from '~/lib/api';
 import { idOf, leadOf, starter, trackOf } from '~/lib/collection';
 import { forMembers } from '~/lib/members';
 import type { Album, Disc } from '~/lib/types';
+import { isBurned } from '../../../server/app/services/cd.js';
 import { useCollection, useDiscs } from '~/lib/use';
 
 export const Route = createFileRoute('/album/$id')({
@@ -29,6 +31,7 @@ export const Route = createFileRoute('/album/$id')({
 
 function AlbumPage() {
   const { album, more } = Route.useLoaderData(), { song } = Route.useSearch(), seen = useRouterState({ select: (s) => s.location.state.disc });
+  useCollection(); // a burned disc can be renamed while its page is up
   const title = seen?.pick?.id === song ? seen?.pick?.title : undefined;
   return (
     <>
@@ -49,6 +52,8 @@ const long = (ms: number) => { const m = Math.round(ms / 60000); return m < 60 ?
 // Also what shows while the tracks are on their way: then there is a cover and a title at most.
 function Page({ album: a, at = -1 }: { album: Disc & Partial<Pick<Album, 'tracks'>>; at?: number }) {
   const { play, toggle } = useDiscs(), main = useRef<HTMLButtonElement>(null), own = useCollection().find(a), tracks = a.tracks ?? [], total = tracks.reduce((s, t) => s + t.ms, 0), mix = a.kind === 'Mix';
+  // one that somebody burned themselves: it is changed here, and it isn't taken off the shelf but thrown away
+  const burned = isBurned(a), [changed, setChanged] = useState(''), changing = !!own && changed === a.id;
   const other = useRef<HTMLButtonElement>(null), add = () => toggle(a).finally(() => (other.current ?? main.current)?.focus()); // what was pressed is gone, and the other one of the two may have come
   return (
     <article className="album">
@@ -56,17 +61,18 @@ function Page({ album: a, at = -1 }: { album: Disc & Partial<Pick<Album, 'tracks
       <div>
         <h1>{a.title}</h1>
         <p className="by">{a.kind === 'Video' || a.kind === 'Mix' ? a.artist : <Link {...artistLink(leadOf(a))}>{a.artist}</Link>}</p>
-        <p className="facts">{[a.year, tracks.length > 0 && count(tracks.length, 'song'), total > 0 && long(total)].filter(Boolean).join(' · ')}</p>
+        <p className="facts">{[a.year, tracks.length > 0 && count(tracks.length, 'song'), total > 0 && long(total), burned && roomLeft(tracks)].filter(Boolean).join(' · ')}</p>
         <div className="buttons" hidden={!a.tracks}>
           <Job className="cta" ref={main} job={() => play(a, at >= 0 ? { at } : null)}>{at >= 0 ? 'Play song' : 'Play disc'}</Job>
-          {!own && <Job className="cta quiet" ref={other} job={add}>Add to collection</Job>}
+          {!own && !burned && <Job className="cta quiet" ref={other} job={add}>Add to collection</Job>}
+          {burned && own && <button type="button" className="cta quiet" onClick={() => setChanged(changing ? '' : a.id!)}>{changing ? 'Finish changing' : 'Change disc'}</button>}
           {!mix && tracks.length > 0 && <StartRadio from={at >= 0 ? songRadio(tracks[at], a.artist) : { disc: idOf(a) }} />}
           <Heart key={idOf(a)} disc={a} />
         </div>
-        {own && <Whereabouts disc={own}><Job className="text-btn" job={add}>Remove from collection</Job></Whereabouts>}
-        <ol className={mix ? 'list mix' : 'list'}>
-          {tracks.map((t, n) => <li key={n}>{mix && <Origin mix={a as Album} track={t} />}<Job title="Play from here" aria-current={n === at} job={() => play(a, { at: n })}><i>{n + 1}</i><span>{t.title}{mix && <small>{t.by}</small>}</span>{t.ms > 0 && <time>{time(t.ms)}</time>}</Job><SongRadio from={{ song: t.yt[0], title: t.title, artist: t.by ?? a.artist }} /></li>)}
-        </ol>
+        {own && <Whereabouts disc={own}>{!burned && <Job className="text-btn" job={add}>Remove from collection</Job>}</Whereabouts>}
+        {changing ? <Changing disc={own} /> : <ol className={mix ? 'list mix' : 'list'}>
+          {tracks.map((t, n) => <li key={n}>{mix && <Origin mix={a as Album} track={t} />}<Job title="Play from here" aria-current={n === at} job={() => play(a, { at: n })}><i>{n + 1}</i><span>{t.title}{mix && <small>{t.by}</small>}</span>{t.ms > 0 && <time>{time(t.ms)}</time>}</Job><AddToDisc from={{ disc: idOf(a), song: t.yt[0], title: t.title }} /><SongRadio from={{ song: t.yt[0], title: t.title, artist: t.by ?? a.artist }} /></li>)}
+        </ol>}
       </div>
     </article>
   );
