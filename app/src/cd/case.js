@@ -154,7 +154,7 @@ export class Case {
   // `changed` is called when it looks different.
   constructor(album, changed) {
     this.album = album; this.changed = changed; this.moved = watch();
-    this.start = 0; // the track to begin with next time
+    this.start = undefined; // the track somebody chose, to begin with next time
     this.gone = { value: 0 }; // 1 when it can't be played now
     this.hero = null; // the place it goes to when it is taken off the shelf
     this.side = 1; // where it makes way to when the shelf opens: -1 is to the left

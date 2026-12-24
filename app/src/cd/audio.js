@@ -41,7 +41,7 @@ export class Deck extends EventTarget {
       const c = this.ctx = new AudioContext();
       this.an = c.createAnalyser(); this.an.fftSize = 1024; this.an.smoothingTimeConstant = 0.78;
       this.gain = c.createGain(); this.gain.gain.value = 0;
-      this.master = c.createGain(); this.master.gain.value = this.volume;
+      this.master = c.createGain(); this.master.gain.value = this.volume ** 2; // as setVolume has it
       c.createMediaElementSource(this.el).connect(this.an);
       this.an.connect(this.gain).connect(this.master).connect(c.destination);
       this.bins = new Uint8Array(this.an.frequencyBinCount);

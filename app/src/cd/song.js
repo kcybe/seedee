@@ -29,6 +29,8 @@ export class Song {
   stop() { this.#turn++; this.#src = ''; this.#broken = false; this.over = false; }
   /** The upload that plays. */
   get upload() { return this.#ids[this.#at]; }
+  /** Whether the deck has this song by now, and not still the one before. */
+  get cued() { return !!this.#src; }
   // Go on after a pause, also when the song broke meanwhile or nothing would play it.
   resume() {
     if (this.over) this.start(this.#album, this.#track, this.#deck.el.currentTime);

@@ -50,12 +50,21 @@ export class DotDisplay {
     this.idle('');
   }
   idle(text) { this.mode = 'text'; this.set(text); }
-  set(text) { this.cols = columns(text); this.t0 = performance.now(); this.stale = true; }
+  set(text) { this.cols = columns(text); this.t0 = performance.now(); this.stale = true; this.over = null; }
+  // said for a moment over whatever is there, which goes on meanwhile
+  flash(text) { this.over = { cols: columns(text), until: performance.now() + 1500 }; this.stale = true; }
   // scroll the title once, then settle on elapsed time and a spectrum
   track(text) { this.mode = 'track'; this.set(text); }
 
   // Light the dots for this moment. Says whether that made a difference.
   update(now, time, bands) {
+    if (this.over && now >= this.over.until) { this.over = null; this.stale = true; }
+    if (this.over) {
+      if (!this.stale) return false;
+      this.stale = false; this.data.fill(0);
+      this.#text(this.over.cols, (COLS - this.over.cols.length) >> 1);
+      return this.tex.needsUpdate = true;
+    }
     const el = (now - this.t0) / 1000, n = this.cols.length, still = this.mode === 'text' && n <= COLS;
     let x = (COLS - n) >> 1, second = -1, changed = this.stale;
     if (this.mode === 'track') { x = Math.round(COLS - el * 34); if (el * 34 >= COLS + n) { x = COLS; second = Math.floor(time); } }

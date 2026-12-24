@@ -1,0 +1,40 @@
+// Where a disc was when the app was closed or reloaded with it in the player, to go on there the next time it is
+// played as a whole. Ejecting it or hearing it out forgets that, as with a real player. It is kept on this device
+// for the account that listened (`who`, see listening.ts). A guest has none.
+import { idOf } from './collection';
+import type { Album } from './types';
+
+const NAME = 'seedee.places', MOST = 50, WORTH = 5; // seconds into the first song
+// `title` and `ms` are the song's, to know it again
+interface Place { n: number; title: string; ms: number; at: number }
+type Places = Record<string, Place>; // by account and disc, the newest last
+
+const read = (): Places => { try { return JSON.parse(localStorage.getItem(NAME) ?? '{}') ?? {}; } catch { return {}; } };
+let last = ''; // what this window wrote last, so that one that stands still doesn't overwrite what another one hears
+function write(key: string, place: Place | null) {
+  const now = JSON.stringify([key, place]);
+  if (now === last) return;
+  last = now;
+  const all = read();
+  if (!place && !all[key]) return;
+  delete all[key];
+  if (place) all[key] = place;
+  try { localStorage.setItem(NAME, JSON.stringify(Object.fromEntries(Object.entries(all).slice(-MOST)))); } catch { /* there is no room, and the music matters more */ }
+}
+const keyOf = (who: string, a: Album) => `${who} ${idOf(a)}`;
+
+export function forgetPlace(who: string, a: Album) { if (who) write(keyOf(who, a), null); }
+/** Song `n` of the disc is at `at` seconds. */
+export function keepPlace(who: string, a: Album, n: number, at: number) {
+  const { title, ms } = a.tracks[n]!;
+  if (who) write(keyOf(who, a), n || at >= WORTH ? { n, title, ms, at: Math.floor(at) } : null);
+}
+/** Where to go on, if there is such a place and it still fits the disc. */
+export function placeOf(who: string, a: Album) {
+  const p = who ? read()[keyOf(who, a)] : undefined;
+  if (!p) return null;
+  const t = a.tracks[p.n];
+  // the disc may have fewer songs by now, or other ones, or this one may be shorter
+  if (!t || t.title !== p.title || !(p.at >= 0) || (t.ms && t.ms < p.ms && p.at >= t.ms / 1000)) { forgetPlace(who, a); return null; }
+  return { n: p.n, at: p.at };
+}

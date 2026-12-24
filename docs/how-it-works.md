@@ -1,6 +1,6 @@
 # How it works
 
-[Accounts](#accounts) · [The shelf](#the-shelf) · [The store](#the-store) · [Where songs live](#where-songs-live) · [Without a connection](#without-a-connection) · [Lyrics](#lyrics) · [Scans](#scans) · [What you play](#what-you-play) · [Looks](#looks) · [What goes out](#what-goes-out) · [Limits](#limits)
+[Accounts](#accounts) · [The shelf](#the-shelf) · [The store](#the-store) · [Where you were](#where-you-were) · [Where songs live](#where-songs-live) · [Without a connection](#without-a-connection) · [Lyrics](#lyrics) · [Scans](#scans) · [What you play](#what-you-play) · [Looks](#looks) · [What goes out](#what-goes-out) · [Limits](#limits)
 
 ## Accounts
 
@@ -26,6 +26,10 @@ It's made from your collection and from what you play: records you don't have by
 Playing something never adds it to your collection, unless you press *Add to collection* while it's visiting.
 
 The catalogue is YouTube Music's, asked once and then remembered. If you'd rather not be suggested artists made by AI, there's a switch in your account. It goes by the list of [Soul Over AI](https://souloverai.com) (CC BY 4.0), of which only the channel ids are kept.
+
+## Where you were
+
+Each device keeps its own volume. It also notes where a disc is while it's in the player. If the app is closed or reloaded then, the next time you play that disc it goes on at that song and second. Choosing a song starts that song from its beginning, and ejecting the disc or hearing it to its end forgets the place. It's noted for your account, so somebody else on the same device doesn't get it. Without an account there is none, nor for a radio or a disc that only visits.
 
 ## Where songs live
 

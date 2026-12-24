@@ -61,7 +61,7 @@ export async function wholeDisc(collection: Collection, d: Disc): Promise<Album>
   return a;
 }
 /** Plays it from the shelf. One that isn't somebody's own only visits: it stands there until it is ejected, and can be added meanwhile. */
-export const playDisc = (collection: Collection, a: Album, track: number) => play(collection.reveal(collection.discs.includes(a) ? a : collection.lend(a, cd.now.front, cd.now.loaded)), track);
+export const playDisc = (collection: Collection, a: Album, track?: number) => play(collection.reveal(collection.discs.includes(a) ? a : collection.lend(a, cd.now.front, cd.now.loaded)), track);
 
 // What the buttons on a record do. Guests can play the starter disc; anything else needs an account, so they are asked to sign in and it goes on right after.
 export function useDiscs() {
@@ -84,11 +84,11 @@ export function useDiscs() {
     async play(d: Disc, song?: { at: number } | { id: string; title: string } | null) {
       touch();
       const from = router.state.location.href;
-      if (!user && !collection.withSong(d) && !collection.find(d)) return void signIn(d, !song ? 0 : 'at' in song ? song.at : song.id);
+      if (!user && !collection.withSong(d) && !collection.find(d)) return void signIn(d, !song ? -1 : 'at' in song ? song.at : song.id); // -1: the disc as a whole
       const a = await wholeDisc(collection, d);
       if (router.state.location.href !== from) return; // went on to something else meanwhile
       navigate({ to: '/' });
-      await playDisc(collection, a, !song ? 0 : 'at' in song ? song.at : trackOf(a, song));
+      await playDisc(collection, a, !song ? undefined : 'at' in song ? song.at : trackOf(a, song));
     },
     /** Brings one of somebody's own to the front of the shelf. */
     show: (a: Album) => show(collection.reveal(a)),
@@ -96,7 +96,7 @@ export function useDiscs() {
       touch();
       const at = router.state.location.href, a = await startRadio(from);
       if (router.state.location.href === at) navigate({ to: '/' });
-      await playDisc(collection, a, 0);
+      await playDisc(collection, a);
     },
   };
 }

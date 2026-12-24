@@ -41,7 +41,7 @@ export function AuthForm({ fresh = false }: { fresh?: boolean }) {
       const disc = wanted && play !== undefined && await wholeDisc(collection, wanted).catch(sorry);
       if (disc) {
         await navigate({ to: '/', replace: true });
-        return void playDisc(collection, disc, typeof play === 'number' ? play : trackOf(disc, { id: play! }));
+        return void playDisc(collection, disc, typeof play !== 'number' ? trackOf(disc, { id: play! }) : play < 0 ? undefined : play);
       }
       if (added) say(`${collection.find(wanted)?.title ?? title} is on your shelf`);
       router.history.replace(search.next ?? '/');

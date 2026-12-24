@@ -159,7 +159,7 @@ function BigScan({ src, name, of, onClose }: { src?: string | null; name: string
 }
 
 function Transport() {
-  const { sleeve, track, playing, note } = useLive(cd), [volume, setVolume] = useState(0.8);
+  const { sleeve, track, playing, note, volume, said } = useLive(cd);
   return (
     <section className="transport" aria-label="Playback">
       <p className="now"><strong id="t-title">{sleeve?.tracks[track]?.title}</strong><span id="t-note" role="status">{note || (sleeve?.kind === 'Mix' && sleeve.tracks[track]?.by)}</span></p>
@@ -170,10 +170,11 @@ function Transport() {
       </div>
       <div className="side">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.6V5.4L7.5 9.5z" /><path d="M15.5 9a4.3 4.3 0 010 6M18 6.5a8 8 0 010 11" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" /></svg>
-        <input id="vol" type="range" min="0" max="1" step="0.01" value={volume} style={filled(volume)} aria-label="Volume" onChange={(e) => { const v = +e.target.value; setVolume(v); tell((p) => p.volume(v)); }} />
+        <input id="vol" type="range" min="0" max="1" step="0.01" value={volume} style={filled(volume)} aria-label="Volume" aria-valuetext={`${Math.round(volume * 100)}%`} onChange={(e) => tell((p) => p.volume(+e.target.value))} />
         <button id="eject" className="text-btn" onClick={() => tell((e) => e.press('eject'))}>Eject</button>
       </div>
       <Scrub />
+      <div className="sr" role="status">{said}</div>
     </section>
   );
 }

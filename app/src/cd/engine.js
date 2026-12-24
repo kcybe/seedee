@@ -21,7 +21,9 @@ import { recordOf } from '../lib/collection.ts';
 import { fill, turn, worn } from '../lib/look.ts';
 import { preferences } from '../lib/preferences.ts';
 import { tones } from '../lib/looks.ts';
-import { hearing } from '../lib/listening.ts';
+import { hearing, listener } from '../lib/listening.ts';
+import { forgetPlace, keepPlace, placeOf } from '../lib/place.ts';
+import { keepVolume, muted, nudged } from '../lib/volume.ts';
 import { soundOf } from '../lib/system.ts';
 
 // Builds the scene on the canvas and keeps it going. `collection` is the shelf; `ask` opens the search. Returns what the page may tell the player (Engine in lib/player.ts).
@@ -34,6 +36,7 @@ export async function start(canvas, collection, ask) {
   wear(worn.now.look);
   scene.add(player.group, stage.contact(1.56, 1.56, 0.5));
   const deck = new Deck(), hear = hearing(deck, () => song.upload);
+  deck.setVolume(cd.now.volume); // as it was left, from the first sound on
   const audible = () => { deck.sounds.on = preferences.now.sounds; };
   audible(); preferences.follow(audible);
 
@@ -247,7 +250,7 @@ export async function start(canvas, collection, ask) {
     return moment;
   }
   // Nothing overtakes anything: the case comes over the shut player, which opens behind it once the case has, and the disc comes back once the case is out of its way.
-  function insertTimeline(c, first) {
+  function insertTimeline(c, first, place) { // `place`: the second of that song to go on at, if the disc was left somewhere
     const a = c.album, tl = gsap.timeline(), from = 1.05, seated = from + SEATED;
     openAt(S.hero = cases.indexOf(c));
     glide(tl, S, 'part', 1, 1.5); glide(tl, c, 'k', 1, 1.3);
@@ -257,14 +260,14 @@ export async function start(canvas, collection, ask) {
       .add(unpacking(c, () => {
         S.loaded = cases.indexOf(c); S.track = first;
         // start buffering while the lid closes; startTrack() carries on from there
-        const [id] = uploadsOf(a, a.tracks[first]), song = `/api/stream/${id}`; if (id && !isHere(song)) deck.cue(at(song));
+        const [id] = uploadsOf(a, a.tracks[first]), song = `/api/stream/${id}`; if (id && !isHere(song)) deck.cue(at(song), place);
       }), from)
       .call(() => shoot('load', 2.4, 'power2.inOut'), null, 2.75)
       .call(() => { player.display.idle('READING'); }, null, seated + 0.9)
       .to(player, { speed: 5.2, duration: 1.4, ease: 'power2.in' }, shut)
       .call(() => { shoot('playing', 2.2); room(a.room); }, null, seated + 0.95)
       .to(player, { light: 1, duration: 1.2 }, seated + 1.05)
-      .call(() => { showSleeve(); playTrack(first); }, null, seated + 1.7)
+      .call(() => { showSleeve(); playTrack(first, place); }, null, seated + 1.7)
       .call(() => { setView('playing'); S.busy = false; }, null, seated + 2.15);
   }
 
@@ -273,6 +276,7 @@ export async function start(canvas, collection, ask) {
     // `way` is there before `tl`: gsap passes over a frame of whatever comes after something that is taken away while it goes through them all
     const c = cases[S.loaded], way = unpacking(c, () => { S.loaded = null; }, true), tl = gsap.timeline(), from = 0.35, home = 3.3, long = home - 0.05, visitor = !collection.belongs(c.album);
     song.stop(); clearTimeout(skipTimer);
+    heard = false; forgetPlace(listener(), c.album);
     S.hero = S.loaded;
     glide(tl, c, 'k', 1, 1.1); // it may be on the shelf
     glide(tl, S, 'part', S.part > 0.5 ? 1 : 0, 0.8);
@@ -317,10 +321,11 @@ export async function start(canvas, collection, ask) {
     const c = cases[i];
     if (S.busy || !c || waits(() => load(cases.indexOf(c)))) return;
     if (S.loaded !== i && !canPlay(c.album)) { asked = null; return ask.say(whyNot(c.album)); }
-    const a = c.album, first = c.start;
+    const a = c.album, chosen = c.start;
     deck.unlock();
-    c.start = 0;
-    if (S.loaded === i) { openPlayer(); if (first) playTrack(first); return; }
+    c.start = undefined;
+    if (S.loaded === i) { openPlayer(); if (chosen !== undefined) playTrack(chosen); return; }
+    const back = chosen === undefined && !a.radio ? placeOf(listener(), a) : null, first = back?.n ?? chosen ?? 0; // the disc as a whole goes on where it was
     S.busy = true; asked = a;
     focus(i);
     setView('loading');
@@ -333,7 +338,7 @@ export async function start(canvas, collection, ask) {
     while (far()) await new Promise((ok) => waiting.push(ok)); // or on its way from far
     if (!cases.includes(c)) { S.busy = false; if (S.loaded === null) idleText(); else nameTrack(); setView(shot); return goOn(); } // taken off the shelf meanwhile, so all is as it was
     settleTweens();
-    const insert = () => { if (cases.includes(c)) run(insertTimeline(c, first)); else { empty(); S.hero = null; S.busy = false; } }; // it may have been taken off the shelf while the other one came out
+    const insert = () => { if (cases.includes(c)) run(insertTimeline(c, first, back?.at)); else { empty(); S.hero = null; S.busy = false; } }; // it may have been taken off the shelf while the other one came out
     if (S.loaded === null) insert(); else run(ejectTimeline(insert));
     goOn();
   }
@@ -372,7 +377,9 @@ export async function start(canvas, collection, ask) {
   }
 
   // ---------- playback ----------
-  const note = (text) => cd.set({ note: text, over: song.over });
+  const GOING_ON = 'Going on where you left off';
+  let since = '', quiet = 0; // what it says for a while when there is nothing else to say
+  const note = (text) => cd.set({ note: text || since, over: song.over });
   const song = new Song(deck, { note, gaveUp });
   let failures = 0, skipTimer = 0; // songs in a row that nothing would play
 
@@ -384,15 +391,17 @@ export async function start(canvas, collection, ask) {
     if (id && id !== ahead && !isHere(`/api/stream/${id}`)) fetch(at(`/api/stream/${ahead = id}?preload`), { priority: 'low' }).catch(() => {});
   }
   const nameTrack = () => player.display.track(`${String(S.track + 1).padStart(2, '0')} ${inside().tracks[S.track].title}`);
-  function startTrack(n) {
+  function startTrack(n, from) {
     const a = inside(), t = a.tracks[n];
     clearTimeout(skipTimer);
     S.track = n;
+    heard = false; by = listener();
+    clearTimeout(quiet); since = from === undefined ? '' : GOING_ON;
     nameTrack();
     showTrack();
     showOutside(a, t);
     hear(a, t);
-    song.start(a, t);
+    song.start(a, t, from);
   }
   let onLock = null; // the cover on the lock screen
   async function showOutside(a, t) {
@@ -402,7 +411,20 @@ export async function start(canvas, collection, ask) {
     onLock?.free(); onLock = next;
   }
   // A track somebody asked for, rather than the next one coming up.
-  function playTrack(n) { failures = 0; startTrack(n); }
+  function playTrack(n, from) { failures = 0; startTrack(n, from); }
+
+  // ---------- the place ----------
+  // Where this disc is, for when the app is closed with it in the player. Only a song that has been heard counts,
+  // or one that is still loading, or that nothing plays, would take the place of where somebody really was.
+  let heard = false, by = ''; // and who asked for it
+  function remember() {
+    const a = inside();
+    if (S.loaded === null || S.busy || !heard || by !== listener() || a.radio || collection.visitors.includes(a)) return;
+    keepPlace(by, a, S.track, deck.el.currentTime);
+  }
+  setInterval(remember, 5000);
+  addEventListener('pagehide', remember);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) remember(); });
   function gaveUp() {
     const a = inside(), away = !link.now.up, next = a.tracks.findIndex((t, n) => n > S.track && (!away || songHere(a, t))); // without the server, the next one that is here
     const go = (why) => { note(why); skipTimer = setTimeout(() => startTrack(next), 1600); };
@@ -429,14 +451,17 @@ export async function start(canvas, collection, ask) {
 
   deck.addEventListener('ended', () => {
     if (S.loaded === null || S.busy) return;
-    if (S.track + 1 < inside().tracks.length) startTrack(S.track + 1);
-    else note('End of disc. Press eject to pick another.');
+    if (S.track + 1 < inside().tracks.length) return startTrack(S.track + 1);
+    heard = false; forgetPlace(listener(), inside()); // heard to its end
+    note('End of disc. Press eject to pick another.');
   });
   deck.addEventListener('waiting', () => note('Loading…'));
   deck.addEventListener('playing', () => {
     if (S.loaded === null) return;
     failures = 0;
+    heard ||= song.cued;
     note('');
+    if (since) { clearTimeout(quiet); quiet = setTimeout(() => { since = ''; if (cd.now.note === GOING_ON) note(''); }, 5000); }
     resolveAhead(inside(), inside().tracks[S.track + 1]);
   });
   deck.addEventListener('blocked', () => note('Tap play to start the music.'));
@@ -445,12 +470,38 @@ export async function start(canvas, collection, ask) {
     player.pauseGlyph.visible = deck.playing; player.playGlyph.visible = !deck.playing;
     outside.tell({ state: deck.playing ? 'playing' : S.loaded !== null ? 'paused' : 'none' });
     if (S.loaded !== null) tellPosition();
+    if (!deck.playing) remember();
     if (!S.busy && S.loaded !== null) gsap.to(player, { speed: deck.playing ? 5.2 : 0, light: deck.playing ? 1 : 0.25, duration: 1.1, ease: 'power2.out', overwrite: 'auto' });
     cd.set({ playing: deck.playing, loaded: inside() });
   });
   function tellPosition() {
     const duration = trackLength();
     if (duration) outside.tell({ place: { duration, position: Math.min(deck.el.currentTime, duration) } });
+  }
+  function setVolume(v) { deck.setVolume(v); cd.set({ volume: v }); keepVolume(v); }
+  // What a key changed is shown on the player for a moment, and told to a screen reader once the key is let be.
+  let telling = 0;
+  function report(shown, said) {
+    player.display.flash(shown);
+    clearTimeout(telling); cd.set({ said: '' });
+    telling = setTimeout(() => cd.set({ said }), 300);
+  }
+  function toVolume(v) { setVolume(v); const n = Math.round(v * 100); report(v ? `VOL ${n}` : 'MUTE', v ? `Volume ${n}%` : 'Muted'); }
+  function jump(by) {
+    if (S.loaded === null || S.busy) return;
+    seekTo(deck.el.currentTime + by);
+    const at = Math.round(deck.el.currentTime), time = `${Math.floor(at / 60)}:${String(at % 60).padStart(2, '0')}`;
+    report(time, `At ${time}`);
+  }
+  // Up, down and M for the volume, Shift with left and right to move within the song. Says whether the key was one of these.
+  function deckKey(e) {
+    const within = (s) => e.target.closest?.(s), m = e.key.toLowerCase() === 'm', arrow = e.key === 'ArrowUp' || e.key === 'ArrowDown' ? !e.shiftKey : e.shiftKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight');
+    if (!(m || arrow) || within('input, textarea, select, [contenteditable]') || (arrow && within('.lyrics .lines'))) return false; // the arrows are the lyrics' own
+    e.preventDefault();
+    if (m) { if (!e.repeat) toVolume(muted(cd.now.volume)); }
+    else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') toVolume(nudged(cd.now.volume, e.key === 'ArrowUp' ? 1 : -1));
+    else jump(e.key === 'ArrowRight' ? 10 : -10);
+    return true;
   }
   const seekTo = (t) => { if (S.loaded === null || S.busy) return; deck.el.currentTime = Math.max(0, Math.min(trackLength(), t)); tellPosition(); };
   const outside = soundOf({
@@ -535,8 +586,9 @@ export async function start(canvas, collection, ask) {
       else if (e.key === 'Enter' && !onButton) load(S.focus);
     } else if (v === 'playing') {
       if (e.key === 'Escape') openShelf();
-      else if (e.key === 'ArrowLeft' && !onRange) press('prev');
-      else if (e.key === 'ArrowRight' && !onRange) press('next');
+      else if (deckKey(e)) return;
+      else if (e.key === 'ArrowLeft' && !onRange && !e.shiftKey) press('prev'); // with Shift it isn't meant for another song
+      else if (e.key === 'ArrowRight' && !onRange && !e.shiftKey) press('next');
     }
   });
 
@@ -606,6 +658,7 @@ export async function start(canvas, collection, ask) {
   function seeOff(a) { if (cases[S.hero]?.album === a) S.hero = null; leaving = true; collection.leave(a); leaving = false; }
   // The shelf again, at once, with nothing in the player.
   function empty() {
+    heard = false; // it wasn't ejected, so where it was stays as it is
     song.stop(); clearTimeout(skipTimer); deck.clear(); settleTweens();
     S.loaded = asked = null; S.part = 0; halt(); Object.assign(player, { speed: 0, light: 0 }); idleText(); room(null, 0.1);
     shot = 'browse'; stand(); setView('browse');
@@ -793,7 +846,7 @@ export async function start(canvas, collection, ask) {
     press,
     playTrack: (n) => { if (!S.busy && S.loaded !== null && (n !== S.track || song.over)) playTrack(n); },
     seek: seekTo,
-    volume: (v) => { deck.setVolume(v); cd.set({ volume: v }); },
+    volume: setVolume,
     hush() { const on = deck.on; if (on) deck.pause(0.5); return () => { if (on && S.loaded !== null && !S.busy && !deck.on) song.resume(); }; },
     play(a, track) { soon(() => { const i = catalog.indexOf(a); if (i < 0) return; cases[i].start = track; if (covered()) { S.cursor = S.aim = i; S.vel = 0; S.stand = null; } load(i); }); },
     show: (a) => soon(() => bring(a)),

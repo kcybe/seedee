@@ -19,6 +19,8 @@ const same = (a: Listener, b: Listener) => a.whose === b.whose;
 
 let me: Listener | null = null;
 const nobody: Listener = { whose: '', user: '' }; // somebody whose history is off
+/** Whose is what is heard now. Nobody's, for a guest. */
+export const listener = () => me?.whose ?? '';
 /** Who is listening from now on. A guest has no history. */
 export function listenFor(user?: User | null) {
   const now = user ? whose(server.place, user) : '';
