@@ -99,6 +99,24 @@ suite('what comes next', (it) => [
     await page.click('#next'); await hears(a, 'Side 2');
     await page.click('#next'); await hears(a, 'Part 2');
   }),
+  it('back and next do no harm once the disc was emptied under a song from the line', async ({ s, on }) => {
+    const ada = await shelf(s, 30), me = s.call.as(ada.person), { data } = await me('/api/shelf', { method: 'POST', body: { id: ada.one } }), [t] = data.album.tracks;
+    const { data: { disc } } = await me('/api/loved', { method: 'POST', body: { disc: ada.one, song: t.yt[0], title: t.title } });
+    const a = await start(on, { person: ada.person, one: encodeURIComponent(disc.id) }), { page } = a;
+    await visit(a, 'Elsewhere');
+    await queue(a, 'Side 1', 'Play next');
+    await room(a);
+    await page.click('#next'); await hears(a, 'Side 1');
+    await page.click('#play'); await page.waitForFunction(() => !__cd.deck.playing); // paused, it stays early in the song
+    await page.evaluate(() => { __cd.deck.el.currentTime = 0; });
+    await page.keyboard.press('r'); await page.keyboard.press('r'); // this one song
+    // Nothing somebody can do leaves the disc in the player without a song, so it is handed one directly.
+    await page.evaluate(() => __cd.collection.put({ ...__cd.collection.lovedDisc, tracks: [] }));
+    await page.waitForFunction(() => !__cd.catalog[__cd.S.loaded].tracks.length);
+    await page.click('#prev'); await page.click('#next');
+    assert.deepEqual(a.errors, []);
+    await page.click('#play'); await hears(a, 'Side 1');
+  }),
   it('put in line when nothing is in the player, it just plays', async ({ s, on }) => {
     const ada = await shelf(s, 30), a = await on({ as: ada.person, at: `/album/${ada.two}` });
     await queue(a, 'Side 2', 'Play next');

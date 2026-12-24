@@ -549,8 +549,8 @@ export async function start(canvas, collection, ask) {
     if (d > 0) {
       const next = following(true);
       if (next?.entry || next?.changer) { failures = 0; failed.clear(); return go(next); }
-      if (guest && cd.now.repeat === 'one') return playTrack(S.track);
-      return tracks.length ? playTrack(further(true)) : undefined;
+      if (!tracks.length) return;
+      return playTrack(guest && cd.now.repeat === 'one' ? S.track : further(true));
     }
     if (guest) return leaveGuest();
     if (!tracks.length) return;
