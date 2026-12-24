@@ -18,7 +18,23 @@ npm ci --no-audit --no-fund --silent
 node "$root/scripts/notices.mjs" public/notices.txt
 inside="$(node -p 'const [, server, notices] = process.argv; JSON.stringify({ bundle: { resources: { [server]: "server.tar.gz", [notices]: "NOTICES.txt" } } })' "$file" "$root/app/public/notices.txt")"
 if [[ " $* " == *" --bundles "* ]]; then kind=(); elif [[ "$(uname)" == Darwin ]]; then kind=(--bundles app); else kind=(--no-bundle); fi
-npx tauri build ${kind[@]+"${kind[@]}"} --config "$inside" "$@"
+# On a Mac the disk image is packed in a step of its own: GitHub's Macs now and then find "Resource busy" there, which
+# the next go doesn't, while a fault of the build still fails at once.
+args=("$@"); dmg=''
+if [[ "$(uname)" == Darwin ]]; then
+  for ((i = 1; i < ${#args[@]}; i++)); do
+    if [[ ${args[i-1]} == --bundles && ${args[i]} == *dmg* ]]; then args[i]=app; dmg=1; fi
+  done
+fi
+npx tauri build ${kind[@]+"${kind[@]}"} --config "$inside" ${args[@]+"${args[@]}"}
+# A failed go leaves nothing in the next one's way: its half-made image and its mount point have names of their own.
+if [[ $dmg ]]; then
+  for go in 1 2 3 4; do
+    if npx tauri bundle --config "$inside" "$@"; then break; fi
+    if [[ $go == 4 ]]; then echo "The disk image could not be packed in $go goes." >&2; exit 1; fi
+    echo "Packing the disk image failed, go $go of 4. Another in 10 s." >&2; sleep 10
+  done
+fi
 
 out="$root/app/src-tauri/target/release"; debug=(); for a in "$@"; do [[ "$a" == --debug ]] && out="$root/app/src-tauri/target/debug" debug=(--debug); done
 
