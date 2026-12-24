@@ -69,6 +69,7 @@ Studio, Walnut, Jelly, Concrete, Rain, Daylight, Soda, Bubblegum and Night. You 
 - Discs you keep on your phone or laptop play without a connection
 - The app has a tray icon and a mini player, and can [go on with its window closed](docs/how-it-works.md#in-the-app)
 - Several people can use one server, each with their own shelf, hearts and history
+- What you play can be scrobbled to ListenBrainz and Last.fm, also what you played without a connection
 - *Replay* shows what you listened to in any week, month or year, and *Rewind* tells the story of a whole year
 
 ## Get it
@@ -100,7 +101,7 @@ Media keys work too, and the app can take [three shortcuts](docs/how-it-works.md
 
 Songs that aren't your own files come from YouTube, and one can stop playing any day.
 
-Your server keeps what you listen to and tells nobody who you are. [What it asks other services](docs/how-it-works.md#what-goes-out) and [what doesn't work](docs/how-it-works.md#limits) are written down in full.
+Your server keeps what you listen to and tells nobody who you are, unless you connect ListenBrainz or Last.fm to your account: those are told what you play, as you. [What it asks other services](docs/how-it-works.md#what-goes-out) and [what doesn't work](docs/how-it-works.md#limits) are written down in full.
 
 There's no email, so a forgotten password can't be reset.
 

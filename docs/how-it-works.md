@@ -1,6 +1,6 @@
 # How it works
 
-[Accounts](#accounts) · [The shelf](#the-shelf) · [The store](#the-store) · [Where you were](#where-you-were) · [Where songs live](#where-songs-live) · [Without a connection](#without-a-connection) · [Lyrics](#lyrics) · [Scans](#scans) · [What you play](#what-you-play) · [Looks](#looks) · [In the app](#in-the-app) · [What goes out](#what-goes-out) · [Limits](#limits)
+[Accounts](#accounts) · [The shelf](#the-shelf) · [The store](#the-store) · [Where you were](#where-you-were) · [Where songs live](#where-songs-live) · [Without a connection](#without-a-connection) · [Lyrics](#lyrics) · [Scans](#scans) · [What you play](#what-you-play) · [Scrobbling](#scrobbling) · [Looks](#looks) · [In the app](#in-the-app) · [What goes out](#what-goes-out) · [Limits](#limits)
 
 ## Accounts
 
@@ -67,6 +67,14 @@ It's remembered for your account, on your server. A song counts from thirty seco
 
 *Replay*, in your account, shows how long you listened in any week, month or year, and to what. *Rewind* tells the story of a year once there are five hours of it. You can turn the history off or clear it in the same place.
 
+## Scrobbling
+
+In your account you can connect [ListenBrainz](https://listenbrainz.org), by pasting your user token, and [Last.fm](https://www.last.fm), by allowing Seedee on their page. Last.fm is only there if whoever runs the server [has a key for it](server.md#lastfm). Both are off until you connect them.
+
+The server does the sending, not the app, so it works on every device, and for what you played without a connection. What they count is stricter than what counts here: a song longer than half a minute, of which you heard half or four minutes. They're told when it began, the artist, the title, the record if it is one, and how long the song is. It goes once the song would be over, so it can take a few minutes. Only what you play after connecting is sent, never your history from before.
+
+What can't be sent waits on the server, also across restarts, and is tried again after a minute, then less and less often, up to once an hour. If your token or your permission is taken back, the row says *Stopped* until you connect again. With *Remember what I play* off nothing is sent. *Disconnect* forgets the token and whatever still waited, and clearing your history takes what waited too. What has arrived over there stays there.
+
 ## Looks
 
 Choose how the room looks in your account, or change a look until it's yours. A link shares it with somebody else.
@@ -84,7 +92,7 @@ Two switches in your account are about the computer you’re at, so they aren’
 
 ## What goes out
 
-Your server asks other services on your behalf. None of them is told who you are, unless you give yt-dlp your cookies.
+Your server asks other services on your behalf. None of them is told who you are, unless you connect ListenBrainz or Last.fm, or give yt-dlp your cookies.
 
 | Who | What it gets |
 |---|---|
@@ -94,14 +102,17 @@ Your server asks other services on your behalf. None of them is told who you are
 | Google Translate | the text of the lyrics |
 | MusicBrainz, Cover Art Archive | which record to find pictures of |
 | Shazam | a fingerprint of what the microphone heard, never the recording |
+| ListenBrainz, if you connect it | your token, and what you play from then on: artist, title, record, length and time |
+| Last.fm, if you connect it | the server's key, your permission, and the same about what you play |
 
-What you listened to, your mixes, the discs you burn and your shelf stay on the server.
+Your mixes, the discs you burn and your shelf stay on the server, and so does what you listened to, unless you [connect one of those two](#scrobbling). Their tokens are kept on the server, encrypted with its key, and are never sent back to an app.
 
 Between the app and the server, the app sends a token with what it asks. Songs and pictures can't carry one, so their address has a key that opens only those and stops working when you sign out. Other websites are turned away. A server started by the app answers only to that computer and stops when the app does.
 
 ## Limits
 
 - A forgotten password can't be reset, because there's no email. Addresses aren't verified either.
+- Last.fm leaves out plays that reach it very late (about two weeks) and those past its daily limit. Seedee doesn't try those again.
 - A song on YouTube needs an upload that plays elsewhere. Premium-only, age-restricted and region-blocked ones don't. For those, put a signed-in browser's cookies, in Netscape format, in `cookies.txt` in the server's folder. Only yt-dlp reads them.
 - Saved songs are only as good as the YouTube stream there was. On a shared address where only the embedded player works, that's the sound of a 360p MP4. If no upload allows it, the song can't be saved. The disc says so and offers to try again.
 - What comes from YouTube, the lyrics services, Google Translate and Shazam can change or stop working any day.

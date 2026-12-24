@@ -29,6 +29,13 @@ All of them are environment variables, and all are optional.
 | `SEEDEE_MUSIC` | the music folder | `Music` in the one above |
 | `SEEDEE_DOWNLOADS` | whether records on a shelf are saved in the music folder; `0` turns it off | on |
 | `SEEDEE_ORIGINS` | web pages at other addresses that may use it, separated by commas | none |
+| `SEEDEE_LASTFM_KEY`, `SEEDEE_LASTFM_SECRET` | a key of your own for [Last.fm](#lastfm), and its secret | no Last.fm |
+
+## Last.fm
+
+To let people scrobble to Last.fm, [make an API account there](https://www.last.fm/api/account/create) and give the server its key and secret. Without both, the account page doesn't offer Last.fm. ListenBrainz needs nothing from you: everybody brings their own token.
+
+The server has to reach `ws.audioscrobbler.com` and `api.listenbrainz.org` for these. What waits to be sent, and the encrypted tokens, are in the database, so they are part of your backup. Without the `key` file in `SEEDEE_HOME` the tokens can't be read, and everybody connects again.
 
 ## Backup
 
