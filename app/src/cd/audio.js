@@ -1,5 +1,6 @@
 import { loaded, measure } from './meter.js';
 import { Sounds } from './sounds.js';
+import { toneBetween } from './tone.js';
 import { ease } from './watch.js';
 
 // Two channels: on Linux, WebKit crashes when one-channel sound is followed by a stereo song.
@@ -37,6 +38,7 @@ export class Deck extends EventTarget {
   #trims = [];       // the gain nodes of the elements that have needed one
   #wait = null;      // until it is known how loud the song is that was cued, and it may be started
   #owed = false;     // play had to wait for that, and the element hasn't started since
+  #gains = [0, 0, 0, 0, 0]; // of the tone control
 
   constructor() {
     super();
@@ -112,12 +114,14 @@ export class Deck extends EventTarget {
       this.master = c.createGain(); this.master.gain.value = this.volume ** 2; // as setVolume has it
       this.sources = this.els.map((el) => c.createMediaElementSource(el));
       this.delays = this.els.map((_, i) => this.#delay(i));
-      this.an.connect(this.gain).connect(this.master).connect(c.destination);
+      this.tone = toneBetween(c, this.an, this.gain); this.tone.set(this.#gains);
+      this.gain.connect(this.master).connect(c.destination);
       this.bins = new Uint8Array(this.an.frequencyBinCount);
       this.sounds.out = this.master;
     }
     if (this.ctx.state !== 'running') { this.sounds.woken = performance.now(); this.ctx.resume().catch(() => {}); }
   }
+  setTone(gains) { this.#gains = gains; this.tone?.set(gains); }
   // Must run inside the click that starts a disc: the music begins seconds later.
   unlock() {
     this.wake();

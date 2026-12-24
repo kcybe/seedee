@@ -1,0 +1,21 @@
+/* The tone control (components/Tone.tsx): a small panel in the room's colours, above the keys, with the player still to be seen. */
+#tone { position: relative; }
+#tone[data-on]::after { content: ''; position: absolute; bottom: 1px; left: calc(50% - 2px); width: 4px; height: 4px; border-radius: 50%; background: currentColor; }
+.tone-sheet { align-items: flex-end; justify-content: flex-end; background: transparent; color: var(--ink); overflow-y: auto; }
+.tone-sheet::backdrop { background: transparent; }
+.tone-card { width: min(360px, 100%); margin: auto 0 0; padding: 14px 16px 18px; border-radius: 22px; background: var(--room, #e8e8eb); box-shadow: 0 0 0 1px var(--hair), 0 16px 40px -10px rgb(0 0 0 / .32); }
+.tone-card header { display: flex; align-items: center; justify-content: space-between; }
+.tone-card h3 { font-size: 18px; font-weight: 600; }
+.tone-presets { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 16px; }
+.tone-presets button { min-height: 34px; padding: 0 13px; border-radius: 17px; font-size: 14px; font-weight: 600; background: color-mix(in srgb, var(--tint, var(--ink)) 8%, transparent); transition: background .2s; }
+.tone-presets button:hover { background: color-mix(in srgb, var(--tint, var(--ink)) 15%, transparent); }
+.tone-presets button[aria-pressed=true] { background: var(--ink); color: var(--room, #e8e8eb); }
+.tone-bands { display: grid; grid-template-columns: repeat(5, 1fr); text-align: center; font-size: 13px; font-variant-numeric: tabular-nums; }
+.tone-bands small { font-size: 13px; color: var(--soft); }
+/* each slider is an ordinary one, stood on end */
+.tone-bands span { display: block; position: relative; height: 144px; margin: 4px 0; }
+.tone-bands span::before { content: ''; position: absolute; top: 50%; left: calc(50% - 9px); width: 18px; height: 1px; background: var(--hair); } /* where flat is */
+.tone-bands input[type=range] { position: absolute; top: 50%; left: 50%; width: 144px; height: 40px; translate: -50% -50%; rotate: -90deg; touch-action: none; }
+.tone-bands input[type=range]::-webkit-slider-runnable-track { background: linear-gradient(90deg, var(--hair) var(--a), var(--ink) var(--a) var(--b), var(--hair) var(--b)); }
+.tone-bands input[type=range]::-moz-range-track { background: linear-gradient(90deg, var(--hair) var(--a), var(--ink) var(--a) var(--b), var(--hair) var(--b)); }
+.tone-bands input[type=range]::-webkit-slider-thumb { scale: 1; }

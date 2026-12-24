@@ -77,6 +77,10 @@ How loud a song is comes from the ReplayGain or R128 tags of your own file, or f
 
 Turning down is always safe. A song is turned up only when its highest sample is known, by 15 dB at most and never past 1 dB under full scale. While a record has songs nobody has heard, that isn't known, so it is only turned down. A song’s gain is set before it is heard and doesn’t move while it sounds: what is learnt counts from the next time, and for a record from the next time it goes into the player. Without a connection, what the device learnt while it had one holds.
 
+## Tone
+
+The *Tone* key beside the volume has five bands, at about 60 Hz, 250 Hz, 1, 4 and 12 kHz, each up to 12 dB either way, and a few curves with a name. It is for what you listen through, so it is kept on the device and not in your account. The filters sit once, where the two elements have met and before the volume (`app/src/cd/tone.js`). What is turned up would go past full scale, so the whole is first turned down by as much as the highest point of the curve: a boost makes the rest quieter rather than itself louder. With every band at zero there are no filters and the sound is what it was. The bars on the display show the music as it is, and the small sounds of the shelf and the lid are left alone.
+
 ## Without a connection
 
 *Keep on this device*, on a disc's page, brings it to the phone or computer you're at, with its covers and lyrics. *Keep my collection on this device*, in your account, does that for everything, newest first, up to the space you allow. While the server is away, discs that aren't on the device lose their colour.
@@ -156,6 +160,7 @@ Between the app and the server, the app sends a token with what it asks. Songs a
 - Recognising a song works best close to the speaker. In a noisy room it often finds nothing.
 - On Wayland an app can’t take keys from the whole computer, keep its window above others or say where it goes. So there are no shortcuts, and the mini player lies wherever the desktop puts it. Media keys work as before.
 - Some Linux desktops, such as GNOME without an extension for it, have no tray. There closing the window quits.
+- The tone control makes room for what it turns up, but filtering also moves peaks about. On a record mastered right up to full scale some can come out up to about 3 dB over it, also when a band is only turned down. With *Even loudness* off and the volume near the top, those are clipped.
 - One disc doesn’t run into the next, and silence that a file has at its own ends stays. Where songs meet, a few thousandths of a second can be off; in the Linux app a few hundredths, and more on a computer that is very busy.
 - In the Linux app, songs with one channel (mono) can't be played from the folder: WebKit there goes down when a stereo song follows one.
 - Node's `vm` is not a sandbox. The player code from youtube.com runs with the server's own rights.

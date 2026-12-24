@@ -24,6 +24,7 @@ import { fill, turn, worn } from '../lib/look.ts';
 import { preferences } from '../lib/preferences.ts';
 import { levelFor, putIn } from '../lib/loudness.ts';
 import { tones } from '../lib/looks.ts';
+import { tone } from '../lib/tone.ts';
 import { hearing, listener } from '../lib/listening.ts';
 import { forgetPlace, keepPlace, placeOf } from '../lib/place.ts';
 import { keepVolume, muted, nudged } from '../lib/volume.ts';
@@ -45,6 +46,7 @@ export async function start(canvas, collection, ask) {
   player.display.modes(cd.now.shuffle, cd.now.repeat);
   const audible = () => { deck.sounds.on = preferences.now.sounds; };
   audible(); preferences.follow(audible);
+  deck.setTone(tone.now.gains); tone.follow(() => deck.setTone(tone.now.gains));
   let even = preferences.now.even; // switched on or off, it counts from the next song on
   preferences.follow(() => { if (even !== (even = preferences.now.even)) deck.renew(); });
 

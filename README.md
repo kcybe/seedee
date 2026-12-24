@@ -70,6 +70,7 @@ Studio, Walnut, Jelly, Concrete, Rain, Daylight, Soda, Bubblegum and Night. You 
 - SHUFFLE and REPEAT keys, as a CD player had them
 - *Play next* or *Play later* for any song or disc, without stopping what plays
 - Songs from different records play about as loud, and a record keeps its own loud and quiet songs
+- A tone control with five bands, for thin laptop speakers and headphones that boom
 - Lyrics in the sleeve, word by word when somebody has timed them, with a translation if you want one
 - Real scans of the disc, the back and the booklet, for records that have them
 - Discs you keep on your phone or laptop play without a connection
