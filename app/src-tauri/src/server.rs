@@ -133,6 +133,13 @@ fn start(app: &AppHandle, running: State<Running>) -> Answer<String> {
         .env("SEEDEE_HOME", &p.home).env("SEEDEE_MUSIC", &p.music).env("SEEDEE_PARENT", "app")
         .env_remove("NODE_OPTIONS").env_remove("APP_KEY")
         .stdin(Stdio::piped()).stdout(out.try_clone().map_err(said("Could not write the server’s log"))?).stderr(out);
+    // With `tauri dev` the window shows Vite's page, which the server doesn't know as the app. A finished app
+    // has its own address, and this isn't in it.
+    #[cfg(dev)]
+    if let Some(page) = &app.config().build.dev_url {
+        let listed = std::env::var("SEEDEE_ORIGINS").unwrap_or_default();
+        command.env("SEEDEE_ORIGINS", format!("{listed},{}", page.origin().ascii_serialization()));
+    }
     // an AppImage changes where libraries come from; the server brings its own
     #[cfg(target_os = "linux")] command.env_remove("LD_LIBRARY_PATH");
     #[cfg(windows)] { use std::os::windows::process::CommandExt; command.creation_flags(0x0800_0000); } // no console window
