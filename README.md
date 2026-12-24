@@ -114,8 +114,8 @@ An early version dropped the disc straight through the closed lid. Now a test ho
 
 ## Thanks
 
-To [Meiro](https://github.com/elianiva/meiro), whose way of streaming songs Seedee follows, [MusicBrainz](https://musicbrainz.org) and the [Cover Art Archive](https://coverartarchive.org) for the scans, and [Soul Over AI](https://souloverai.com) for its list of artists made by AI (CC BY 4.0).
+To [yt-dlp](https://github.com/yt-dlp/yt-dlp), for the way songs are found and for the solver, [MusicBrainz](https://musicbrainz.org) and the [Cover Art Archive](https://coverartarchive.org) for the scans, and [Soul Over AI](https://souloverai.com) for its list of artists made by AI (CC BY 4.0).
 
 ## Licence
 
-None yet, so all rights are reserved. Artwork and recordings belong to their owners.
+Seedee is under the [MIT licence](LICENSE): do with it what you like, and keep the notice. The libraries it uses and the list from Soul Over AI keep their own licences. Artwork and recordings belong to their owners.

@@ -2,6 +2,7 @@
   "name": "seedee-app",
   "private": true,
   "version": "0.5.0",
+  "license": "MIT",
   "type": "module",
   "description": "The Seedee player: the 3D room, the collection and the store, as a desktop app or a web page.",
   "scripts": {
