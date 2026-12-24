@@ -15,3 +15,5 @@ Opening it the first time:
 - **Linux**: `chmod +x` the AppImage and run it, or `sudo apt install ./Seedee-{version}-linux-x64.deb`.
 
 `SHA256SUMS` has the checksum of every file. [The full steps, and how to check a download]({guide}).
+
+Every package lists the other people’s work in it, in `NOTICES.txt`. The AppImage also carries libraries from Ubuntu: `usr/share/doc/seedee/system-libraries.txt` in it says which, and where their source is.
