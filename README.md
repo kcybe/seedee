@@ -130,4 +130,4 @@ To [yt-dlp](https://github.com/yt-dlp/yt-dlp), for the way songs are found and f
 
 ## Licence
 
-Seedee is under the [MIT licence](LICENSE): do with it what you like, and keep the notice. The libraries it uses and the list from Soul Over AI keep their own licences. Artwork and recordings belong to their owners.
+Seedee is under the [MIT licence](LICENSE): do with it what you like, and keep the notice. The libraries it uses and the list from Soul Over AI keep their own licences: a download says which and under what, at the foot of the account page and in the package. Artwork and recordings belong to their owners.

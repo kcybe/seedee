@@ -22,5 +22,6 @@ export default defineConfig({
   clearScreen: false,
   server: { proxy: { '/api': api }, watch: { ignored: ['**/src-tauri/**'] }, fs: { allow: ['..'] } },
   preview: { proxy: { '/api': api } },
-  build: { target: ['es2023', 'safari17', 'chrome120'], chunkSizeWarningLimit: 900 },
+  // Comments that say whose a piece of code is stay in it: GSAP’s licence says its notice may not be taken out.
+  build: { target: ['es2023', 'safari17', 'chrome120'], chunkSizeWarningLimit: 900, rolldownOptions: { output: { comments: { legal: true, annotation: false, jsdoc: false } } } },
 });

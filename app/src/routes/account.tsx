@@ -81,6 +81,7 @@ function AccountPage() {
             : <Job className="row" job={goodbye}>Sign out <span>{user.email}</span></Job>}
         </Rows>
       </div>
+      {isApp && <p className="made"><Link to="/notices">Made with other people’s work</Link></p>}
     </>
   );
 }

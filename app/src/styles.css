@@ -282,6 +282,9 @@ section + .finds { margin-top: clamp(32px, 4vw, 48px); padding-top: clamp(32px, 
 .rows .row { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 60px; text-align: left; font-weight: 600; white-space: nowrap; } .rows .row span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: right; font-weight: 500; color: var(--soft); }
 .rows .row svg { flex: none; width: 18px; margin-right: -4px; fill: none; stroke: var(--soft); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: rotate .25s var(--ease); } .rows .row[aria-expanded=true] svg { rotate: 90deg; }
 .rows .row + div { padding: 4px 0 26px; animation: swap .35s var(--ease); } .rows .cta { justify-self: start; } .rows .buttons { gap: 14px 10px; align-items: center; justify-content: start; margin: 0; } .rows p + .buttons { margin-top: 16px; } .rows form + .buttons, .rows .buttons + .buttons { margin-top: 10px; }
+.made { margin-top: clamp(32px, 5vw, 56px); font-size: 14px; } .made a { color: var(--soft); text-underline-offset: 3px; }
+/* The licences: lines as they are written, broken where the page is narrower, and there to be copied */
+.notices { max-width: 80ch; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: 13px; line-height: 1.55; color: var(--soft); user-select: text; -webkit-user-select: text; }
 
 /* Before the room: finding the server */
 .welcome { --fill: color-mix(in srgb, var(--ink) 7%, transparent); position: fixed; inset: 0; overflow-y: auto; display: grid; place-items: center; padding: 84px var(--r) 60px var(--l); animation: swap .6s var(--ease); }
