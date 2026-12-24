@@ -10,7 +10,9 @@ import { isStarterRecord, isStarterSong } from '#services/starter'
 export default class MediaMiddleware {
   async handle({ auth, request, params, route }: HttpContext, next: NextFn) {
     const { key, artist, title } = request.qs()
-    const free = route?.pattern === '/api/stream/:id' ? isStarterSong(params.id) : route?.pattern.startsWith('/api/art') && isStarterRecord(String(artist), String(title))
+    const free = route?.pattern === '/api/stream/:id' ? isStarterSong(params.id)
+      : route?.pattern === '/api/loudness' ? String(request.input('ids')).split(',').every(isStarterSong)
+        : route?.pattern.startsWith('/api/art') && isStarterRecord(String(artist), String(title))
     const picture = ['/api/img', '/api/face'].includes(route?.pattern ?? '')
     if (!free && !(typeof key === 'string' && (await opens(key))) && !(await auth.check()) && !(picture && (await isFresh()))) throw fail(401, 'Sign in first')
     return next()

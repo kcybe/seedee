@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Worker } from 'node:worker_threads';
 import { VIDEO_ID } from '../services/ids.js';
+import { keepLoudness } from '../services/store.js';
 import { UA } from './open.js';
 
 export const LIMITS = { ask: 8_000, script: 20_000, solve: 30_000, ytdlp: 45_000 }; // ms, on everything that could hang
@@ -60,6 +61,13 @@ function visitor() {
   return (visitorId ??= innertube('visitor_id', '1', client, { context: { client } }).then((d) => d.responseContext?.visitorData ?? '', () => { visitorId = undefined; return ''; }));
 }
 
+// What the answer says of how loud the upload is, in LUFS: `perceptualLoudnessDb`, or else `loudnessDb`, which is
+// how far above -14 it is. It comes along with the address, and no more is asked for.
+function loudnessOf({ perceptualLoudnessDb: heard, loudnessDb: above } = {}) {
+  const lufs = Number.isFinite(heard) ? heard : Number.isFinite(above) ? above - 14 : NaN;
+  return lufs > -70 && lufs < 5 ? lufs : null;
+}
+
 async function player(videoId, { number, client }, { context, playback } = {}) {
   const met = client.visitorData ?? await visitor(), as = { ...client, hl: 'en', ...(met && { visitorData: met }) }; // `en`, so that the original track is called that
   const d = await innertube('player', number, as, { context: { client: as, ...context }, videoId, playbackContext: { contentPlaybackContext: { html5Preference: 'HTML5_PREF_WANTS', ...playback } }, contentCheckOk: true, racyCheckOk: true });
@@ -69,6 +77,8 @@ async function player(videoId, { number, client }, { context, playback } = {}) {
     throw trouble(reason, kindOf([reason, s?.status, s?.desktopLegacyAgeGateReason && 'age-restricted', more?.simpleText, ...(more?.runs ?? []).map((r) => r.text)].join(' ')));
   }
   if (d.videoDetails && d.videoDetails.videoId !== videoId) throw trouble('YouTube answered about another video'); // it has been known to
+  const lufs = loudnessOf(d.playerConfig?.audioConfig);
+  if (lufs !== null) keepLoudness(videoId, lufs);
   return d;
 }
 

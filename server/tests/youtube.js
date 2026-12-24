@@ -64,9 +64,9 @@ function sound(req, res, { slow, song }) {
 
 // `asked` collects what was looked up. `down` makes it
 // refuse everything (but not what goes to Shazam, if it is 'YouTube'), `silent` only songs, `refused` the uploads in it. `slow` never finishes a song, and
-// the uploads in `cut` break off halfway. `lyrics` is what it answers about the words of an upload. Songs last eight seconds, or what `lasting` says.
+// the uploads in `cut` break off halfway. `lyrics` is what it answers about the words of an upload, `loud` what it says of its loudness. Songs last eight seconds, or what `lasting` says.
 export async function youtube() {
-  const red = await sharp({ create: { width: 48, height: 48, channels: 3, background: '#c22' } }).jpeg().toBuffer(), state = { asked: [], refused: new Set(), silent: false, slow: false, down: false, refuseSong: new Set(), cut: new Set(), lyrics: {}, song: SONG, lasting(seconds) { this.song = wav(2, seconds); } };
+  const red = await sharp({ create: { width: 48, height: 48, channels: 3, background: '#c22' } }).jpeg().toBuffer(), state = { asked: [], refused: new Set(), silent: false, slow: false, down: false, refuseSong: new Set(), cut: new Set(), lyrics: {}, loud: {}, song: SONG, lasting(seconds) { this.song = wav(2, seconds); } };
   const server = http.createServer(async (req, res) => {
     const { pathname } = new URL(req.url, 'http://x'), json = (v, status = 200) => res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(v));
     if (state.down && !(state.down === 'YouTube' && pathname.startsWith('/discovery/'))) return json({}, 500);
@@ -82,7 +82,7 @@ export async function youtube() {
     const body = JSON.parse(Buffer.concat(await Array.fromAsync(req)).toString());
     if (pathname.endsWith('visitor_id')) return json({ responseContext: { visitorData: 'v' } });
     if (pathname.endsWith('/player')) return json(state.silent || state.refused.has(body.videoId) ? { playabilityStatus: { status: 'ERROR', reason: 'Video unavailable' } }
-      : { playabilityStatus: { status: 'OK' }, streamingData: { adaptiveFormats: [{ mimeType: 'audio/webm; codecs="opus"', bitrate: 1, approxDurationMs: '8000', url: `https://rr1.googlevideo.com/videoplayback/${body.videoId}?dur=8` }] } });
+      : { playabilityStatus: { status: 'OK' }, streamingData: { adaptiveFormats: [{ mimeType: 'audio/webm; codecs="opus"', bitrate: 1, approxDurationMs: '8000', url: `https://rr1.googlevideo.com/videoplayback/${body.videoId}?dur=8` }] }, ...(state.loud[body.videoId] && { playerConfig: { audioConfig: state.loud[body.videoId] } }) });
     if (pathname.startsWith('/discovery/')) return json(shazam(body));
     if (body.browseId?.startsWith('MPLYt')) return json(state.lyrics[body.browseId] ?? {});
     // a radio, or what is known about one song: its lyrics, and where people go back to

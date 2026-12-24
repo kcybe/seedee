@@ -71,7 +71,7 @@ async function saveUpload(id: string, album: Album, n: number) {
     throw new Error(large ? 'The song is too large to save' : `The stream was not a kind of music file (${type ?? 'unknown'})`)
   }
   const mix = album.kind === 'Mix', known = mix ? { title, by, ...(ms && { ms }) } : { title, by, artist: album.artist, album: album.title, year: album.year ?? null, no: n + 1, side: 1 }
-  await takeIn(Readable.fromWeb(r.body as never), `${title}${kind}`, known, mix)
+  await takeIn(Readable.fromWeb(r.body as never), `${title}${kind}`, { ...known, upload: id }, mix)
 }
 
 /** How far saving is for these discs, and how many songs of each are in the folder. */

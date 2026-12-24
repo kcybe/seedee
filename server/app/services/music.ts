@@ -8,15 +8,15 @@ import path from 'node:path'
 import { Transform, type Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import db from '@adonisjs/lucid/services/db'
-import { parseFile, selectCover } from 'music-metadata'
+import { parseFile, selectCover, type IAudioMetadata } from 'music-metadata'
 import sharp from 'sharp'
 import env from '#start/env'
-import type { Album, Disc, Track } from '../types.ts'
+import type { Album, Disc, Loudness, Track } from '../types.ts'
 import { fail } from './errors.ts'
 import { bare, core, fold, keyFor, lead, words } from './names.js'
 import { NEUTRAL, roomColor } from './palette.js'
 import { starter } from './starter.ts'
-import { dropSong, keepSong, knownSongs } from './store.js'
+import { dropSong, keepSong, knownSongs, readLoudness } from './store.js'
 
 const DIR = env.get('SEEDEE_MUSIC'), INCOMING = path.join(env.get('SEEDEE_HOME'), 'Incoming')
 // `.mp4` and `.webm` are how most songs come from YouTube (downloads.ts), so they are last: somebody's own file goes first.
@@ -25,7 +25,9 @@ const BEST = Object.keys(TYPES) // of two files with the same song, the one whos
 const FILMS: Record<string, string> = { 'video/mp4': '.mp4', 'video/webm': '.webm' } // played for their sound
 const LARGEST = 2 * 1024 ** 3
 
-interface Song { title: string; artist: string; by: string; album: string; year: number | null; no: number; side: number; ms: number; mono: boolean; cover: boolean }
+// `loud` is what its tags say of its loudness, and null if they say nothing; one that was read before tags were asked for that has none yet.
+// `upload`: it was saved from this upload on YouTube, byte for byte.
+interface Song { title: string; artist: string; by: string; album: string; year: number | null; no: number; side: number; ms: number; mono: boolean; cover: boolean; loud?: Loudness | null; upload?: string }
 interface File extends Song { id: string; path: string; stamp: string }
 interface Own { id: string; key: string; files: File[] }
 
@@ -54,12 +56,23 @@ const songName = (by: string, title: string) => `${held(lead(tidyName(by)))}|${n
 // A record by several artists goes by all of them, and by the first.
 export const namesOf = (d: Disc) => [d.artist, d.lead?.name ?? d.artist].map((who) => recordName(who, d.title))
 
+// ---------- how loud a file says it is ----------
+// ReplayGain tags say by how much a song is to be turned to come to -18 LUFS, and give the highest sample. Opus files
+// have `R128_*_GAIN` of their own instead, to -23 LUFS, in 256ths of a decibel.
+function loudness({ common: c, native }: IAudioMetadata): Loudness | null {
+  const r128 = (which: string) => { const v = Number(Object.values(native).flat().find((t) => t.id.toUpperCase().endsWith(`R128_${which}_GAIN`))?.value); return Number.isFinite(v) ? -23 - v / 256 : undefined }
+  const level = (lufs: number | undefined, peak: number | undefined) => (lufs !== undefined && lufs > -70 && lufs < 5 ? { lufs, ...(peak !== undefined && peak > 0 && peak < 8 && { peak }) } : undefined)
+  const rg = (gain?: { dB: number }) => (gain && Number.isFinite(gain.dB) ? -18 - gain.dB : undefined)
+  const track = level(r128('TRACK') ?? rg(c.replayGainTrackGain), c.replayGainTrackPeak?.ratio), record = level(r128('ALBUM') ?? rg(c.replayGainAlbumGain), c.replayGainAlbumPeak?.ratio)
+  return track || record ? { ...track, ...(record && { record }) } : null
+}
+
 // ---------- reading a file ----------
 // What it doesn't say is taken from its name: "Artist/Album (2000)/01 Song.mp3".
 async function read(file: string, called: string): Promise<Song> {
-  const { common: c, format: f } = await parseFile(file, { duration: true, skipPostHeaders: true }).catch(() => ({ common: null, format: null }))
-  if (!c || !(f.duration || f.sampleRate)) throw fail(415, `${path.basename(called)} can’t be read as music`)
-  const [folder, above] = path.dirname(called).split(/[\\/]/).filter((d) => d && d !== '.').reverse(), sound = { ms: Math.round((f.duration ?? 0) * 1000), mono: f.numberOfChannels === 1, cover: !!c.picture?.length }
+  const tags = await parseFile(file, { duration: true, skipPostHeaders: true }).catch(() => null), { common: c, format: f } = tags ?? {}
+  if (!tags || !c || !f || !(f.duration || f.sampleRate)) throw fail(415, `${path.basename(called)} can’t be read as music`)
+  const [folder, above] = path.dirname(called).split(/[\\/]/).filter((d) => d && d !== '.').reverse(), sound = { ms: Math.round((f.duration ?? 0) * 1000), mono: f.numberOfChannels === 1, cover: !!c.picture?.length, loud: loudness(tags) }
   if (fromMix(called)) return { title: path.basename(called, path.extname(called)).replace(/ \([2-9]\)$/, ''), by: folder, artist: folder, album: '', year: null, no: 0, side: 1, ...sound }
   const [, no, rest] = /^(?:\d+-)?(\d{1,3})[\s._-]+(.+)$/.exec(path.basename(called, path.extname(called))) ?? []
   const [, album, year] = /^(.+?)(?: \((\d{4})\))?$/.exec(folder ?? '') ?? [], line = (s?: string | null) => s?.replace(/[\s\p{Cc}]+/gu, ' ').trim().slice(0, 200)
@@ -95,6 +108,12 @@ async function learn(at: string, stamp: string, known: Partial<Song> = {}) {
   const { id, path: _, stamp: __, ...song } = entry(at, stamp, { ...await read(path.join(DIR, at), at), ...known })
   keepSong(at, stamp, song); files.set(at, { ...song, id, path: at, stamp })
 }
+// A song that was read before tags were asked how loud it is gets just that: the rest of what is known about it stays.
+async function askLoudness(f: File) {
+  f.loud = loudness(await parseFile(path.join(DIR, f.path), { skipCovers: true, skipPostHeaders: true }))
+  const { id: _, path: at, stamp, ...song } = f
+  keepSong(at, stamp, song)
+}
 const stampOf = async (at: string) => { const s = await fs.stat(path.join(DIR, at)); return `${s.size} ${Math.round(s.mtimeMs)}` }
 
 let looked = 0, looking: Promise<void> | null = null
@@ -106,8 +125,9 @@ async function look() {
   for (const at of had) if (!now.has(at)) { files.delete(at); dropSong(at); changed = true }
   await Promise.all(Array.from({ length: 6 }, async () => {
     for (let at = todo.pop(); at; at = todo.pop()) try {
-      const stamp = await stampOf(at)
-      if (files.get(at)?.stamp !== stamp) { await learn(at, stamp); changed = true }
+      const stamp = await stampOf(at), had = files.get(at)
+      if (had?.stamp !== stamp) { await learn(at, stamp); changed = true }
+      else if (had.loud === undefined) await askLoudness(had)
     } catch { /* gone again, or not music */ }
   }))
   if (changed) arrange()
@@ -170,6 +190,15 @@ export async function ownCover(id: string, px = 1200) {
 const FRAGILE = /X11.*AppleWebKit(?!.*(Chrome|Chromium))/
 /** The file to play for a song: one of the folder's own, or an upload on YouTube that we have as a file. */
 export async function fileFor(id: string, browser = ''): Promise<{ path: string; type: string } | null> {
+  const f = await songFor(id, browser)
+  return f && { path: path.join(DIR, f.path), type: TYPES[kind(f.path)] }
+}
+/** How loud that is: what its own tags say, or else what YouTube said of the upload it was saved from, or is. */
+export async function loudnessFor(id: string, browser = ''): Promise<Loudness> {
+  const f = await songFor(id, browser), upload = f ? f.upload : id, lufs = f?.loud?.lufs === undefined && upload ? readLoudness(upload) : undefined
+  return { ...(lufs !== undefined && { lufs }), ...f?.loud, ...(f && { file: hash(`${f.path}|${f.stamp}`) }) }
+}
+async function songFor(id: string, browser: string): Promise<File | null> {
   void refresh(60_000).catch(() => {})
   if (!files.size) return null
   let f = [...records.values()].flatMap((r) => r.files).find((x) => x.id === id)
@@ -178,7 +207,7 @@ export async function fileFor(id: string, browser = ''): Promise<{ path: string;
     const albums = [...starter, ...(await db.from('records').select('body').whereRaw('instr(body, ?) > 0', [`"${id}"`])).map((r) => JSON.parse(r.body) as Album)].filter(has)
     for (const a of albums) f ??= filesFor(a)[a.tracks.findIndex((t) => t.yt.includes(id))]
   }
-  return f && !(f.mono && FRAGILE.test(browser)) ? { path: path.join(DIR, f.path), type: TYPES[kind(f.path)] } : null
+  return f && !(f.mono && FRAGILE.test(browser)) ? f : null
 }
 
 // ---------- taking in a file ----------
@@ -210,7 +239,7 @@ export async function takeIn(body: Readable, called: string, known: Partial<Song
         const at = path.join(folder, `${tidyName(title)}${n > 1 ? ` (${n})` : ''}${kind(called)}`), to = path.join(DIR, at), there = await fs.stat(to).catch(() => null)
         if (there && (there.size !== size || off(files.get(at) ?? s, s) >= SPARE)) continue // another file with this name stays as it is
         if (!there) await move(temp, to)
-        await learn(at, await stampOf(at), forMix ? known : {}); arrange()
+        await learn(at, await stampOf(at), forMix ? known : { upload: known.upload }); arrange()
         return files.get(at)!
       }
     }

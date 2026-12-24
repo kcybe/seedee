@@ -47,7 +47,14 @@ export interface Preferences {
   skipAi?: boolean;      // leave out artists known to be made by AI
   translateTo?: string;  // the language lyrics are translated to, such as "en"; "" for no translation
   pronounce?: boolean;   // write lyrics in other scripts the way they sound
+  even?: boolean;        // false: leave every song as loud as it is
 }
+
+// How loud something is: its integrated loudness as ITU-R BS.1770 has it, in LUFS, and its highest sample, 1 being full scale.
+export interface Level { lufs: number; peak?: number }
+// What the server knows of how loud a song is, from the tags of its file or from YouTube (app/src/lib/loudness.ts goes by it).
+// `record` is the whole record it is on, as tagged, and `file` tells which file of the music folder was meant.
+export interface Loudness { lufs?: number; peak?: number; record?: Level; file?: string }
 
 // Somebody's account at ListenBrainz or Last.fm, as far as they need to see it: the token is never sent back.
 // `refused`: it isn't taken any more. `waiting`: how many plays are stuck.

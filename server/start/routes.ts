@@ -78,5 +78,6 @@ router.group(() => {
     router.get('art', [Media, 'scans'])
     router.get('art/:kind', [Media, 'scan'])
     router.get('stream/:id', [Media, 'song'])
+    router.get('loudness', [Media, 'loudness'])
   }).use(middleware.media())
 }).prefix('api')

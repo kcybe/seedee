@@ -8,7 +8,7 @@ import { KINDS, artwork } from '../scans/artwork.js'
 import { catalogue } from '#services/catalogue'
 import { fail } from '#services/errors'
 import { FILE_ID, OWN_ID, VIDEO_ID } from '#services/ids'
-import { fileFor, ownCover } from '#services/music'
+import { fileFor, loudnessFor, ownCover } from '#services/music'
 import { keyFor } from '#services/names'
 import { keptPicture, remotePicture, typeOf } from '#services/pictures'
 import { readArt } from '#services/store'
@@ -41,6 +41,14 @@ export default class MediaController {
     const { params, request } = ctx, jpg = KINDS.includes(params.kind) && readArt(keyFor(line(request.input('artist'), 160), line(request.input('title'), 300)), params.kind)
     if (!jpg) throw fail(404, 'No such scan')
     return picture(ctx, Buffer.from(jpg as Uint8Array))
+  }
+
+  // How loud songs are, as far as this server knows. `now` is for the one that is about to play, and finds its
+  // address first, which is where YouTube says it: the player would ask for that anyway.
+  async loudness({ request }: HttpContext) {
+    const ids = String(request.input('ids') ?? '').split(',').filter((id) => VIDEO_ID.test(id) || FILE_ID.test(id)).slice(0, 100), browser = request.header('user-agent')
+    if (request.input('now') !== undefined && ids.length === 1 && VIDEO_ID.test(ids[0]) && !(await fileFor(ids[0], browser))) await resolveVideo(ids[0]).catch(() => {}) // what is wrong with it is the player’s to find out
+    return Object.fromEntries(await Promise.all(ids.map(async (id) => [id, await loudnessFor(id, browser)])))
   }
 
   // A song, whole or in part: from the music folder if it is there, or else from YouTube. `preload` only finds its address.

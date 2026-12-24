@@ -14,6 +14,7 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS answers (key TEXT PRIMARY KEY, body TEXT NOT NULL, at INTEGER NOT NULL) WITHOUT ROWID;
   CREATE TABLE IF NOT EXISTS art     (key TEXT NOT NULL, kind TEXT NOT NULL, jpg BLOB, at INTEGER NOT NULL, PRIMARY KEY (key, kind));
   CREATE TABLE IF NOT EXISTS songs   (path TEXT PRIMARY KEY, stamp TEXT NOT NULL, body TEXT NOT NULL) WITHOUT ROWID;
+  CREATE TABLE IF NOT EXISTS loudness (video TEXT PRIMARY KEY, lufs REAL NOT NULL) WITHOUT ROWID;
 `);
 const day = 864e5;
 const q = {
@@ -24,6 +25,8 @@ const q = {
   songs: db.prepare('SELECT path, stamp, body FROM songs'),
   keepSong: db.prepare('INSERT INTO songs VALUES (?, ?, ?) ON CONFLICT (path) DO UPDATE SET stamp = excluded.stamp, body = excluded.body'),
   dropSong: db.prepare('DELETE FROM songs WHERE path = ?'),
+  loudness: db.prepare('SELECT lufs FROM loudness WHERE video = ?'),
+  keepLoudness: db.prepare('INSERT INTO loudness VALUES (?, ?) ON CONFLICT (video) DO UPDATE SET lufs = excluded.lufs'),
   keepArt: db.prepare('INSERT INTO art VALUES (?, ?, ?, ?) ON CONFLICT (key, kind) DO UPDATE SET jpg = excluded.jpg, at = excluded.at'),
 };
 
@@ -60,3 +63,7 @@ export const keepArt = (key, kind, jpg) => q.keepArt.run(key, kind, jpg, Date.no
 export const knownSongs = () => q.songs.all();
 export const keepSong = (path, stamp, body) => q.keepSong.run(path, stamp, JSON.stringify(body));
 export const dropSong = (path) => q.dropSong.run(path);
+
+// How loud YouTube says an upload is, in LUFS.
+export const readLoudness = (video) => /** @type {number | undefined} */ (q.loudness.get(video)?.lufs);
+export const keepLoudness = (video, lufs) => { try { q.keepLoudness.run(video, lufs); } catch { /* a full disk: it is measured as it plays */ } };

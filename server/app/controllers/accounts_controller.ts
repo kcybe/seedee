@@ -27,6 +27,7 @@ const preferences = vine.create({
   skipAi: vine.boolean({ strict: true }).optional(),
   translateTo: vine.string().trim().maxLength(12).optional(),
   pronounce: vine.boolean({ strict: true }).optional(),
+  even: vine.boolean({ strict: true }).optional(),
 })
 const rules = vine.create({ signups: vine.boolean({ strict: true }) })
 
