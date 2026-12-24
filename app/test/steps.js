@@ -44,7 +44,8 @@ export const wind = (s, { page }, ahead = -300_000) => {
     const real = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'currentTime'), now = Date.now, places = new WeakMap();
     Object.defineProperty(HTMLMediaElement.prototype, 'currentTime', { configurable: true, get() { return places.get(this) ?? 0; }, set(v) { places.set(this, v); real.set.call(this, v); } });
     Date.now = () => now() + ahead;
-    window.__hear = (seconds, el = __cd.deck.el) => { places.set(el, el.currentTime + seconds); ahead += seconds * 1000; el.dispatchEvent(new Event('timeupdate')); };
+    // where it is now is told first: a song that has only just come would otherwise seem to go back from where the one before was
+    window.__hear = (seconds, el = __cd.deck.el) => { el.dispatchEvent(new Event('timeupdate')); places.set(el, el.currentTime + seconds); ahead += seconds * 1000; el.dispatchEvent(new Event('timeupdate')); };
   }, ahead);
 };
 export const hear = async ({ page }, seconds) => { await page.waitForFunction(() => !__cd.S.busy && __cd.deck.playing && !__cd.deck.el.seeking && __cd.deck.el.readyState > 2); await page.evaluate((n) => __hear(n), seconds); };
