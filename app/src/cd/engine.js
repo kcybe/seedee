@@ -690,9 +690,7 @@ export async function start(canvas, collection, ask) {
     if (at >= 0) S.track = at;
     else { const was = before.findIndex(isSong(t)); S.track = before.slice(0, was < 0 ? S.track + 1 : was).filter(isOn).length - 1; }
     if (!S.busy) { nameTrack(); if (a.room !== lit) room(a.room); } // or the player is busy with another disc
-    const [from, next] = songOf(following());
-    resolveAhead(from, next);
-    song.follow(from, next);
+    lookAhead();
     cd.set({ track: number(), songs: a.tracks.length, left: left() });
     remember(); // the place goes by the song's number, which may be another one now
   }

@@ -39,6 +39,24 @@ async function loved(s) {
   for (const n of [2, 1, 0]) ({ data: { disc } } = await me('/api/loved', { method: 'POST', body: from(songs[n]) }));
   return { person: ada.person, id: disc.id, songs: songs.map((t) => [t, from(t)]) };
 }
+// Takes the third song off a burned disc just as the second one is over for its element, while the end of it is
+// still to be heard and the third has been started to meet it.
+async function takenAtTheEnd(s, on, songs) {
+  const ada = await record(s, songs, 8), me = s.call.as(ada.person), { data } = await me('/api/shelf', { method: 'POST', body: { id: ada.id } });
+  const from = (t) => ({ disc: ada.id, song: t.yt[0] });
+  let { data: disc } = await me('/api/discs', { method: 'POST', body: { name: 'Road', from: from(data.album.tracks[0]), day: '2026-01-01' } });
+  for (const t of data.album.tracks.slice(1)) ({ data: disc } = await me(`/api/discs/${encodeURIComponent(disc.id)}/songs`, { method: 'POST', body: from(t) }));
+  const a = await start(on, { person: ada.person, id: encodeURIComponent(disc.id) }), { page } = a;
+  await nearly(a, 3); await track(a, 1);
+  const { data: shorter } = await me(`/api/discs/${encodeURIComponent(disc.id)}/songs/${encodeURIComponent(disc.tracks[2].yt[0])}`, { method: 'DELETE' });
+  await page.evaluate((shorter) => {
+    const el = __cd.deck.el;
+    el.addEventListener('ended', () => { window.was = [el.lag > 0.3, __cd.deck.els.some((e) => e !== el && !e.paused)]; __cd.collection.put(shorter); }, { once: true });
+  }, shorter);
+  await page.waitForFunction(() => window.was, null, { timeout: 30_000 });
+  assert.deepEqual(await page.evaluate(() => was), [true, true], 'its end was still to be heard, and the next one had begun');
+  return a;
+}
 // a heart put on a song or taken away, as the button does it
 const heart = (a, [song, from], on) => a.page.evaluate(([song, from, on]) => __cd.collection.loveSong(song, from, on), [song, from, on]);
 const listed = () => __cd.collection.lovedDisc.tracks.map((t) => t.title);
@@ -107,6 +125,16 @@ suite('one song after another', (it) => [
     assert.deepEqual((await page.evaluate(() => went)).filter((t, i, all) => t !== all[i - 1]), ['Part 1', 'Between 1', 'Part 2']);
     assert.ok(seconds > 18 && seconds < 24.2, `${seconds} s of sound`);
     assert.ok(places.length <= 2 && places.every((ms) => ms < 80), `milliseconds at each join: ${why}`);
+  }),
+  it('a burned disc goes on when its next song is taken off while the end of this one still sounds', async ({ s, on }) => {
+    const a = await takenAtTheEnd(s, on, 4);
+    await track(a, 2);
+    assert.equal(await a.title(), 'Part 4');
+  }),
+  it('and it ends there when that was the last one', async ({ s, on }) => {
+    const a = await takenAtTheEnd(s, on, 3);
+    await a.noted('End of disc');
+    await a.page.waitForFunction(() => !__cd.deck.playing);
   }),
   it('what the player says and shows goes over to the next song as it is heard', async ({ s, on }) => {
     const a = await start(on, await record(s, 3, 6));
