@@ -18,6 +18,7 @@ import { at, isHere, link, source, uploadsOf } from '../lib/server.ts';
 import { kept, songHere } from '../lib/kept.ts';
 import { canPlay, whyNot } from '../lib/keeping.ts';
 import { recordOf } from '../lib/collection.ts';
+import { isLovedDisc } from '../../../server/app/services/cd.js';
 import { fill, turn, worn } from '../lib/look.ts';
 import { preferences } from '../lib/preferences.ts';
 import { tones } from '../lib/looks.ts';
@@ -674,7 +675,7 @@ export async function start(canvas, collection, ask) {
     if (sweeping()) atOnce();
     cases.filter((c) => !catalog.includes(c.album)).forEach(drop);
     arrange();
-    if (added.length === 1) { focus(catalog.indexOf(added[0])); wantScans(cases[S.focus]); }
+    if (added.length === 1 && !isLovedDisc(added[0])) { focus(catalog.indexOf(added[0])); wantScans(cases[S.focus]); } // the loved songs come by themselves, so nobody is taken there
   });
   // A burned disc was written again. What is printed is printed anew, and if it is in the player the music goes on.
   collection.addEventListener('edit', ({ detail: { album, before } }) => {

@@ -1,7 +1,7 @@
 // The room: the canvas with the shelf and the player on it, and the controls around them.
 import { Link, useRouter, useRouterState } from '@tanstack/react-router';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { SHOWS, idOf } from '~/lib/collection';
+import { SHOWS, idOf, seenOn, sung } from '~/lib/collection';
 import { followDownloads, useOffline, type Offline } from '~/lib/downloads';
 import { canPlay, followKept, useHere } from '~/lib/keeping';
 import { listenFor } from '~/lib/listening';
@@ -13,7 +13,7 @@ import { PANES, usePane } from '~/lib/pane';
 import { say, useCollection, useSource, useUser } from '~/lib/use';
 import { Avatar } from './Avatar';
 import { AddToDisc } from './Burn';
-import { Heart } from './discs';
+import { Heart, SongHeart } from './discs';
 import { Keep } from './discovery';
 import { Glass, Head, Left, Right, Wordmark } from './icons';
 import { Lyrics } from './Lyrics';
@@ -136,7 +136,7 @@ function Sleeve() {
         <Panes />
         {pane === 'lyrics' && (off ? <Lyrics album={off} track={0} /> : a?.tracks[track] && <Lyrics album={a} track={track} />)}
         {pane === 'songs' && <><ol id="tracks" ref={list}>
-          {a?.tracks.map((t, n) => <li key={n}><button title={t.title} aria-current={n === track} onClick={() => tell((e) => e.playTrack(n))}><i>{n + 1}</i><span>{t.title}{a.kind === 'Mix' && <small>{t.by}</small>}</span></button><AddToDisc from={{ disc: idOf(a), song: t.yt[0], title: t.title }} /></li>)}
+          {a?.tracks.map((t, n) => <li key={n}><button title={t.title} aria-current={n === track} onClick={() => tell((e) => e.playTrack(n))}><i>{n + 1}</i><span>{t.title}{a.kind === 'Mix' && <small>{t.by}</small>}</span></button><AddToDisc from={{ disc: idOf(a), song: t.yt[0], title: t.title }} /><SongHeart song={sung(a, t)} from={seenOn(a, t)} /></li>)}
         </ol>
         <div className="credit"><p><span>{source}{kinds.length > 0 && ', scans from Cover Art Archive'}<br /></span>{a?.link && <a id="s-link" target="_blank" rel="noreferrer" href={a.link}>{a.kind === 'Video' ? 'Open on YouTube' : 'Full album on YouTube Music'}</a>}</p><Keep disc={a} /></div>
         <div className="scans" id="scans" hidden={!kinds.length} aria-label="Case artwork">
@@ -163,11 +163,31 @@ function BigScan({ src, name, of, onClose }: { src?: string | null; name: string
   );
 }
 
+// L hearts what plays, and takes the heart away again. It goes through the button, which says what goes wrong.
+function useLoveKey() {
+  useEffect(() => {
+    const press = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== 'l' || e.repeat || e.metaKey || e.ctrlKey || e.altKey || document.body.dataset.view !== 'playing' || document.querySelector('dialog[open]') || (e.target as Element).closest?.('input:not([type=range]), textarea, select')) return;
+      const heart = document.getElementById('t-heart');
+      if (!heart) return;
+      const was = heart.getAttribute('aria-pressed') === 'true';
+      heart.click();
+      cd.set({ said: was ? 'Heart taken away' : 'Loved' });
+    };
+    addEventListener('keydown', press);
+    return () => removeEventListener('keydown', press);
+  }, []);
+}
+
 function Transport() {
-  const { sleeve, song, playing, note, volume, said } = useLive(cd);
+  const { sleeve, song, track, playing, note, volume, said } = useLive(cd);
+  useLoveKey();
   return (
     <section className="transport" aria-label="Playback">
-      <p className="now"><strong id="t-title">{song?.title}</strong><span id="t-note" role="status">{note || (sleeve?.kind === 'Mix' && song?.by)}</span></p>
+      <div className="now">
+        <p><strong id="t-title">{song?.title}</strong><span id="t-note" role="status">{note || (sleeve?.kind === 'Mix' && song?.by)}</span></p>
+        {sleeve && song && <SongHeart id="t-heart" song={sung(sleeve, song)} from={seenOn(sleeve, song, track >= 0)} />}
+      </div>
       <div className="keys">
         <button id="prev" aria-label="Previous track" onClick={() => tell((e) => e.press('prev'))}><svg viewBox="0 0 32 32"><path d="M15.5 8.2v15.6L4.6 16zM27 8.2v15.6L16.1 16z" /></svg></button>
         <button id="play" aria-label={playing ? 'Pause' : 'Play'} onClick={() => tell((e) => e.press('play'))}><svg className="i-play" viewBox="0 0 32 32"><path d="M9 5.4v21.2L27 16z" /></svg><svg className="i-pause" viewBox="0 0 32 32"><path d="M8.5 6h5v20h-5zM18.5 6h5v20h-5z" /></svg></button>

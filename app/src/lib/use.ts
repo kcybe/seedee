@@ -1,7 +1,7 @@
 import { useNavigate, useRouteContext, useRouter, useRouterState } from '@tanstack/react-router';
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { getAlbum } from './api';
-import { idOf, starter, trackOf, type Collection, type View } from './collection';
+import { getAlbum, type From } from './api';
+import { idOf, starter, trackOf, type Collection, type Sung, type View } from './collection';
 import { startRadio, type RadioFrom } from './discovery';
 import { canPlay, whyNot } from './keeping';
 import { settle } from './listening';
@@ -80,6 +80,12 @@ export function useDiscs() {
       const own = collection.find(d);
       await collection.favourite(d, on);
       if (!own && collection.find(d)) say(`${d.title} is on your shelf`);
+    },
+    async loveSong(song: Sung, from: From, on: boolean) {
+      if (!link.now.up) throw new Error('Hearts can be changed once the server is back.');
+      const first = !collection.lovedDisc;
+      await collection.loveSong(song, from, on);
+      if (first) say('Loved songs is on your shelf');
     },
     async play(d: Disc, song?: { at: number } | { id: string; title: string } | null) {
       touch();

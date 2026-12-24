@@ -1,11 +1,13 @@
 // The parts the store's pages are made of.
 import { Link, type LinkProps } from '@tanstack/react-router';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { faceOf, idOf } from '~/lib/collection';
+import type { From } from '~/lib/api';
+import { faceOf, idOf, type Sung } from '~/lib/collection';
 import { refreshDownloads, useOffline, type Offline } from '~/lib/downloads';
 import { at, isHere, link } from '~/lib/server';
 import type { Album, Disc, Lead, Person } from '~/lib/types';
-import { say, useCollection, useDiscs, useSource } from '~/lib/use';
+import { say, useCollection, useDiscs, useSource, useUser } from '~/lib/use';
+import { isLovedDisc } from '../../../server/app/services/cd.js';
 import { AddToDisc } from './Burn';
 import { Mark, useAway } from './Device';
 import { Burned, SongRadio } from './discovery';
@@ -79,6 +81,7 @@ export function Songs({ discs, sub = (d) => [d.artist, d.title] }: { discs: Disc
       {discs.map((d) => (
         <li key={`${idOf(d)} ${d.pick!.id}`}>
           <Link {...albumLink(d)}><Picture className="cover" name={d.title} src={d.art} /><span><strong>{d.pick!.title}</strong><span>{line(sub(d))}</span></span></Link>
+          <SongHeart song={{ by: d.artist, title: d.pick!.title, yt: [d.pick!.id] }} from={{ disc: idOf(d), song: d.pick!.id, title: d.pick!.title }} />
           <AddToDisc from={{ disc: idOf(d), song: d.pick!.id, title: d.pick!.title }} />
           <SongRadio from={{ song: d.pick!.id, title: d.pick!.title, artist: d.artist }} />
           <Job className="dot" aria-label={`Play ${d.pick!.title} by ${d.artist}`} title="Play" job={() => play(d, d.pick)}><Play /></Job>
@@ -104,7 +107,14 @@ export function PlayButton({ disc, song }: { disc: Disc | Album; song?: number }
 /** Whether somebody loves a disc. It shows at once, and goes back if the server doesn't take it. */
 export function Heart({ disc }: { disc: Disc }) {
   const { love } = useDiscs(), on = useCollection().isFavourite(disc), [pressed, setPressed] = useState(false);
+  if (isLovedDisc(disc)) return null; // it is there for the hearts of its songs, and has none of its own
   return <button className="heart" type="button" aria-label="Favourite" aria-pressed={on} data-beat={(on && pressed) || undefined} onClick={() => { setPressed(true); love(disc, !on).catch((e: Error) => say(e.message)); }}><Shape /></button>;
+}
+/** The heart of a song, in its row or beside what plays. `from` is where it is seen, which is all the server is told. Only for those with an account. */
+export function SongHeart({ song, from, id }: { song: Sung; from: From; id?: string }) {
+  const { loveSong } = useDiscs(), user = useUser(), on = useCollection().isLoved(song), [pressed, setPressed] = useState('');
+  if (!user) return null;
+  return <button className="love" id={id} type="button" aria-label={`Love ${song.title}`} title={on ? 'Take the heart away' : 'Love this song'} aria-pressed={on} data-beat={(on && pressed === from.song) || undefined} onClick={() => { setPressed(from.song); loveSong(song, from, !on).catch((e: Error) => say(e.message)); }}><Shape /></button>;
 }
 function AddButton({ disc }: { disc: Disc }) {
   const { toggle } = useDiscs(), own = !!useCollection().find(disc);

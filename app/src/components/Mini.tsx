@@ -1,11 +1,12 @@
 // The app’s window made small: the disc in the player, what it plays, and the three keys. It lies over the room, which waits.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { recordOf } from '~/lib/collection';
+import { recordOf, seenOn, sung } from '~/lib/collection';
 import { dragWindow, setMini } from '~/lib/desktop';
 import { useLive } from '~/lib/live';
 import { cd, clock, glass, tell, type Key } from '~/lib/player';
 import { isApp } from '~/lib/server';
-import { useSource } from '~/lib/use';
+import { toast, useSource } from '~/lib/use';
+import { SongHeart } from './discs';
 import './mini.css';
 
 const Icon = ({ d, name }: { d: string; name?: string }) => <svg className={name} viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg>;
@@ -24,7 +25,7 @@ export function Mini() {
 
 function Small() {
   const box = useRef<HTMLDialogElement>(null), play = useRef<HTMLButtonElement>(null);
-  const { sleeve, loaded, song, playing, note, scans } = useLive(cd);
+  const { sleeve, loaded, song, track, playing, note, scans } = useLive(cd), said = useLive(toast); // the store's line at the bottom can't be seen from here
   const a = loaded && sleeve, t = a ? song : null;
   // modal, so that neither the keyboard nor a screen reader finds the room behind it; closing gives the focus back
   useLayoutEffect(() => { const el = box.current!; el.showModal(); play.current!.focus(); return () => el.close(); }, []);
@@ -40,18 +41,20 @@ function Small() {
         if (e.key === ' ' && !(e.target as Element).closest('button')) { e.preventDefault(); press('play'); }
         else if (e.key === 'ArrowLeft') press('prev');
         else if (e.key === 'ArrowRight') press('next');
+        else if (e.key.toLowerCase() === 'l' && !e.repeat) box.current!.querySelector<HTMLElement>('.love')?.click();
       }}
     >
       <div className="spins" data-playing={playing || undefined} aria-hidden="true">{art && <Art key={art} src={art} />}</div>
       <p className="what">
         <strong title={t?.title}>{t?.title ?? 'Nothing playing'}</strong>
-        <span role="status">{note || (a && (t?.by ?? a.artist))}</span>
+        <span role="status">{(said.on && said.text) || note || (a && (t?.by ?? a.artist))}</span>
       </p>
       <div className="keys">
         <button aria-label="Previous track" disabled={!a} onClick={() => press('prev')}><svg viewBox="0 0 32 32"><path d="M15.5 8.2v15.6L4.6 16zM27 8.2v15.6L16.1 16z" /></svg></button>
         <button ref={play} aria-label={playing ? 'Pause' : 'Play'} disabled={!a} onClick={() => press('play')}><svg viewBox="0 0 32 32"><path d={playing ? 'M8.5 6h5v20h-5zM18.5 6h5v20h-5z' : 'M9 5.4v21.2L27 16z'} /></svg></button>
         <button aria-label="Next track" disabled={!a} onClick={() => press('next')}><svg viewBox="0 0 32 32"><path d="M5 8.2v15.6L15.9 16zM16.5 8.2v15.6L27.4 16z" /></svg></button>
       </div>
+      {a && t && <SongHeart song={sung(a, t)} from={seenOn(a, t, track >= 0)} />}
       <button className="full" aria-label="Full window" title="Full window (Esc)" onClick={() => void setMini(false)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5h5v5M19 5l-6 6M10 19H5v-5M5 19l6-6" /></svg></button>
       {a && <Far />}
     </dialog>

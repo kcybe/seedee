@@ -1,6 +1,7 @@
 // Where a disc was when the app was closed or reloaded with it in the player, to go on there the next time it is
 // played as a whole. Ejecting it or hearing it out forgets that, as with a real player. It is kept on this device
 // for the account that listened (`who`, see listening.ts). A guest has none.
+import { isLovedDisc } from '../../../server/app/services/cd.js';
 import { idOf } from './collection';
 import type { Album } from './types';
 
@@ -33,8 +34,9 @@ export function keepPlace(who: string, a: Album, n: number, at: number) {
 export function placeOf(who: string, a: Album) {
   const p = who ? read()[keyOf(who, a)] : undefined;
   if (!p) return null;
-  const t = a.tracks[p.n];
+  // the disc of loved songs gets new ones at the front, so the song is looked for
+  const n = isLovedDisc(a) ? a.tracks.findIndex((t) => t.title === p.title && t.ms === p.ms) : p.n, t = a.tracks[n];
   // the disc may have fewer songs by now, or other ones, or this one may be shorter
   if (!t || t.title !== p.title || !(p.at >= 0) || (t.ms && t.ms < p.ms && p.at >= t.ms / 1000)) { forgetPlace(who, a); return null; }
-  return { n: p.n, at: p.at };
+  return { n, at: p.at };
 }

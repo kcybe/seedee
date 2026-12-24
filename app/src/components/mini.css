@@ -26,4 +26,5 @@
 .mini-player .full { grid-area: full; align-self: start; width: 30px; height: 30px; margin: -6px -6px 0 0; display: grid; place-items: center; border-radius: 50%; transition: background .2s; }
 .mini-player .full:hover { background: color-mix(in srgb, var(--tint, var(--ink)) 9%, transparent); }
 .mini-player .full svg { width: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.mini-player .love { grid-area: keys; justify-self: end; align-self: end; height: 40px; margin-right: -6px; cursor: pointer; color: inherit; }
 .far { position: absolute; inset: auto 0 0; height: 4px; --f: 0%; background: linear-gradient(90deg, var(--ink) var(--f), var(--hair) var(--f)); }

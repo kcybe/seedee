@@ -21,6 +21,9 @@ export const loveDisc = (id: string, favourite: boolean) => post(`/api/shelf/${e
 export interface From { disc: string; song: string; title?: string }
 export const burnDisc = (name: string, from: From, day: string) => post<Album>('/api/discs', { name, from, day });
 export const addSong = (id: string, from: From) => post<Album>(`/api/discs/${encodeURIComponent(id)}/songs`, from);
+// The heart of a song. Each answers with the disc of loved songs as it is now, which is null once nothing is on it.
+export const loveSong = (from: From) => post<{ disc: Album }>('/api/loved', from);
+export const unloveSong = (song: string) => post<{ disc: Album | null }>(`/api/loved/${encodeURIComponent(song)}`, undefined, 'DELETE');
 export const takeSong = (id: string, song: string) => post<Album>(`/api/discs/${encodeURIComponent(id)}/songs/${encodeURIComponent(song)}`, undefined, 'DELETE');
 export const editDisc = (id: string, change: { title?: string; room?: string; order?: string[] }) => post<Album>(`/api/discs/${encodeURIComponent(id)}`, change, 'PATCH');
 // Which discs are saved for offline listening, and how far saving has got.

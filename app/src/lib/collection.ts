@@ -2,9 +2,11 @@
 // device. Tells 'change' (with what came and went), 'order' when others are shown or in another order, and 'heart'.
 // Visitors stand there too: whatever is played and isn't somebody's own, be it a record or a mix. They are on
 // this device alone, and gone once they are ejected or the app is closed.
-// One that somebody burned can be written again: that tells 'edit', with what was on it before.
-import { addDisc, loveDisc, removeDisc } from './api';
-import { isBurned } from '../../../server/app/services/cd.js';
+// One that somebody burned can be written again: that tells 'edit', with what was on it before. So can the disc of
+// their loved songs, which the server writes with every heart.
+import { addDisc, loveDisc, loveSong, removeDisc, unloveSong, type From } from './api';
+import { isLovedDisc, isWritten } from '../../../server/app/services/cd.js';
+import { sameSong, songKey } from '../../../server/app/services/names.js';
 import starterDiscs from '../../../server/resources/starter.json';
 import type { Album, Disc, Home, Lead, Source, Track } from './types';
 
@@ -22,6 +24,15 @@ const songs = new WeakMap<Track, string>(); // there are thousands, and every le
 const songWords = (t: Track) => songs.get(t) ?? (songs.set(t, loose(`${t.title} ${t.by ?? ''}`)), songs.get(t)!);
 
 export const idOf = (a: Disc) => (a.id ?? a.slug)!;
+// A song as somebody loves it: whichever record, mix or upload it is seen on.
+export interface Sung { by: string; title: string; yt: string[] }
+export const sung = (a: Disc, t: Track): Sung => ({ by: t.by ?? a.artist, title: t.title, yt: t.yt });
+/** Where a device sees a song of a disc. One that isn't on it any more (`there`), or that the disc of loved songs may have
+ * lost by the time it is asked, is looked for on its own record. */
+export const seenOn = (a: Album, t: Track, there = true): From => ({ disc: ((!there || isLovedDisc(a)) && t.on?.id) || idOf(a), song: t.yt[0]!, title: t.title });
+// the uploads and names of the songs on a disc, to see at once whether one is on it
+const marks = new WeakMap<Track[], Set<string>>();
+const marksOf = (tracks: Track[]) => marks.get(tracks) ?? (marks.set(tracks, new Set(tracks.flatMap((t) => [...t.yt, songKey(t.by!, t.title)]))), marks.get(tracks)!);
 const written = (a: Album) => JSON.stringify([a.title, a.room, a.artist, a.tracks.map((t) => t.yt[0])]);
 export interface Edit { album: Album; before: Track[] }
 export const leadOf = (a: Disc): Lead => a.lead ?? { name: a.artist };
@@ -70,6 +81,8 @@ export class Collection extends EventTarget {
   played: Heard = {}; // as it was when the order was last worked out, so that nothing changes places by itself
   #hearts = new Set<string>(); // the discs somebody loves
   #wishes = new Map<string, boolean>(); // and what the server is being told about that
+  #songs = new Map<string, boolean>(); // the same for songs, by songKey
+  #told: Promise<unknown> = Promise.resolve(); // one song after the other, so that the disc is as the last answer has it
   #linger = new Set<Album>(); // they stand among the favourites for now: just added, or their heart was just taken away
   // what the engine knows: which discs stand there whatever is shown, such as the one in the player, and whether somebody sees the shelf
   stays: (a: Album) => boolean = () => false;
@@ -84,13 +97,13 @@ export class Collection extends EventTarget {
     const begin = !this.#from, had = new Map([...this.discs, ...this.visitors].map((a) => [idOf(a), a])), another = this.#from?.user?.id !== home.user?.id, there = [...this.shelf], owned = [...this.discs], loved = this.loved.join();
     this.#from = home;
     if (begin) this.view = remembered();
-    if (another) { this.played = home.own?.played ?? {}; this.#linger.clear(); this.#wishes = new Map(); }
+    if (another) { this.played = home.own?.played ?? {}; this.#linger.clear(); this.#wishes = new Map(); this.#songs = new Map(); }
     this.#hearts = new Set(home.own?.favourites);
     const edits: Edit[] = [];
     const now = [...starter.filter((a) => !home.own || home.own.starters.includes(a.slug!)), ...(home.own?.added ?? [])].map((a) => {
       const old = had.get(idOf(a));
       if (!old || old === a) return a;
-      if (isBurned(a) && written(old) !== written(a)) edits.push({ album: old, before: old.tracks });
+      if (isWritten(a) && written(old) !== written(a)) edits.push({ album: old, before: old.tracks });
       else if (old.tracks.length === a.tracks.length) return old;
       return Object.assign(old, a);
     });
@@ -132,7 +145,7 @@ export class Collection extends EventTarget {
   }
 
   // ---------- hearts ----------
-  #loves(id: string) { return this.#wishes.get(id) ?? this.#hearts.has(id); }
+  #loves(id: string) { return isLovedDisc({ id }) || (this.#wishes.get(id) ?? this.#hearts.has(id)); } // the disc of loved songs is a favourite by what it is
   isFavourite(d: Disc) { return this.#loves(idOf(this.find(d) ?? d)); }
   get owner() { return this.#from?.user?.id; }
   /** By what they are called, as the server has them. */
@@ -159,8 +172,47 @@ export class Collection extends EventTarget {
     } finally { wishes.delete(id); show(); }
   }
 
-  /** A disc somebody burned, as the server has it now: a new one, or one of theirs written again. */
+  // ---------- loved songs ----------
+  // They are on a disc of their own (server/app/services/loved.ts), so what is loved is what is on that disc,
+  // and what the server is being told meanwhile.
+  get lovedDisc() { return this.discs.find(isLovedDisc); }
+  isLoved(song: Sung) {
+    const on = this.lovedDisc && marksOf(this.lovedDisc.tracks);
+    return this.#songs.get(songKey(song.by, song.title)) ?? (!!on && (on.has(songKey(song.by, song.title)) || song.yt.some((id) => on.has(id))));
+  }
+  /** Somebody loves a song, or no longer does. `from` is where they see it. As with a disc it shows at once, goes back and
+   * throws if the server doesn't take it, and pressing again meanwhile changes what the server is told last. */
+  async loveSong(song: Sung, from: From, on: boolean) {
+    if (!this.#from?.songHearts) throw new Error('This server can’t keep loved songs yet. It needs an update first.'); // it is older than this app
+    const key = songKey(song.by, song.title), wishes = this.#songs, asking = wishes.has(key), owner = this.owner;
+    wishes.set(key, on); this.#tell('heart');
+    if (asking) return;
+    const job = this.#told.then(async () => {
+      for (let told: boolean | undefined, wish; (wish = wishes.get(key)) !== undefined && wish !== told && this.owner === owner; told = wish) {
+        if (wish) this.#rewrite((await loveSong(from)).disc);
+        // every song on the disc that is this one, by the upload it is there with
+        else for (const t of (this.lovedDisc?.tracks ?? []).filter((t) => sameSong(sung(this.lovedDisc!, t), song))) this.#rewrite((await unloveSong(t.yt[0]!)).disc);
+      }
+    }).finally(() => { wishes.delete(key); this.#tell('heart'); });
+    this.#told = job.catch(() => {});
+    return job;
+  }
+  // The disc of loved songs as the server has it now. It goes with the last heart, but one that is in the player stays until it is ejected.
+  #rewrite(fresh: Album | null) {
+    if (fresh) return void this.put(fresh);
+    const a = this.lovedDisc;
+    if (!a) return;
+    const i = this.discs.indexOf(a);
+    if (this.stays(a)) this.#visitors.set(a, this.discs[i + 1]);
+    this.discs.splice(i, 1); this.#linger.delete(a); this.#sort();
+    this.#tell('change', { added: [], removed: this.shelf.includes(a) ? [] : [a] });
+  }
+
+  /** A disc somebody burned, or that of their loved songs, as the server has it now: a new one, or one of theirs written again. */
   put(fresh: Album) {
+    // one that went and is still in the player comes back as the same disc
+    const back = this.visitors.find((v) => idOf(v) === idOf(fresh));
+    if (back) { this.#visitors.delete(back); this.discs.push(back); this.#sort(); this.#tell('change', { added: [], removed: [] }); }
     const a = this.discs.find((d) => idOf(d) === idOf(fresh));
     if (!a) { this.discs.push(fresh); this.#linger.add(fresh); this.#sort(); this.#tell('change', { added: [fresh], removed: [] }); return fresh; }
     if (written(a) === written(fresh)) return a;
@@ -170,16 +222,16 @@ export class Collection extends EventTarget {
     return a;
   }
 
-  // The disc on the shelf that is this record, if there is one. A burned disc is nobody's record, whatever it is called.
+  // The disc on the shelf that is this record, if there is one. A burned disc is nobody's record, whatever it is called, and nor are loved songs.
   find(d: Disc) {
     const id = idOf(d);
     if (d.kind === 'Mix') return this.discs.find((a) => idOf(a) === id); // every day has a “Daily Mix 1”
-    return this.discs.find((a) => idOf(a) === id) ?? this.discs.find((a) => !isBurned(a) && plain(a.title) === plain(d.title) && plain(a.artist) === plain(d.artist));
+    return this.discs.find((a) => idOf(a) === id) ?? this.discs.find((a) => !isWritten(a) && plain(a.title) === plain(d.title) && plain(a.artist) === plain(d.artist));
   }
   // The disc that already has a song from the search on it, whichever edition that is.
   withSong(d: Disc) {
     const who = plain(leadOf(d).name), pick = d.pick;
-    return pick && this.discs.find((a) => !isBurned(a) && plain(leadOf(a).name) === who && a.tracks.some((t) => t.yt.includes(pick.id) || tune(t.title) === tune(pick.title)));
+    return pick && this.discs.find((a) => !isWritten(a) && plain(leadOf(a).name) === who && a.tracks.some((t) => t.yt.includes(pick.id) || tune(t.title) === tune(pick.title)));
   }
   /** What somebody has that fits what they type: each word begins one in the title or the artist, in any order. If nothing does, the
    * songs are looked through as well, and `song` is the one a disc was found by. Best first, and otherwise as they stand on the shelf. */

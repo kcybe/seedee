@@ -68,12 +68,18 @@ a { color: inherit; }
 .menu small { font-size: 14px; font-weight: 500; color: var(--soft); font-variant-numeric: tabular-nums; } .menu button:not([aria-checked=true]) svg { visibility: hidden; }
 .menu [aria-checked=true] { background: var(--sheet-chosen, var(--fill)); } @media (hover: hover) { .menu button:hover { background: var(--sheet-chosen, var(--fill)); } }
 
-/* The heart of a disc */
+/* The heart of a disc, and of a song */
 .maker { display: flex; align-items: center; gap: 10px; }
-.heart { position: relative; flex: none; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; transition: scale .25s var(--ease); } .heart::after { content: ''; position: absolute; inset: -9px; }
-.heart svg { --on: 0%; width: 24px; fill: color-mix(in srgb, var(--heart) var(--on), transparent); stroke: color-mix(in srgb, var(--heart) var(--on), currentColor); stroke-width: 1.9; stroke-linejoin: round; transition: --on .2s; }
-.heart:hover { scale: 1.08; } .heart:active { scale: .88; } .heart[aria-pressed=true] svg { --on: 100%; }
-.heart[data-beat] svg { animation: beat .42s var(--ease); } @keyframes beat { from { scale: .7; } 45% { scale: 1.2; } }
+:is(.heart, .love) { position: relative; flex: none; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; transition: scale .25s var(--ease); } :is(.heart, .love)::after { content: ''; position: absolute; inset: -9px; }
+:is(.heart, .love) svg { --on: 0%; width: 24px; fill: color-mix(in srgb, var(--heart) var(--on), transparent); stroke: color-mix(in srgb, var(--heart) var(--on), currentColor); stroke-width: 1.9; stroke-linejoin: round; transition: --on .2s; }
+:is(.heart, .love):hover { scale: 1.08; } :is(.heart, .love):active { scale: .88; } :is(.heart, .love)[aria-pressed=true] svg { --on: 100%; }
+:is(.heart, .love)[data-beat] svg { animation: beat .42s var(--ease); } @keyframes beat { from { scale: .7; } 45% { scale: 1.2; } }
+/* In a row a song's heart shows once the song is loved, and otherwise as the button beside it does: when the row is pointed at (burn.css). */
+li > .love { width: 32px; height: 32px; color: var(--soft); } li > .love::after { inset: -6px -2px; } li > .love svg { width: 20px; }
+@media (hover: hover) { li > .love:not([aria-pressed=true], :focus-visible) { opacity: 0; transition: opacity .15s, scale .25s var(--ease); } li:is(:hover, :focus-within) > .love { opacity: 1; } }
+.list li > .love { width: 32px; min-height: 32px; margin-left: 4px; padding: 0; grid-template-columns: none; place-items: center; border-radius: 50%; } /* a list makes every button in it a row */
+.songs li > .love { margin-right: -10px; } #tracks li > .love { margin-right: 4px; }
+@media (max-width: 500px) { .list li > .dot.add, .list li > .dot.tune, .list li > .love { margin-left: 0; } } /* three buttons to a row, so they stand close and the name keeps its line */
 
 /* Shelf */
 .browse { inset: auto 0 0; padding: 0 var(--r) calc(var(--pad) + var(--b)) var(--l); display: flex; justify-content: space-between; align-items: end; gap: 24px; pointer-events: none; translate: 0 14px; }
@@ -117,8 +123,9 @@ h2 { font-weight: var(--heading-weight, 600); letter-spacing: -.035em; line-heig
 .credit a { color: var(--ink); text-underline-offset: 3px; }
 
 /* Transport */
-.transport { inset: auto var(--r) calc(var(--pad) * .7 + var(--b)) var(--l); display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; row-gap: 12px; translate: 0 18px; }
-.now { min-width: 0; font-size: 18px; }
+.transport { inset: auto var(--r) calc(var(--pad) * .7 + var(--b)) var(--l); display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px 16px; translate: 0 18px; }
+.now { min-width: 0; font-size: 18px; display: flex; align-items: center; gap: 12px; }
+.now p { min-width: 0; }
 .now strong { font-weight: 600; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: -.01em; }
 #t-note:not(:empty) { font-size: 14px; color: var(--soft); }
 .keys { display: flex; align-items: center; gap: 22px; }
