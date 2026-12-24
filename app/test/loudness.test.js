@@ -130,6 +130,25 @@ suite('even loudness', (it) => [
     near([await sounds(a, 1 - n)], n ? [-10] : [-22]);
   }),
 
+  it('a song from the line goes by itself, one of the record in the player by that record, which keeps its gain', async ({ s, on }) => {
+    const ada = await somebody(s), me = s.call.as(ada.person);
+    const here = await record(s, ada.person, 'Here', [{ db: -6, long: 9 }, { db: -18, long: 6 }]); // untagged: what is known of it changes as it plays
+    // alone it is -6 LUFS and goes down by 8 dB, as a record it would be -16 and go up by 2
+    const away = await record(s, ada.person, 'Away', [{ db: -6, long: 6, replayGainTrackGain: '-12.00 dB', replayGainTrackPeak: '0.501', replayGainAlbumGain: '-2.00 dB', replayGainAlbumPeak: '0.501' }]);
+    const a = await on({ as: ada.person, at: `/album/${here}` });
+    await begin(a);
+    const first = await sounds(a, 0);
+    for (const id of [away, here]) {
+      const { data: { album } } = await me('/api/shelf', { method: 'POST', body: { id } });
+      await a.page.evaluate(async (album) => { const { join, waiting } = await import('/src/lib/line.ts'); join(waiting(album, album.tracks[0]), false); }, album);
+    }
+    const next = async (title) => { // the song of that name, once it is well under way
+      await a.page.waitForFunction((t) => document.querySelector('#t-title').textContent === t && __cd.deck.playing && __cd.deck.place > 1.2 && __cd.deck.place < 4, title, { polling: 20, timeout: 30_000 });
+      return db(await a.page.evaluate(() => new Promise((ok) => { got.length = 0; setTimeout(() => ok(got.reduce((top, x) => x.reduce((t, v) => Math.max(t, Math.abs(v)), top), 0)), 400); })));
+    };
+    near([first, await next('Away 1'), await next('Here 1'), await next('Here 2')], [-6, -14, -6, -18]);
+  }),
+
   // The answer about loudness and the refusal of a song come from the same question, so they can arrive together.
   it('a song that refuses before it can be started gives way to the next', async ({ s, on }) => {
     s.yt.silent = true;

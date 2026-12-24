@@ -3,8 +3,8 @@
 import { Live, useLive } from './live.ts';
 import type { Album, Track } from './types';
 
-/** A song comes with its record, which then has that song alone on it. A disc is all of it. */
-export interface Waiting { key: string; album: Album; song?: Track }
+/** A song comes with a copy of its record that has that song alone on it (`alone`). A disc is all of it. */
+export interface Waiting { key: string; album: Album & { alone?: boolean }; song?: Track }
 
 const NAME = 'seedee.line', MOST = 100; // a line longer than that is a disc somebody should burn
 const box = new Live({ all: [] as Waiting[] });
@@ -33,7 +33,7 @@ export const followLine = box.follow;
 
 export const waiting = (a: Album, song?: Track): Waiting => ({
   key: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`,
-  album: song ? { ...a, radio: undefined, tracks: [song] } : a,
+  album: song ? { ...a, radio: undefined, tracks: [song], alone: true } : a,
   ...(song && { song }),
 });
 

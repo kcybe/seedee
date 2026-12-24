@@ -1,6 +1,7 @@
 // How loud each song is, as far as this device knows: what the server says (the tags of its file, or YouTube) and
 // what was measured here while it played. That is kept on the device, so it holds without a connection too.
 // From it comes what the player is to do with a song: by how much to turn it, and whether to measure it.
+import { idOf } from './collection';
 import { gainFor, recordGain } from './gain.ts';
 import { songHere } from './kept.ts';
 import { preferences } from './preferences';
@@ -75,14 +76,17 @@ function measured(id: string, { lufs, peak, seconds, duration }: Measured) {
 
 /** What the player is to do with the song `t` of the disc `a`, as it plays from the upload `id`: `gain` is what to
  * multiply its sound by, and `heard` is there if it should be measured. Null: leave it as it is. */
-export async function levelFor(a: Album, t: Track, id: string) {
+export async function levelFor(a: Album & { alone?: boolean }, t: Track, id: string) {
   if (!preferences.now.even) return null;
   try {
-    const record = a.kind !== 'Mix', unknown = !levelOf(id);
+    // A song from the line (lib/line.ts) comes alone. It goes by itself and leaves the gain of the record in the player as it is,
+    // and a song of that very record has that gain.
+    const record = !a.alone && a.kind !== 'Mix', unknown = !levelOf(id);
     // a song that is streamed gets its address found along with this, which is when YouTube says how loud it is
     const asked = learn([id], unknown && !isHere(`/api/stream/${id}`)), needed = [...(unknown ? [asked] : []), ...(record && held?.disc !== a ? [asking] : [])];
     if (needed.length) await Promise.race([Promise.all(needed), new Promise((ok) => setTimeout(ok, WAIT))]);
-    const level = levelOf(id), db = record ? recordDb(a) : level ? gainFor(level.lufs, level.peak) : 0;
+    const level = levelOf(id), ours = a.alone && held && idOf(held.disc) === idOf(a) ? held.db : undefined;
+    const db = record ? recordDb(a) : ours ?? (level ? gainFor(level.lufs, level.peak) : 0);
     const enough = !!level?.peak || (record && !!all().get(id)?.told?.record?.peak);
     return { gain: 10 ** (db / 20), ...(!enough && { heard: (m: Measured) => measured(id, m) }) };
   } catch { return null; } // the music matters more

@@ -71,7 +71,7 @@ The line is kept on the device, for each account by itself. Without the server, 
 
 ## How loud
 
-Songs from different records play about as loud as each other, at −14 LUFS, where the streaming services play. A record has one gain for all of its songs, so its quiet ones stay as much quieter than its loud ones as it was mastered. On a mix, a disc you burned and your loved songs, each song has its own. *Even loudness* in your account switches it off.
+Songs from different records play about as loud as each other, at −14 LUFS, where the streaming services play. A record has one gain for all of its songs, so its quiet ones stay as much quieter than its loud ones as it was mastered. On a mix, a disc you burned and your loved songs, each song has its own. So has a song from the line, unless it is from the record in the player. *Even loudness* in your account switches it off.
 
 How loud a song is comes from the ReplayGain or R128 tags of your own file, or from what YouTube says of an upload in the same answer as its address. Where neither says, the player measures it while it plays (ITU-R BS.1770, `app/src/cd/meter.worklet.js`). What is measured stays on the device. Half of a song, or two minutes of it, says how loud it is. Its highest sample only shows in all of it.
 
