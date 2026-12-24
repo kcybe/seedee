@@ -73,4 +73,9 @@ find "$work/squashfs-root/usr/lib" -name 'libgst*' -printf '%f\n' | grep -E 'lib
 du -sm "$work/squashfs-root"
 find "$work/squashfs-root/usr/lib" -type f -size +3M -printf '%s %f\n' | sort -rn | head -25
 echo "::endgroup::"
+# the sources beside the AppImage: the ones its list names, each with its .dsc, and no others
+listed="$(sed -n 's/^- \([^ ]*\) \([^ ]*\): .*/\1_\2/p' "$work/squashfs-root/usr/share/doc/seedee/system-libraries.txt" | sort)"
+packed="$(tar -tf download/*-AppImage-sources.tar | sed -n 's|^\([^/]*\)/.*\.dsc$|\1|p' | sort)"
+[[ -n "$listed" && "$listed" == "$packed" ]] || { echo "FAIL the sources beside the AppImage are not the ones its list names:"; printf '%s\n' "$listed" -- "$packed"; exit 1; }
+echo "ok   the sources beside the AppImage are those of: ${packed//$'\n'/, }"
 ls -l download

@@ -9,7 +9,7 @@ import path from 'node:path';
 import test from 'node:test';
 
 const SHA = 'a'.repeat(40), OTHER = 'b'.repeat(40), NEW = '9.9.9';
-const NAMES = ['mac-apple-silicon.dmg', 'mac-intel.dmg', 'linux-x64.AppImage', 'linux-x64.deb', 'windows-x64-setup.exe'].map((end) => `Seedee-${NEW}-${end}`);
+const NAMES = ['mac-apple-silicon.dmg', 'mac-intel.dmg', 'linux-x64.AppImage', 'linux-x64-AppImage-sources.tar', 'linux-x64.deb', 'windows-x64-setup.exe'].map((end) => `Seedee-${NEW}-${end}`);
 
 const GH = `#!${process.execPath}
 const fs = require('fs'), path = require('path');
@@ -63,10 +63,10 @@ test('a whole release: a draft, the files, the sums, and never a published one',
   assert.equal(w.output(), 'go=true\n');
   let [r, ...more] = w.state().releases;
   assert.deepEqual([more, r.draft, r.target_commitish, r.title], [[], true, SHA, `Seedee ${NEW}: not ready, don’t publish`]);
-  for (const name of NAMES.slice(0, 4)) ok(w.run(['upload', w.file(name)]));
-  refused(w.run(['finish']), new RegExp(`Missing: ${NAMES[4]}`));
+  for (const name of NAMES.slice(0, -1)) ok(w.run(['upload', w.file(name)]));
+  refused(w.run(['finish']), new RegExp(`Missing: ${NAMES.at(-1)}`));
   assert.match(w.state().releases[0].title, /not ready/, 'half filled, it still says so');
-  ok(w.run(['upload', w.file(NAMES[4])]));
+  ok(w.run(['upload', w.file(NAMES.at(-1))]));
   ok(w.run(['finish']));
   [r] = w.state().releases;
   assert.deepEqual([r.draft, r.title, r.target_commitish], [true, `Seedee ${NEW}`, SHA]);

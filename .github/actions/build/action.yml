@@ -22,6 +22,7 @@ runs:
         sudo apt-get update
         sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev patchelf \
           gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav # these three go into the AppImage
+        sudo rm /usr/lib/x86_64-linux-gnu/gstreamer-1.0/libgstrtp.so # but not this: nothing here speaks RTP, and a part of it is LGPL 2 only
 
     # Cargo's registry and the compiled crates. Only a run on main saves them, and GitHub lets a run read just what its
     # own branch and main saved: nothing a pull request wrote can reach a release.
@@ -58,7 +59,10 @@ runs:
         v="$(node scripts/release.mjs version)"; from=app/src-tauri/target/release/bundle; mkdir download
         case "$SYSTEM" in
           mac-*) cp "$from"/dmg/*.dmg "download/Seedee-$v-$SYSTEM.dmg" ;;
-          linux-*) cp "$from"/appimage/*.AppImage "download/Seedee-$v-linux-x64.AppImage"; cp "$from"/deb/*.deb "download/Seedee-$v-linux-x64.deb" ;;
+          linux-*)
+            cp "$from"/appimage/*.AppImage "download/Seedee-$v-linux-x64.AppImage"; cp "$from"/deb/*.deb "download/Seedee-$v-linux-x64.deb"
+            # the source of what the AppImage carries under a licence that asks for it from the same place
+            node scripts/appimage-sources.mjs app/src-tauri/target/release/appimage-libraries/sources.json "download/Seedee-$v-linux-x64-AppImage-sources.tar" ;;
           windows-*) cp "$from"/nsis/*-setup.exe "download/Seedee-$v-windows-x64-setup.exe" ;;
         esac
         ls -l download

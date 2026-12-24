@@ -18,7 +18,7 @@ class Stop extends Error {}
 const stop = (why) => { throw new Stop(why); };
 
 // What a release is made of. Nothing gets to be ready with one of these missing, or with something else beside them.
-const files = (v) => ['mac-apple-silicon.dmg', 'mac-intel.dmg', 'linux-x64.AppImage', 'linux-x64.deb', 'windows-x64-setup.exe'].map((end) => `Seedee-${v}-${end}`);
+const files = (v) => ['mac-apple-silicon.dmg', 'mac-intel.dmg', 'linux-x64.AppImage', 'linux-x64-AppImage-sources.tar', 'linux-x64.deb', 'windows-x64-setup.exe'].map((end) => `Seedee-${v}-${end}`);
 const SUMS = 'SHA256SUMS';
 
 function version() {

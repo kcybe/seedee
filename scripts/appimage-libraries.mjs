@@ -1,7 +1,8 @@
 // The libraries an AppImage carries, from the system it was built on: which package each is from, in which version,
 // and where the source of that is. build-app.sh runs it on the unpacked AppImage and then packs it once more.
 //   node scripts/appimage-libraries.mjs <AppDir> <folder to write into>
-// It writes system-libraries.txt there and prints what Tauri has to put into the AppImage, as a configuration.
+// It writes system-libraries.txt there, and sources.json for appimage-sources.mjs, and prints what Tauri has to put into
+// the AppImage, as a configuration.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -11,6 +12,20 @@ const stop = (why) => { console.error(`appimage-libraries: ${why}`); process.exi
 if (!out) stop('Say where the AppDir is, and where to write.');
 // ours, the starter that Tauri’s tools put in front of it, and the GStreamer plugin they add
 const NOT_THE_SYSTEMS = new Set(['usr/bin/seedee', 'AppRun', 'AppRun.wrapped', 'usr/lib/gstreamer-1.0/libgsttauriasset.so']);
+
+// Under a version 2 of the GPL or LGPL with no later one to choose, and no other licence, as Ubuntu’s copyright files
+// have it. Those licences want the source offered from the same place as the program, so a release has it beside the
+// AppImage. By source package: why, and the one file that is the reason, where leaving that out settles it.
+const SOURCE_BESIDE_IT = {
+  'gst-plugins-good1.0': ['rtpmp4adepay is LGPL 2', 'libgstrtp.so'],
+  libseccomp: ['LGPL 2.1'],
+  libssh: ['curve25519 and knownhosts are LGPL 2.1'],
+  mpg123: ['LGPL 2.1'],
+  numactl: ['libnuma is LGPL 2.1'],
+  taglib: ['two of its headers are LGPL 2.1'],
+  webkit2gtk: ['table layout, Base64 and the FTP directory parser are LGPL 2 or 2.1'],
+  zvbi: ['packet-830 and pdc are GPL 2'],
+};
 
 const isProgram = (file) => { const head = Buffer.alloc(4), f = fs.openSync(file); fs.readSync(f, head, 0, 4, 0); fs.closeSync(f); return head.toString('latin1') === '\x7fELF'; };
 const carried = fs.readdirSync(appdir, { withFileTypes: true, recursive: true }).filter((e) => e.isFile()).map((e) => path.join(e.parentPath, e.name))
@@ -40,6 +55,8 @@ for (const [file, pkg] of from) {
   const s = sources.get(`${source} ${version}`) ?? { source, version, files: [], packages: new Set() };
   s.files.push(path.basename(file)); s.packages.add(pkg); sources.set(`${source} ${version}`, s);
 }
+const all = [...sources.values()].sort((a, b) => a.source.localeCompare(b.source, 'en'));
+const beside = all.filter((s) => { const [why, only] = SOURCE_BESIDE_IT[s.source] ?? []; return why && (!only || s.files.includes(only)); });
 const system = Object.fromEntries(fs.readFileSync('/etc/os-release', 'utf8').split('\n').map((l) => l.split('=')).map(([k, v]) => [k, v?.replaceAll('"', '')]));
 const text = [
   `The libraries of ${system.PRETTY_NAME} inside this AppImage`,
@@ -48,7 +65,13 @@ const text = [
   'look for each other, and each stays under its own licence: the file usr/share/doc/<package>/copyright in the AppImage,',
   'with the usual texts in usr/share/common-licenses. “--appimage-extract” unpacks an AppImage, and a library in it can be',
   'replaced by another. The source of each, in exactly this version, is at the address under it.',
-  ...[...sources.values()].sort((a, b) => a.source.localeCompare(b.source, 'en')).flatMap((s) => ['', `${s.source} ${s.version} (${[...s.packages].sort().join(', ')})`, `  https://launchpad.net/ubuntu/+source/${s.source}/${s.version}`, `  ${[...new Set(s.files)].sort().join(', ')}`]),
+  ...(beside.length ? [
+    '',
+    'Some have a licence of version 2 with no later one to choose, which asks for the source from the same place as the',
+    'program. A release of Seedee has theirs beside the AppImage, in the file ending in -AppImage-sources.tar:',
+    ...beside.map((s) => `- ${s.source} ${s.version}: ${SOURCE_BESIDE_IT[s.source][0]}`),
+  ] : []),
+  ...all.flatMap((s) => ['', `${s.source} ${s.version} (${[...s.packages].sort().join(', ')})`, `  https://launchpad.net/ubuntu/+source/${s.source}/${s.version}`, `  ${[...new Set(s.files)].sort().join(', ')}`]),
   '',
   'Not from Ubuntu, each under the MIT licence: AppRun, which starts the app (https://github.com/AppImage/AppImageKit);',
   'what mounts the AppImage (https://github.com/AppImage/type2-runtime); and libgsttauriasset.so, © Tauri Programme',
@@ -58,6 +81,7 @@ const text = [
 fs.mkdirSync(out, { recursive: true });
 const list = path.resolve(out, 'system-libraries.txt');
 fs.writeFileSync(list, `${text.join('\n')}\n`);
+fs.writeFileSync(path.join(out, 'sources.json'), JSON.stringify(beside.map(({ source, version }) => ({ source, version }))));
 
 const files = { '/usr/share/doc/seedee/system-libraries.txt': list, '/usr/share/common-licenses': '/usr/share/common-licenses' };
 for (const pkg of packages) {
@@ -66,4 +90,4 @@ for (const pkg of packages) {
   files[file] = fs.realpathSync(file);
 }
 process.stdout.write(JSON.stringify({ bundle: { linux: { appimage: { files } } } }));
-console.error(`appimage-libraries: ${carried.length} files from ${sources.size} source packages`);
+console.error(`appimage-libraries: ${carried.length} files from ${sources.size} source packages, ${beside.length} with their source beside it`);
