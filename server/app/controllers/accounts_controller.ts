@@ -4,6 +4,7 @@ import limiter from '@adonisjs/limiter/services/main'
 import hash from '@adonisjs/core/services/hash'
 import db from '@adonisjs/lucid/services/db'
 import User from '#models/user'
+import { forgetBurned } from '#services/burned'
 import { fail } from '#services/errors'
 import { keyOf } from '#services/media_key'
 import { isFresh, letOthersIn, letsOthersIn } from '#services/owner'
@@ -91,6 +92,7 @@ export default class AccountsController {
     const user = auth.getUserOrFail(), { password } = await request.validateUsing(confirm)
     await this.#sure(user, password)
     if (user.owner && (await db.from('users').whereNot('id', user.id).first())) throw fail(409, 'This server is yours and others use it. Their accounts have to go first.')
+    await forgetBurned(user.id) // while the collection still says which are theirs
     await user.delete()
     return { ok: true }
   }

@@ -2,6 +2,7 @@ import router from '@adonisjs/core/services/router'
 import { middleware } from '#start/kernel'
 
 const Accounts = () => import('#controllers/accounts_controller')
+const Burned = () => import('#controllers/burned_controller')
 const Discovery = () => import('#controllers/discovery_controller')
 const Downloads = () => import('#controllers/downloads_controller')
 const Home = () => import('#controllers/home_controller')
@@ -37,6 +38,10 @@ router.group(() => {
     router.post('shelf', [Store, 'add'])
     router.patch('shelf/:id', [Store, 'love'])
     router.delete('shelf/:id', [Store, 'remove'])
+    router.post('discs', [Burned, 'burn'])
+    router.patch('discs/:id', [Burned, 'change'])
+    router.post('discs/:id/songs', [Burned, 'add'])
+    router.delete('discs/:id/songs/:song', [Burned, 'off'])
     router.get('downloads', [Downloads, 'index'])
     router.post('downloads/:id', [Downloads, 'retry'])
     router.post('plays', [Plays, 'keep'])

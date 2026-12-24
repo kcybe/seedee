@@ -10,21 +10,21 @@ import { catalogue, type Aired } from './catalogue.ts'
 import { dice, draw } from './chance.ts'
 import { type Told, fail } from './errors.ts'
 import { MIX_ID, VIDEO_ID } from './ids.js'
+import { ROOMS, ROOM_ON_DISC } from './cd.js'
 import { COPY, lead } from './names.js'
 import { discsOf } from './shelf.ts'
 import { starter } from './starter.ts'
 import { type Loved, type Song, offer, songKey, songsOf, tasteOf, who } from './taste.ts'
 
 const DAY = 864e5
-const FULL = 20, LEAST = 8, ROOM_ON_DISC = 79 * 60_000 // songs on a mix, and what a CD can hold
+const FULL = 20, LEAST = 8 // songs on a mix
 const AIR = 25, MORE = 15 // songs a radio begins with, and how many it gets at a time
-const ROOMS = ['#e2573f', '#2f5d8c', '#e3b23c', '#3f7d5f', '#8a5a9e', '#d98aa0']
 
 interface Row { id: string; day: string; no: number; body: string }
 const newId = (day: string) => `mix:${day}:${randomBytes(6).toString('hex')}`
 const read = (r: Row) => JSON.parse(r.body) as Album
 const keep = (user: User, day: string, discs: Album[], first = 1) => db.table('mixes').multiInsert(discs.map((d, i) => ({ id: d.id!, user_id: user.id, day, no: first && first + i, body: JSON.stringify(d), at: Date.now() })))
-const mixDisc = (id: string, title: string, room: string, songs: Song[]): Album => {
+export const mixDisc = (id: string, title: string, room: string, songs: Song[]): Album => {
   // the names on the front are the ones that are on it most
   const names = [...Map.groupBy(songs, (s) => lead(s.by))].sort((a, b) => b[1].length - a[1].length).slice(0, 3).map(([n]) => n)
   return { id, title, artist: names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0] ?? '', year: null, kind: 'Mix', link: '', art: null, room, tracks: songs.map(({ title, ms, yt, x, by, byId, on }): Track => ({ title, ms, yt, ...(x && { x }), by, ...(byId && { byId }), ...(on && { on }) })) }

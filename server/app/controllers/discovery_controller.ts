@@ -11,14 +11,14 @@ import { LONGEST, recognize } from '#services/recognize'
 import { offer } from '#services/taste'
 
 const line = (max: number) => vine.string().trim().minLength(1).maxLength(max)
-const songId = () => line(20).regex(new RegExp(`${VIDEO_ID.source}|${FILE_ID.source}`))
+export const songId = () => line(20).regex(new RegExp(`${VIDEO_ID.source}|${FILE_ID.source}`))
 const aSong = vine.create({ song: songId(), title: line(300), artist: line(300) })
 const anArtist = vine.create({ artist: vine.string().regex(ARTIST_ID).optional(), name: line(160) })
 const aDisc = vine.create({ disc: line(60) })
 
 // A day begins at four in the morning where somebody is, so the app says which one it is.
 const DAY = 864e5
-function dayOf({ request }: HttpContext) {
+export function dayOf({ request }: HttpContext) {
   const day = String(request.input('day')), today = new Date(Date.now() - 4 * 36e5).toISOString().slice(0, 10)
   return /^\d{4}-\d\d-\d\d$/.test(day) && Math.abs(Date.parse(day) - Date.parse(today)) <= DAY ? day : today
 }

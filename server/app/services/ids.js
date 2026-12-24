@@ -9,3 +9,5 @@ export const OWN_ID = /^own:[0-9a-f]{16}$/;
 export const FILE_ID = /^f-[0-9a-f]{16}$/;
 // a disc made for somebody: a mix or a radio, with the day it was made
 export const MIX_ID = /^mix:\d{4}-\d\d-\d\d:[0-9a-f]{12}$/;
+// a disc somebody burned themselves, with the day they did
+export const BURN_ID = /^burn:\d{4}-\d\d-\d\d:[0-9a-f]{12}$/;

@@ -6,6 +6,7 @@ import env from '#start/env'
 import { openAudio } from '../audio/open.js'
 import { audioUrl } from '../audio/stream.js'
 import type { Album, DownloadJob, DownloadState, Track } from '../types.ts'
+import { isBurned } from './cd.js'
 import { catalogue } from './catalogue.ts'
 import type { Told } from './errors.ts'
 import { OWN_ID, idOf } from './ids.js'
@@ -16,11 +17,13 @@ const jobs = new Map<string, DownloadJob>() // the latest one for each record
 const underWay = (job?: DownloadJob) => job?.status === 'queued' || job?.status === 'downloading'
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
 let last: Promise<void> = Promise.resolve() // one record after another, in the order they were asked for
+const changed = new Map<string, Album>() // discs that got songs while they were being saved
 
 /** Saves the songs of a record that aren't in the folder yet. Comes back at once; the work waits its turn. */
 export function saveRecord(album: Album) {
   const id = idOf(album)
-  if (!env.get('SEEDEE_DOWNLOADS') || OWN_ID.test(id) || underWay(jobs.get(id)) || filesFor(album).every(Boolean)) return
+  if (underWay(jobs.get(id))) return void (isBurned(album) && changed.set(id, album))
+  if (!env.get('SEEDEE_DOWNLOADS') || OWN_ID.test(id) || filesFor(album).every(Boolean)) return
   const job: DownloadJob = { status: 'queued', done: 0, total: album.tracks.length, current: '', failed: 0, error: '' }
   jobs.set(id, job)
   last = last.then(() => run(album, job))
@@ -37,6 +40,8 @@ async function run(album: Album, job: DownloadJob) {
   }
   job.current = ''
   job.status = !job.failed ? 'done' : job.failed < job.total ? 'partial' : 'failed'
+  const again = changed.get(idOf(album))
+  if (changed.delete(idOf(album))) saveRecord(again!)
 }
 
 // A song's own uploads, and then the ones the player would look for when those refuse.
