@@ -5,7 +5,9 @@ import { integrated } from '../lib/gain.ts';
 import worklet from './meter.worklet.js?url&no-inline';
 
 const modules = new WeakMap(); // by context: the worklet, once it is asked for
-const loaded = (ctx) => modules.get(ctx) ?? modules.set(ctx, ctx.audioWorklet?.addModule(worklet) ?? Promise.reject(new Error('No AudioWorklet'))).get(ctx);
+/** Asks for the worklet, once for each context. WebKit stops and starts its output when a context’s first worklet is ready,
+ * and before 2.52 WebKitGTK is then silent for as long as the context had been running. So the deck asks as it makes one. */
+export const loaded = (ctx) => modules.get(ctx) ?? modules.set(ctx, ctx.audioWorklet?.addModule(worklet) ?? Promise.reject(new Error('No AudioWorklet'))).get(ctx);
 
 // `heard({ lufs, peak, seconds, duration })` is told at tell(), and at close(): `seconds` of its
 // `duration` went into that. Where there can be no AudioWorklet, nothing is ever told.

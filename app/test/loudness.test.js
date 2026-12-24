@@ -149,6 +149,36 @@ suite('even loudness', (it) => [
     near([first, await next('Away 1'), await next('Here 1'), await next('Here 2')], [-6, -14, -6, -18]);
   }),
 
+  // WebKit stops and starts its output when a context’s first worklet is ready, and some versions are then silent for as
+  // long as the context had been running: minutes, if the meter is only asked for with the first song it is to measure.
+  it('the meter is asked for as the player wakes, and not again when there is a song to measure', async ({ s, on }) => {
+    const ada = await somebody(s), id = await record(s, ada.person, 'Early', [{ db: -6 }]);
+    const a = await on({ as: ada.person, at: `/album/${id}`, first: () => {
+      const real = AudioWorklet.prototype.addModule;
+      window.asked = [];
+      AudioWorklet.prototype.addModule = function (url, ...more) { if (String(url).includes('meter')) asked.push(window.__cd?.deck.current || 'no song yet'); return real.call(this, url, ...more); };
+    } });
+    assert.deepEqual(await a.page.evaluate(() => [!!__cd.deck.ctx, asked]), [false, []]);
+    await a.page.keyboard.press('a'); // a press that asks for nothing
+    assert.deepEqual(await a.page.evaluate(() => [!!__cd.deck.ctx, asked]), [true, ['no song yet']]);
+    await press(a, 'Play disc'); await a.view('playing'); await a.playing();
+    await until(() => a.page.evaluate(() => __cd.deck.el.meter));
+    assert.equal(await a.page.evaluate(() => asked.length), 1);
+  }),
+
+  it('without the meter’s worklet the song plays all the same, as it is', async ({ s, on }) => {
+    const ada = await somebody(s), id = await record(s, ada.person, 'Unmetered', [{ db: -6 }]);
+    const a = await on({ as: ada.person, at: `/album/${id}`, first: () => { AudioWorklet.prototype.addModule = () => Promise.reject(new Error('no')); } });
+    await press(a, 'Play disc'); await a.view('playing'); await a.playing();
+    await a.page.evaluate(async () => { // listens by other means, as no worklet is to be had
+      const { ctx, an } = __cd.deck, tap = ctx.createAnalyser(), wave = new Float32Array(tap.fftSize = 2048);
+      an.connect(tap);
+      window.top_ = () => { tap.getFloatTimeDomainData(wave); return wave.reduce((t, v) => Math.max(t, Math.abs(v)), 0); };
+    });
+    await until(() => a.page.evaluate(() => top_() > 0.1));
+    near([db(await a.page.evaluate(() => top_()))], [-6]);
+  }),
+
   // The answer about loudness and the refusal of a song come from the same question, so they can arrive together.
   it('a song that refuses before it can be started gives way to the next', async ({ s, on }) => {
     s.yt.silent = true;

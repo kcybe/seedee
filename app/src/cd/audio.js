@@ -1,4 +1,4 @@
-import { measure } from './meter.js';
+import { loaded, measure } from './meter.js';
 import { Sounds } from './sounds.js';
 import { ease } from './watch.js';
 
@@ -106,6 +106,7 @@ export class Deck extends EventTarget {
   wake() {
     if (!this.ctx) {
       const c = this.ctx = new AudioContext();
+      loaded(c).catch(() => {}); // at once, while nothing plays yet (meter.js). Without it songs are only not measured.
       this.an = c.createAnalyser(); this.an.fftSize = 1024; this.an.smoothingTimeConstant = 0.78;
       this.gain = c.createGain(); this.gain.gain.value = 0;
       this.master = c.createGain(); this.master.gain.value = this.volume ** 2; // as setVolume has it
