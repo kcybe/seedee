@@ -4,21 +4,27 @@ import { AppSwitches } from '~/components/Desktop';
 import { KeepAll, Space, useDiscsHere } from '~/components/Device';
 import { Job, count } from '~/components/discs';
 import { Looks } from '~/components/Looks';
+import { Scrobblers } from '~/components/Scrobbling';
 import { Form, Row, Rows, Switch } from '~/components/settings';
-import { changePassword, deleteAccount, letOthersIn, rename, signOut } from '~/lib/api';
+import { changePassword, deleteAccount, getScrobbling, letOthersIn, rename, signOut } from '~/lib/api';
 import { openFolder } from '~/lib/here';
 import { clearHistory, forgetWaiting, settle } from '~/lib/listening';
 import { prefer, usePreferences } from '~/lib/preferences';
-import { HERE, forgetServer, isApp, server } from '~/lib/server';
+import { HERE, forgetServer, isApp, link, server } from '~/lib/server';
 import { say, useCollection, useServerInfo, useUser } from '~/lib/use';
 
 export const Route = createFileRoute('/account')({
-  loader: async ({ parentMatchPromise }) => { if (!(await parentMatchPromise).loaderData?.user) throw redirect({ to: '/sign-in', search: { next: '/account' } }); },
+  loader: async ({ parentMatchPromise }) => {
+    if (!(await parentMatchPromise).loaderData?.user) throw redirect({ to: '/sign-in', search: { next: '/account' } });
+    return link.now.up ? getScrobbling().catch(() => null) : null; // without an answer those rows aren't shown
+  },
+  staleTime: 0, // whether plays get through can have changed since last time
   component: AccountPage,
 });
 
 function AccountPage() {
-  const here = useDiscsHere(), user = useUser(), info = useServerInfo(), { sounds, history, skipAi } = usePreferences(), discs = useCollection().discs.length, router = useRouter(), navigate = useNavigate();
+  const here = useDiscsHere(), user = useUser(), info = useServerInfo(), { sounds, history, skipAi } = usePreferences(), discs = useCollection().discs.length, router = useRouter(), navigate = useNavigate(), scrobbling = Route.useLoaderData();
+  const scrobbles = !!(scrobbling?.listenbrainz || scrobbling?.lastfm);
   if (!user) return null; // on the way out
   const leave = async () => { await navigate({ to: '/' }); router.clearCache(); await router.invalidate({ sync: true }); };
   const goodbye = async () => { await settle(); await signOut(); await leave(); };
@@ -37,7 +43,7 @@ function AccountPage() {
           <KeepAll />
           {isApp && <AppSwitches />}
           <Switch on={sounds} change={(sounds) => prefer({ sounds })} note="As you move the shelf or change a disc">Sound effects</Switch>
-          <Switch on={history} change={async (history) => { if (!history) await settle(); await prefer({ history }); }} note="For Replay and your mixes">Remember what I play</Switch>
+          <Switch on={history} change={async (history) => { if (!history) await settle(); await prefer({ history }); }} note={scrobbles ? 'For Replay, your mixes and scrobbling' : 'For Replay and your mixes'}>Remember what I play</Switch>
           <Switch on={skipAi} change={async (skipAi) => { await prefer({ skipAi }); await fresh(); }} note={<>As listed by <a href="https://souloverai.com" target="_blank" rel="noreferrer">Soul Over AI</a></>}>Don’t suggest artists made by AI</Switch>
           {user.owner && info && <Switch on={info.signups} change={async (yes) => { await letOthersIn(yes); await router.invalidate({ sync: true }); }}>Others can create an account</Switch>}
         </div>
@@ -56,9 +62,10 @@ function AccountPage() {
           )}</Row>
           <Space />
           {isApp && <Server />}
+          {scrobbling && <Scrobblers of={scrobbling} history={history} />}
           <Row title="Clear history">{(close) => (
             <>
-              <p>Everything you listened to is forgotten, on all your devices. This can’t be undone.</p>
+              <p>Everything you listened to is forgotten, on all your devices. This can’t be undone.{scrobbles && ' What was scrobbled elsewhere stays there.'}</p>
               <div className="buttons"><Job className="cta" job={async () => { await clearHistory(); await fresh(); say('Your history is cleared'); close(); }}>Clear it</Job><button className="cta quiet" type="button" onClick={close}>Keep it</button></div>
             </>
           )}</Row>

@@ -1,6 +1,6 @@
 // What the pages ask the server.
 import { ask, getHome as home, letGo, setPass } from './server.ts';
-import type { Album, Artist, Disc, DownloadState, Found, Front, Home, Lead, Lyrics, Play, Preferences, Replay, Rewind, Span } from './types.ts';
+import type { Album, Artist, Disc, DownloadState, Found, Front, Home, Lead, Lyrics, Play, Preferences, Replay, Rewind, Scrobbling, Span } from './types.ts';
 
 const query = (q: Record<string, string | undefined>) => new URLSearchParams(Object.entries(q).filter((e): e is [string, string] => !!e[1])).toString();
 const post = <T = { ok: true }>(path: string, body?: unknown, method = 'POST') => ask<T>(path, { method, body: body ?? {} });
@@ -45,6 +45,14 @@ export function lyricsAt(a: Album, n: number, { to = '', say = false } = {}) {
   return `/api/lyrics?${query({ id: t.yt[0], title: t.title, artist: t.by ?? a.artist, album: a.kind === 'Mix' ? t.on?.title : a.title, s: String(Math.round(t.ms / 1000)), to, say: say ? '1' : '' })}`;
 }
 export const getLyrics = (...which: Parameters<typeof lyricsAt>) => ask<Lyrics>(lyricsAt(...which));
+
+// ---------- scrobbling ----------
+// Each answers with how things stand. A token goes to the server and never comes back.
+export const getScrobbling = () => ask<Scrobbling>('/api/scrobbling');
+export const connectListenbrainz = (token: string) => post<Scrobbling>('/api/scrobbling/listenbrainz', { token });
+export const startLastfm = () => post<{ url: string }>('/api/scrobbling/lastfm');
+export const finishLastfm = () => post<Scrobbling>('/api/scrobbling/lastfm/finish');
+export const disconnectScrobbler = (service: keyof Scrobbling) => post<Scrobbling>(`/api/scrobbling/${service}`, undefined, 'DELETE');
 
 // ---------- the account ----------
 const device = () => (/iPhone|iPad|Android|Mac|Windows|Linux/.exec(navigator.userAgent)?.[0] ?? 'Seedee');
