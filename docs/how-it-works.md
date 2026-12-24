@@ -1,6 +1,6 @@
 # How it works
 
-[Accounts](#accounts) · [The shelf](#the-shelf) · [The store](#the-store) · [Where you were](#where-you-were) · [Where songs live](#where-songs-live) · [From one song to the next](#from-one-song-to-the-next) · [Shuffle and repeat](#shuffle-and-repeat) · [Without a connection](#without-a-connection) · [Lyrics](#lyrics) · [Scans](#scans) · [What you play](#what-you-play) · [Scrobbling](#scrobbling) · [Looks](#looks) · [In the app](#in-the-app) · [What goes out](#what-goes-out) · [Limits](#limits)
+[Accounts](#accounts) · [The shelf](#the-shelf) · [The store](#the-store) · [Where you were](#where-you-were) · [Where songs live](#where-songs-live) · [From one song to the next](#from-one-song-to-the-next) · [Shuffle and repeat](#shuffle-and-repeat) · [What comes next](#what-comes-next) · [Without a connection](#without-a-connection) · [Lyrics](#lyrics) · [Scans](#scans) · [What you play](#what-you-play) · [Scrobbling](#scrobbling) · [Looks](#looks) · [In the app](#in-the-app) · [What goes out](#what-goes-out) · [Limits](#limits)
 
 ## Accounts
 
@@ -60,6 +60,14 @@ The player has a SHUFFLE and a REPEAT key, small ones under the others, and both
 With shuffle on, the order of the disc is drawn once and then kept (`app/src/cd/order.js`). Every song comes once before one comes again, the back key goes to the song that was really before, and with repeat on a new round doesn't begin with the song that just ended. A song you choose yourself has had its turn. Songs added to a disc while it plays are mixed into what is still to come, and taking one off leaves the rest in its order. Turning shuffle off goes on from the song that is playing, in the disc's order.
 
 Neither key changes how one song follows another. That is without a gap, also when a song follows itself, which then counts as played again. A song that won’t play is passed over as ever, and repeat never takes the player round and round a disc where nothing does.
+
+## What comes next
+
+The button with three lines and a triangle, beside a song or a disc, asks for it without stopping what plays: *Play next* puts a song at the front of the line and a disc behind the songs that are to come first, *Play later* puts either at the end. With nothing in the player it just plays. Once something waits, the list is under *Next* beside the player, where it can be put in another order and thinned out.
+
+A song in line is heard after the one that plays, without a gap, and its disc doesn’t go into the player for it: the display shows `--` if it isn’t on the disc that is there, and after the last one that disc goes on where it was. It counts as played for itself and its own record. A disc in line waits for the one in the player to be over and then goes in, the way a changer does it, also when the disc there is on repeat. With REPEAT 1 that doesn’t happen, as that disc is never over. The back key, early in a song from the line, goes to what was before it and keeps the song in line.
+
+The line is kept on the device, for each account by itself. Without the server, what isn’t on the device waits for it.
 
 ## Without a connection
 

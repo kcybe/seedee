@@ -68,6 +68,7 @@ Studio, Walnut, Jelly, Concrete, Rain, Daylight, Soda, Bubblegum and Night. You 
 - The volume stays as you left it, and a disc that was in the player when you closed Seedee goes on where it was
 - Records whose songs run into each other play like that here too
 - SHUFFLE and REPEAT keys, as a CD player had them
+- *Play next* or *Play later* for any song or disc, without stopping what plays
 - Lyrics in the sleeve, word by word when somebody has timed them, with a translation if you want one
 - Real scans of the disc, the back and the booklet, for records that have them
 - Discs you keep on your phone or laptop play without a connection
