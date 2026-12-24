@@ -43,6 +43,6 @@ export async function stack(env = {}) {
     url, yt, home, call, member, process: server, gone, said: () => said,
     tidy: () => doing('tidy'), // what it does once a day
     send: () => doing('send'), // and a turn at sending scrobbles
-    async close() { server.kill(); await gone; yt.close(); await fs.rm(home, { recursive: true, force: true }); },
+    async close() { server.kill(); await gone; yt.close(); await fs.rm(home, { recursive: true, force: true, maxRetries: 10 }); }, // Windows lets go of files a moment late
   };
 }

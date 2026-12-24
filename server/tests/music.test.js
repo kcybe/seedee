@@ -14,7 +14,7 @@ test('the music folder', { concurrency: 4 }, async (t) => {
   const it = (name, job) => t.test(name, { timeout: 30_000 }, async () => {
     const s = await stack(), dir = path.join(s.home, 'Music');
     const send = async (who, called, body) => { const r = await fetch(`${s.url}/api/music?name=${encodeURIComponent(called)}`, { method: 'POST', headers: { 'content-type': 'application/octet-stream', ...(who && { authorization: `Bearer ${who.token}` }) }, body }); return { status: r.status, data: await r.json() }; };
-    const all = async () => (await fs.readdir(dir, { recursive: true, withFileTypes: true }).catch(() => [])).filter((f) => f.isFile()).map((f) => path.relative(dir, path.join(f.parentPath, f.name))).sort();
+    const all = async () => (await fs.readdir(dir, { recursive: true, withFileTypes: true }).catch(() => [])).filter((f) => f.isFile()).map((f) => path.relative(dir, path.join(f.parentPath, f.name)).replaceAll(path.sep, '/')).sort(); // "/" on Windows too
     try { await job({ ...s, dir, send, all }); } finally { await s.close(); }
   });
   await Promise.all([

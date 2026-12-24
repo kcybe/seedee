@@ -128,7 +128,7 @@ test('discs somebody burns', { concurrency: 4 }, async (t) => {
 
     it('its songs are saved once each, and tidying and deleting an account look after it', async ({ call, member, burn, home, tidy }) => {
       const owner = call.as(await member('Ada')), me = call.as(await member('Bob'));
-      const tree = async () => { const dir = path.join(home, 'Music'); return (await fs.readdir(dir, { recursive: true, withFileTypes: true }).catch(() => [])).filter((f) => f.isFile() && !f.name.startsWith('.')).map((f) => path.relative(dir, path.join(f.parentPath, f.name))).sort(); };
+      const tree = async () => { const dir = path.join(home, 'Music'); return (await fs.readdir(dir, { recursive: true, withFileTypes: true }).catch(() => [])).filter((f) => f.isFile() && !f.name.startsWith('.')).map((f) => path.relative(dir, path.join(f.parentPath, f.name)).replaceAll(path.sep, '/')).sort(); };
       const saved = async (who, disc, n) => { for (let i = 0; (await who('/api/downloads')).data.local[disc]?.have !== n; i++) { assert.ok(i < 200, `not saved: ${await tree()}`); await new Promise((ok) => setTimeout(ok, 100)); } };
       const { id } = (await burn(me, 'Saved', AIRBAG)).data;
       await me(`${at(id)}/songs`, post(HUMBLE));

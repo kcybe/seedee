@@ -3,7 +3,9 @@
 import './empty_home.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import childProcess from 'node:child_process';
 import fs from 'node:fs/promises';
+import { syncBuiltinESMExports } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -34,6 +36,13 @@ const as = /player_client=(\\w+)/.exec(args.join(' '))?.[1] ?? 'plain', plan = J
 if (plan.hang) setInterval(() => {}, 1000);
 else { process.stdout.write(plan.out ?? ''); process.stderr.write(plan.err ?? ''); process.exitCode = plan.out ? 0 : 1; }
 `;
+
+// Windows doesn't read the `#!` that makes the stand-in a program, so there Node is asked to run it.
+if (process.platform === 'win32') {
+  const { spawn } = childProcess;
+  childProcess.spawn = (file, args, how) => (file.endsWith('.cjs') ? spawn(process.execPath, [file, ...args], how) : spawn(file, args, how));
+  syncBuiltinESMExports();
+}
 
 let fresh = 0;
 const real = globalThis.fetch, homes = [];

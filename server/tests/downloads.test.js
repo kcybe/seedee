@@ -20,7 +20,7 @@ async function until(what, job, ms = 20_000) {
 }
 async function tree(dir) {
   return (await fs.readdir(dir, { recursive: true, withFileTypes: true }).catch(() => []))
-    .filter((f) => f.isFile() && !f.name.startsWith('.')).map((f) => path.relative(dir, path.join(f.parentPath, f.name))).sort();
+    .filter((f) => f.isFile() && !f.name.startsWith('.')).map((f) => path.relative(dir, path.join(f.parentPath, f.name)).replaceAll(path.sep, '/')).sort(); // "/" on Windows too
 }
 
 test('saving records for offline listening', { concurrency: 2 }, async (t) => {

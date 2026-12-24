@@ -56,7 +56,10 @@ test('what is not sung is left out, and words whose times are made up', () => {
   assert.equal(tidy(plain('⼆⼈'), SONG)[0].text, '二人', 'signs for radicals become the letters they look like');
 });
 // Anybody can publish lyrics, and nobody else gets an answer while they are read.
-const quickly = (what, name) => { const took = Math.min(...[1, 2, 3].map(() => { const before = process.threadCpuUsage(); what(); return process.threadCpuUsage(before).user / 1000; })); assert.ok(took < 100, `${name}: ${Math.round(took)} ms`); };
+// Windows’ CI machines take about twice as long for this and count CPU time in steps of 16 ms, so there it has longer.
+// What this is after, a text that takes seconds, is still caught.
+const AT_ONCE = process.platform === 'win32' ? 250 : 100;
+const quickly = (what, name) => { const took = Math.min(...[1, 2, 3].map(() => { const before = process.threadCpuUsage(); what(); return process.threadCpuUsage(before).user / 1000; })); assert.ok(took < AT_ONCE, `${name}: ${Math.round(took)} ms`); };
 const filled = (size) => (before, again, after = '') => before + again.repeat((size - before.length - after.length) / again.length) + after;
 test('hostile texts are read at once, whatever they are made of, and what is longer than any song isn’t', () => {
   const full = filled(200_000), half = filled(100_000), body = '<tt><body><p begin="1">', readers = { lrc, ttml, krc, yrc, qrc, plain };

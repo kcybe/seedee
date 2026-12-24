@@ -1,0 +1,3 @@
+# The same line endings on every system. Git for Windows would otherwise turn them into CRLF, which bash
+# scripts don’t run with.
+* text=auto eol=lf

@@ -68,7 +68,7 @@ async function saved(me, id) {
   for (let i = 0; i < 300; i++) { const { jobs, local } = (await me('/api/downloads')).data, job = jobs[id]; if (job ? !['queued', 'downloading'].includes(job.status) : local[id].have === local[id].total) return { ...local[id], failed: job?.failed ?? 0 }; await new Promise((ok) => setTimeout(ok, 100)); }
   throw new Error('It is not saved');
 }
-const tree = async (home) => { const dir = path.join(home, 'Music'); return (await fs.readdir(dir, { recursive: true, withFileTypes: true })).filter((f) => f.isFile()).map((f) => path.relative(dir, path.join(f.parentPath, f.name))).sort(); };
+const tree = async (home) => { const dir = path.join(home, 'Music'); return (await fs.readdir(dir, { recursive: true, withFileTypes: true })).filter((f) => f.isFile()).map((f) => path.relative(dir, path.join(f.parentPath, f.name)).replaceAll(path.sep, '/')).sort(); };
 // Somebody with records by a few artists, and a history if asked for.
 const SHELF = ['MPREb_okcomp', 'MPREb_damnce', 'MPREb_amber00', 'MPREb_birch00', 'MPREb_cedar00', 'MPREb_dune00', 'MPREb_ember00'];
 async function shopper({ call, member }, records = SHELF) {

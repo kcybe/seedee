@@ -4,4 +4,5 @@ import os from 'node:os';
 import path from 'node:path';
 
 process.env.SEEDEE_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'seedee-test-'));
-process.on('exit', () => fs.rmSync(process.env.SEEDEE_HOME, { recursive: true, force: true }));
+// Windows won't delete a database that is still open, as those of this process are to the end. There the folder stays in temp.
+process.on('exit', () => { try { fs.rmSync(process.env.SEEDEE_HOME, { recursive: true, force: true }); } catch (e) { if (process.platform !== 'win32') throw e; } });
