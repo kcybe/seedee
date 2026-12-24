@@ -71,7 +71,7 @@ start() {
 close() { "$work/ax" close; until_ "closing leaves something running" gone; ok "closing leaves nothing running"; }
 
 # GitHub’s Intel Macs are virtual machines whose graphics give a web view no usable WebGL, and the room is drawn with
-# it: there the window stays empty. What is behind the window can still be tried.
+# it: there the window says so and nothing plays. That it does, and what is behind the window, can still be tried.
 drawn=0; "$work/ax" webgl || drawn=$?
 ((drawn == 0)) || [[ $drawn == 3 && "$(uname -m)" == x86_64 ]] || no "this web view cannot draw (webgl: $drawn)"
 
@@ -125,9 +125,11 @@ ok "the disc is still on the shelf"
 shot 6-again
 close
 else
-echo "::warning title=Window not tried::The web view on this runner has no usable WebGL, so the room cannot be drawn here. The app, the server packed in it and its files are tried; what is in the window is not."
+echo "::warning title=Window not tried::The web view on this runner has no usable WebGL, so the room cannot be drawn here. The app, the server packed in it and its files are tried, and that the window says so; the room is not."
 start "On this computer"
-sleep 5; shot 3-window
+until_ "the window does not say why there is no player" says "Seedee can’t draw its player here"
+ok "the window says that it cannot draw"
+shot 3-window
 node scripts/try-download/api.mjs first tones
 # the parts of the server that are compiled for this processor: the database just was, the pictures are asked here
 (cd "$(ls -d "$data"/server/*/)" && ./node -e "require('sharp')({ create: { width: 8, height: 8, channels: 3, background: '#000' } }).jpeg().toBuffer().catch((e) => { console.error(e); process.exit(1) })") || no "the picture library does not load"
