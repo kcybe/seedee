@@ -1,0 +1,108 @@
+// What only the desktop app does, with a shell that is made up: what it is asked for, and what comes of what it says.
+// The real one (src-tauri/src/desktop.rs) is a tray, a window and the keys of a computer.
+import assert from 'node:assert/strict';
+import { suite } from './device.js';
+import { until } from './steps.js';
+
+// `tray`: there is one. `refused`: what it says instead of giving the shortcuts.
+function shell({ tray, refused }) {
+  const calls = [], callbacks = new Map();
+  let n = 0;
+  window.__shell = { calls, tray, refused, says(told) { this.news.onmessage(told); } };
+  window.__TAURI_INTERNALS__ = {
+    transformCallback: (f) => { callbacks.set(++n, f); return n; }, unregisterCallback: (id) => callbacks.delete(id),
+    async invoke(command, args) {
+      if (command === 'attach') window.__shell.news = args.news; else calls.push([command, args]);
+      if (command === 'keep_playing') return window.__shell.tray;
+      if (command === 'take_keys' && args.on && window.__shell.refused) throw window.__shell.refused;
+    },
+  };
+}
+const inShell = (how = {}) => `(${shell})(${JSON.stringify({ tray: true, refused: '', ...how })})`;
+
+const asked = (a, command) => a.page.evaluate((command) => __shell.calls.filter(([c]) => c === command).map(([, args]) => args), command);
+const last = async (a, command) => (await asked(a, command)).at(-1);
+const says = (a, told) => a.page.evaluate((told) => __shell.says(told), told);
+const tray = async (a, want) => { let now; await until(async () => { now = (await last(a, 'now_playing'))?.now; return JSON.stringify(now) === JSON.stringify(want); }, 8000).catch(() => assert.deepEqual(now, want)); };
+const insert = async (a) => { await a.page.click('#load'); await a.view('playing'); await a.playing(); };
+const toggle = (a, name) => a.page.getByRole('switch', { name });
+const note = (a, name) => toggle(a, name).evaluate((e) => document.getElementById(e.getAttribute('aria-describedby')).textContent);
+const KEEP = 'Keep playing when the window is closed', KEYS = 'Shortcuts everywhere on this computer';
+
+suite('the desktop app', (it) => [
+  it('the tray is told what plays, and what is pressed there happens', async ({ s, on }) => {
+    const a = await on({ as: await s.member('Ada'), first: inShell() }), nothing = { line: '', on: false, playing: false, eject: false };
+    await tray(a, nothing);
+    await insert(a);
+    const first = await a.title(), playing = { line: `${first} · Radiohead`, on: true, playing: true, eject: true };
+    await tray(a, playing);
+    await says(a, { key: 'toggle' }); await a.page.waitForFunction(() => !__cd.deck.playing); await tray(a, { ...playing, playing: false });
+    await says(a, { key: 'toggle' }); await a.playing();
+    await says(a, { key: 'next' }); await a.page.waitForFunction((t) => document.querySelector('#t-title').textContent !== t, first);
+    await says(a, { key: 'prev' }); await a.page.waitForFunction((t) => document.querySelector('#t-title').textContent === t, first);
+    await says(a, { key: 'eject' }); await a.view('browse'); await tray(a, nothing);
+  }),
+  it('closing is only put off for whoever asked, on this computer, and the row says when there is no tray', async ({ s, on }) => {
+    const a = await on({ as: await s.member('Ada'), at: '/account', first: inShell() });
+    assert.equal(await toggle(a, KEEP).isChecked(), false);
+    assert.deepEqual((await asked(a, 'keep_playing')).filter((c) => c.on), []);
+    await toggle(a, KEEP).click(); await until(async () => (await last(a, 'keep_playing')).on);
+    assert.equal(await note(a, KEEP), 'It waits in the tray. Quit from there.');
+    assert.deepEqual(await a.page.evaluate(() => JSON.parse(localStorage.getItem('seedee.desktop'))), { keep: true });
+    await a.page.reload(); await until(async () => (await asked(a, 'keep_playing').catch(() => [])).some((c) => c.on)); // the app hears it again before anybody looks
+    assert.equal(await toggle(a, KEEP).isChecked(), true);
+
+    const b = await on({ as: await s.member('Bob'), at: '/account', first: inShell({ tray: false }) });
+    await until(async () => await note(b, KEEP) === 'There’s no tray here, so closing still quits.');
+  }),
+  it('shortcuts that are refused stay off and say why, and those that are given are asked for again', async ({ s, on }) => {
+    const why = 'Wayland doesn’t let an app take keys from the whole computer.';
+    const a = await on({ as: await s.member('Ada'), at: '/account', first: inShell({ refused: why }) });
+    assert.match(await note(a, KEYS), /Ctrl\+Alt\+Shift\+P plays or pauses/);
+    await toggle(a, KEYS).click(); await until(async () => await note(a, KEYS) === why);
+    assert.equal(await toggle(a, KEYS).isChecked(), false);
+    assert.equal(await a.page.evaluate(() => localStorage.getItem('seedee.desktop')), null);
+    await a.page.evaluate(() => { __shell.refused = ''; }); await toggle(a, KEYS).click(); await until(async () => await toggle(a, KEYS).isChecked());
+    assert.deepEqual(await last(a, 'take_keys'), { on: true });
+    // the next time the system won’t: they are still wanted, and the row says why they don’t work
+    await a.page.addInitScript(inShell({ refused: why })); await a.page.reload(); await until(async () => await note(a, KEYS) === why);
+    assert.equal(await toggle(a, KEYS).isChecked(), false);
+    assert.deepEqual(await a.page.evaluate(() => JSON.parse(localStorage.getItem('seedee.desktop'))), { keys: true });
+  }),
+  it('the window made small is the same player, and the room waits behind it', async ({ s, on }) => {
+    const a = await on({ as: await s.member('Ada'), first: inShell() }), { page } = a, { keyboard } = page;
+    await insert(a);
+    const first = await a.title(), small = page.getByRole('dialog', { name: 'Mini player' }), wide = await page.evaluate(() => __cd.stage.w);
+    await page.getByRole('button', { name: 'Mini player' }).click();
+    await small.waitFor(); await page.setViewportSize({ width: 360, height: 132 });
+    assert.deepEqual(await last(a, 'mini_player'), { on: true });
+    assert.equal(await small.locator('strong').textContent(), first); assert.equal(await small.locator('.what span').textContent(), 'Radiohead');
+    assert.equal(await page.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Pause');
+    assert.deepEqual(await page.evaluate(async () => { __cd.stage.stir(); await new Promise((ok) => setTimeout(ok, 300)); return [__cd.stage.due, __cd.stage.w]; }), [true, wide], 'nothing is drawn, or made to fit a window that small');
+    await page.waitForFunction(() => /^0:0[1-9] of /.test(document.querySelector('.far').getAttribute('aria-valuetext')));
+    await keyboard.press('Space'); await page.waitForFunction(() => !__cd.deck.playing); // the button that has the keyboard
+    await small.getByRole('button', { name: 'Play', exact: true }).click(); await a.playing();
+    await keyboard.press('ArrowRight'); await page.waitForFunction((t) => document.querySelector('.mini-player strong').textContent !== t, first);
+    assert.deepEqual(await asked(a, 'drag_window'), []); await small.locator('strong').click(); assert.equal((await asked(a, 'drag_window')).length, 1, 'by what isn’t a button');
+    await keyboard.press('Escape'); await small.waitFor({ state: 'detached' });
+    assert.deepEqual(await last(a, 'mini_player'), { on: false });
+    await page.setViewportSize({ width: 900, height: 600 }); await page.waitForFunction((wide) => __cd.stage.w === wide && !__cd.stage.due, wide);
+    assert.deepEqual(await page.evaluate(() => [document.body.dataset.view, document.activeElement.id]), ['playing', 'shrink'], 'Escape did not open the shelf as well');
+
+    // showing all of Seedee from the tray, or starting it again, ends the small window too
+    await page.getByRole('button', { name: 'Mini player' }).click(); await small.waitFor();
+    await says(a, { key: 'eject' }); await small.getByText('Nothing playing').waitFor();
+    assert.deepEqual(await small.evaluate((d) => [d.querySelectorAll('.far').length, d.querySelectorAll('.keys :disabled').length]), [0, 3]);
+    await says(a, { full: true }); await small.waitFor({ state: 'detached' });
+    assert.deepEqual(await last(a, 'mini_player'), { on: false });
+  }),
+  it('closed into the tray it goes on, draws nothing, and what is under way ends at once', async ({ s, on }) => {
+    const a = await on({ as: await s.member('Ada'), first: inShell(), calm: false }), { page } = a; // with everything moving as slowly as it does
+    await insert(a);
+    await says(a, { away: true });
+    assert.deepEqual(await page.evaluate(async () => { __cd.stage.stir(); await new Promise((ok) => setTimeout(ok, 300)); return [__cd.stage.due, __cd.deck.playing]; }), [true, true]);
+    await says(a, { key: 'eject' });
+    await page.waitForFunction(() => __cd.S.loaded === null && document.body.dataset.view === 'browse' && !__cd.S.busy, null, { timeout: 1500 }); // it takes five seconds to watch
+    await says(a, { away: false }); await page.waitForFunction(() => !__cd.stage.due);
+  }),
+]);

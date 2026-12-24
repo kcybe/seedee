@@ -1,5 +1,6 @@
 import { Link, createFileRoute, redirect, useNavigate, useRouter } from '@tanstack/react-router';
 import { Avatar } from '~/components/Avatar';
+import { AppSwitches } from '~/components/Desktop';
 import { KeepAll, Space, useDiscsHere } from '~/components/Device';
 import { Job, count } from '~/components/discs';
 import { Looks } from '~/components/Looks';
@@ -34,6 +35,7 @@ function AccountPage() {
       <div className="settings">
         <div className="rows">
           <KeepAll />
+          {isApp && <AppSwitches />}
           <Switch on={sounds} change={(sounds) => prefer({ sounds })} note="As you move the shelf or change a disc">Sound effects</Switch>
           <Switch on={history} change={async (history) => { if (!history) await settle(); await prefer({ history }); }} note="For Replay and your mixes">Remember what I play</Switch>
           <Switch on={skipAi} change={async (skipAi) => { await prefer({ skipAi }); await fresh(); }} note={<>As listed by <a href="https://souloverai.com" target="_blank" rel="noreferrer">Soul Over AI</a></>}>Don’t suggest artists made by AI</Switch>

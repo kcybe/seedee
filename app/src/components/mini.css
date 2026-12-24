@@ -1,0 +1,29 @@
+/* The app's window made small (components/Mini.tsx). It is in the room's colours, with the disc out of its case. */
+.side #shrink { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; transition: background .2s; }
+.side #shrink:hover { background: color-mix(in srgb, var(--tint, var(--ink)) 9%, transparent); }
+.side #shrink svg { display: block; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; } /* also where the slider and its sign have no room */
+
+.mini-player { padding: 0; background: var(--room, #e8e8eb); color: var(--ink); overflow: hidden; cursor: grab; transition: none; }
+.mini-player[open] { display: grid; grid-template: 'disc what full' auto 'disc keys keys' 1fr / auto minmax(0, 1fr) auto; column-gap: 14px; align-content: stretch; padding: 14px 14px 18px; }
+.mini-player::backdrop { background: var(--room, #e8e8eb); }
+.spins { grid-area: disc; align-self: center; position: relative; width: 96px; aspect-ratio: 1; border-radius: 50%; overflow: hidden; box-shadow: 0 6px 16px -6px rgb(0 0 0 / .45);
+  -webkit-mask: radial-gradient(circle, transparent 7.5%, #000 8.5%); mask: radial-gradient(circle, transparent 7.5%, #000 8.5%);
+  background: conic-gradient(from 20deg, #cfd1d7, #fbfbfd 6%, #c3cbe6 11%, #bfe3dc 14%, #efe6bd 17%, #edc6c8 20%, #c9cad1 26%, #a9abb4 40%, #dcdde2 50%, #fbfbfd 56%, #c3cbe6 61%, #bfe3dc 64%, #efe6bd 67%, #edc6c8 70%, #c9cad1 76%, #a9abb4 90%, #cfd1d7);
+  animation: spin 6s linear infinite paused; }
+.spins[data-playing] { animation-play-state: running; }
+@keyframes spin { to { rotate: 1turn; } }
+.spins img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; -webkit-user-drag: none; }
+/* the clear ring around the hole, over whatever is printed on it */
+.spins::after { content: ''; position: absolute; inset: 0; background: radial-gradient(circle, rgb(236 237 241 / .9) 16%, rgb(120 122 130 / .6) 17% 18.5%, transparent 19.5%); }
+.mini-player .what { grid-area: what; min-width: 0; align-self: end; line-height: 1.25; }
+.mini-player .what :is(strong, span) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mini-player .what strong { font-family: var(--heading, inherit); font-weight: var(--heading-weight, 600); font-synthesis: none; font-size: 17px; }
+.mini-player .what span { font-size: 13px; color: var(--soft); min-height: 1.25em; }
+.mini-player .keys { grid-area: keys; align-self: end; justify-content: center; gap: 14px; }
+.mini-player .keys button { width: 40px; height: 40px; cursor: pointer; }
+.mini-player .keys button:disabled { opacity: .3; pointer-events: none; }
+.mini-player .keys svg { width: 24px; } .mini-player .keys button:nth-child(2) svg { width: 30px; }
+.mini-player .full { grid-area: full; align-self: start; width: 30px; height: 30px; margin: -6px -6px 0 0; display: grid; place-items: center; border-radius: 50%; transition: background .2s; }
+.mini-player .full:hover { background: color-mix(in srgb, var(--tint, var(--ink)) 9%, transparent); }
+.mini-player .full svg { width: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.far { position: absolute; inset: auto 0 0; height: 4px; --f: 0%; background: linear-gradient(90deg, var(--ink) var(--f), var(--hair) var(--f)); }

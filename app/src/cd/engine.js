@@ -13,7 +13,7 @@ import { scansOf } from './rooms.js';
 import { letGo, surface } from './surfaces.js';
 import { ease } from './watch.js';
 import { COLS, columns } from './dots.js';
-import { cd, clock } from '../lib/player.ts';
+import { cd, clock, glass } from '../lib/player.ts';
 import { at, isHere, link, source, uploadsOf } from '../lib/server.ts';
 import { kept, songHere } from '../lib/kept.ts';
 import { canPlay, whyNot } from '../lib/keeping.ts';
@@ -300,6 +300,7 @@ export async function start(canvas, collection, ask) {
   const waiting = []; // for the shelf to be there
   function run(tl) {
     running = tl; if (calm) tl.timeScale(3);
+    if (glass.now.away) setTimeout(finish); // a window that is closed draws no frames, so it would never get there
     tl.eventCallback('onUpdate', () => {
       tl.data = tl.data.filter(({ name, at }) => !deck.sounds.due(name, (at - tl.time()) / tl.timeScale()));
       for (const t of gsap.getTweensOf([stage.view, stage.bg.uR])) t.timeScale(tl.timeScale()); // the camera and the light keep up with it, or the words would be there before there is room for them
@@ -683,7 +684,9 @@ export async function start(canvas, collection, ask) {
     }, here);
   }
 
-  const sheetOpen = () => document.querySelector('dialog[open]') !== null, covered = () => !!document.getElementById('store')?.open;
+  // In the app the window can be a small player, or closed away into the tray. Either way nobody sees the room.
+  const asleep = () => glass.now.mini || glass.now.away;
+  const sheetOpen = () => document.querySelector('dialog[open]') !== null, covered = () => asleep() || !!document.getElementById('store')?.open;
   // Whatever is shown, the disc in the player stands there, and one that is on its way there or back.
   let asked = null, hid = true;
   collection.stays = (a) => [S.loaded, S.hero].some((i) => cases[i]?.album === a) || asked === a;
@@ -800,7 +803,7 @@ export async function start(canvas, collection, ask) {
     if (placeCases(dt) || S.busy) settling = 4;
     if (settling > 0) { settling--; stage.renderer.shadowMap.needsUpdate = true; stir(); }
     stage.frame();
-    if (!drag.on && (stage.due || aimed)) { pick(); canvas.style.cursor = hover >= 0 || hoverKey ? 'pointer' : ''; }
+    if (!drag.on && !asleep() && (stage.due || aimed)) { pick(); canvas.style.cursor = hover >= 0 || hoverKey ? 'pointer' : ''; }
     if (S.loaded !== null) clock.set({ now: deck.el.currentTime, end: trackLength() });
     if (worn.now.look !== stage.look && (!hidden || now > chosen + 120)) dressUp(hidden);
     if (!hidden) { // by a page
@@ -814,7 +817,13 @@ export async function start(canvas, collection, ask) {
     if (slow > 45) { if (stage.dpr > 1) { stage.dpr = Math.max(1, stage.dpr - 0.25); stage.resize(...size()); } else tired = true; slow = 0; } // a room that is alive holds still then
   }
   // A sequence goes on when the window changes, unless it is a phone that is turned: then the shot it is in is another one.
-  function resize() { arrived(); stage.resize(...size()); dress(); if (!S.busy || tall() !== upright) stand(); upright = tall(); }
+  function resize() { if (asleep()) return; arrived(); stage.resize(...size()); dress(); if (!S.busy || tall() !== upright) stand(); upright = tall(); }
+  let slept = false;
+  glass.follow(() => {
+    if (glass.now.away) setTimeout(finish);
+    if (slept && !asleep()) resize(); // as big as the window is by now
+    slept = asleep();
+  });
   addEventListener('resize', resize);
   document.addEventListener('visibilitychange', stir);
 

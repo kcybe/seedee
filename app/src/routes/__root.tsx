@@ -1,5 +1,6 @@
 import { Outlet, createRootRouteWithContext, useRouter } from '@tanstack/react-router';
 import { useEffect, useLayoutEffect } from 'react';
+import { Mini } from '~/components/Mini';
 import { Sheet } from '~/components/Sheet';
 import { Shelf } from '~/components/Shelf';
 import { getHome } from '~/lib/api';
@@ -20,5 +21,5 @@ function Room() {
   useLayoutEffect(() => collection.fill(home), [collection, home]);
   useLayoutEffect(() => preferencesOf(home.user), [home]);
   useEffect(() => link.follow(() => { if (link.now.up) void router.invalidate(); }), [router]); // the server is back: everything it was needed for goes on
-  return <><Shelf /><Sheet><Outlet /></Sheet></>;
+  return <><Shelf /><Sheet><Outlet /></Sheet><Mini /></>;
 }

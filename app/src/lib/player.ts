@@ -24,6 +24,7 @@ export const cd = new Live({
   scans: {} as Partial<Record<Scan, string>>,
 });
 export const clock = new Live({ now: 0, end: 0 }); // seconds; changes with every frame
+export const glass = new Live({ mini: false, away: false }); // what has become of the app’s window: made small, or closed away into the tray
 
 export interface Engine {
   greet(name: string): void;
