@@ -1,0 +1,110 @@
+// The parts the store's pages are made of.
+import { Link, type LinkProps } from '@tanstack/react-router';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { faceOf, idOf } from '~/lib/collection';
+import { refreshDownloads, useOffline, type Offline } from '~/lib/downloads';
+import { at, isHere, link } from '~/lib/server';
+import type { Album, Disc, Lead, Person } from '~/lib/types';
+import { say, useCollection, useDiscs, useSource } from '~/lib/use';
+import { Mark, useAway } from './Device';
+import { Burned, SongRadio } from './discovery';
+import { Check, Heart as Shape, Play, Plus } from './icons';
+
+declare module '@tanstack/react-router' { interface HistoryState { disc?: Disc } }
+
+export const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+export const artistLink = (a: Lead): LinkProps => (a.id ? { to: '/artist/$id', params: { id: a.id } } : { to: '/artist', search: { name: a.name } });
+// The page opens with the cover and title of the tile that was pressed.
+export const albumLink = (d: Disc): LinkProps => ({ to: '/album/$id', params: { id: idOf(d) }, search: d.pick ? { song: d.pick.id } : {}, state: { disc: d } });
+// Without the server the small cover will do on the page of a disc that isn't here: those are kept for the whole shelf.
+const coverOf = (d: Disc, big: boolean) => (big && !(d.art && d.thumb && !isHere(d.art) && !link.now.up) ? d.art : d.thumb ?? d.art) ?? (d.slug ? `/art/${d.slug}.jpg` : null);
+
+// A picture over the first letter of its name, which shows until the picture is there or if it never is.
+export function Picture({ className, name, src, now = false }: { className: string; name: string; src?: string | null; now?: boolean }) {
+  return <span className={className} aria-hidden="true">{[...name.replace(/^the /i, '')][0]?.toUpperCase()}{src && <Arriving key={src} src={src} now={now} />}</span>;
+}
+function Arriving({ src: address, now }: { src: string; now: boolean }) {
+  const src = useSource(address), [state, setState] = useState<'coming' | 'here' | 'gone'>('coming');
+  const look = useCallback((img: HTMLImageElement | null) => { if (img?.complete && img.naturalWidth) setState('here'); }, []); // it may have come before the scripts
+  return state === 'gone' || !src ? null : <img ref={look} src={src} alt="" decoding="async" loading={now ? 'eager' : 'lazy'} className={state === 'here' ? 'here' : undefined} onLoad={() => setState('here')} onError={() => setState('gone')} />;
+}
+export const Jewel = ({ disc, big = false }: { disc: Disc; big?: boolean }) => <span className="case"><span className="cd" /><span className="shell">{disc.kind === 'Mix' ? <Burned disc={disc} big={big} /> : <Picture className="cover" name={disc.title} src={coverOf(disc, big)} now={big} />}</span></span>;
+
+export const Section = ({ title, children }: { title: string; children: ReactNode }) => <section><h2>{title}</h2>{children}</section>;
+export const Empty = ({ title, text, children }: { title: string; text: string; children?: ReactNode }) => <div className="empty"><h1>{title}</h1><p>{text}</p>{children}</div>;
+export const Bones = ({ n }: { n: number }) => <ul className="grid waiting" aria-hidden="true">{Array.from({ length: n }, (_, i) => <li key={i}><span className="case"><span className="shell" /></span><i /><i /></li>)}</ul>;
+
+export function Faces<P extends Lead | Person>({ people, sub }: { people: P[]; sub?(a: P): string }) {
+  return (
+    <ul className="faces">
+      {people.map((a) => <li key={a.id ?? a.name}><Link className="face" {...artistLink(a)}><Picture className="portrait" name={a.name} src={('art' in a && a.art) || at(faceOf(a))} /><span>{a.name}</span>{sub && <small>{sub(a)}</small>}</Link></li>)}
+    </ul>
+  );
+}
+
+type Sub = (d: Disc) => (string | number | null | undefined | false)[];
+export const artistAndYear: Sub = (d) => [d.artist, d.year];
+const line = (parts: ReturnType<Sub>) => parts.filter(Boolean).join(' · ');
+
+// `each`: a tile and its button that are something else than the way to its page and into the collection.
+interface Tiles { discs: Disc[]; sub: Sub; each?(d: Disc, i: number): ReactNode }
+export function Grid({ discs, sub, owned = false, each }: Tiles & { owned?: boolean }) {
+  useEffect(() => { if (owned) void refreshDownloads(); }, [owned]);
+  return (
+    <ul className="grid">
+      {discs.map((d, i) => <li key={idOf(d)}>{each ? each(d, i) : owned ? <><OwnTile disc={d} sub={sub} /><PlayButton disc={d} /></> : <><Link className="tile" {...albumLink(d)}><Jewel disc={d} /><strong>{d.title}</strong><span>{line(sub(d))}</span></Link><AddButton disc={d} /></>}</li>)}
+    </ul>
+  );
+}
+export function OwnTile({ disc, sub, to = albumLink(disc) }: { disc: Disc; sub: Sub; to?: LinkProps & Pick<React.ComponentProps<'a'>, 'onClick' | 'title'> }) {
+  const o = useOffline(disc), loved = useCollection().isFavourite(disc);
+  return <Link className="tile" data-away={useAway(disc) || undefined} {...to}><Jewel disc={disc} /><strong>{loved ? <><span>{disc.title}</span><i role="img" aria-label="Favourite"><Shape /></i></> : disc.title}</strong><span><Mark disc={disc} />{(o && NOTES[o.is](o)) || line(sub(disc))}</span></Link>;
+}
+// How it is on the server takes the place of the artist while there is something to say about that.
+const NOTES: Record<Offline['is'], (o: Offline) => string> = {
+  waiting: () => 'Waiting to be saved', saving: (o) => `Saving ${o.n} of ${o.of}`, saved: () => '',
+  partly: (o) => `${o.n} of ${o.of} saved`, failed: () => 'Couldn’t be saved', not: () => '',
+};
+// The first few, and a button for the rest.
+export function Some({ discs, n, ...how }: Tiles & { n: number }) {
+  const [all, setAll] = useState(discs.length <= n + 2);
+  if (all) return <Grid discs={discs} {...how} />;
+  return <><Grid discs={discs.slice(0, n)} {...how} /><button className="more" type="button" onClick={(e) => { const box = e.currentTarget.parentElement!; setAll(true); requestAnimationFrame(() => box.querySelectorAll<HTMLElement>('.tile')[n]?.focus({ preventScroll: true })); }}>Show all {discs.length}</button></>;
+}
+export function Songs({ discs, sub = (d) => [d.artist, d.title] }: { discs: Disc[]; sub?: Sub }) {
+  const { play } = useDiscs();
+  return (
+    <ul className="songs">
+      {discs.map((d) => (
+        <li key={`${idOf(d)} ${d.pick!.id}`}>
+          <Link {...albumLink(d)}><Picture className="cover" name={d.title} src={d.art} /><span><strong>{d.pick!.title}</strong><span>{line(sub(d))}</span></span></Link>
+          <SongRadio from={{ song: d.pick!.id, title: d.pick!.title, artist: d.artist }} />
+          <Job className="dot" aria-label={`Play ${d.pick!.title} by ${d.artist}`} title="Play" job={() => play(d, d.pick)}><Play /></Job>
+        </li>
+      ))}
+    </ul>
+  );
+}
+export function Sorter<K extends string>({ label, options, now, pick }: { label: string; options: Record<K, string>; now: K; pick(k: K): void }) {
+  return <div className="sorter" role="group" aria-label={label}>{(Object.entries(options) as [K, string][]).map(([k, text]) => <button key={k} type="button" aria-pressed={k === now} onClick={() => pick(k)}>{text}</button>)}</div>;
+}
+
+// A button whose work takes a moment. What goes wrong is said at the bottom of the page.
+export function Job({ job, children, ...props }: Omit<React.ComponentProps<'button'>, 'onClick'> & { job(): Promise<unknown> }) {
+  const [busy, setBusy] = useState(false);
+  return <button type="button" {...props} aria-busy={busy || undefined} onClick={async () => { setBusy(true); try { await job(); } catch (e) { say((e as Error).message); } finally { setBusy(false); } }}>{children}</button>;
+}
+// `song`: the number of the one to begin with, if it isn't the first that somebody is after.
+export function PlayButton({ disc, song }: { disc: Disc | Album; song?: number }) {
+  const { play } = useDiscs(), name = song !== undefined && 'tracks' in disc && disc.tracks[song]?.title;
+  return <Job className="dot" aria-label={name ? `Play ${name} from ${disc.title}` : `Play ${disc.title}`} title="Play" job={() => play(disc, song === undefined ? null : { at: song })}><Play /></Job>;
+}
+/** Whether somebody loves a disc. It shows at once, and goes back if the server doesn't take it. */
+export function Heart({ disc }: { disc: Disc }) {
+  const { love } = useDiscs(), on = useCollection().isFavourite(disc), [pressed, setPressed] = useState(false);
+  return <button className="heart" type="button" aria-label="Favourite" aria-pressed={on} data-beat={(on && pressed) || undefined} onClick={() => { setPressed(true); love(disc, !on).catch((e: Error) => say(e.message)); }}><Shape /></button>;
+}
+function AddButton({ disc }: { disc: Disc }) {
+  const { toggle } = useDiscs(), own = !!useCollection().find(disc);
+  return <Job className="dot" aria-pressed={own} aria-label={own ? `Remove ${disc.title} from your collection` : `Add ${disc.title} to your collection`} title={own ? 'In your collection' : 'Add to collection'} job={() => toggle(disc)}><Plus /><Check /></Job>;
+}

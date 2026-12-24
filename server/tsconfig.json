@@ -1,0 +1,5 @@
+{
+  "extends": "@adonisjs/tsconfig/tsconfig.app.json",
+  "compilerOptions": { "rootDir": "./", "outDir": "./build", "allowJs": true, "checkJs": false, "sourceMap": false },
+  "exclude": ["node_modules", "build", "tmp", "scripts", "tests", "app/audio/ejs"]
+}

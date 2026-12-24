@@ -1,0 +1,187 @@
+//! The server on this computer: fetching it, starting it, and stopping it with the app.
+//!
+//! It comes packed inside the app (scripts/build-app.sh does that), or is downloaded. Either way it was made
+//! together with this build of the app, and its checksum is built in here. Nothing else is ever unpacked or run.
+
+use std::{
+    fs, io::{self, Read, Write}, net::{SocketAddr, TcpListener, TcpStream}, path::{Path, PathBuf},
+    process::{Child, ChildStdin, Command, Stdio}, sync::Mutex, time::{Duration, Instant},
+};
+
+use serde::Serialize;
+use sha2::{Digest, Sha256};
+use tauri::{ipc::Channel, AppHandle, Manager, State};
+use tauri_plugin_opener::OpenerExt;
+
+const VERSION: &str = env!("CARGO_PKG_VERSION");
+const PORT: u16 = 5190;
+const LIMIT: u64 = 600 << 20;
+
+#[derive(Default)]
+pub struct Running(Mutex<Option<Process>>);
+struct Process { child: Child, stdin: Option<ChildStdin>, address: String }
+
+#[derive(Serialize, Clone)]
+pub struct News { done: u64, total: u64 }
+#[derive(Serialize)]
+pub struct Here { ready: bool, offered: bool, folder: String }
+
+type Answer<T> = Result<T, String>;
+fn said<E: std::fmt::Display>(what: &str) -> impl FnOnce(E) -> String + '_ { move |e| format!("{what} ({e})") }
+
+/// A setting from the build. While developing it can also come from the environment.
+fn setting(name: &str, built: Option<&'static str>) -> Option<String> {
+    if cfg!(debug_assertions) { if let Ok(v) = std::env::var(name) { return Some(v); } }
+    built.filter(|v| !v.is_empty()).map(str::to_owned)
+}
+fn checksum() -> Option<String> { setting("SEEDEE_SERVER_SHA256", option_env!("SEEDEE_SERVER_SHA256")).map(|s| s.trim().to_lowercase()) }
+enum Source { Inside(PathBuf), Address(String) }
+fn source(app: &AppHandle) -> Option<(Source, String)> {
+    let sum = checksum()?;
+    let inside = app.path().resource_dir().ok().map(|d| d.join("server.tar.gz")).filter(|f| f.is_file());
+    let from = match inside { Some(file) => Source::Inside(file), None => Source::Address(setting("SEEDEE_SERVER_URL", option_env!("SEEDEE_SERVER_URL"))?) };
+    Some((from, sum))
+}
+
+struct Places { programs: PathBuf, program: PathBuf, home: PathBuf, music: PathBuf }
+fn places(app: &AppHandle) -> Answer<Places> {
+    let data = app.path().app_local_data_dir().map_err(said("There is no folder for the app’s data"))?;
+    let home = data.join("home");
+    let music = app.path().audio_dir().map(|d| d.join("Seedee")).unwrap_or_else(|_| home.join("Music"));
+    let programs = data.join("server");
+    // named after what is in it, so another build of the app brings its own server
+    let name = checksum().map_or(VERSION.to_owned(), |s| format!("{VERSION}-{}", s.chars().take(12).collect::<String>()));
+    Ok(Places { program: programs.join(name), programs, home, music })
+}
+fn node(program: &Path) -> PathBuf { program.join(if cfg!(windows) { "node.exe" } else { "node" }) }
+
+#[tauri::command]
+pub fn server_here(app: AppHandle) -> Answer<Here> {
+    let p = places(&app)?;
+    Ok(Here { ready: node(&p.program).exists(), offered: source(&app).is_some(), folder: p.music.display().to_string() })
+}
+
+#[tauri::command]
+pub async fn install_server(app: AppHandle, news: Channel<News>) -> Answer<()> {
+    let p = places(&app)?;
+    let (from, sum) = source(&app).ok_or("There is no server to download for this computer yet.")?;
+    tauri::async_runtime::spawn_blocking(move || install(&p, from, &sum, &news)).await.map_err(said("The download stopped"))?
+}
+
+fn install(p: &Places, from: Source, sum: &str, news: &Channel<News>) -> Answer<()> {
+    if node(&p.program).exists() { return Ok(()); }
+    fs::create_dir_all(&p.programs).map_err(said("Could not make a folder for the server"))?;
+    let (file, fresh) = (p.programs.join("download"), p.programs.join("new"));
+    let (from, total): (Box<dyn Read>, u64) = match from {
+        Source::Inside(packed) => {
+            let f = fs::File::open(packed).map_err(said("The server inside the app could not be opened"))?;
+            let size = f.metadata().map(|m| m.len()).unwrap_or(0);
+            (Box::new(f), size)
+        }
+        Source::Address(url) => {
+            let r = ureq::get(&url).call().map_err(said("The server could not be downloaded. Check your connection and try again."))?;
+            let size = r.headers().get("content-length").and_then(|v| v.to_str().ok()?.parse().ok()).unwrap_or(0);
+            (Box::new(r.into_body().into_reader()), size)
+        }
+    };
+    let (mut body, mut out, mut hash) = (from.take(LIMIT), fs::File::create(&file).map_err(said("Could not save the download"))?, Sha256::new());
+    let (mut part, mut done, mut told) = (vec![0u8; 1 << 16], 0u64, Instant::now());
+    loop {
+        let n = body.read(&mut part).map_err(said("The download broke off. Try again."))?;
+        if n == 0 { break; }
+        hash.update(&part[..n]);
+        out.write_all(&part[..n]).map_err(said("Could not save the download. Is the disk full?"))?;
+        done += n as u64;
+        if told.elapsed() > Duration::from_millis(80) { told = Instant::now(); let _ = news.send(News { done, total }); }
+    }
+    out.sync_all().map_err(said("Could not save the download"))?;
+    let _ = news.send(News { done, total: done });
+    let got = hash.finalize().iter().map(|b| format!("{b:02x}")).collect::<String>();
+    if got != sum {
+        let _ = fs::remove_file(&file);
+        return Err("That isn’t the server that belongs to this app, so it was thrown away. Try again.".into());
+    }
+    // unpacked beside its place and then moved, so a server that is there is always whole
+    let _ = fs::remove_dir_all(&fresh);
+    tar::Archive::new(flate2::read::GzDecoder::new(fs::File::open(&file).map_err(said("Could not open the download"))?))
+        .unpack(&fresh).map_err(said("Could not unpack the server. Is the disk full?"))?;
+    fs::rename(&fresh, &p.program).map_err(said("Could not put the server in its place"))?;
+    let _ = fs::remove_file(&file);
+    // the servers of earlier versions have no use any more
+    for old in fs::read_dir(&p.programs).into_iter().flatten().flatten().filter(|e| e.path() != p.program) { let _ = fs::remove_dir_all(old.path()); }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn start_server(app: AppHandle) -> Answer<String> {
+    tauri::async_runtime::spawn_blocking(move || start(&app, app.state::<Running>())).await.map_err(said("The server didn’t start"))?
+}
+
+fn start(app: &AppHandle, running: State<Running>) -> Answer<String> {
+    let mut now = running.0.lock().unwrap();
+    if let Some(p) = now.as_mut() { if matches!(p.child.try_wait(), Ok(None)) { return Ok(p.address.clone()); } }
+    *now = None;
+    let p = places(app)?;
+    fs::create_dir_all(&p.home).and_then(|_| fs::create_dir_all(&p.music)).map_err(said("Could not make a folder for your collection"))?;
+    // the usual port, so other apps on this computer find it too; any other when that is taken
+    let port = TcpListener::bind(("127.0.0.1", PORT)).or_else(|_| TcpListener::bind(("127.0.0.1", 0))).and_then(|l| l.local_addr()).map_err(said("There is no free port"))?.port();
+    let log = p.home.join("server.log");
+    let out = fs::File::create(&log).map_err(said("Could not write the server’s log"))?;
+    let mut command = Command::new(node(&p.program));
+    command.arg("bin/server.js").current_dir(&p.program)
+        .env("NODE_ENV", "production").env("HOST", "127.0.0.1").env("PORT", port.to_string())
+        .env("SEEDEE_HOME", &p.home).env("SEEDEE_MUSIC", &p.music).env("SEEDEE_PARENT", "app")
+        .env_remove("NODE_OPTIONS").env_remove("APP_KEY")
+        .stdin(Stdio::piped()).stdout(out.try_clone().map_err(said("Could not write the server’s log"))?).stderr(out);
+    // an AppImage changes where libraries come from; the server brings its own
+    #[cfg(target_os = "linux")] command.env_remove("LD_LIBRARY_PATH");
+    #[cfg(windows)] { use std::os::windows::process::CommandExt; command.creation_flags(0x0800_0000); } // no console window
+    let mut child = command.spawn().map_err(said("The server didn’t start"))?;
+    let stdin = child.stdin.take();
+    let mut process = Process { child, stdin, address: format!("http://127.0.0.1:{port}") };
+
+    let began = Instant::now();
+    loop {
+        if let Ok(Some(status)) = process.child.try_wait() {
+            let last = fs::read_to_string(&log).unwrap_or_default().lines().rev().find(|l| !l.trim().is_empty()).unwrap_or_default().chars().take(300).collect::<String>();
+            return Err(format!("The server stopped right after starting ({status}). {last}"));
+        }
+        if answers(port) { break; }
+        if began.elapsed() > Duration::from_secs(40) { stop_process(process); return Err("The server is taking too long to start. Try again.".into()); }
+        std::thread::sleep(Duration::from_millis(60));
+    }
+    let address = process.address.clone();
+    *now = Some(process);
+    Ok(address)
+}
+fn answers(port: u16) -> bool {
+    let ask = || -> io::Result<bool> {
+        let mut s = TcpStream::connect_timeout(&SocketAddr::from(([127, 0, 0, 1], port)), Duration::from_millis(300))?;
+        s.set_read_timeout(Some(Duration::from_secs(3)))?;
+        write!(s, "GET /api/server HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n")?;
+        let mut head = [0; 12];
+        s.read_exact(&mut head)?;
+        Ok(head.ends_with(b"200"))
+    };
+    ask().unwrap_or(false)
+}
+
+/// Closing its input asks the server to finish what it is doing; after three seconds it isn't asked any more.
+fn stop_process(mut p: Process) {
+    drop(p.stdin.take());
+    let began = Instant::now();
+    while began.elapsed() < Duration::from_secs(3) {
+        if !matches!(p.child.try_wait(), Ok(None)) { return; }
+        std::thread::sleep(Duration::from_millis(30));
+    }
+    let _ = p.child.kill();
+    let _ = p.child.wait();
+}
+pub fn stop(app: &AppHandle) { if let Some(p) = app.state::<Running>().0.lock().unwrap().take() { stop_process(p); } }
+
+#[tauri::command]
+pub fn open_music(app: AppHandle) -> Answer<()> {
+    let p = places(&app)?;
+    fs::create_dir_all(&p.music).map_err(said("Could not make the folder"))?;
+    app.opener().open_path(p.music.display().to_string(), None::<&str>).map_err(said("Could not open the folder"))
+}

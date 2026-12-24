@@ -1,0 +1,44 @@
+/* What is next to the player: the songs or the lyrics */
+.panes { display: flex; gap: 2px; margin: -10px -12px 14px; }
+.panes button { padding: 5px 12px; border-radius: 999px; font-size: 14px; font-weight: 600; color: var(--soft); transition: background .2s; }
+.panes button:hover { color: var(--ink); } .panes [aria-pressed=true] { color: var(--ink); background: color-mix(in srgb, var(--tint, var(--ink)) 11%, transparent); }
+
+.lyrics { --rest: var(--waiting, 60%); flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.lyrics-note { margin: auto 0; padding-bottom: 12%; font-size: 18px; color: var(--soft); } .lyrics-note .text-btn { color: var(--ink); }
+
+/* Lines */
+.lines { position: relative; flex: 1; min-height: 0; margin: 0 -12px; padding: 14px 0 0; list-style: none; overflow: hidden auto; scrollbar-width: none; text-align: left; border-radius: 10px;
+  --fade: linear-gradient(transparent, #000 18px, #000 calc(100% - var(--end, 64px)), transparent); -webkit-mask: var(--fade); mask: var(--fade); }
+.lines::-webkit-scrollbar { display: none; }
+.lines::after { content: ''; display: block; padding-top: 60%; } /* not padding of the list itself: that would keep it from getting low enough for a phone */
+.lines[data-rtl] { text-align: right; }
+.line { display: block; width: 100%; padding: 8px 12px; border-radius: 10px; text-align: inherit; text-wrap: pretty; overflow-wrap: anywhere; font-size: clamp(21px, 1.75vw, 27px); font-weight: 650; line-height: 1.22; letter-spacing: -.02em; --on: var(--rest); }
+.line, .line span { color: color-mix(in srgb, var(--ink) var(--on), transparent); transition: --on .35s; } .line span { white-space: pre-wrap; }
+.line small { display: block; margin-top: 4px; font-size: .64em; font-weight: 500; line-height: 1.32; letter-spacing: 0; color: var(--soft); }
+.line[data-lit] { --on: 100%; }
+.line[data-lit] span { --on: var(--rest); transition-duration: var(--long); } .line[data-lit] span[data-lit] { --on: 100%; }
+@media (hover: hover) { button.line:hover { background: color-mix(in srgb, var(--tint, var(--ink)) 7%, transparent); } }
+.line:focus-visible { outline-offset: -2px; }
+/* another singer has the other side; who sings behind the others is smaller */
+.lines li[data-other] { text-align: right; padding-left: 12%; } .lines[data-rtl] li[data-other] { text-align: left; padding: 0 12% 0 0; }
+.lines li[data-back] { --rest: 86%; } .lines li[data-back] .line { font-size: clamp(16px, 1.25vw, 19px); padding-top: 0; }
+.lines[data-plain]::after { padding-top: 48px; } .lines[data-plain] .line { min-height: 1.2em; padding: 3px 12px; font-size: 17px; font-weight: 500; line-height: 1.4; letter-spacing: 0; --on: 100%; } .lines[data-plain] small { font-size: .82em; margin: 0 0 6px; color: var(--soft); }
+
+/* Where they are from, and in which languages */
+.lyrics .credit { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.languages { position: relative; flex: none; } .languages > .text-btn { padding: 4px 0; color: var(--ink); }
+.languages > div { position: absolute; right: -12px; bottom: calc(100% + 8px); width: 264px; display: grid; gap: 4px; padding: 10px 16px; border-radius: 16px; font-size: 15px; background: var(--panel, var(--room, #e8e8eb)); color: var(--ink); box-shadow: 0 0 0 1px var(--hair), 0 12px 32px -8px rgb(0 0 0 / .3); animation: swap .25s var(--ease); }
+.languages label { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 36px; font-weight: 600; }
+.languages select { max-width: 140px; padding: 6px 0; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; font-weight: 500; text-align: right; text-align-last: right; cursor: pointer; } .languages option { color: var(--sheet-ink, #1d1d1f); background: var(--sheet-room, #fff); }
+.languages input { appearance: none; -webkit-appearance: none; flex: none; width: 40px; height: 24px; margin: 0; padding: 3px; border-radius: 12px; background: var(--hair); cursor: pointer; transition: background .25s; }
+.languages input::before { content: ''; display: block; width: 18px; height: 18px; border-radius: 50%; background: var(--panel, var(--room, #e8e8eb)); transition: translate .3s var(--ease); }
+.languages input:checked { background: var(--ink); } .languages input:checked::before { translate: 16px 0; }
+
+@media (max-aspect-ratio: 1/1) {
+  .panes { position: absolute; top: -5px; right: 0; margin: 0 -10px 0 0; } .sleeve:has(.panes) h2 { padding-right: 150px; }
+  .lines { --end: 28px; margin-top: 6px; } .line { font-size: 22px; padding-block: 6px; } .lyrics .credit { margin-top: 0; }
+  .sleeve:has(.lyrics) .maker { display: none; } /* a line more to sing along to */
+}
+@media (min-aspect-ratio: 1/1) and (max-width: 940px), (min-aspect-ratio: 1/1) and (max-height: 470px) { .panes { margin: 2px -12px 4px; } .line { font-size: 19px; padding-block: 5px; } }
+/* a phone held sideways has no height to spare, but nothing else in this corner */
+@media (min-aspect-ratio: 1/1) and (max-height: 470px) { .panes { position: absolute; top: calc(10px + env(safe-area-inset-top, 0px)); left: 0; margin: 0 -12px; } }

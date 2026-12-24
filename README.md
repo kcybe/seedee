@@ -1,0 +1,120 @@
+<p align="center">
+  <img src="brand/banner.svg" width="100%" alt="Seedee: a black CD player with sleepy eyes, sticking out a pink disc as its tongue">
+</p>
+
+<p align="center">
+  <b>A music player where every album is a CD.</b><br>
+  Press play and the case opens, the disc drops in and the lid clicks shut.
+</p>
+
+<p align="center">
+  <a href="#get-it">Get it</a> ·
+  <a href="#controls">Controls</a> ·
+  <a href="docs/how-it-works.md">How it works</a> ·
+  <a href="docs/server.md">Your own server</a> ·
+  <a href="docs/development.md">Development</a>
+</p>
+
+<p align="center">
+  <img src="docs/pictures/play.webp" width="100%" alt="A case leaves the shelf and opens, the disc flies into the player and starts to spin">
+</p>
+
+Seedee is a desktop app for Mac and Linux. The shelf, the cases and the player are 3D and drawn live with three.js. There are no model files in here, it's all code.
+
+You begin with one disc, *Kid A* by Radiohead. After that it's your shelf: add records from the store, or your own music files.
+
+## What it does
+
+### Your shelf
+
+<img src="docs/pictures/shelf.webp" width="100%" alt="The shelf in the Walnut room: a row of CD cases with a wooden player in front of them">
+
+Drag it, scroll it, or type the first letters of an artist to jump there. From twenty discs on there's a slider too, with a click for every disc it passes. Heart the ones you love, and sort by artist, title, year, when you added them or how long you've listened.
+
+### A store that starts from your shelf
+
+<img src="docs/pictures/store.webp" width="100%" alt="The store, with records to add and mixes made for the day">
+
+It shows records you're missing by artists you have, artists their listeners also play, and a few new mixes every day. Start a radio from any record. Flick through new songs, half a minute each. Or let it listen to the room and tell you what's playing.
+
+Playing something doesn't add it to your collection. The disc visits your shelf and leaves when you eject it.
+
+### Rooms
+
+<p align="center">
+  <img src="app/public/looks/studio.webp" width="32%" alt="Studio">
+  <img src="app/public/looks/walnut.webp" width="32%" alt="Walnut">
+  <img src="app/public/looks/jelly.webp" width="32%" alt="Jelly">
+</p>
+<p align="center">
+  <img src="app/public/looks/concrete.webp" width="32%" alt="Concrete">
+  <img src="app/public/looks/rain.webp" width="32%" alt="Rain">
+  <img src="app/public/looks/daylight.webp" width="32%" alt="Daylight">
+</p>
+<p align="center">
+  <img src="app/public/looks/soda.webp" width="32%" alt="Soda">
+  <img src="app/public/looks/bubblegum.webp" width="32%" alt="Bubblegum">
+  <img src="app/public/looks/night.webp" width="32%" alt="Night">
+</p>
+
+Studio, Walnut, Jelly, Concrete, Rain, Daylight, Soda, Bubblegum and Night. You can change any of them until it's yours, then share it with a link.
+
+### And the rest
+
+- Lyrics in the sleeve, word by word when somebody has timed them, with a translation if you want one
+- Real scans of the disc, the back and the booklet, for records that have them
+- Discs you keep on your phone or laptop play without a connection
+- Several people can use one server, each with their own shelf, hearts and history
+- *Replay* shows what you listened to in any week, month or year, and *Rewind* tells the story of a whole year
+
+## Get it
+
+There's nothing to download yet, so you build it yourself. The first time takes several minutes, later ones are faster.
+
+You need [Node](https://nodejs.org) 24 or newer and [Rust](https://rustup.rs). On a Mac, also Apple's command line tools (`xcode-select --install`). On Linux, also [what Tauri needs](https://tauri.app/start/prerequisites/).
+
+```sh
+git clone https://github.com/kcybe/seedee.git
+cd seedee
+scripts/build-app.sh
+```
+
+At the end it says where the app is. To update, run `git pull` and the script again. Your collection stays.
+
+When you first open Seedee it asks where your collection should live. Pick *On this computer* and you're done. Pick *On a server you have* and all your devices share one collection. [That server](docs/server.md) is set up separately.
+
+## Controls
+
+| | Shelf | Playing |
+|---|---|---|
+| Mouse or touch | drag, scroll, click a case | the buttons on screen, or the keys on the player itself |
+| Keyboard | arrows, Enter, letters to jump, `/` or Ctrl/⌘ K to search | Space, arrows for tracks, Esc for the shelf |
+
+Media keys work too. And if you've seen the disc go in often enough, click, or press Space or Enter, and it hurries up.
+
+## Before you use it
+
+Songs that aren't your own files come from YouTube, through interfaces it doesn't offer to others. They can stop working any day, and using them this way probably breaks YouTube's terms.
+
+Your server keeps what you listen to and tells nobody who you are. [What it asks other services](docs/how-it-works.md#what-goes-out) and [what doesn't work](docs/how-it-works.md#limits) are written down in full.
+
+There's no email, so a forgotten password can't be reset.
+
+## What's in the repo
+
+| Folder | What's in it |
+|---|---|
+| [`app/`](app) | what you see: the room, the shelf and the store. [Tauri](https://tauri.app), React and [three.js](https://threejs.org) |
+| [`server/`](server) | what keeps your things: accounts, collections, songs and pictures. [AdonisJS](https://adonisjs.com) and SQLite |
+| [`docs/`](docs) | how it works, your own server, working on the code |
+| [`brand/`](brand) | the logo, the icon and the colours |
+
+An early version dropped the disc straight through the closed lid. Now a test holds every solid thing in the room against every other, 120 times a second, and fails if one goes through another. [Development](docs/development.md) has that and the other tests.
+
+## Thanks
+
+To [Meiro](https://github.com/elianiva/meiro), whose way of streaming songs Seedee follows, [MusicBrainz](https://musicbrainz.org) and the [Cover Art Archive](https://coverartarchive.org) for the scans, and [Soul Over AI](https://souloverai.com) for its list of artists made by AI (CC BY 4.0).
+
+## Licence
+
+None yet, so all rights are reserved. Artwork and recordings belong to their owners.

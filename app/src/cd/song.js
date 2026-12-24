@@ -1,0 +1,70 @@
+import { ask, isHere, link, source, uploadsOf } from '../lib/server.ts';
+
+// Plays one song. It can have several uploads on YouTube: when one refuses the next is tried,
+// then the server is asked for others, and only then is the song given up. Whatever happens, it goes on
+// from where it was: the <audio> element holds the place, and each new try begins there.
+export async function findUploads(album, track, not) {
+  const q = new URLSearchParams({ artist: track.by ?? album.artist, title: track.title, s: Math.round(track.ms / 1000), x: track.x ?? 0, not: not.slice(-16) });
+  return (await ask(`/api/match?${q}`)).ids;
+}
+
+export class Song {
+  #deck; #on; #find;
+  #turn = 0; #ids = []; #at = 0; #asked = false; #album; #track; #src = '';
+  #from = 0; // where the upload that plays was taken up
+  #broken = false; // it broke while paused, and is taken up again once somebody wants to go on
+  #again = new Map(); // how often an upload was asked for again
+  over = false; // true once every upload has refused
+
+  // on.note(text): what to tell the listener. on.gaveUp(): nothing plays this song.
+  constructor(deck, on, find = findUploads) {
+    this.#deck = deck; this.#on = on; this.#find = find;
+    deck.addEventListener('fail', (e) => { if (e.detail === this.#src) { if (deck.on) this.#mend(); else this.#broken = true; } });
+  }
+  start(album, track, from = 0) {
+    this.stop();
+    this.#ids = uploadsOf(album, track); this.#asked = false; this.#album = album; this.#track = track;
+    this.#try(0, from);
+  }
+  stop() { this.#turn++; this.#src = ''; this.#broken = false; this.over = false; }
+  /** The upload that plays. */
+  get upload() { return this.#ids[this.#at]; }
+  // Go on after a pause, also when the song broke meanwhile or nothing would play it.
+  resume() {
+    if (this.over) this.start(this.#album, this.#track, this.#deck.el.currentTime);
+    else if (this.#broken) this.#mend();
+    else this.#deck.play();
+  }
+
+  // An upload that has been playing doesn't refuse: its connection was lost, or it is in the music folder
+  // by now. It is asked for again. One that got nowhere gives way to the next.
+  #mend() {
+    const place = this.#deck.el.currentTime, moved = Math.abs(place - this.#from) > 0.5;
+    this.#broken = false;
+    if (moved) { const id = this.#ids[this.#at]; this.#again.set(id, (this.#again.get(id) ?? 0) + 1); }
+    this.#try(moved ? this.#at : this.#at + 1, place);
+  }
+  // A new address each time it is asked for again, or Chromium mixes what it has of the old file with the new one.
+  #address(id) { const n = this.#again.get(id), song = `/api/stream/${id}`; return n && !isHere(song) ? `${song}?again=${n}` : song; }
+
+  async #try(i, from) {
+    const turn = this.#turn;
+    if (i >= this.#ids.length) {
+      this.#src = ''; this.#deck.clear(from);
+      if (!this.#asked && link.now.up) {
+        this.#asked = true;
+        this.#on.note('Looking for another upload…');
+        const more = await this.#find(this.#album, this.#track, this.#ids).catch(() => []);
+        if (turn !== this.#turn) return; // another song was started meanwhile
+        this.#ids.push(...more.filter((id) => !this.#ids.includes(id)));
+      }
+      if (i >= this.#ids.length) { this.over = true; this.#on.gaveUp(); return; }
+    }
+    this.#at = i; this.#from = from;
+    this.#on.note(i ? 'Trying another upload…' : 'Loading…');
+    const { src, free } = await source(this.#address(this.#ids[i]));
+    if (turn !== this.#turn) return free();
+    this.#src = this.#deck.cue(src, from, free);
+    this.#deck.play(0.15);
+  }
+}

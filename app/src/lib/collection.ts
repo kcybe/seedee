@@ -1,0 +1,222 @@
+// The discs on somebody's shelf, in shelf order. The server keeps them, so they are the same on every
+// device. Tells 'change' (with what came and went), 'order' when others are shown or in another order, and 'heart'.
+// Visitors stand there too: whatever is played and isn't somebody's own, be it a record or a mix. They are on
+// this device alone, and gone once they are ejected or the app is closed.
+import { addDisc, loveDisc, removeDisc } from './api';
+import starterDiscs from '../../../server/resources/starter.json';
+import type { Album, Disc, Home, Lead, Source, Track } from './types';
+
+export const starter = starterDiscs as Album[];
+const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+const tune = (s: string) => plain(s.replace(/\s*[([](?:feat|ft|with|prod)\b[^)\]]*[)\]]/gi, ''));
+const songName = (s: string) => plain(s.replace(/[([].*?[)\]]/g, '')) || plain(s); // without "(feat. X)"
+// What somebody types is taken easily: capitals, accents and apostrophes don't matter, "and" is as good as "&", and "asap" finds A$AP.
+const LETTERS: Record<string, string> = { ø: 'o', ł: 'l', đ: 'd', ð: 'd', þ: 'th', ß: 'ss', æ: 'ae', œ: 'oe', ı: 'i' };
+const loose = (s: string) => ` ${s.normalize('NFKD').replace(/[\p{M}'’‘]/gu, '').toLowerCase().replace(/&/g, ' and ').replace(/\$/g, 's').replace(/[øłđðþßæœı]/g, (c) => LETTERS[c]!).replace(/[^\p{L}\p{N}]+/gu, ' ').trim()}`;
+const closed = (s: string) => s.replaceAll(' ', ''); // "acdc" is AC/DC
+const SPACELESS = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u; // a word can begin anywhere there
+const begins = (names: string, word: string) => names.includes(` ${word}`) || (SPACELESS.test(word) && names.includes(word));
+const songs = new WeakMap<Track, string>(); // there are thousands, and every letter looks through them
+const songWords = (t: Track) => songs.get(t) ?? (songs.set(t, loose(`${t.title} ${t.by ?? ''}`)), songs.get(t)!);
+
+export const idOf = (a: Disc) => (a.id ?? a.slug)!;
+export const leadOf = (a: Disc): Lead => a.lead ?? { name: a.artist };
+export const faceOf = (a: Lead) => `/api/face?${new URLSearchParams(a.id ? { id: a.id } : { name: a.name })}`;
+/** The record a song is from. On a mix that isn't the disc in the player, and nothing at all if it isn't known. */
+export function recordOf(a: Album, t: Track): Partial<Source> {
+  const on = a.kind === 'Mix' ? t.on : { id: idOf(a), title: a.title, art: a.art };
+  return { ...on, art: on?.art ?? (starter.some((s) => s.slug === on?.id) ? `/art/${on!.id}.jpg` : null) };
+}
+
+// Which track of an album a song from the search is.
+export function trackOf(a: Album, { id, title = '' }: { id: string; title?: string }) {
+  const n = a.tracks.findIndex((t) => t.yt.includes(id));
+  return Math.max(0, n >= 0 || !title ? n : a.tracks.findIndex((t) => songName(t.title) === songName(title)));
+}
+
+export const text = new Intl.Collator('en', { sensitivity: 'base', numeric: true, ignorePunctuation: true }).compare;
+export const who = (a: Disc) => leadOf(a).name.replace(/^the /i, '');
+const byArtist = (a: Album, b: Album) => text(who(a), who(b)) || (a.year ?? 9999) - (b.year ?? 9999) || text(a.title, b.title);
+type Heard = Record<string, number>; // milliseconds, by what a disc is called
+const SORTS = {
+  artist: byArtist,
+  title: (a: Album, b: Album) => text(a.title, b.title) || byArtist(a, b),
+  year: (a: Album, b: Album) => (b.year ?? 0) - (a.year ?? 0) || byArtist(a, b),
+  added: (a: Album, b: Album) => (b.at ?? 0) - (a.at ?? 0) || byArtist(a, b),
+  played: (a: Album, b: Album, heard: Heard) => (heard[idOf(b)] ?? 0) - (heard[idOf(a)] ?? 0) || byArtist(a, b),
+};
+export type Order = keyof typeof SORTS;
+export const ORDERS: Record<Order, string> = { artist: 'Artist', title: 'Title', year: 'Year', added: 'Last added', played: 'Most played' };
+export const SHOWS = { all: 'All discs', favourites: 'Favourites' };
+export type Show = keyof typeof SHOWS;
+// What the shelf shows, and in which order. Every device remembers its own.
+export interface View { show: Show; order: Order }
+const remembered = (): View => {
+  const show = localStorage.getItem('seedee.show') ?? '', order = localStorage.getItem('seedee.order') ?? '';
+  return { show: Object.hasOwn(SHOWS, show) ? show as Show : 'all', order: Object.hasOwn(SORTS, order) ? order as Order : 'artist' };
+};
+
+export interface Fit { disc: Album; song?: number } // a disc that was searched for
+
+export class Collection extends EventTarget {
+  discs: Album[] = []; // what somebody has; always this same array
+  shelf: Album[] = []; // what is shown of that and the visitors, as they stand there; also always the same
+  #visitors = new Map<Album, Album | undefined>(); // each with the disc it stands in front of
+  view: View = { show: 'all', order: 'artist' };
+  played: Heard = {}; // as it was when the order was last worked out, so that nothing changes places by itself
+  #hearts = new Set<string>(); // the discs somebody loves
+  #wishes = new Map<string, boolean>(); // and what the server is being told about that
+  #linger = new Set<Album>(); // they stand among the favourites for now: just added, or their heart was just taken away
+  // what the engine knows: which discs stand there whatever is shown, such as the one in the player, and whether somebody sees the shelf
+  stays: (a: Album) => boolean = () => false;
+  seen = () => false;
+  version = 0;
+  #from: Home | null = null;
+  #jobs = new Map<string, Promise<unknown>>();
+
+  // Take over what the server says is on the shelf. Discs that stay are the same objects as before.
+  fill(home: Home) {
+    if (home === this.#from) return;
+    const begin = !this.#from, had = new Map([...this.discs, ...this.visitors].map((a) => [idOf(a), a])), another = this.#from?.user?.id !== home.user?.id, there = [...this.shelf], owned = [...this.discs], loved = this.loved.join();
+    this.#from = home;
+    if (begin) this.view = remembered();
+    if (another) { this.played = home.own?.played ?? {}; this.#linger.clear(); this.#wishes = new Map(); }
+    this.#hearts = new Set(home.own?.favourites);
+    const now = [...starter.filter((a) => !home.own || home.own.starters.includes(a.slug!)), ...(home.own?.added ?? [])].map((a) => { const old = had.get(idOf(a)); return old && old.tracks.length !== a.tracks.length ? Object.assign(old, a) : old ?? a; });
+    for (const a of this.visitors) if (another || now.includes(a)) this.#visitors.delete(a); // somebody else's, or kept on another device
+    // taken off the shelf on another device while it plays here: it is a visitor until it is ejected
+    if (!another) owned.forEach((a, i) => { if (!now.includes(a) && this.stays(a)) this.#visitors.set(a, owned.slice(i).find((b) => now.includes(b))); });
+    this.discs.splice(0, this.discs.length, ...now);
+    this.#sort();
+    const added = this.shelf.filter((a) => !there.includes(a)), removed = there.filter((a) => !this.shelf.includes(a));
+    if (added.length || removed.length || now.length !== owned.length || now.some((a) => !owned.includes(a))) this.#tell('change', { added, removed });
+    else if (this.loved.join() !== loved) this.#tell('heart');
+  }
+  /** Whether a disc has its place on the shelf as it is shown now. */
+  belongs(a: Album) { return this.discs.includes(a) && this.#shows(a); }
+  #shows(a: Album) { return this.view.show === 'all' || !this.#from?.own || this.#loves(idOf(a)) || this.#linger.has(a); } // a guest has no favourites
+  #sort() {
+    this.discs.sort((a, b) => SORTS[this.view.order](a, b, this.played));
+    this.shelf.splice(0, this.shelf.length, ...this.discs.filter((a) => this.#shows(a) || this.stays(a)));
+    for (const [a, next] of this.#visitors) {
+      const after = next ? this.discs.indexOf(next) : -1, i = after < 0 ? -1 : this.shelf.findIndex((b) => this.discs.indexOf(b) >= after); // that one, or the next one that is shown
+      this.shelf.splice(i < 0 ? this.shelf.length : i, 0, a);
+    }
+  }
+  /** Shows other discs, or puts them in another order. `played`: how long each was listened to by now. */
+  see(change: Partial<View>, played = this.played) {
+    this.view = { ...this.view, ...change }; this.played = played;
+    localStorage.setItem('seedee.show', this.view.show); localStorage.setItem('seedee.order', this.view.order);
+    this.#linger.clear(); this.#sort(); this.#tell('order', change);
+  }
+  orderBy(order: Order) { this.see({ order }); }
+  /** Nobody sees the shelf at the moment, so what only stood there for now goes. */
+  tidy() { this.#linger.clear(); this.again(); }
+  /** Those that stand there may be others now, by what the engine or a heart says. */
+  again() {
+    const there = [...this.shelf]; this.#sort();
+    const added = this.shelf.filter((a) => !there.includes(a)), removed = there.filter((a) => !this.shelf.includes(a));
+    if (added.length || removed.length) this.#tell('change', { added, removed });
+  }
+
+  // ---------- hearts ----------
+  #loves(id: string) { return this.#wishes.get(id) ?? this.#hearts.has(id); }
+  isFavourite(d: Disc) { return this.#loves(idOf(this.find(d) ?? d)); }
+  get owner() { return this.#from?.user?.id; }
+  /** By what they are called, as the server has them. */
+  get loved() { return [...this.#hearts]; }
+  get favourites() { return this.discs.filter((a) => this.#loves(idOf(a))); }
+  /** The part of the collection that is shown, without what only stands on the shelf for now. */
+  get shown() { return this.view.show === 'all' ? this.discs : this.favourites; }
+  /** Somebody loves a disc, or no longer does. That shows at once. If the server doesn't take it, it is as it was again and this
+   * throws. One that isn't on their shelf yet is added as well. Pressing again meanwhile changes what the server is told last. */
+  async favourite(d: Disc, on: boolean) {
+    if (!this.#from?.own?.favourites) throw new Error('This server can’t keep favourites yet. It needs an update first.'); // it is older than this app
+    const own = this.find(d), id = idOf(own ?? d), asking = this.#wishes.has(id), from = this.#from.user?.id;
+    const wishes = this.#wishes, show = () => { this.again(); this.#tell('heart'); };
+    wishes.set(id, on);
+    if (own && !on && this.seen()) this.#linger.add(own); // it doesn't vanish under somebody's hand, and can be loved again
+    show();
+    if (asking) return;
+    try {
+      const a = own ?? await this.add(d);
+      for (let told: boolean | undefined, wish; (wish = wishes.get(id)) !== undefined && wish !== told; told = wish) {
+        await loveDisc(idOf(a), wish);
+        if (this.#from?.user?.id === from) this.#hearts[wish ? 'add' : 'delete'](idOf(a));
+      }
+    } finally { wishes.delete(id); show(); }
+  }
+
+  // The disc on the shelf that is this record, if there is one.
+  find(d: Disc) {
+    const id = idOf(d);
+    if (d.kind === 'Mix') return this.discs.find((a) => idOf(a) === id); // every day has a “Daily Mix 1”
+    return this.discs.find((a) => idOf(a) === id) ?? this.discs.find((a) => plain(a.title) === plain(d.title) && plain(a.artist) === plain(d.artist));
+  }
+  // The disc that already has a song from the search on it, whichever edition that is.
+  withSong(d: Disc) {
+    const who = plain(leadOf(d).name), pick = d.pick;
+    return pick && this.discs.find((a) => plain(leadOf(a).name) === who && a.tracks.some((t) => t.yt.includes(pick.id) || tune(t.title) === tune(pick.title)));
+  }
+  /** What somebody has that fits what they type: each word begins one in the title or the artist, in any order. If nothing does, the
+   * songs are looked through as well, and `song` is the one a disc was found by. Best first, and otherwise as they stand on the shelf. */
+  search(q: string): Fit[] {
+    const all = loose(q), words = all.split(' ').filter(Boolean), bare = q.trim();
+    if (!words.length) return bare ? this.discs.filter((a) => a.title === bare).map((disc) => ({ disc })) : []; // there is a record called "?"
+    const lacks = (names: string, some = words) => some.filter((w) => !begins(names, w));
+    const named = this.discs.map((disc) => { const names = [loose(disc.title), loose(disc.artist)], one = names.map(closed); return { disc, rest: lacks([...names, ...one].join(' ')), first: one.some((n) => n.startsWith(closed(all))) }; });
+    const fits = named.filter((f) => f.first || !f.rest.length).sort((a, b) => +b.first - +a.first);
+    if (fits.length || all.length < 4 && !SPACELESS.test(all)) return fits.map(({ disc }) => ({ disc })); // and nearly every disc has a song with an "a" in its name
+    return named.flatMap(({ disc, rest }) => { const song = disc.tracks.findIndex((t) => !lacks(songWords(t), rest).length); return song < 0 ? [] : [{ disc, song }]; });
+  }
+  get artists(): Lead[] {
+    const by = new Map<string, Lead>();
+    for (const a of this.shown) if (a.kind !== 'Video' && a.kind !== 'Mix') { const l = leadOf(a), k = plain(l.name); by.set(k, { ...by.get(k), ...l }); }
+    return [...by.values()].sort((a, b) => text(a.name, b.name));
+  }
+
+  add(d: Disc) { return this.#once(d, async (id): Promise<Album> => {
+    const there = this.find(d);
+    if (there) return there;
+    const { album } = await addDisc(id, d), a = album ?? starter.find((s) => s.slug === id)!;
+    const visitor = this.visitors.find((v) => idOf(v) === idOf(a));
+    if (visitor) { this.#visitors.delete(visitor); delete visitor.radio; Object.assign(visitor, a, visitor.tracks.length === a.tracks.length && { tracks: visitor.tracks }); } // it stays, and may be playing
+    this.discs.push(visitor ?? a); this.#linger.add(visitor ?? a); this.#sort(); this.#tell('change', { added: visitor ? [] : [a], removed: [] });
+    return visitor ?? a;
+  }); }
+  remove(d: Album) { return this.#once(d, async (id) => {
+    await removeDisc(id);
+    const i = this.discs.indexOf(d);
+    if (i >= 0) { this.discs.splice(i, 1); this.#hearts.delete(id); this.#linger.delete(d); this.#sort(); this.#tell('change', { added: [], removed: [d] }); }
+  }); }
+
+  get visitors() { return [...this.#visitors.keys()]; }
+  // Puts a disc on the shelf only to be played. It stands in front of `next`, which is where somebody was
+  // and where they are again once it has left. The visitor before it goes, unless that is `playing`.
+  lend(a: Album, next?: Album | null, playing?: Album | null) {
+    const there = [...this.discs, ...this.visitors].find((b) => idOf(b) === idOf(a));
+    if (there) return there;
+    while (next && this.#visitors.has(next)) next = this.#visitors.get(next);
+    const removed = this.visitors.filter((v) => v !== playing);
+    removed.forEach((v) => this.#visitors.delete(v));
+    this.#visitors.set(a, next ?? undefined);
+    this.#sort(); this.#tell('change', { added: [a], removed });
+    return a;
+  }
+  // It was ejected, and isn't one of those that stand here now.
+  leave(a: Album) { this.#visitors.delete(a); this.again(); }
+  /** Whatever is played, or chosen in the search, has to stand on the shelf. One of somebody's own that isn't shown now stands there for the time being. */
+  reveal(a: Album) { if (this.discs.includes(a)) { this.#linger.add(a); this.again(); } return a; }
+
+  // Pressing twice asks once.
+  #once<T>(d: Disc, job: (id: string) => Promise<T>): Promise<T> {
+    const id = idOf(d);
+    if (!this.#jobs.has(id)) this.#jobs.set(id, job(id).finally(() => this.#jobs.delete(id)));
+    return this.#jobs.get(id) as Promise<T>;
+  }
+  #tell(what: 'change' | 'order' | 'heart', detail?: { added: Album[]; removed: Album[] } | Partial<View>) { this.version++; this.dispatchEvent(new CustomEvent(what, { detail })); }
+  follow = (f: () => void) => {
+    for (const e of ['change', 'order', 'heart']) this.addEventListener(e, f);
+    return () => { for (const e of ['change', 'order', 'heart']) this.removeEventListener(e, f); };
+  };
+}

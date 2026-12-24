@@ -1,0 +1,76 @@
+// What several tests do with the app.
+import assert from 'node:assert/strict';
+import { home } from './device.js';
+
+/** Asks until there is something. */
+export async function until(job, ms = 15_000) {
+  for (const end = Date.now() + ms; ;) { const v = await job(); if (v) return v; if (Date.now() > end) throw new Error(`Timed out: ${job}`); await new Promise((ok) => setTimeout(ok, 100)); }
+}
+/** Opens or closes a row in the account. */
+export const row = (a, name) => a.page.locator('.row', { hasText: name }).click();
+/** The same page in the app that is installed instead of in a browser. */
+export const app = async (a, at) => { await a.page.addInitScript(() => { window.__TAURI_INTERNALS__ = {}; }); await a.page.goto(home + at); await there(a); };
+// Somebody's account as the server knows it, asked in a session of its own: signing out in the app ends only the app's.
+export async function somebody(s, name = 'Ada') {
+  const person = await s.member(name), { email, password } = person, me = s.call.as((await s.call('/api/sign-in', { method: 'POST', body: { email, password } })).data), user = (await me('/api/home')).data.user.id;
+  return { person, user, me, all: async () => (await me('/api/replay?by=all')).data, send: (...plays) => me('/api/plays', { method: 'POST', body: { user, plays } }).then((r) => assert.equal(r.status, 200)) };
+}
+
+// ---------- discs on the device ----------
+/** The app's own requests to the server, cut off and let through again. */
+export async function cable(a) {
+  const c = { cut: false, asked: [] };
+  await a.page.route('**/api/**', (route) => { const { pathname } = new URL(route.request().url()); if (pathname !== '/api/server') c.asked.push(pathname + (route.request().headers().range ?? '')); return c.cut ? route.abort() : route.fallback(); });
+  return c;
+}
+/** The connection is gone, and the app knows. */
+export const gone = async (a, c) => { c.cut = true; await a.page.evaluate(() => { dispatchEvent(new Event('offline')); }); await until(() => a.page.evaluate(async () => !(await import('/src/lib/server.ts')).link.now.up)); };
+/** The computer is online again, and the app finds the server. */
+export const back = async (a) => { await a.page.evaluate(() => { dispatchEvent(new Event('online')); }); await until(() => a.page.evaluate(async () => (await import('/src/lib/server.ts')).link.now.up)); };
+export const line = (a, text) => a.page.waitForFunction((text) => document.querySelector('#where')?.textContent.startsWith(text), text);
+export const press = (a, name) => a.page.locator('.album').getByRole('button', { name, exact: true }).click();
+export const collection = (s, person, id) => s.call.as(person)('/api/shelf', { method: 'POST', body: { id } });
+export const there = (a) => a.page.waitForFunction(() => window.__cd && document.body.dataset.view === 'browse');
+export const stored = (a, store) => a.page.evaluate((store) => new Promise((ok) => { const r = indexedDB.open('seedee', 1); r.onsuccess = () => { const q = r.result.transaction(store).objectStore(store).getAllKeys(); q.onsuccess = () => { ok(q.result.map((k) => [k].flat().slice(-1)[0])); r.result.close(); }; }; }), store);
+
+// ---------- listening ----------
+// How much is heard is up to the test and not to how fast the computer is. From here on songs really play, but
+// where they are and what time it is only go on by `hear`. The clock starts a few minutes ago, so nothing is yet
+// to come. A page that is still loading doesn't like that: wait for it first.
+export const wind = (s, { page }, ahead = -300_000) => {
+  s.yt.lasting(600); // no song ends by itself
+  return page.evaluate((ahead) => {
+    if (window.__hear) return;
+    const real = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'currentTime'), now = Date.now, places = new WeakMap();
+    Object.defineProperty(HTMLMediaElement.prototype, 'currentTime', { configurable: true, get() { return places.get(this) ?? 0; }, set(v) { places.set(this, v); real.set.call(this, v); } });
+    Date.now = () => now() + ahead;
+    window.__hear = (seconds, el = __cd.deck.el) => { places.set(el, el.currentTime + seconds); ahead += seconds * 1000; el.dispatchEvent(new Event('timeupdate')); };
+  }, ahead);
+};
+export const hear = async ({ page }, seconds) => { await page.waitForFunction(() => !__cd.S.busy && __cd.deck.playing && !__cd.deck.el.seeking && __cd.deck.el.readyState > 2); await page.evaluate((n) => __hear(n), seconds); };
+/** The sound fades first. Once it is over the app has told the server, or tried to. */
+export const pause = async ({ page }) => { await page.click('#play'); await page.waitForFunction(() => !__cd.deck.playing); };
+/** What the device hasn't told the server yet. */
+export const waiting = (d) => d.page.evaluate(() => JSON.parse(localStorage.getItem('seedee.plays') ?? '[]').map((w) => w.play.title));
+/** Signs out, and somebody else in, on the same page. */
+export const change = async ({ page }, { person }, between) => {
+  await page.getByRole('link', { name: /^Your account, / }).click(); await page.getByRole('button', { name: 'Sign out' }).click();
+  await page.getByRole('link', { name: 'Sign in' }).waitFor(); await between?.(); await signIn({ page }, person);
+};
+export const signIn = async ({ page }, person) => {
+  await page.getByRole('link', { name: 'Sign in' }).click();
+  const form = page.locator('.auth'); await form.getByLabel('Email').fill(person.email); await form.getByLabel('Password').fill(person.password); await form.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('link', { name: `Your account, ${person.name}` }).waitFor();
+};
+
+// ---------- a long shelf ----------
+/** Fills the shelf up to `n` discs, by as many artists, on this page alone. The server agrees with whatever it is asked about them. */
+export async function fillUp(a, n) {
+  await a.page.route('**/api/shelf**', (route) => route.fulfill({ json: {} }));
+  await a.page.evaluate((n) => {
+    const { collection } = __cd, [kid] = collection.discs, letter = (i) => String.fromCharCode(65 + Math.floor((i * 26) / n));
+    collection.discs.push(...Array.from({ length: n - collection.discs.length }, (_, i) => ({ ...kid, slug: undefined, disc: undefined, lead: undefined, id: `long${i}`, artist: `${i % 5 ? '' : 'The '}${letter(i)}band ${String(i).padStart(3, '0')}`, title: `${letter(n - 1 - i)} record ${i}`, year: 1960 + (i % 60), at: i, art: `/art/kid-a.jpg?long${i}` })));
+    collection.orderBy('artist');
+  }, n);
+  await a.page.waitForFunction((n) => __cd.cases.length === n && !__cd.sweeping(), n); await a.page.evaluate(() => __cd.focus(0)); await a.page.waitForFunction(() => __cd.S.cursor === 0);
+}

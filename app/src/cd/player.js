@@ -1,0 +1,161 @@
+import * as THREE from 'three';
+import { softSquare, squircle, inset, circleLike, loft, fillet } from './geo.js';
+import { glass, inRoom, lamp } from './materials.js';
+import { DotDisplay } from './dots.js';
+import { FINISHES } from './finishes.js';
+import { MIRRORED, unmirrored } from './stage.js';
+import { watch } from './watch.js';
+
+export const TOP = 0.36, HALF = 0.78, DISC_Y = TOP - 0.052;
+const LIFT = 0.03, RECESS = 0.7, WELL = 0.645;
+
+const tri = (x, s) => { const p = new THREE.Shape(); p.moveTo(x - s * 0.5, -s * 0.62); p.lineTo(x + s * 0.62, 0); p.lineTo(x - s * 0.5, s * 0.62); return p; };
+const bar = (x, y, w, h) => { const p = new THREE.Shape(); p.moveTo(x - w / 2, y - h / 2); p.lineTo(x + w / 2, y - h / 2); p.lineTo(x + w / 2, y + h / 2); p.lineTo(x - w / 2, y + h / 2); return p; };
+const GLYPHS = {
+  prev: [[tri(-0.006, 0.022), tri(0.013, 0.022)], Math.PI],
+  play: [[tri(0, 0.032)], 0],
+  pause: [[bar(-0.009, 0, 0.008, 0.032), bar(0.009, 0, 0.008, 0.032)], 0],
+  next: [[tri(-0.006, 0.022), tri(0.013, 0.022)], 0],
+  eject: [[bar(0, -0.013, 0.034, 0.006)], 0],
+};
+
+export class Player {
+  constructor() {
+    const g = this.group = new THREE.Group();
+    const o = squircle(HALF, 0.3);
+    const circ = (r, y) => ({ pts: circleLike(o, r), y });
+    const rings = [];
+    // underside fillet, wall, top fillet
+    for (const [d, y] of fillet(0.035, LIFT + 0.035, -1).reverse()) rings.push({ pts: inset(o, d), y });
+    rings.push({ pts: o, y: LIFT + 0.06 }, { pts: o, y: TOP - 0.05 });
+    for (const [d, y] of fillet(0.028, TOP - 0.028, 1)) rings.push({ pts: inset(o, d), y });
+    rings.push({ pts: inset(o, 0.034), y: TOP });
+    // flat deck, then the step the lid drops into, then the disc well
+    rings.push(circ(RECESS + 0.012, TOP), circ(RECESS + 0.004, TOP), circ(RECESS + 0.001, TOP - 0.002), circ(RECESS, TOP - 0.006), circ(RECESS, TOP - 0.022), circ(RECESS - 0.003, TOP - 0.024));
+    rings.push(circ(WELL + 0.008, TOP - 0.024), circ(WELL + 0.002, TOP - 0.026), circ(WELL, TOP - 0.031));
+    const body = this.body = new THREE.Mesh(loft(rings)), deck = 18 * o.length * 6; // eighteen rings up begins the deck
+    body.geometry.addGroup(0, deck, 0); body.geometry.addGroup(deck, Infinity, 1);
+    body.castShadow = body.receiveShadow = true;
+    g.add(body);
+
+    const dark = new THREE.MeshPhysicalMaterial({ color: 0x141416, metalness: 0.3, roughness: 0.5 });
+    const wellRings = [circ(WELL, TOP - 0.031), circ(WELL, TOP - 0.09), circ(WELL - 0.006, TOP - 0.097), circ(WELL - 0.02, TOP - 0.098), circ(0.3, TOP - 0.098), circ(0.2, TOP - 0.098)];
+    const well = new THREE.Mesh(loft(wellRings, { capEnd: true }), dark);
+    well.receiveShadow = true;
+    g.add(well);
+
+    // laser sled in its slot
+    const slot = new THREE.Mesh(new THREE.PlaneGeometry(0.13, 0.36), new THREE.MeshStandardMaterial({ color: 0x050506, roughness: 0.3 }));
+    slot.rotation.x = -Math.PI / 2; slot.position.set(0.0, TOP - 0.0975, 0.39);
+    const lens = new THREE.Mesh(new THREE.SphereGeometry(0.03, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshPhysicalMaterial({ color: 0x24104a, roughness: 0.02, metalness: 0.4, iridescence: 1, iridescenceIOR: 1.9 }));
+    lens.scale.y = 0.4; lens.position.set(0, TOP - 0.097, 0.36);
+    g.add(slot, lens);
+
+    // everything that turns
+    const p = this.platter = new THREE.Group();
+    p.position.y = DISC_Y;
+    const chrome = inRoom(new THREE.MeshPhysicalMaterial({ color: 0xc9c9cc, metalness: 1, roughness: 0.16 }));
+    const lathe = (pts, m) => new THREE.Mesh(new THREE.LatheGeometry(pts.map((q) => new THREE.Vector2(...q)), 96), m);
+    p.add(
+      lathe([[0, -0.007], [0.17, -0.007], [0.176, -0.012], [0.176, -0.045], [0, -0.045]].reverse(), dark),
+      lathe([[0.0, 0.026], [0.05, 0.026], [0.062, 0.022], [0.0715, 0.01], [0.0715, -0.01]].reverse(), chrome),
+    );
+    for (let i = 0; i < 3; i++) {
+      const b = new THREE.Mesh(new THREE.SphereGeometry(0.009, 16, 12), chrome);
+      const a = (i / 3) * Math.PI * 2; b.position.set(Math.cos(a) * 0.066, 0.012, Math.sin(a) * 0.066); p.add(b);
+    }
+    g.add(p);
+
+    // flush glass lid on a rear hinge
+    this.hinge = new THREE.Group();
+    this.hinge.position.set(0, TOP - 0.008, -RECESS + 0.012);
+    const lid = [];
+    const R = RECESS - 0.006;
+    lid.push(circ(R - 0.004, -0.012), circ(R, -0.009), circ(R, 0.004), circ(R - 0.002, 0.007), circ(R - 0.006, 0.008), circ(R - 0.02, 0.008));
+    const glassMesh = new THREE.Mesh(loft(lid, { capStart: true, capEnd: true }), glass({ color: 0xb8bbc0, body: 0.02, edge: 0.2, roughness: 0.02, env: 0.2, veil: 0.07, along: [0.75, 0, 0.55], shift: 0.42 }));
+    glassMesh.position.z = RECESS - 0.012; glassMesh.renderOrder = 5;
+    // the thin polished rim is what the eye reads as "glass"
+    const rim = new THREE.Mesh(loft([circ(R - 0.004, 0.0085), circ(R + 0.0005, 0.005), circ(R + 0.0005, -0.009)]), new THREE.MeshPhysicalMaterial({ color: 0xffffff, metalness: 0.2, roughness: 0.15, transparent: true, opacity: 0.4 }));
+    rim.position.z = RECESS - 0.012; rim.renderOrder = 6;
+    const tab = this.tab = new THREE.Mesh(new THREE.CapsuleGeometry(0.014, 0.2, 6, 20));
+    tab.rotation.z = Math.PI / 2; tab.position.set(0, 0.004, 0);
+    this.hinge.add(glassMesh, rim, tab);
+    g.add(this.hinge);
+    this.lid = 0;
+
+    // front face: hidden display and four keys
+    this.display = new DotDisplay(0.6);
+    this.display.mesh.position.set(-0.19, 0.2, HALF + 0.001);
+    g.add(this.display.mesh);
+    this.keys = {}; this.hits = []; // the keys, and what the pointer can hit of them
+    const ink = this.ink = new THREE.MeshBasicMaterial(); this.caps = [];
+    ['prev', 'play', 'next', 'eject'].forEach((name, i) => {
+      const k = new THREE.Group();
+      k.position.set(0.2 + i * 0.1, 0.2, HALF);
+      const ring = lathe([[0.038, 0.0], [0.0395, 0.001], [0.041, 0.0]], dark); ring.rotation.x = Math.PI / 2;
+      const cap = lathe([[0, 0.0035], [0.02, 0.004], [0.033, 0.006], [0.0355, 0.005], [0.037, 0.001], [0.037, -0.02]].reverse()); cap.rotation.x = Math.PI / 2; this.caps.push(cap);
+      k.add(ring, cap);
+      const add = (key) => {
+        const [shapes, rot] = GLYPHS[key];
+        const m = new THREE.Mesh(new THREE.ShapeGeometry(shapes), ink); m.rotation.z = rot; m.position.z = 0.0066; k.add(m); return m;
+      };
+      const glyph = add(name);
+      if (name === 'play') { this.playGlyph = glyph; this.pauseGlyph = add('pause'); this.pauseGlyph.visible = false; }
+      if (name === 'eject') { const t = new THREE.Mesh(new THREE.ShapeGeometry(tri(0, 0.026)), ink); t.rotation.z = Math.PI / 2; t.position.set(0, 0.006, 0.0066); k.add(t); }
+      const hit = new THREE.Mesh(new THREE.CircleGeometry(0.05, 20), new THREE.MeshBasicMaterial({ visible: false })); hit.position.z = 0.01; hit.userData.key = name; this.hits.push(hit);
+      k.add(hit); this.keys[name] = k; g.add(k);
+    });
+
+    // The floor sees the player from below, where it is open, and through it where it is clear, and the shelf would go by in there. So for the floor
+    // there is a core in it that can't be seen itself, and is drawn before all but the disc: what is behind it isn't drawn at all.
+    const core = new THREE.Mesh(loft([[0.055, 0.002], [0.055, LIFT + 0.012], [0.012, LIFT + 0.012], [0.004, LIFT + 0.038], [0.004, TOP - 0.05], [0.038, TOP - 0.003]].map(([d, y]) => ({ pts: inset(o, d), y })), { capStart: true }), new THREE.MeshBasicMaterial({ colorWrite: false }));
+    core.layers.set(MIRRORED); core.renderOrder = -1; g.add(core);
+
+    // light seam under the body
+    this.seam = new THREE.Mesh(loft([{ pts: inset(o, 0.05), y: 0.002 }, { pts: inset(o, 0.05), y: LIFT + 0.01 }]), new THREE.MeshBasicMaterial({ color: 0x000000 }));
+    g.add(this.seam);
+    this.glow = new THREE.Mesh(new THREE.PlaneGeometry(2.15, 2.15), new THREE.MeshBasicMaterial({ map: softSquare(48, 34, 18, '#fff'), transparent: true, depthWrite: false, opacity: 0, blending: THREE.AdditiveBlending, toneMapped: false }));
+    this.glow.rotation.x = -Math.PI / 2; this.glow.position.y = 0.003; this.glow.renderOrder = 0;
+    g.add(this.glow);
+    this.light = 0; this.speed = 0; this.shine = { value: 0 };
+    unmirrored(well, slot, lens, glassMesh, rim, tab, this.glow, ...p.children, ...Object.values(this.keys).flatMap((k) => k.children));
+    this.moved = watch();
+    // what never moves by itself, so its place is worked out once
+    for (const o of [body, well, slot, lens, glassMesh, rim, tab, this.display.mesh, core, this.seam, this.glow, ...p.children, ...Object.values(this.keys).flatMap((k) => k.children)]) { o.updateMatrix(); o.matrixAutoUpdate = false; }
+  }
+
+  // Be made of something else. What it was made of is let go.
+  wear(look, stir) {
+    const { uOn, uPlate } = this.display.mesh.material.uniforms, plate = look.plate && new THREE.Color(look.plate).convertLinearToSRGB(), known = this.look?.finish === look.finish;
+    uOn.value.set(look.display).convertLinearToSRGB(); uPlate.value.set(...(plate ? [plate.r, plate.g, plate.b, 1] : [0, 0, 0, 0]));
+    this.look = look;
+    if (known) return;
+    const { body, deck, keys = body, sign, back, inside, made = [] } = FINISHES[look.finish](this.shine, stir);
+    this.undress?.();
+    this.body.material = deck ? [body, deck] : body;
+    this.tab.material = deck ?? keys; for (const c of this.caps) c.material = keys;
+    this.ink.color.set(sign);
+    const extra = [];
+    if (back) { const m = new THREE.Mesh(this.body.geometry, back); m.renderOrder = 4; extra.push(m); }
+    this.body.renderOrder = back ? 4.5 : 0; this.display.mesh.renderOrder = back ? 4.6 : 0;
+    if (inside) extra.push(inside);
+    for (const o of extra) this.group.add(o);
+    for (const o of extra) o.traverse((m) => unmirrored(m));
+    this.undress = () => { for (const m of new Set([body, deck, keys, back, ...made])) m?.dispose(); for (const o of extra) o.removeFromParent(); };
+  }
+
+  press(name) { this.keys[name].userData.t = 1; }
+
+  // Says whether any of it moved.
+  update(dt) {
+    this.hinge.rotation.x = -this.lid * 1.82;
+    this.platter.rotation.y -= this.speed * dt;
+    let down = 0;
+    for (const name in this.keys) { const k = this.keys[name], t = (k.userData.t = Math.max(0, (k.userData.t ?? 0) - dt * 5)); k.position.z = HALF - Math.sin(t * Math.PI) * 0.007; down += t; }
+    const { seam = '#ffffff', pool = 0.2 } = this.look;
+    if (seam === 'lamp') this.glow.material.color.copy(lamp.value).convertSRGBToLinear(); else this.glow.material.color.set(seam);
+    this.seam.material.color.copy(this.glow.material.color).multiplyScalar(this.light);
+    this.glow.material.opacity = this.light * pool; this.shine.value = this.light;
+    return this.moved(this.lid, this.platter.rotation.y, this.light, down, this.playGlyph.visible);
+  }
+}

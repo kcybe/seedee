@@ -1,0 +1,18 @@
+import { LETTERS, SIZE } from '~/lib/wordmark';
+
+const Icon = ({ d, name }: { d: string; name?: string }) => <svg className={name} viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg>;
+export const Plus = () => <Icon name="plus" d="M12 5.5v13M5.5 12h13" />;
+export const Check = () => <Icon name="check" d="M6 12.6l4 4 8-9" />;
+export const Play = () => <Icon name="solid" d="M8.5 5.8v12.4L18.6 12z" />;
+export const Here = () => <svg className="here" viewBox="0 0 24 24" aria-hidden="true"><path fillRule="evenodd" d="M12 2a10 10 0 100 20 10 10 0 000-20zm1.2 5v6.1l2.3-2.3 1.7 1.7-5.2 5.2-5.2-5.2 1.7-1.7 2.3 2.3V7z" /></svg>;
+export const Left = () => <Icon d="M15 5l-7 7 7 7" />;
+export const Right = () => <Icon d="M9 5l7 7-7 7" />;
+export const Glass = () => <Icon d="M16.7 10.5a6.2 6.2 0 11-12.4 0 6.2 6.2 0 0112.4 0zM15.2 15.2L20 20" />;
+export const Up = () => <Icon d="M5 15l7-7 7 7" />;
+export const Down = () => <Icon d="M5 9l7 7 7-7" />;
+export const Radio = () => <Icon d="M12 12h.01M8.8 15.2a4.5 4.5 0 010-6.4M15.2 8.8a4.5 4.5 0 010 6.4M5.6 18.4a9 9 0 010-12.8M18.4 5.6a9 9 0 010 12.8" />;
+export const Mic = () => <Icon d="M12 14.5a3 3 0 003-3V7a3 3 0 00-6 0v4.5a3 3 0 003 3zM6 11.5a6 6 0 0012 0M12 17.5V21" />;
+export const Heart = () => <Icon d="M12 20.2C7.2 16.6 3.2 13.2 3.2 9.1 3.2 6.4 5.3 4.4 7.8 4.4c1.7 0 3.3.9 4.2 2.5.9-1.6 2.5-2.5 4.2-2.5 2.5 0 4.6 2 4.6 4.7 0 4.1-4 7.5-8.8 11.1z" />;
+export const Head = () => <Icon d="M12 12.2a4 4 0 100-8 4 4 0 000 8zM4.6 20c.7-3.6 3.7-5.3 7.4-5.3s6.7 1.7 7.4 5.3" />;
+/** The app's name, drawn, in the colour of the text around it; .mark in styles.css says how wide. */
+export const Wordmark = () => <><svg viewBox={Object.values(SIZE).join(' ')} aria-hidden="true"><path fillRule="evenodd" d={LETTERS} /></svg><span className="sr">Seedee</span></>;

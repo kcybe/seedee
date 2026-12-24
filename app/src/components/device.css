@@ -1,0 +1,8 @@
+/* What is kept on this device: the mark in the collection, and the line about it */
+.here-mark { display: inline-block; vertical-align: -.14em; margin-right: 5px; } .here-mark svg, .saved svg { width: 1em; height: 1em; }
+.here-mark[data-coming] { opacity: .45; animation: wait 1s ease-in-out infinite alternate; }
+.saved svg { display: inline-block; vertical-align: -.13em; margin-right: 6px; }
+.tile[data-away] .case, .tile[data-away] ~ .dot { opacity: .38; } .tile[data-away] .case { filter: grayscale(.9); } .tile[data-away] strong { color: var(--soft); } .tile .case { transition: opacity .3s; }
+.away-note { margin-top: 6px !important; }
+#load[data-away], .album:has(.saved[data-away]) .cta:not(.quiet) { opacity: .38; }
+.note.room-note { bottom: auto; top: calc(76px + env(safe-area-inset-top, 0px)); }

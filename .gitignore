@@ -1,0 +1,9 @@
+node_modules
+dist
+.cache
+.data
+.tools
+.tanstack
+.wrangler
+.dev.vars
+.env

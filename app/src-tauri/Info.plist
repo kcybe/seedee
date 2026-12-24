@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!-- The server on this computer, and most servers at home, speak plain http. -->
+  <key>NSAppTransportSecurity</key>
+  <dict>
+    <key>NSAllowsLocalNetworking</key><true/>
+    <key>NSAllowsArbitraryLoadsInWebContent</key><true/>
+  </dict>
+  <key>NSMicrophoneUsageDescription</key>
+  <string>To find out which song is playing around you, when you ask for that.</string>
+  <key>NSLocalNetworkUsageDescription</key>
+  <string>To reach a Seedee server on your own network.</string>
+</dict>
+</plist>

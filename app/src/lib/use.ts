@@ -1,0 +1,102 @@
+import { useNavigate, useRouteContext, useRouter, useRouterState } from '@tanstack/react-router';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { getAlbum } from './api';
+import { idOf, starter, trackOf, type Collection, type View } from './collection';
+import { startRadio, type RadioFrom } from './discovery';
+import { canPlay, whyNot } from './keeping';
+import { settle } from './listening';
+import { Live } from './live';
+import { cd, play, show, touch } from './player';
+import { ask, isHere, link, source } from './server';
+import type { Album, Disc, Home, ServerInfo, User } from './types';
+
+export const useUser = (): User | null => useRouterState({ select: (s) => (s.matches[0]?.loaderData as Home | undefined)?.user ?? null });
+export const useServerInfo = (): ServerInfo | undefined => useRouterState({ select: (s) => (s.matches[0]?.loaderData as Home | undefined)?.server });
+export function useCollection() {
+  const { collection } = useRouteContext({ from: '__root__' }), read = () => collection.version;
+  useSyncExternalStore(collection.follow, read, read);
+  return collection;
+}
+
+let choice = 0;
+/** Somebody chooses what the shelf shows, or its order. For the most played it asks how long each disc was heard by now, but it doesn't wait for that for long: what was known when the app opened will do. */
+export async function see(collection: Collection, change: Partial<View>) {
+  const mine = ++choice;
+  let played: Record<string, number> | undefined;
+  if (change.order === 'played') {
+    const late = new Promise<null>((ok) => setTimeout(ok, 1500, null)), home = link.now.up ? await Promise.race([settle().then(() => ask<Home>('/api/home')), late]).catch(() => null) : null;
+    if (mine !== choice) return; // something else was chosen meanwhile
+    if (home?.own && !home.own.played) throw new Error('This server can’t tell what you played most yet. It needs an update first.'); // it is older than this app
+    if (home?.user?.id === collection.owner) played = home?.own?.played;
+  }
+  collection.see(change, played);
+}
+
+// Where a picture comes from for as long as it is shown: this device if it is kept here, or else the server.
+export function useSource(address: string) {
+  const [src, setSrc] = useState(() => (isHere(address) ? undefined : address));
+  useEffect(() => {
+    if (!isHere(address)) return setSrc(address);
+    let gone = false, free = () => {};
+    void source(address).then((s) => { if (gone) return s.free(); free = s.free; setSrc(s.src); });
+    return () => { gone = true; free(); };
+  }, [address]);
+  return src;
+}
+
+// A line at the bottom of the store that goes away by itself.
+export const toast = new Live({ text: '', on: false });
+let timer: ReturnType<typeof setTimeout>;
+export function say(text: string) {
+  toast.set({ text, on: true });
+  clearTimeout(timer); timer = setTimeout(() => toast.set({ on: false }), 3200);
+}
+
+// A disc in full, to be played. What is here already is not asked for: somebody's own, what visits them, and the starter disc.
+export async function wholeDisc(collection: Collection, d: Disc): Promise<Album> {
+  const same = (a: Disc) => idOf(a) === idOf(d), here = collection.withSong(d) ?? collection.find(d) ?? collection.visitors.find(same) ?? starter.find(same) ?? ('tracks' in d ? d as Album : null);
+  if (here && !canPlay(here)) throw new Error(whyNot(here));
+  const a = here ?? await getAlbum(idOf(d), d);
+  if (!a.tracks.length) throw new Error('This one has no tracks to play');
+  return a;
+}
+/** Plays it from the shelf. One that isn't somebody's own only visits: it stands there until it is ejected, and can be added meanwhile. */
+export const playDisc = (collection: Collection, a: Album, track: number) => play(collection.reveal(collection.discs.includes(a) ? a : collection.lend(a, cd.now.front, cd.now.loaded)), track);
+
+// What the buttons on a record do. Guests can play the starter disc; anything else needs an account, so they are asked to sign in and it goes on right after.
+export function useDiscs() {
+  const router = useRouter(), navigate = useNavigate(), collection = useCollection(), user = useUser();
+  const signIn = (d: Disc, song?: number | string, love?: boolean) => navigate({ to: '/sign-in', search: { disc: idOf(d), title: d.title, artist: d.artist, play: song, love, next: router.state.location.href } });
+  return {
+    async toggle(d: Disc) {
+      if (!user) return void signIn(d);
+      const own = collection.find(d);
+      if (own) await collection.remove(own); else await collection.add(d);
+      say(own ? `Removed ${d.title}` : `${d.title} is on your shelf`);
+    },
+    async love(d: Disc, on: boolean) {
+      if (!user) return void signIn(d, undefined, on);
+      if (!link.now.up) throw new Error('Hearts can be changed once the server is back.');
+      const own = collection.find(d);
+      await collection.favourite(d, on);
+      if (!own && collection.find(d)) say(`${d.title} is on your shelf`);
+    },
+    async play(d: Disc, song?: { at: number } | { id: string; title: string } | null) {
+      touch();
+      const from = router.state.location.href;
+      if (!user && !collection.withSong(d) && !collection.find(d)) return void signIn(d, !song ? 0 : 'at' in song ? song.at : song.id);
+      const a = await wholeDisc(collection, d);
+      if (router.state.location.href !== from) return; // went on to something else meanwhile
+      navigate({ to: '/' });
+      await playDisc(collection, a, !song ? 0 : 'at' in song ? song.at : trackOf(a, song));
+    },
+    /** Brings one of somebody's own to the front of the shelf. */
+    show: (a: Album) => show(collection.reveal(a)),
+    async radio(from: RadioFrom) {
+      touch();
+      const at = router.state.location.href, a = await startRadio(from);
+      if (router.state.location.href === at) navigate({ to: '/' });
+      await playDisc(collection, a, 0);
+    },
+  };
+}

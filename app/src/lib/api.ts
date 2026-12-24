@@ -1,0 +1,53 @@
+// What the pages ask the server.
+import { ask, getHome as home, letGo, setPass } from './server.ts';
+import type { Album, Artist, Disc, DownloadState, Found, Front, Home, Lead, Lyrics, Play, Preferences, Replay, Rewind, Span } from './types.ts';
+
+const query = (q: Record<string, string | undefined>) => new URLSearchParams(Object.entries(q).filter((e): e is [string, string] => !!e[1])).toString();
+const post = <T = { ok: true }>(path: string, body?: unknown, method = 'POST') => ask<T>(path, { method, body: body ?? {} });
+
+export const getHome: () => Promise<Home> = home;
+
+// ---------- the store ----------
+export const getFront = () => ask<Front>('/api/store/front');
+export const getFound = (q: string) => ask<Found>(`/api/store/search?${query({ q })}`);
+export const getArtist = ({ id, name }: Partial<Lead>) => ask<Artist>(`/api/store/artist?${query(id ? { id } : { name })}`);
+export const getAlbum = (id: string, seen?: Pick<Disc, 'title' | 'artist'>) => ask<Album>(`/api/store/album/${encodeURIComponent(id)}?${query({ title: seen?.title, artist: seen?.artist })}`);
+
+// ---------- the collection ----------
+export const addDisc = (id: string, seen?: { title?: string; artist?: string }) => post<{ at: number; album: Album | null }>('/api/shelf', { id, title: seen?.title, artist: seen?.artist });
+export const removeDisc = (id: string) => post(`/api/shelf/${encodeURIComponent(id)}`, undefined, 'DELETE');
+export const loveDisc = (id: string, favourite: boolean) => post(`/api/shelf/${encodeURIComponent(id)}`, { favourite }, 'PATCH');
+// Which discs are saved for offline listening, and how far saving has got.
+export const getDownloads = () => ask<DownloadState>('/api/downloads');
+export const retryDownload = (id: string) => post(`/api/downloads/${encodeURIComponent(id)}`);
+
+// Puts a file in the server's music folder, and gives the record it belongs to.
+export const sendSong = (file: File) => ask<Disc>(`/api/music?${query({ name: file.webkitRelativePath || file.name })}`, { method: 'POST', file });
+
+// ---------- what was listened to ----------
+export const sendPlays = (user: string, plays: Play[]) => post('/api/plays', { user, plays });
+export const forgetPlays = () => post('/api/plays', undefined, 'DELETE');
+// Days, weeks and years are those of where the listener is.
+const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+const monday = () => { const l = new Intl.Locale(navigator.language) as Intl.Locale & { getWeekInfo?(): { firstDay: number }; weekInfo?: { firstDay: number } }; return String((l.getWeekInfo?.() ?? l.weekInfo)?.firstDay ?? 1); };
+export const getReplay = (by: Span, on?: string) => ask<Replay>(`/api/replay?${query({ by, on, zone: zone(), monday: monday() })}`);
+export const getRewind = (year: string) => ask<Rewind>(`/api/rewind/${encodeURIComponent(year)}?${query({ zone: zone() })}`);
+
+// The lyrics of song `n` on a record. With `to`, a language, each line has its translation, and with `say` how it sounds in Latin letters.
+export function lyricsAt(a: Album, n: number, { to = '', say = false } = {}) {
+  const t = a.tracks[n];
+  return `/api/lyrics?${query({ id: t.yt[0], title: t.title, artist: t.by ?? a.artist, album: a.kind === 'Mix' ? t.on?.title : a.title, s: String(Math.round(t.ms / 1000)), to, say: say ? '1' : '' })}`;
+}
+export const getLyrics = (...which: Parameters<typeof lyricsAt>) => ask<Lyrics>(lyricsAt(...which));
+
+// ---------- the account ----------
+const device = () => (/iPhone|iPad|Android|Mac|Windows|Linux/.exec(navigator.userAgent)?.[0] ?? 'Seedee');
+type Pass = { token: string; key: string };
+export const signUp = async (d: { name: string; email: string; password: string }) => setPass(await post<Pass>('/api/sign-up', { ...d, device: device() }));
+export const signIn = async (d: { email: string; password: string }) => setPass(await post<Pass>('/api/sign-in', { ...d, device: device() }));
+export const signOut = async () => { await post('/api/sign-out').catch((e) => { if (e.status !== 401) throw e; }); await letGo(); };
+export const rename = (name: string) => post('/api/account', { name }, 'PATCH');
+export const savePreferences = (change: Preferences) => post('/api/account/preferences', change, 'PATCH');
+export const changePassword = (now: string, fresh: string) => post('/api/account/password', { now, new: fresh });
+export const deleteAccount = async (password: string) => { await post('/api/account/delete', { password }); await letGo(); };
+export const letOthersIn = (signups: boolean) => post('/api/server', { signups }, 'PATCH');

@@ -1,0 +1,134 @@
+[
+ {
+  "slug": "kid-a",
+  "artist": "Radiohead",
+  "lead": {
+   "id": "UCr_iyUANcn9OX_yy9piYoLw",
+   "name": "Radiohead"
+  },
+  "title": "Kid A",
+  "year": 2000,
+  "room": "#7f97ad",
+  "link": "https://music.youtube.com/playlist?list=OLAK5uy_lDotrFl8LXo4UMq_XeVB1areFI_b8Par8",
+  "disc": true,
+  "tracks": [
+   {
+    "title": "Everything In Its Right Place",
+    "ms": 252000,
+    "x": 0,
+    "yt": [
+     "NUnXxh5U25Y",
+     "MMcdLVBbONA",
+     "J1X23YeBeEg",
+     "SxYjF0IYltE"
+    ]
+   },
+   {
+    "title": "Kid A",
+    "ms": 285000,
+    "x": 0,
+    "yt": [
+     "MXNbfU0Ww_E",
+     "eQEl21jZA3k",
+     "mUCjXavDxcQ"
+    ]
+   },
+   {
+    "title": "The National Anthem",
+    "ms": 352000,
+    "x": 0,
+    "yt": [
+     "NfQD1QiQ9o4",
+     "ZudiLYMsAOU",
+     "hP2x0S76Jo4"
+    ]
+   },
+   {
+    "title": "How to Disappear Completely",
+    "ms": 357000,
+    "x": 0,
+    "yt": [
+     "6W6HhdqA95w",
+     "a4gxnt8vIS4",
+     "9Hl5mAekm5A",
+     "xKjaTScCrHU"
+    ]
+   },
+   {
+    "title": "Treefingers",
+    "ms": 223000,
+    "x": 0,
+    "yt": [
+     "L7p47zYKJoM",
+     "x3A0VzB07dI",
+     "cM-N7naUmOg",
+     "Cxc7D0hSzsA"
+    ]
+   },
+   {
+    "title": "Optimistic",
+    "ms": 316000,
+    "x": 0,
+    "yt": [
+     "1On-ZHfTWOo",
+     "HuxxTv4xS70",
+     "bH0Zbgb3Pfo",
+     "bhtx4L9F01E"
+    ]
+   },
+   {
+    "title": "In Limbo",
+    "ms": 211000,
+    "x": 0,
+    "yt": [
+     "Q29iibXXiOs",
+     "WeVZRmDNf-E",
+     "yjqrEZwOyG8",
+     "HyuhcqgMKdM"
+    ]
+   },
+   {
+    "title": "Idioteque",
+    "ms": 310000,
+    "x": 0,
+    "yt": [
+     "svwJTnZOaco",
+     "aB6bVhwaqMw",
+     "0DJQdZd2aVg",
+     "L7_Nz2Lepfk"
+    ]
+   },
+   {
+    "title": "Morning Bell",
+    "ms": 276000,
+    "x": 0,
+    "yt": [
+     "XTT6k3Q4JnQ",
+     "EUzM4cgAFEQ",
+     "C2I-Qi4IPKc",
+     "wTIrELYHKgI"
+    ]
+   },
+   {
+    "title": "Motion Picture Soundtrack",
+    "ms": 201000,
+    "x": 0,
+    "yt": [
+     "EcSvMFm2ABE",
+     "mF2dcYSuUIQ",
+     "LC8DCZxH4rk",
+     "DrwYxqsufrc"
+    ]
+   },
+   {
+    "title": "Untitled",
+    "ms": 53000,
+    "x": 0,
+    "yt": [
+     "L_PvBLtvZto",
+     "iXvLp5tvqTE"
+    ]
+   }
+  ]
+ }
+]

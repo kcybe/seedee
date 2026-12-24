@@ -1,0 +1,222 @@
+// The music folder: songs people have as files. It is kept as Artist/Album (Year)/01 Song.mp3, and files
+// put there by hand are found too, wherever they are. A song that is here is played from here, also when
+// the disc on the shelf came from the store. Songs of mixes are in a folder of their own, by who sings them.
+import { createHash, randomUUID } from 'node:crypto'
+import { createWriteStream } from 'node:fs'
+import fs from 'node:fs/promises'
+import path from 'node:path'
+import { Transform, type Readable } from 'node:stream'
+import { pipeline } from 'node:stream/promises'
+import db from '@adonisjs/lucid/services/db'
+import { parseFile, selectCover } from 'music-metadata'
+import sharp from 'sharp'
+import env from '#start/env'
+import type { Album, Disc, Track } from '../types.ts'
+import { fail } from './errors.ts'
+import { bare, core, fold, keyFor, lead, words } from './names.js'
+import { NEUTRAL, roomColor } from './palette.js'
+import { starter } from './starter.ts'
+import { dropSong, keepSong, knownSongs } from './store.js'
+
+const DIR = env.get('SEEDEE_MUSIC'), INCOMING = path.join(env.get('SEEDEE_HOME'), 'Incoming')
+// `.mp4` and `.webm` are how most songs come from YouTube (downloads.ts), so they are last: somebody's own file goes first.
+const TYPES: Record<string, string> = { '.flac': 'audio/flac', '.wav': 'audio/wav', '.m4a': 'audio/mp4', '.aac': 'audio/aac', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.oga': 'audio/ogg', '.opus': 'audio/ogg', '.mp4': 'audio/mp4', '.webm': 'audio/webm' }
+const BEST = Object.keys(TYPES) // of two files with the same song, the one whose kind comes first
+const FILMS: Record<string, string> = { 'video/mp4': '.mp4', 'video/webm': '.webm' } // played for their sound
+const LARGEST = 2 * 1024 ** 3
+
+interface Song { title: string; artist: string; by: string; album: string; year: number | null; no: number; side: number; ms: number; mono: boolean; cover: boolean }
+interface File extends Song { id: string; path: string; stamp: string }
+interface Own { id: string; key: string; files: File[] }
+
+const hash = (s: string) => createHash('sha256').update(s).digest('hex').slice(0, 16)
+const kind = (file: string) => path.extname(file).toLowerCase()
+/** The kind of file to keep a stream as, by the content type it has. */
+export const kindOf = (type: string | null) => { const t = type?.split(';')[0].trim().toLowerCase() ?? ''; return FILMS[t] ?? BEST.find((k) => TYPES[k] === t) }
+
+// What is on somebody's mix is nobody else's business, so nothing here says which mix a song is from, and
+// this folder is no record: the store doesn't show it. The same song on several mixes is one file.
+const FROM_MIXES = 'Songs from mixes', fromMix = (at: string) => at.startsWith(FROM_MIXES + path.sep)
+
+// A name that every system takes as a file or a folder, and that isn't our own. Tags can say anything, "../.." too.
+const tidyName = (s: string) => {
+  const t = s.replace(/[\\/:*?"<>|\p{Cc}]+/gu, ' ').replace(/\s+/g, ' ').replace(/^[\s.]+/, '').slice(0, 80).replace(/[\s.]+$/, '')
+  return !t || /^(con|prn|aux|nul|com\d|lpt\d|songs from mixes)$/i.test(t.split('.')[0]) ? `_${t}` : t
+}
+// What the folder can hold of a name: no "/" or "?", and not all of a very long one. Names are compared by
+// this, so that a song from the store and the file it was saved as are known to be the same.
+const held = (s: string) => bare(tidyName(s)).slice(0, 60)
+const name = (title: string) => held(core(title))
+const orMark = (s: string) => (tidyName(s) === '_' ? '_' : s) // of a record called "?" only its year would be left
+const recordKey = (s: Song) => `${fold(s.artist)}|${fold(s.album)}` // what its id is made from
+const recordName = (artist: string, title: string) => `${held(artist)}|${held(title)}`
+const songName = (by: string, title: string) => `${held(lead(tidyName(by)))}|${name(tidyName(title))}` // cut like a file's first, or one that is cut within its "(feat. …)" would be another
+// A record by several artists goes by all of them, and by the first.
+export const namesOf = (d: Disc) => [d.artist, d.lead?.name ?? d.artist].map((who) => recordName(who, d.title))
+
+// ---------- reading a file ----------
+// What it doesn't say is taken from its name: "Artist/Album (2000)/01 Song.mp3".
+async function read(file: string, called: string): Promise<Song> {
+  const { common: c, format: f } = await parseFile(file, { duration: true, skipPostHeaders: true }).catch(() => ({ common: null, format: null }))
+  if (!c || !(f.duration || f.sampleRate)) throw fail(415, `${path.basename(called)} can’t be read as music`)
+  const [folder, above] = path.dirname(called).split(/[\\/]/).filter((d) => d && d !== '.').reverse(), sound = { ms: Math.round((f.duration ?? 0) * 1000), mono: f.numberOfChannels === 1, cover: !!c.picture?.length }
+  if (fromMix(called)) return { title: path.basename(called, path.extname(called)).replace(/ \([2-9]\)$/, ''), by: folder, artist: folder, album: '', year: null, no: 0, side: 1, ...sound }
+  const [, no, rest] = /^(?:\d+-)?(\d{1,3})[\s._-]+(.+)$/.exec(path.basename(called, path.extname(called))) ?? []
+  const [, album, year] = /^(.+?)(?: \((\d{4})\))?$/.exec(folder ?? '') ?? [], line = (s?: string | null) => s?.replace(/[\s\p{Cc}]+/gu, ' ').trim().slice(0, 200)
+  const by = line(c.getArtist()) || line(c.albumArtist) || line(above) || 'Unknown artist'
+  return {
+    title: line(c.title) || line(rest ?? path.basename(called, path.extname(called))) || 'Unknown song', by, artist: line(c.albumArtist) || by, album: line(c.album) || line(album) || 'Unknown album',
+    year: c.year ?? (Number(year) || null), no: c.trackNumber ?? (Number(no) || 0), side: c.discNumber ?? 1, ...sound,
+  }
+}
+
+// ---------- what is there ----------
+const files = new Map<string, File>(), records = new Map<string, Own>()
+let byName = new Map<string, Own[]>(), byEdition = new Map<string, Own[]>() // the same records, to look them up
+let bySong = new Map<string, File[]>() // every song, by who plays it
+const entry = (at: string, stamp: string, s: Song): File => ({ ...s, path: at, stamp, id: `f-${hash([recordKey(s), s.side, s.no, name(s.title)].join('|'))}` })
+for (const r of knownSongs()) files.set(r.path as string, entry(r.path as string, r.stamp as string, JSON.parse(r.body as string) as Song))
+arrange()
+
+function arrange() {
+  records.clear()
+  const { mixes = [], own = [] } = Object.groupBy(files.values(), (f) => (fromMix(f.path) ? 'mixes' : 'own'))
+  for (const f of own.sort((a, b) => BEST.indexOf(kind(a.path)) - BEST.indexOf(kind(b.path)) || (a.path < b.path ? -1 : 1))) {
+    const key = recordKey(f), r = records.get(key) ?? { id: `own:${hash(key)}`, key, files: [] }
+    if (!r.files.some((o) => o.id === f.id)) r.files.push(f)
+    records.set(key, r)
+  }
+  for (const r of records.values()) r.files.sort((a, b) => a.side - b.side || a.no - b.no || (a.path < b.path ? -1 : 1))
+  byName = Map.groupBy(records.values(), ({ files: [f] }) => recordName(f.artist, f.album))
+  byEdition = Map.groupBy(records.values(), ({ files: [f] }) => keyFor(f.artist, f.album))
+  bySong = Map.groupBy([...records.values()].flatMap((r) => r.files).concat(mixes), (f) => songName(f.by, f.title))
+}
+async function learn(at: string, stamp: string, known: Partial<Song> = {}) {
+  const { id, path: _, stamp: __, ...song } = entry(at, stamp, { ...await read(path.join(DIR, at), at), ...known })
+  keepSong(at, stamp, song); files.set(at, { ...song, id, path: at, stamp })
+}
+const stampOf = async (at: string) => { const s = await fs.stat(path.join(DIR, at)); return `${s.size} ${Math.round(s.mtimeMs)}` }
+
+let looked = 0, looking: Promise<void> | null = null
+async function look() {
+  const had = [...files.keys()] // songs that are taken in from here on are left alone
+  const there = await fs.readdir(DIR, { recursive: true, withFileTypes: true }).catch((e) => { if (e.code === 'ENOENT') return []; throw e })
+  const now = new Set(there.filter((f) => f.isFile() && !f.name.startsWith('.') && kind(f.name) in TYPES).map((f) => path.relative(DIR, path.join(f.parentPath, f.name)))), todo = [...now]
+  let changed = false
+  for (const at of had) if (!now.has(at)) { files.delete(at); dropSong(at); changed = true }
+  await Promise.all(Array.from({ length: 6 }, async () => {
+    for (let at = todo.pop(); at; at = todo.pop()) try {
+      const stamp = await stampOf(at)
+      if (files.get(at)?.stamp !== stamp) { await learn(at, stamp); changed = true }
+    } catch { /* gone again, or not music */ }
+  }))
+  if (changed) arrange()
+  looked = Date.now()
+}
+/** Look at the folder again, unless that was done in the last `age` milliseconds. */
+export const refresh = async (age = 0) => { if (Date.now() - looked > age) await (looking ??= look().finally(() => { looking = null })) }
+
+// ---------- records ----------
+const disc = (r: Own): Disc => ({ id: r.id, title: r.files[0].album, artist: r.files[0].artist, lead: { name: r.files[0].artist }, year: r.files.find((f) => f.year)?.year ?? null, kind: 'Album', art: r.files.some((f) => f.cover) ? r.id : null })
+const byId = (id: string) => [...records.values()].find((r) => r.id === id)
+// The files that are from a record in the store: by its full name, or without "(Deluxe Edition)" if that leaves one record.
+function filesOf(d: Disc): File[] {
+  const same = new Set(namesOf(d).flatMap((n) => byName.get(n) ?? []))
+  if (same.size) return [...same].flatMap((r) => r.files)
+  const like = byEdition.get(keyFor(d.lead?.name ?? d.artist, d.title)) ?? []
+  return like.length === 1 ? like[0].files : []
+}
+export const ownDiscs = (): Disc[] => [...records.values()].map(disc)
+/** The record that a file is on. */
+export const recordOf = (f: File) => disc(records.get(recordKey(f))!)
+export const ownFound = (q: string) => { const want = words(q); return want.length ? ownDiscs().filter((d) => { const has = words(`${d.artist} ${d.title}`); return want.every((w: string) => has.some((h: string) => h.startsWith(w))) }) : [] }
+export const sameRecord = (a: Disc, b: Disc) => namesOf(a).some((n) => namesOf(b).includes(n))
+
+/** For each song of a record, the file in the music folder if it is there. */
+export function filesFor(album: Album): (File | undefined)[] {
+  if (album.kind === 'Mix') return album.tracks.map(fileOf)
+  const there = Map.groupBy(filesOf(album), (f) => name(f.title)), wanted = album.tracks.map((t) => name(t.title))
+  return wanted.map((title, n) => {
+    const same = there.get(title) ?? [], alone = wanted.indexOf(title) === wanted.lastIndexOf(title)
+    return same.find((f) => f.no === n + 1) ?? (alone ? same[0] : undefined) // two songs called "Interlude" are told apart by their number
+  })
+}
+
+// A song on a mix was saved for some mix, or is here with a record. Its length tells the recordings of it apart.
+const SPARE = 5000, off = (a: { ms: number }, b: { ms: number }) => Math.abs(a.ms - b.ms)
+const fileOf = (t: Track): File | undefined => bySong.get(songName(t.by ?? '', t.title))?.filter((f) => !t.ms || off(f, t) < SPARE).sort((a, b) => off(a, t) - off(b, t))[0]
+
+export async function ownRecord(id: string): Promise<Album | null> {
+  const r = byId(id)
+  if (!r) return null
+  const tracks = r.files.map((f): Track => ({ title: f.title, ms: f.ms, yt: [f.id], ...(fold(f.by) !== fold(f.artist) && { by: f.by }) }))
+  return { ...disc(r), link: '', tracks, room: await roomOf(id) }
+}
+const rooms = new Map<string, string>()
+async function roomOf(id: string) {
+  const cover = `${id} ${byId(id)?.files.find((f) => f.cover)?.stamp}`
+  if (!rooms.has(cover)) rooms.set(cover, await ownCover(id, 24).then((b) => roomColor(new Uint8Array(b)), () => NEUTRAL))
+  return rooms.get(cover)!
+}
+/** The picture inside one of the files of a record. */
+export async function ownCover(id: string, px = 1200) {
+  const f = byId(id)?.files.find((x) => x.cover), picture = f && selectCover((await parseFile(path.join(DIR, f.path))).common.picture)
+  if (!picture) throw fail(404, 'No picture')
+  return sharp(picture.data).rotate().resize(px, px, { fit: 'inside', withoutEnlargement: px > 100 }).flatten({ background: '#fff' }).jpeg({ quality: 88 }).toBuffer()
+}
+
+// ---------- playing ----------
+// WebKit on Linux goes down when a stereo song follows a song with one channel, so it isn't given those.
+const FRAGILE = /X11.*AppleWebKit(?!.*(Chrome|Chromium))/
+/** The file to play for a song: one of the folder's own, or an upload on YouTube that we have as a file. */
+export async function fileFor(id: string, browser = ''): Promise<{ path: string; type: string } | null> {
+  void refresh(60_000).catch(() => {})
+  if (!files.size) return null
+  let f = [...records.values()].flatMap((r) => r.files).find((x) => x.id === id)
+  if (!f && !id.startsWith('f-')) {
+    const has = (a: Album) => a.tracks.some((t) => t.yt.includes(id))
+    const albums = [...starter, ...(await db.from('records').select('body').whereRaw('instr(body, ?) > 0', [`"${id}"`])).map((r) => JSON.parse(r.body) as Album)].filter(has)
+    for (const a of albums) f ??= filesFor(a)[a.tracks.findIndex((t) => t.yt.includes(id))]
+  }
+  return f && !(f.mono && FRAGILE.test(browser)) ? { path: path.join(DIR, f.path), type: TYPES[kind(f.path)] } : null
+}
+
+// ---------- taking in a file ----------
+// A file appears in the folder whole or not at all, also when the folder is on another disk.
+async function move(from: string, to: string) {
+  await fs.rename(from, to).catch(async (e) => {
+    if (e.code !== 'EXDEV') throw e
+    const part = path.join(path.dirname(to), `.${path.basename(from)}`)
+    try { await fs.copyFile(from, part); await fs.rename(part, to) } finally { await fs.rm(part, { force: true }) }
+  })
+}
+let placing: Promise<unknown> = Promise.resolve() // one at a time, so two can't take the same name
+/** Puts a file in its place in the folder. `called` is its name where it came from; `known` is what doesn't
+ * have to be read from that or from its tags. A song `forMix` goes to those. */
+export async function takeIn(body: Readable, called: string, known: Partial<Song> = {}, forMix = false): Promise<File> {
+  body.on('error', () => {}) // it can break off before the pipeline listens, which finds out all the same
+  if (!(kind(called) in TYPES)) throw fail(415, `${path.basename(called)} isn’t a kind of music file Seedee plays`)
+  const temp = path.join(INCOMING, `${randomUUID()}${kind(called)}`)
+  let size = 0
+  try {
+    await fs.mkdir(INCOMING, { recursive: true })
+    await pipeline(body, new Transform({ transform(b, _, next) { size += b.length; next(size > LARGEST ? fail(413, `${path.basename(called)} is too large`) : null, b) } }), createWriteStream(temp))
+    const s = { ...await read(temp, called), ...known }, two = (n: number) => String(n).padStart(2, '0')
+    const folder = forMix ? path.join(FROM_MIXES, tidyName(s.by)) : path.join(tidyName(s.artist), tidyName(s.year ? `${orMark(s.album).slice(0, 72)} (${s.year})` : s.album))
+    const title = `${s.no && !forMix ? `${s.side > 1 ? `${s.side}-` : ''}${two(s.no)} ` : ''}${orMark(s.title)}`
+    const place = async () => {
+      await fs.mkdir(path.join(DIR, folder), { recursive: true })
+      for (let n = 1; ; n++) {
+        const at = path.join(folder, `${tidyName(title)}${n > 1 ? ` (${n})` : ''}${kind(called)}`), to = path.join(DIR, at), there = await fs.stat(to).catch(() => null)
+        if (there && (there.size !== size || off(files.get(at) ?? s, s) >= SPARE)) continue // another file with this name stays as it is
+        if (!there) await move(temp, to)
+        await learn(at, await stampOf(at), forMix ? known : {}); arrange()
+        return files.get(at)!
+      }
+    }
+    return await (placing = placing.then(place, place)) as File
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === 'ENOSPC') throw fail(507, 'The disk with the music folder is full')
+    throw e
+  } finally { await fs.rm(temp, { force: true }) }
+}

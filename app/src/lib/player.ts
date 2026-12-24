@@ -1,0 +1,58 @@
+// Between the 3D player (cd/engine.js) and the page around it: what it is doing, and what it can be told.
+import type { Collection } from './collection';
+import { Live } from './live';
+import type { Look } from './looks';
+import type { Album } from './types';
+
+export type Key = 'prev' | 'play' | 'next' | 'eject';
+export type Scan = 'disc' | 'back' | 'tray' | 'booklet';
+
+export const cd = new Live({
+  front: null as Album | null,   // the disc in front on the shelf
+  first: true, last: true,       // whether that is where the shelf begins or ends
+  sweeps: false,                 // others are shown now, or in another order, but what stands there is still what was
+  loaded: null as Album | null,  // the disc in the player
+  sleeve: null as Album | null,  // the disc whose tracks are shown; stays while it is being ejected
+  track: 0,
+  songs: 0,                      // how many the disc in the player has; a radio gets more
+  volume: 0.8,
+  playing: false,
+  over: false,                   // nothing would play this track
+  note: '',                      // what the player has to say
+  scans: {} as Partial<Record<Scan, string>>,
+});
+export const clock = new Live({ now: 0, end: 0 }); // seconds; changes with every frame
+
+export interface Engine {
+  greet(name: string): void;
+  move(by: number): void;
+  leaf(to: number): void;                // to that disc on the shelf, however far it is
+  pull(place: number): boolean;          // the shelf goes along with a hand, also between two discs, until `release`; false if it can't now
+  release(): void;
+  load(): void;                          // the disc in front goes into the player
+  toShelf(): void;
+  toPlayer(): void;
+  press(key: Key): void;
+  playTrack(n: number): void;
+  seek(seconds: number): void;
+  volume(v: number): void;
+  play(album: Album, track: number): void;
+  show(album: Album): void;              // to the front of the shelf
+  picture(look: Look, canvas: HTMLCanvasElement): void; // draws the player as it is in that look
+  hush(): () => void;                    // makes room for another sound; gives what ends that
+  touch(): void;                         // call inside the tap that will start music, or phones stay silent
+}
+
+let engine: Engine | null = null, starting: Promise<Engine> | null = null;
+const code = import('~/cd/engine.js'); // it is big, so it starts at once and doesn't wait for the page
+// What the player can't do itself.
+export interface Ask { search(): void; say(text: string): void }
+export const startEngine = (canvas: HTMLCanvasElement, collection: Collection, ask: Ask) =>
+  (starting ??= code.then(({ start }) => start(canvas, collection, ask)).then((e) => (engine = e)));
+export const touch = () => engine?.touch();
+export const greet = async (name: string) => (await starting)?.greet(name);
+export const play = async (album: Album, track: number) => (await starting)?.play(album, track);
+export const show = async (album: Album) => (await starting)?.show(album);
+export const picture = async (look: Look, canvas: HTMLCanvasElement) => (await starting)?.picture(look, canvas);
+export const hush = () => engine?.hush() ?? (() => {});
+export const tell = <T>(f: (e: Engine) => T): T | undefined => (engine ? f(engine) : undefined);

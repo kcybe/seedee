@@ -1,0 +1,14 @@
+.bars { position: relative; height: 200px; margin: 64px 0 34px; padding-right: 52px; }
+.bars ol { position: relative; height: 100%; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); touch-action: pan-y; }
+.bars li { position: relative; }
+.bar-of { position: absolute; inset: 0; display: flex; align-items: end; justify-content: center; border-radius: 4px; }
+.bar-of i { width: min(24px, 74%); height: calc(var(--h) * 100%); min-height: 0; border-radius: 4px 4px 0 0; background: var(--ink); transition: opacity .2s; }
+.bars[data-on] i { opacity: .3; } .bars[data-on] [data-on] i { opacity: 1; }
+.bars li small { position: absolute; top: 100%; left: 50%; translate: -50% 10px; white-space: nowrap; }
+@media (max-width: 760px) { .bars [data-spare] { display: none; } }
+.bars small { font-size: 13px; color: var(--soft); }
+.bars .rule { position: absolute; left: 0; right: 0; height: 1px; background: var(--hair); } .bars::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px; background: var(--hair); }
+.bars .rule small { position: absolute; right: 0; bottom: 3px; }
+/* stays within the chart, so it is never cut off at the first or last bar */
+.bars ol + .tip { position: absolute; bottom: calc(var(--h) * 100% + 10px); left: clamp(62px, calc((100% - 52px) * var(--x) / 100%), 100% - 62px); translate: -50% 0; padding: 8px 14px; border-radius: 12px; background: var(--ink); color: var(--on-ink); font-size: 13px; text-align: center; white-space: nowrap; pointer-events: none; }
+.tip strong { display: block; font-size: 15px; font-weight: 600; }

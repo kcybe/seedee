@@ -1,0 +1,68 @@
+import router from '@adonisjs/core/services/router'
+import { middleware } from '#start/kernel'
+
+const Accounts = () => import('#controllers/accounts_controller')
+const Discovery = () => import('#controllers/discovery_controller')
+const Downloads = () => import('#controllers/downloads_controller')
+const Home = () => import('#controllers/home_controller')
+const Lyrics = () => import('#controllers/lyrics_controller')
+const Media = () => import('#controllers/media_controller')
+const Plays = () => import('#controllers/plays_controller')
+const Store = () => import('#controllers/store_controller')
+
+router.group(() => {
+  router.get('server', [Home, 'about'])
+  router.get('home', [Home, 'home'])
+  router.post('sign-up', [Accounts, 'signUp'])
+  router.post('sign-in', [Accounts, 'signIn'])
+  router.get('match', [Store, 'match']) // checks for itself: the starter disc is for everybody
+  router.get('lyrics', [Lyrics, 'show']) // the same
+
+  // Until somebody has made the first account, whoever is here is setting it up and may look around.
+  router.group(() => {
+    router.get('front', [Store, 'front'])
+    router.get('search', [Store, 'search'])
+    router.get('artist', [Store, 'artist'])
+    router.get('album/:id', [Store, 'album'])
+  }).prefix('store').use(middleware.member({ orFresh: true }))
+
+  router.group(() => {
+    router.post('sign-out', [Accounts, 'signOut'])
+    router.patch('account', [Accounts, 'rename'])
+    router.patch('account/preferences', [Accounts, 'prefer'])
+    router.post('account/password', [Accounts, 'password'])
+    router.post('account/delete', [Accounts, 'remove'])
+    router.patch('server', [Accounts, 'rules'])
+    router.post('music', [Store, 'upload'])
+    router.post('shelf', [Store, 'add'])
+    router.patch('shelf/:id', [Store, 'love'])
+    router.delete('shelf/:id', [Store, 'remove'])
+    router.get('downloads', [Downloads, 'index'])
+    router.post('downloads/:id', [Downloads, 'retry'])
+    router.post('plays', [Plays, 'keep'])
+    router.delete('plays', [Plays, 'clear'])
+    router.get('replay', [Plays, 'replay'])
+    router.get('rewind/:year', [Plays, 'rewind'])
+  }).use(middleware.member())
+
+  // What the store finds for somebody
+  router.group(() => {
+    router.get('mixes', [Discovery, 'mixes'])
+    router.post('radio', [Discovery, 'radio'])
+    router.post('radio/:id', [Discovery, 'more'])
+    router.post('samples', [Discovery, 'samples'])
+    router.get('best/:id', [Discovery, 'best'])
+    router.post('not-for-me', [Discovery, 'refuse'])
+    router.delete('not-for-me', [Discovery, 'accept'])
+    router.post('listen', [Discovery, 'listen'])
+  }).prefix('store').use(middleware.member())
+
+  // Songs and pictures, which take a key in the address
+  router.group(() => {
+    router.get('img', [Media, 'cover'])
+    router.get('face', [Media, 'face'])
+    router.get('art', [Media, 'scans'])
+    router.get('art/:kind', [Media, 'scan'])
+    router.get('stream/:id', [Media, 'song'])
+  }).use(middleware.media())
+}).prefix('api')

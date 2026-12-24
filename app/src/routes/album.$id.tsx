@@ -1,0 +1,73 @@
+import { Await, Link, createFileRoute, useRouterState } from '@tanstack/react-router';
+import { Suspense, useRef } from 'react';
+import { Whereabouts } from '~/components/Device';
+import { Heart, Jewel, Job, Section, Some, artistLink, count } from '~/components/discs';
+import { Origin, SongRadio, StartRadio, songRadio } from '~/components/discovery';
+import { getAlbum, getArtist } from '~/lib/api';
+import { idOf, leadOf, starter, trackOf } from '~/lib/collection';
+import { forMembers } from '~/lib/members';
+import type { Album, Disc } from '~/lib/types';
+import { useCollection, useDiscs } from '~/lib/use';
+
+export const Route = createFileRoute('/album/$id')({
+  validateSearch: (s: Record<string, unknown>): { song?: string } => (typeof s.song === 'string' ? { song: s.song } : {}),
+  loader: async ({ params: { id }, context, location, parentMatchPromise }) => {
+    const seen = location.state.disc, here = () => context.collection.shelf.find((d) => idOf(d) === id) ?? starter.find((d) => d.slug === id);
+    if (!here()) await forMembers({ parentMatchPromise, location }); // then it is also known what is on the shelf
+    const album = here() ?? await getAlbum(id, seen), lead = leadOf(album);
+    // comes in below the album when it is there
+    const more = album.kind === 'Video' || album.kind === 'Mix' || (await parentMatchPromise).loaderData?.closed ? Promise.resolve([]) : getArtist(lead)
+      .then(({ discs }) => discs.filter((d) => d.kind === 'Album' && d.id !== id && d.title !== album.title), () => []);
+    return { album, more };
+  },
+  pendingComponent: () => {
+    const seen = useRouterState({ select: (s) => s.location.state.disc });
+    return <Page album={seen ?? { title: '', artist: '' }} />;
+  },
+  component: AlbumPage,
+});
+
+function AlbumPage() {
+  const { album, more } = Route.useLoaderData(), { song } = Route.useSearch(), seen = useRouterState({ select: (s) => s.location.state.disc });
+  const title = seen?.pick?.id === song ? seen?.pick?.title : undefined;
+  return (
+    <>
+      <title>{`${album.title} · Seedee`}</title>
+      <Page album={album} at={song && album.tracks.length ? trackOf(album, { id: song, title }) : -1} />
+      <div>
+        <Suspense>
+          <Await promise={more}>{(discs) => discs.length > 0 && <Section title={`More by ${leadOf(album).name}`}><Some key={idOf(album)} discs={discs} n={6} sub={(d) => [d.year]} /></Section>}</Await>
+        </Suspense>
+      </div>
+    </>
+  );
+}
+
+const time = (ms: number) => { const s = Math.round(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+const long = (ms: number) => { const m = Math.round(ms / 60000); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} hr ${m % 60} min`; };
+
+// Also what shows while the tracks are on their way: then there is a cover and a title at most.
+function Page({ album: a, at = -1 }: { album: Disc & Partial<Pick<Album, 'tracks'>>; at?: number }) {
+  const { play, toggle } = useDiscs(), main = useRef<HTMLButtonElement>(null), own = useCollection().find(a), tracks = a.tracks ?? [], total = tracks.reduce((s, t) => s + t.ms, 0), mix = a.kind === 'Mix';
+  const other = useRef<HTMLButtonElement>(null), add = () => toggle(a).finally(() => (other.current ?? main.current)?.focus()); // what was pressed is gone, and the other one of the two may have come
+  return (
+    <article className="album">
+      <Jewel disc={a} big />
+      <div>
+        <h1>{a.title}</h1>
+        <p className="by">{a.kind === 'Video' || a.kind === 'Mix' ? a.artist : <Link {...artistLink(leadOf(a))}>{a.artist}</Link>}</p>
+        <p className="facts">{[a.year, tracks.length > 0 && count(tracks.length, 'song'), total > 0 && long(total)].filter(Boolean).join(' · ')}</p>
+        <div className="buttons" hidden={!a.tracks}>
+          <Job className="cta" ref={main} job={() => play(a, at >= 0 ? { at } : null)}>{at >= 0 ? 'Play song' : 'Play disc'}</Job>
+          {!own && <Job className="cta quiet" ref={other} job={add}>Add to collection</Job>}
+          {!mix && tracks.length > 0 && <StartRadio from={at >= 0 ? songRadio(tracks[at], a.artist) : { disc: idOf(a) }} />}
+          <Heart key={idOf(a)} disc={a} />
+        </div>
+        {own && <Whereabouts disc={own}><Job className="text-btn" job={add}>Remove from collection</Job></Whereabouts>}
+        <ol className={mix ? 'list mix' : 'list'}>
+          {tracks.map((t, n) => <li key={n}>{mix && <Origin mix={a as Album} track={t} />}<Job title="Play from here" aria-current={n === at} job={() => play(a, { at: n })}><i>{n + 1}</i><span>{t.title}{mix && <small>{t.by}</small>}</span>{t.ms > 0 && <time>{time(t.ms)}</time>}</Job><SongRadio from={{ song: t.yt[0], title: t.title, artist: t.by ?? a.artist }} /></li>)}
+        </ol>
+      </div>
+    </article>
+  );
+}

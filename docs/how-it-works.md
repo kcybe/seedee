@@ -1,0 +1,93 @@
+# How it works
+
+[Accounts](#accounts) · [The shelf](#the-shelf) · [The store](#the-store) · [Where songs live](#where-songs-live) · [Without a connection](#without-a-connection) · [Lyrics](#lyrics) · [Scans](#scans) · [What you play](#what-you-play) · [Looks](#looks) · [What goes out](#what-goes-out) · [Limits](#limits)
+
+## Accounts
+
+The first account made on a server owns it. After that nobody else can sign up until the owner turns on *Others can create an account*. Everybody has their own collection. Somebody without an account can play *Kid A* and nothing more.
+
+## The shelf
+
+The button at the top shows all your discs or only your favourites, and sorts them by artist, title, year, when you added them or how long you listened to them. Each device remembers its own choice, and the collection page follows it. Whatever is shown, the disc in the player stays on the shelf.
+
+The slider appears from twenty discs on. It shows the letter you're at, or the year, depending on how the shelf is sorted. You can also type letters, and typing more of them quickly narrows it down.
+
+To make a disc a favourite, press the heart by its title: on the shelf, on its page or while it plays. Hearts are kept on the server, so they're the same on every device. Nobody else sees them, and they don't change what is suggested to you.
+
+## The store
+
+It's made from your collection and from what you play: records you don't have by artists you do, artists their listeners also play, and a few mixes that are new every day.
+
+- *Start radio*, on a record, an artist or a song, burns a disc that never ends.
+- *Discover new songs* plays half a minute of one song after another.
+- The microphone in the search field finds out which song is playing. Browsers allow that only over https or on this computer.
+- Search looks on your own shelf first, by title, artist or song, and that part works without the server too.
+
+Playing something never adds it to your collection, unless you press *Add to collection* while it's visiting.
+
+The catalogue is YouTube Music's, asked once and then remembered. If you'd rather not be suggested artists made by AI, there's a switch in your account. It goes by the list of [Soul Over AI](https://souloverai.com) (CC BY 4.0), of which only the channel ids are kept.
+
+## Where songs live
+
+When you add a record, the server fetches its songs in the background and files them in the music folder as `Artist/Album (Year)/01 Song.ext`. From then on the disc plays from there, without YouTube. The disc's page says how far it is, and has *Try saving again* for songs that didn't make it. Saving goes on after a restart.
+
+The files stay in the format YouTube gives, usually M4A, WebM or the embedded player's MP4. Nothing is encoded again. A song that's already in the folder isn't fetched twice, not even for another account. Songs from mixes you keep go to `Songs from mixes/Artist/Song.ext`, once each. Nothing there says whose mix they came from, and they stay when the mix leaves the shelf.
+
+Until a song is saved it's streamed from YouTube (`server/app/audio/stream.js`, after [Meiro](https://github.com/elianiva/meiro)). If an upload refuses, the song's other uploads are tried, then others are looked for, and then it's skipped.
+
+For your own files, press *Add your music* in the collection. MP3, M4A, MP4, AAC, FLAC, WAV, Ogg, Opus and WebM work, and no file is ever written over. Files you put in the folder yourself are found as well and show up in the store. If a song is in the folder it plays from there, also on a disc that came from the store.
+
+## Without a connection
+
+*Keep on this device*, on a disc's page, brings it to the phone or computer you're at, with its covers and lyrics. *Keep my collection on this device*, in your account, does that for everything, newest first, up to the space you allow. While the server is away, discs that aren't on the device lose their colour.
+
+What you play meanwhile is added to your history once the server is back. Signing out removes what was kept.
+
+Over https, or on this computer, the web page also keeps itself in the browser and can go on a phone's home screen. Over plain http it needs the server to open.
+
+## Lyrics
+
+They're in the sleeve, word by word where somebody has timed them, with a translation and the pronunciation in Latin letters if you like. Press a line to go there.
+
+The server looks in ten public places that need no key (`server/app/lyrics/sources.js`) and keeps what it finds. For your own files, put an `.lrc` with the same name next to the song, or keep the lyrics in its tags.
+
+## Scans
+
+The first time a disc is added or played, the server looks for pictures of the disc, the back, the tray and the booklet. MusicBrainz knows the pressings, the Cover Art Archive has the pictures, and `server/app/scans/artwork.js` finds the disc in them and crops it. That takes 10 to 30 seconds. Until then the case shows its cover and a printed track list.
+
+## What you play
+
+It's remembered for your account, on your server. A song counts from thirty seconds, or from half of a shorter one.
+
+*Replay*, in your account, shows how long you listened in any week, month or year, and to what. *Rewind* tells the story of a year once there are five hours of it. You can turn the history off or clear it in the same place.
+
+## Looks
+
+Choose how the room looks in your account, or change a look until it's yours. A link shares it with somebody else.
+
+## What goes out
+
+Your server asks other services on your behalf. None of them is told who you are.
+
+| Who | What it gets |
+|---|---|
+| YouTube Music | which records and songs are looked for |
+| the lyrics services | a song's title, artist, album and length, or its YouTube id |
+| Google Translate | the text of the lyrics |
+| MusicBrainz, Cover Art Archive | which record to find pictures of |
+| Shazam | a fingerprint of what the microphone heard, never the recording |
+
+What you listened to, your mixes and your shelf stay on the server.
+
+Between the app and the server, the app sends a token with what it asks. Songs and pictures can't carry one, so their address has a key that opens only those and stops working when you sign out. Other websites are turned away. A server started by the app answers only to that computer and stops when the app does.
+
+## Limits
+
+- A forgotten password can't be reset, because there's no email. Addresses aren't verified either.
+- A song on YouTube needs an upload that plays elsewhere. Premium-only, age-restricted and region-blocked ones don't. For those, put a signed-in browser's cookies, in Netscape format, in `cookies.txt` in the server's folder. Only yt-dlp reads them.
+- Saved songs are only as good as the YouTube stream there was. On a shared address where only the embedded player works, that's the sound of a 360p MP4. If no upload allows it, the song can't be saved. The disc says so and offers to try again.
+- These are private YouTube interfaces. They can change any day, and using them this way probably breaks YouTube's terms. Most of the lyrics services, Google Translate and Shazam are used without an agreement as well.
+- Recognising a song works best close to the speaker. In a noisy room it often finds nothing.
+- In the Linux app, songs with one channel (mono) can't be played from the folder: WebKit there goes down when a stereo song follows one.
+- Node's `vm` is not a sandbox. The player code from youtube.com runs with the server's own rights.
+- Artwork and recordings belong to their owners. Clear the rights before you publish a server.

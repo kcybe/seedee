@@ -1,0 +1,37 @@
+{
+  "name": "seedee-app",
+  "private": true,
+  "version": "0.5.0",
+  "type": "module",
+  "description": "The Seedee player: the 3D room, the collection and the store, as a desktop app or a web page.",
+  "scripts": {
+    "dev": "vite --port 5188 --strictPort",
+    "build": "vite build",
+    "test": "node --no-warnings --test --test-concurrency=4 test/*.test.js",
+    "typecheck": "tsc",
+    "tauri": "tauri"
+  },
+  "dependencies": {
+    "@fontsource-variable/instrument-sans": "^5.3.1",
+    "@fontsource-variable/nunito": "^5.3.1",
+    "@fontsource/young-serif": "^5.3.1",
+    "@tanstack/react-router": "^1.171.0",
+    "@tauri-apps/api": "^2.10.0",
+    "gsap": "^3.15.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@tanstack/router-plugin": "^1.170.1",
+    "@tauri-apps/cli": "^2.13.1",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.188.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "playwright-core": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5"
+  }
+}

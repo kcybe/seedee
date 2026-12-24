@@ -1,0 +1,181 @@
+// The server this app is talking to: where it is, who we are to it, and whether it answers. What it said and
+// what is kept on this device (kept.ts) stand in for it while it doesn't.
+import { fileOf, homeKept, isKept, keepHome, removeAccount, somethingHere, songHere } from './kept.ts';
+import { Live } from './live.ts';
+import type { Album, Home, Preferences, ServerInfo, Track } from './types.ts';
+
+// `place` is what the choice is remembered by: "here" for the server the app runs itself (its address
+// can change), an address for one somewhere else, and "" for the server this page came from.
+interface Pass { token: string; key: string } // what signing in gives: one for asking, one for songs and pictures
+interface Kept { place: string | null; passes: Record<string, Pass> }
+const NAME = 'seedee.server';
+const read = (): Kept => { try { return { place: null, passes: {}, ...JSON.parse(localStorage.getItem(NAME) ?? '{}') }; } catch { return { place: null, passes: {} }; } };
+const write = (change: Partial<Kept>) => localStorage.setItem(NAME, JSON.stringify({ ...read(), ...change }));
+
+export const HERE = 'here';
+export const server = { place: '', address: '' };
+export const isApp = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+export const chosen = () => read().place;
+
+export function connectTo(place: string, address: string) { Object.assign(server, { place, address }); write({ place }); pass = read().passes[place] ?? null; }
+export const forgetServer = () => write({ place: null });
+
+let pass: Pass | null = null; // of whoever this page shows. Another tab can have signed them out since, and somebody in.
+export function setPass(now: Pass) { write({ passes: { ...read().passes, [server.place]: now } }); pass = now; }
+/** They are signed out. What was kept on this device goes too, unless another tab signed somebody in since: then this one goes on with that. */
+export async function letGo() {
+  const { [server.place]: kept, ...others } = read().passes, was = pass;
+  pass = kept && kept.token !== was?.token ? kept : null;
+  last = null;
+  if (pass || !was) return;
+  write({ passes: others });
+  await removeAccount(server.place).catch(() => {});
+}
+
+// ---------- whether it answers ----------
+export const link = new Live({ up: true, refused: 0 }); // `refused`: how often it didn't know us any more
+let looking: Promise<boolean> | null = null, looked = -Infinity, wait = 0, next: ReturnType<typeof setTimeout> | undefined, away = new AbortController();
+
+// Is there a Seedee server at this address?
+export async function greet(address: string, ms = 8000): Promise<ServerInfo | null> {
+  const r = await fetch(`${address}/api/server`, { credentials: 'omit', signal: AbortSignal.timeout(ms) }).catch(() => null);
+  const d = r?.ok ? await r.json().catch(() => null) as ServerInfo | null : null;
+  return d?.seedee ? d : null;
+}
+export function setLink(up: boolean) {
+  clearTimeout(next);
+  if (up) wait = 0;
+  else {
+    away.abort(); away = new AbortController(); // whoever still waits for an answer needn't
+    next = setTimeout(look, wait = Math.min(20_000, 2000 + wait * 1.5));
+  }
+  link.set({ up });
+}
+/** See whether the server is there. While it isn't, this happens again by itself. */
+export function look(): Promise<boolean> {
+  if (performance.now() - looked < 1000) return Promise.resolve(link.now.up);
+  return looking ??= greet(server.address, link.now.up ? 6000 : 3000).then((there) => { looking = null; looked = performance.now(); setLink(!!there); return !!there; });
+}
+/** The server doesn't know us any more: somebody signed this device out from another one. The page then asks again who is looking. */
+export const askAgain = () => link.set({ refused: link.now.refused + 1 });
+/** Waits until the server is there, which it usually is. */
+export const serverBack = () => new Promise<void>((ok) => { if (link.now.up) return ok(); const stop = link.follow(() => { if (link.now.up) { stop(); ok(); } }); });
+if (typeof document !== 'undefined') {
+  const now = () => { looked = -Infinity; void look(); };
+  for (const e of ['online', 'offline']) addEventListener(e, now);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) now(); }); // the computer may have woken up somewhere else
+}
+
+// ---------- songs and pictures ----------
+// The address of a song or a picture on the server. An <audio> or a texture can't say who is asking, so the address does.
+export function at(path: string) {
+  if (!path.startsWith('/api/')) return path;
+  return `${server.address}${path}${pass ? `${path.includes('?') ? '&' : '?'}key=${pass.key}` : ''}`;
+}
+/** The same without the server and the key, which change. What is kept on this device goes by this. */
+export const nameOf = (address: string) => (address.startsWith(`${server.address}/api/`) ? address.slice(server.address.length).replace(/[?&]key=[^&]*$/, '') : address);
+export const isHere = (address: string) => isKept(nameOf(address));
+export const keptFile = (address: string) => fileOf(nameOf(address));
+
+/** Where a song or a picture comes from: this device if it is kept here, or else the server. Give it back with `free` when it is no longer shown or played. */
+export async function source(address: string): Promise<{ src: string; free(): void }> {
+  const file = await keptFile(address);
+  if (!file) return { src: at(nameOf(address)), free() {} }; // an address out of an answer has a key already
+  const src = URL.createObjectURL(file);
+  return { src, free: () => URL.revokeObjectURL(src) };
+}
+
+/** The uploads of a song in the order to try them: the one on this device first, and only that while there is no server. */
+export function uploadsOf(a: Album, t: Track) {
+  const id = songHere(a, t);
+  return id ? [id, ...(link.now.up ? t.yt.filter((o) => o !== id) : [])] : link.now.up ? [...t.yt] : [];
+}
+
+// ---------- asking ----------
+export class Refused extends Error { status: number; constructor(message: string, status: number) { super(message); this.status = status; } }
+export const NO_ANSWER = 'The server didn’t answer. Check your connection and try again.';
+const SLOW = 6000; // after this long without an answer it is time to see whether anybody is there
+
+/** Send the server something, as whoever is signed in. */
+export const send = (path: string, { headers, signal, ...init }: RequestInit = {}) => fetch(server.address + path, {
+  ...init, credentials: 'omit', signal: signal ? AbortSignal.any?.([signal, away.signal]) ?? signal : away.signal,
+  headers: { ...(pass && { authorization: `Bearer ${pass.token}` }), ...headers },
+}).catch(() => { void look(); throw new Refused(NO_ANSWER, 0); });
+
+// Pictures in an answer come out with their full address.
+const open = (text: string) => JSON.parse(text, (_, v) => (typeof v === 'string' && v.startsWith('/api/') ? at(v) : v));
+const answerHere = async (path: string) => { const file = await fileOf(path); return file && open(await file.text()); };
+
+interface Question { method?: string; body?: unknown; file?: Blob; signal?: AbortSignal }
+/** Ask the server something. An answer counts for whoever asked: if this page shows somebody else by the time it comes,
+ * it is asked again for them, and what was to be changed is no business of theirs. */
+export async function ask<T>(path: string, how: Question = {}): Promise<T> {
+  const mine = pass, answer = await reach<T>(path, how).catch((e: Refused) => e);
+  if (pass !== mine && (how.method ?? 'GET') === 'GET') return ask(path, how);
+  if (pass !== mine && mine) throw new Refused('You signed out before the server answered.', 401); // all that a guest sends is to sign in
+  if (answer instanceof Error) throw answer;
+  return answer;
+}
+// While the server is away, an answer that is kept on this device will do.
+async function reach<T>(path: string, { method = 'GET', body, file, signal }: Question): Promise<T> {
+  const here = async () => (method === 'GET' && await answerHere(path)) || null;
+  if (!link.now.up) {
+    const answer = await here();
+    if (answer) return answer;
+    if (!(await look())) throw new Refused(NO_ANSWER, 0);
+  }
+  const slow = file ? undefined : setTimeout(look, SLOW);
+  try {
+    const r = await send(path, { method, signal, headers: { ...(body !== undefined && { 'content-type': 'application/json' }), ...(file && { 'content-type': 'application/octet-stream' }) }, body: file ?? (body === undefined ? undefined : JSON.stringify(body)) });
+    const answer = await r.text().then(open).catch(() => null);
+    if (answer === null) { void look(); throw new Refused(NO_ANSWER, 0); } // somebody else, such as the sign-in page of a hotel
+    if (!r.ok) throw new Refused(answer.error ?? NO_ANSWER, r.status);
+    return answer as T;
+  } catch (e) {
+    const answer = (e as Refused).status === 0 && await here();
+    if (answer) return answer;
+    throw e;
+  } finally { clearTimeout(slow); }
+}
+
+// ---------- who is looking and what they own ----------
+// If the connection drops, what we knew stays; it is also there the next time the app opens without a server.
+let last: { place: string; key?: string; home: Home } | null = null;
+const homeHere = async () => {
+  if (last?.place === server.place && last.key === pass?.key) return last.home;
+  const text = pass && await homeKept(server.place, pass.key).catch(() => null);
+  return text ? open(text) as Home : null;
+};
+async function keepAsHome(home: Home) {
+  last = { place: server.place, key: pass?.key, home };
+  if (pass && home.user) await keepHome(server.place, home.user, pass.key, JSON.stringify(home, (_, v) => (typeof v === 'string' ? nameOf(v) : v))).catch(() => {}); // a browser may have nowhere to keep it
+}
+/** What is on the shelf now, when discs or hearts came or went since the server was asked. */
+export async function shelfChanged(discs: Album[], favourites: string[]) {
+  if (last?.home.user) await keepAsHome({ ...last.home, own: { ...last.home.own!, ...(last.home.own?.favourites && { favourites }), starters: discs.flatMap((a) => a.slug ?? []), added: discs.filter((a) => !a.slug) } }); // a server that is older than this app has no favourites
+}
+/** The same for what somebody chose. */
+export async function choiceChanged(change: Preferences) {
+  const home = last?.home;
+  if (home?.user) await keepAsHome({ ...home, user: { ...home.user, preferences: { ...home.user.preferences, ...change } } });
+}
+export async function getHome(): Promise<Home> {
+  const known = async () => { const home = await homeHere(); if (home) last = { place: server.place, key: pass?.key, home }; return home; };
+  const home = !link.now.up && await known();
+  if (home) return home;
+  try {
+    const now = await ask<Home>('/api/home');
+    if (!now.user) { await letGo(); if (pass) return getHome(); } // signed out from another device or tab
+    await keepAsHome(now);
+    return now;
+  } catch (e) {
+    const home = (e as Refused).status === 0 && await known();
+    if (home) return home;
+    throw e;
+  }
+}
+/** Whether the app can open at this place without its server, because something is kept here to play. */
+export async function opensAlone(place: string) {
+  const known = read().passes[place];
+  return !!known && await homeKept(place, known.key).then((h) => !!h && somethingHere(), () => false);
+}

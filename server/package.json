@@ -1,0 +1,67 @@
+{
+  "name": "seedee-server",
+  "version": "0.5.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "SEEDEE_HOME=tmp/home NODE_ENV=development node ace serve --hmr",
+    "build": "node ace build",
+    "start": "node bin/server.js",
+    "test": "node --no-warnings --test tests/*.test.js",
+    "typecheck": "tsc --noEmit"
+  },
+  "imports": {
+    "#controllers/*": "./app/controllers/*.js",
+    "#exceptions/*": "./app/exceptions/*.js",
+    "#models/*": "./app/models/*.js",
+    "#services/*": "./app/services/*.js",
+    "#middleware/*": "./app/middleware/*.js",
+    "#providers/*": "./providers/*.js",
+    "#start/*": "./start/*.js",
+    "#config/*": "./config/*.js"
+  },
+  "devDependencies": {
+    "@adonisjs/assembler": "^8.6.0",
+    "@adonisjs/tsconfig": "^2.0.0",
+    "@poppinss/ts-exec": "^1.5.2",
+    "@types/luxon": "^3.7.6",
+    "@types/node": "~26.6.11",
+    "hot-hook": "^1.1.0",
+    "pino-pretty": "^13.2.0",
+    "typescript": "^6.0.3",
+    "youch": "^4.1.1"
+  },
+  "dependencies": {
+    "@adonisjs/auth": "^10.1.1",
+    "@adonisjs/bodyparser": "^11.1.0",
+    "@adonisjs/core": "^7.7.0",
+    "@adonisjs/cors": "^3.0.1",
+    "@adonisjs/http-server": "^9.4.0",
+    "@adonisjs/limiter": "^3.1.0",
+    "@adonisjs/lucid": "^22.5.0",
+    "@adonisjs/static": "^2.0.2",
+    "@vinejs/vine": "^4.4.0",
+    "better-sqlite3": "^13.2.0",
+    "jpeg-js": "^0.4.4",
+    "luxon": "^3.7.2",
+    "music-metadata": "^13.6.4",
+    "reflect-metadata": "^0.2.2",
+    "sharp": "^0.35.6"
+  },
+  "hotHook": {
+    "boundaries": [
+      "./app/controllers/**/*.ts",
+      "./app/middleware/*.ts"
+    ]
+  },
+  "allowScripts": {
+    "@swc/core": true,
+    "better-sqlite3": true,
+    "esbuild": true,
+    "fsevents": true
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "description": "The Seedee server: accounts, collections, the store, songs and pictures."
+}

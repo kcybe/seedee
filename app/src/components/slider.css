@@ -1,0 +1,28 @@
+/* The slider of a long shelf. It is a line with a knob, quiet until somebody wants it. The input takes the keys and speaks; the rest is only seen. */
+@property --at { syntax: '<number>'; inherits: true; initial-value: 0; }
+.slide { --knob: 22px; position: relative; flex: none; height: 44px; touch-action: none; cursor: pointer; border-radius: 22px; transition: --at .3s var(--ease); -webkit-tap-highlight-color: transparent; }
+.slide[data-held] { cursor: grabbing; } .slide[data-held] { transition: none; }
+.slide input { position: absolute; inset: 0; height: 100%; margin: 0; opacity: 0; pointer-events: none; }
+.slide:has(:focus-visible) { outline: 2px solid currentColor; outline-offset: -5px; }
+.slide::before, .slide::after { content: ''; position: absolute; left: calc(var(--knob) / 2 - 2px); right: calc(var(--knob) / 2 - 2px); top: 50%; height: 4px; margin-top: -2px; border-radius: 2px; background: var(--hair); }
+.slide::after { right: auto; width: calc((100% - var(--knob)) * var(--at) + 2px); background: var(--ink); opacity: .55; transition: opacity .25s; }
+.slide i { position: absolute; z-index: 1; left: calc((100% - var(--knob)) * var(--at)); top: calc(50% - var(--knob) / 2); width: var(--knob); height: var(--knob); }
+.slide i::before { content: ''; position: absolute; inset: 0; border-radius: 50%; background: var(--ink); scale: .6; transition: scale .25s var(--ease); }
+.slide:is(:hover, [data-held], :has(:focus-visible))::after { opacity: 1; } .slide:is(:hover, :has(:focus-visible)) i::before { scale: .8; } .slide[data-held] i::before { scale: 1; } @media (hover: none) { .slide:not([data-held]) i::before { scale: .8; } }
+/* by the buttons it goes along with, over the whole of them */
+.pick:has(.slide) { flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; width: clamp(228px, 21vw, 340px); } .pick .slide { flex: 0 0 100%; }
+.browse:has(.slide[data-held]) .swap { animation: none; } /* they go by too fast to come in one by one */
+
+/* The letter, right above the disc in front and clear of all else. `--over` is how far the top of that disc is from the middle, and `--bar` what is above. */
+.sign { --over: min(23.3vw, 28.5vh); --bar: 86px; --tall: clamp(48px, 50vh - var(--over) - var(--bar), 104px); position: fixed; z-index: 2; left: 50%; top: calc(50% - var(--over) - 14px); translate: -50% -100%; min-width: var(--tall); height: var(--tall); padding: 0 calc(var(--tall) * .21); display: grid; place-items: center; border-radius: calc(var(--tall) * .25); font-size: calc(var(--tall) * .62); font-weight: 600; letter-spacing: -.03em; font-variant-numeric: tabular-nums; line-height: 1;
+  background: rgb(24 24 27 / .8); color: #fff; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .1); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); pointer-events: none; opacity: 0; scale: .96; transition: opacity .3s, scale .3s var(--ease); }
+.sign[data-on] { opacity: 1; scale: 1; transition-duration: .1s; }
+body:not([data-view=browse]) .sign { opacity: 0; }
+
+@media (max-aspect-ratio: 1/1) {
+  .sign { --over: min(46.7vw, 22.3vh); --bar: 118px; }
+  .pick:has(.slide) { width: min(100%, 300px); justify-content: center; } .title:has(~ .pick .slide) h2 { -webkit-line-clamp: 2; }
+}
+/* no room for a row of its own under the player. A swipe goes to the next disc as well as the arrows do */
+@media (max-aspect-ratio: 1/1) and (max-height: 800px) { .pick:has(.slide) { flex-wrap: nowrap; gap: 16px; width: min(100%, 340px); } .pick .slide { flex: 1; } .pick:has(.slide) .round { display: none; } }
+@media (min-aspect-ratio: 1/1) and (max-width: 940px), (min-aspect-ratio: 1/1) and (max-height: 470px) { .pick:has(.slide) { width: 24vw; gap: 0 4px; } .sign { --bar: 20px; top: calc(50% - var(--over) - 8px); } body:has(.sign[data-on]) .mini { opacity: 0; } }
