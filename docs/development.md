@@ -36,6 +36,20 @@ Open http://localhost:5188 and make your account. If PowerShell says that runnin
 
 On every pull request [a workflow](../.github/workflows/windows.yml) also runs Seedee on Windows: the server’s tests, types and builds, and `app/scripts/try-dev.mjs`, which makes an account in a real browser, adds a song and plays it. That script runs anywhere, against a server nobody has used yet.
 
+## Releases
+
+The version is in `app/package.json`, `server/package.json`, `app/src-tauri/tauri.conf.json` and `app/src-tauri/Cargo.toml`, the same in all four. Raise it there and merge: a merge to `main` that raises the version starts the [Release workflow](../.github/workflows/release.yml). It can also be started by hand, under *Actions*.
+
+It only builds. The downloads for Mac (both processors), Linux and Windows are built side by side on GitHub's runners and go into one draft release with `SHA256SUMS`. Nothing is published: open the draft under *Releases*, look, and press *Publish release*. The tag is made then, on the commit that was built.
+
+While the draft is being filled, it's titled *not ready, don’t publish*, and it stays that way if something is missing. Running the workflow again replaces the files of the same draft. When the version is published already, the run does nothing. GitHub sometimes has no runner for a system, mostly the Mac with Apple silicon; the run then ends green with a warning, and the draft stays unready until it is run again.
+
+Trying the downloads is a [workflow of its own](../.github/workflows/try.yml), for pull requests that touch how they are made, and by hand. It builds them the same way, installs each on the system it's for, uses it and looks inside it (`scripts/try-download/`). GitHub's Intel Macs can't draw the room, so there the window stays empty and only the app, the server in it and its files are tried; the run says so in a warning. `node --test scripts/release.test.mjs` tries the making of the draft, with a stand-in for `gh`.
+
+Cargo's registry and the compiled crates are cached for each system. Only runs on `main` save them, so a pull request can use them and can't change what a release is built from. Nothing of Seedee itself goes into the cache, which anyone's pull request can read.
+
+The Mac builds are signed ad hoc and the Windows one not at all ([what people then see](install.md)). A certificate would go into the `Build` step of [the shared build steps](../.github/actions/build/action.yml). The Linux builds are made on Ubuntu 22.04 so that they run on older systems; GitHub takes that runner away on 17 April 2027, and then the build has to move into an `ubuntu:22.04` container.
+
 ## How things move
 
 The case, the disc and the lid follow `app/src/cd/moves.js`. After changing a number there, run this in `app/`:
