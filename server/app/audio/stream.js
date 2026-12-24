@@ -258,7 +258,7 @@ function ytdlp(videoId, client) {
     if (cookies) args.push('--cookies', cookies);
     args.push(`${YT}/watch?v=${videoId}`);
     let out = '', err = '';
-    const child = spawn(ytdlpPath(), args, { stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(ytdlpPath(), args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true }); // no console window on Windows
     const fail = (message, kind) => { clearTimeout(timer); reject(trouble(message, kind)); }; // only the first word counts
     const timer = setTimeout(() => { child.kill('SIGKILL'); fail('yt-dlp took too long'); }, LIMITS.ytdlp);
     child.on('error', (e) => (e.code === 'ENOENT' ? fail(SHOWN.missing, 'missing') : fail(`could not start yt-dlp: ${e.message}`)));
