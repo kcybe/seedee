@@ -1,6 +1,6 @@
 # How it works
 
-[Accounts](#accounts) · [The shelf](#the-shelf) · [The store](#the-store) · [Where you were](#where-you-were) · [Where songs live](#where-songs-live) · [From one song to the next](#from-one-song-to-the-next) · [Without a connection](#without-a-connection) · [Lyrics](#lyrics) · [Scans](#scans) · [What you play](#what-you-play) · [Scrobbling](#scrobbling) · [Looks](#looks) · [In the app](#in-the-app) · [What goes out](#what-goes-out) · [Limits](#limits)
+[Accounts](#accounts) · [The shelf](#the-shelf) · [The store](#the-store) · [Where you were](#where-you-were) · [Where songs live](#where-songs-live) · [From one song to the next](#from-one-song-to-the-next) · [Shuffle and repeat](#shuffle-and-repeat) · [Without a connection](#without-a-connection) · [Lyrics](#lyrics) · [Scans](#scans) · [What you play](#what-you-play) · [Scrobbling](#scrobbling) · [Looks](#looks) · [In the app](#in-the-app) · [What goes out](#what-goes-out) · [Limits](#limits)
 
 ## Accounts
 
@@ -35,7 +35,7 @@ The catalogue is YouTube Music's, asked once and then remembered. If you'd rathe
 
 ## Where you were
 
-Each device keeps its own volume. It also notes where a disc is while it's in the player. If the app is closed or reloaded then, the next time you play that disc it goes on at that song and second. Choosing a song starts that song from its beginning, and ejecting the disc or hearing it to its end forgets the place. It's noted for your account, so somebody else on the same device doesn't get it. Without an account there is none, nor for a radio or a disc that only visits.
+Each device keeps its own volume. It also notes where a disc is while it's in the player. If the app is closed or reloaded then, the next time you play that disc it goes on at that song and second, and with shuffle on it remembers which songs have had their turn. Choosing a song starts that song from its beginning, and ejecting the disc or hearing it to its end forgets the place. It's noted for your account, so somebody else on the same device doesn't get it. Without an account there is none, nor for a radio or a disc that only visits.
 
 ## Where songs live
 
@@ -52,6 +52,14 @@ For your own files, press *Add your music* in the collection. MP3, M4A, MP4, AAC
 A song that ends by itself is followed by the next one without a gap. The player has two `<audio>` elements going into one Web Audio graph. During the last 25 seconds of a song (8 to 25 for one shorter than 50) the other element buffers the next, starts it a second and a half early and holds it back by just what is left (`app/src/cd/audio.js`). The end is timed on the clock of the audio and not of the page, so it holds in a hidden window too. In the Linux app, WebKit counts a song as over about a second before it has been heard out, so the player measures by how much and waits.
 
 If the next song isn’t there in time, or won’t load, it begins as soon as the one before has ended, as if it had been chosen then.
+
+## Shuffle and repeat
+
+The player has a SHUFFLE and a REPEAT key, small ones under the others, and both are beside it on the screen too (S and R on a keyboard). REPEAT goes through off, the whole disc and this one song. The display says SHUF, REP or REP 1. They stay as you pressed them until you press them again. That is kept on the device and not in your account: they are keys on this player, and whoever uses it finds them as they were left.
+
+With shuffle on, the order of the disc is drawn once and then kept (`app/src/cd/order.js`). Every song comes once before one comes again, the back key goes to the song that was really before, and with repeat on a new round doesn't begin with the song that just ended. A song you choose yourself has had its turn. Songs added to a disc while it plays are mixed into what is still to come, and taking one off leaves the rest in its order. Turning shuffle off goes on from the song that is playing, in the disc's order.
+
+Neither key changes how one song follows another. That is without a gap, also when a song follows itself, which then counts as played again. A song that won’t play is passed over as ever, and repeat never takes the player round and round a disc where nothing does.
 
 ## Without a connection
 
@@ -115,7 +123,7 @@ Your server asks other services on your behalf. None of them is told who you are
 | ListenBrainz, if you connect it | your token, and what you play from then on: artist, title, record, length and time |
 | Last.fm, if you connect it | the server's key, your permission, and the same about what you play |
 
-A song that isn’t in the music folder is streamed from YouTube while it plays. The next one on the disc is looked up as a song starts, and fetched only in its last half minute, so a song that is skipped early costs nothing more.
+A song that isn’t in the music folder is streamed from YouTube while it plays. The song that comes next is looked up as a song starts, and fetched only in its last half minute, so a song that is skipped early costs nothing more.
 
 Your mixes, the discs you burn, your hearts and your shelf stay on the server, and so does what you listened to, unless you [connect one of those two](#scrobbling). Their tokens are kept on the server, encrypted with its key, and are never sent back to an app.
 
