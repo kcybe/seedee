@@ -317,16 +317,17 @@ suite('a song that stands still', (it) => [
     await stand(a); // a moment into it: from the beginning
     await loaded(a); await past(a, 0.5);
     assert.ok((await state(a)).at < 2.5);
-    await past(a, 7); // by now it counts. Back to near the beginning, so that there is enough left to count twice
-    await a.page.evaluate(() => { __cd.deck.el.currentTime = 4; });
-    await past(a, 4.5);
+    await past(a, 7); // by now it counts. Back near the beginning, so that there is enough left to count twice
+    await a.page.evaluate(() => { __cd.deck.el.currentTime = 1; });
+    await past(a, 1.2); await stand(a);
+    await loaded(a, 2); await past(a, 6.5); // from the beginning once more, long enough to count by itself
     const was = await stand(a);
-    await loaded(a, 2); await past(a, was - 1);
+    await loaded(a, 3); await past(a, was - 1);
     const { at, on: playing } = await state(a);
     assert.ok(at > 2.5 && at < was + 2, `${was} → ${at}`);
     assert.equal(playing, true);
     await a.noted('');
-    await track(a, 1); await a.page.waitForTimeout(500);
+    await a.page.evaluate(() => __cd.playTrack(1)); await track(a, 1); await a.page.waitForTimeout(500);
     const heard = await until(async () => { const r = await ada.all(); return r.songs.some((x) => x.pick.title === 'Part 1') && r; });
     assert.deepEqual(heard.songs.filter((x) => x.pick.title === 'Part 1').map((x) => x.plays), [1]);
   }),

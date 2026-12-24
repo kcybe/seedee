@@ -20,6 +20,12 @@ const told = (a, text) => a.page.waitForFunction((t) => document.querySelector('
 const shown = (a, text) => a.page.evaluate(async (text) => String(__cd.player.display.over?.cols) === String((await import('/src/cd/dots.js')).columns(text)), text);
 const loud = (a, v) => a.page.waitForFunction((v) => Math.abs(__cd.deck.master.gain.value - v * v) < 0.005, v);
 
+// As the Linux app’s WebKit does: one told where to be before it knows the song never gets going.
+const HASTY = () => {
+  const media = HTMLMediaElement.prototype, own = Object.getOwnPropertyDescriptor(media, 'currentTime');
+  Object.defineProperty(media, 'currentTime', { ...own, set(to) { if (to && !this.readyState && this.src) this.defaultPlaybackRate = this.playbackRate = 0; own.set.call(this, to); } });
+};
+
 suite('the volume and the place', (it) => [
   it('the volume stays as it was left, from the first sound on', async ({ on }) => {
     const a = await on(), { keyboard } = a.page, is = async (v) => assert.deepEqual(await volumes(a), [v, v]);
@@ -113,6 +119,29 @@ suite('the volume and the place', (it) => [
     await page.waitForTimeout(100);
     assert.deepEqual(await places(a), []);
     await again(a); assert.deepEqual(await places(a), []);
+  }),
+  it('a place is given to a song only once it is known, and counts as the place until then', async ({ s, on }) => {
+    s.yt.lasting(120);
+    const a = await on({ as: await s.member('Ada'), first: HASTY }), { page } = a;
+    let held, open;
+    await page.route('**/api/stream/**', async (route) => { await held; await route.fallback(); });
+    // left at 40 seconds, and started again with a server that is slow to send the song
+    const left = async () => {
+      await again(a); held = new Promise((ok) => { open = ok; });
+      await page.click('#load'); await a.view('playing'); await page.waitForFunction(() => __cd.deck.meant);
+    };
+    await play(a); await track(a, 2); await seek(a, 40);
+    await left();
+    assert.deepEqual(await page.evaluate(() => [__cd.deck.el.readyState, Math.floor(__cd.deck.el.currentTime), Math.floor(__cd.deck.place)]), [0, 40, 40]);
+    await page.evaluate(() => dispatchEvent(new Event('pagehide')));
+    assert.equal(Math.floor((await places(a))[0][1]), 40, 'closed now, it would still know');
+    open(); await page.waitForFunction(() => __cd.deck.playing && __cd.deck.el.currentTime > 41);
+
+    // another song that is chosen in that moment starts at its beginning
+    await left();
+    await page.evaluate(() => __cd.playTrack(0)); open();
+    await page.waitForFunction(() => __cd.S.track === 0 && __cd.deck.playing && __cd.deck.el.currentTime > 0.1);
+    assert.ok((await now(a)).at < 10);
   }),
   it('the place is the listener’s own, and one that no longer fits is dropped', async ({ s, on }) => {
     s.yt.lasting(120);

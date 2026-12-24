@@ -53,7 +53,7 @@ A song that ends by itself is followed by the next one without a gap. The player
 
 If the next song isn’t there in time, or won’t load, it begins as soon as the one before has ended, as if it had been chosen then.
 
-In the Linux app WebKit now and then stands still on a song it has all it needs of: a moment into it, after a jump, or going on from a place. A song that hasn’t moved for about three seconds is loaded afresh and goes on from where it was. After three tries it’s left alone.
+The player says where a song is to go on only once the song is known: told any sooner, the Linux app’s WebKit mostly never gets going. It also now and then stands still on a song it has all it needs of, a moment into it or after a jump. A song that hasn’t moved for about three seconds is loaded afresh and goes on from where it was. After three tries it’s left alone.
 
 ## Shuffle and repeat
 

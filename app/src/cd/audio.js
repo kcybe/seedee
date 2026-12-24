@@ -21,6 +21,18 @@ const lead = (s) => (AHEAD && s > 0.1 ? Math.min(2.5, s) : 0);
 // whether the element has the song from `at` on for more than a moment, so that it isn't the file that it waits for
 const has = ({ buffered: b }, at) => Array.from({ length: b.length }, (_, i) => b.start(i) <= at && b.end(i) > at + 2).includes(true);
 
+// Goes on at `at`. An element that doesn't know its song yet is told only once it does: WebKit on Linux, told any
+// sooner, mostly never gets going. Until then it says that it is there, so nobody takes it for the beginning.
+const goOn = (el, at) => {
+  el.unplace?.();
+  if (!at || el.readyState) return void (el.currentTime = at);
+  el.currentTime = 0; // whatever it was told before
+  const known = () => { el.unplace(); el.currentTime = at; };
+  Object.defineProperty(el, 'currentTime', { configurable: true, get: () => at, set: (to) => { at = to; } });
+  el.addEventListener('loadedmetadata', known);
+  el.unplace = () => { el.removeEventListener('loadedmetadata', known); delete el.currentTime; el.unplace = null; };
+};
+
 // Two <audio> elements through Web Audio, so the player's display can show the real spectrum, and so that one
 // song can follow another without a gap: while one is heard, the other buffers the next, starts it a moment
 // before the end and holds it back by just so much that the two meet. `el` is the one that is heard, and all
@@ -147,7 +159,7 @@ export class Deck extends EventTarget {
       this.#drop();
       // one that isn't buffering yet is given up, or it could come to hold what plays here by then
       if (this.#next && (this.#next.failed || !this.#next.url)) this.#next = null;
-      if (this.el.src !== url || this.el.error) { this.el.src = src; this.el.currentTime = from; this.#hold(this.el, 0); this.#await(this.el, level); }
+      if (this.el.src !== url || this.el.error) { this.el.src = src; goOn(this.el, from); this.#hold(this.el, 0); this.#await(this.el, level); }
       this.el.free?.(); this.el.free = free;
     }
     this.#clocks = []; this.#began = null; this.#stuck = null; this.#seen = {};
@@ -179,7 +191,7 @@ export class Deck extends EventTarget {
   prepare(name, src, free, level = null) {
     const el = this.#spare;
     if (this.#next?.name !== name || this.#next.url) return free();
-    el.src = src; this.#hold(el, 0); this.#trim(el, level);
+    el.unplace?.(); el.src = src; this.#hold(el, 0); this.#trim(el, level);
     el.free?.(); el.free = free;
     Object.assign(this.#next, { src, url: el.src });
   }
@@ -305,12 +317,10 @@ export class Deck extends EventTarget {
     this.#alarm(ctx.currentTime + 1, () => this.#look());
   }
   #reload(at) {
-    const { el } = this, { src } = el;
+    const { el } = this;
     el.load();
     this.#afresh(); this.#hold(el, 0);
-    // It says it is about a second further than what was heard of it. And the place is set only once the song is
-    // known: set at once, it never gets going either.
-    if (at > 2.5) el.addEventListener('loadedmetadata', () => { if (el.src === src) el.currentTime = at - 1; }, { once: true });
+    if (at > 2.5) goOn(el, at - 1); // it says it is about a second further than what was heard of it
     el.play().catch(() => {}); // 'fail' covers the rest
   }
 
@@ -319,7 +329,7 @@ export class Deck extends EventTarget {
     this.#still(); this.#afresh();
     this.current = ''; this.meant = false; this.#next = null; this.#cut = false;
     this.#wait = null;
-    for (const el of this.els) { this.#trim(el, null); el.pause(); el.removeAttribute('src'); el.load(); el.free?.(); el.free = null; this.#hold(el, 0); }
+    for (const el of this.els) { el.unplace?.(); this.#trim(el, null); el.pause(); el.removeAttribute('src'); el.load(); el.free?.(); el.free = null; this.#hold(el, 0); }
     this.el.currentTime = place;
     this.#state(false);
   }
