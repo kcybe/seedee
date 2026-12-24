@@ -37,11 +37,18 @@ export const link = new Live({ up: true, refused: 0 }); // `refused`: how often 
 let looking: Promise<boolean> | null = null, looked = -Infinity, wait = 0, next: ReturnType<typeof setTimeout> | undefined, away = new AbortController();
 
 // A time limit of which only the part counts that the page could have heard an answer in. A page that is busy
-// drawing overruns a plain one with the answer already there, and then takes a server next door for gone.
+// drawing overruns a plain one with the answer already there, and then takes a server next door for gone. So of
+// what has passed since the turn before, no more than a second counts. A hidden page draws nothing, and gets its
+// turns seldom, down to one a minute: there all of it counts.
 function patience(ms: number) {
   const over = new AbortController();
-  const wait = (left: number) => setTimeout(() => (left > 0 ? wait(left - 100) : over.abort()), 100);
-  wait(ms - 100);
+  let left = ms, then = performance.now();
+  const turn = () => setTimeout(() => {
+    const now = performance.now();
+    left -= document.hidden ? now - then : Math.min(now - then, 1000); then = now;
+    if (left > 0) turn(); else over.abort();
+  }, Math.min(left, 100));
+  turn();
   return over.signal;
 }
 // Is there a Seedee server at this address?

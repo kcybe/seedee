@@ -16,19 +16,28 @@ const keepOkComputer = async (s, who, on) => { await collection(s, who.person, '
 const play = async (s, a) => { await a.page.goto(`${home}/album/MPREb_okcomp`); await there(a); await wind(s, a); await press(a, 'Play disc'); await a.view('playing'); };
 
 suite('without the server', (it) => [
-  it('a page that is slow to draw doesn’t take its server for gone, and still gives up on one that is', async ({ s, on }) => {
+  it('a page that hangs doesn’t take its server for gone, and one whose timers are slow still gives up in time', async ({ s, on }) => {
     const a = await on({ as: (await somebody(s)).person });
     const answered = () => a.page.evaluate(async () => {
-      const { greet } = await import('/src/lib/server.ts'), asking = greet('', 600);
-      // busy for longer than it was given, in pieces, as a page that draws slowly is
-      for (let i = 0; i < 6; i++) { const from = performance.now(); while (performance.now() - from < 400); await new Promise((ok) => setTimeout(ok)); }
+      const { greet } = await import('/src/lib/server.ts'), asking = greet('', 2000);
+      for (const from = performance.now(); performance.now() - from < 3000;); // busy in one piece, for longer than it was given
       return !!(await asking);
     });
     assert.deepEqual([await answered(), await answered(), await answered()], [true, true, true]);
     await a.page.route('**/api/server', () => {}); // nobody answers
-    const from = Date.now();
-    assert.equal(await a.page.evaluate(async () => !!(await (await import('/src/lib/server.ts')).greet('', 600))), false);
-    assert.ok(Date.now() - from < 3000, `it took ${Date.now() - from} ms to give up`);
+    // a hidden window gets its timers one a second, or one a minute
+    const givenUp = (every, hidden) => a.page.evaluate(async ([every, hidden]) => {
+      const { greet } = await import('/src/lib/server.ts'), soon = window.setTimeout;
+      window.setTimeout = (f, ms) => soon(f, Math.max(ms, every));
+      Object.defineProperty(document, 'hidden', { value: hidden, configurable: true });
+      const from = performance.now(), there = await greet('', 3000), took = performance.now() - from;
+      window.setTimeout = soon; delete document.hidden;
+      return there ? 0 : Math.round(took);
+    }, [every, hidden]);
+    for (const [every, hidden] of [[0, false], [1000, false], [4000, true]]) {
+      const took = await givenUp(every, hidden);
+      assert.ok(took >= 2900 && took < 6000, `with timers every ${every} ms, ${hidden ? 'hidden' : 'seen'}, it took ${took} ms to give up`);
+    }
   }),
   it('a disc brings its lyrics, translated for the account, one after another and without waiting for them', async ({ s, on }) => {
     const [made] = all, ada = await somebody(s);
