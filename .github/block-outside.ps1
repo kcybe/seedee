@@ -1,7 +1,7 @@
 # Nothing that runs here is to reach YouTube or any of the other services Seedee asks, so their names lead nowhere.
 $names = @(
   'youtube.com', 'www.youtube.com', 'm.youtube.com', 'music.youtube.com', 'youtubei.googleapis.com', 'i.ytimg.com', 'yt3.ggpht.com',
-  'yt3.googleusercontent.com', 'lh3.googleusercontent.com', 'redirector.googlevideo.com', 'translate.googleapis.com', 'amp.shazam.com',
+  'yt3.googleusercontent.com', 'lh3.googleusercontent.com', 'redirector.googlevideo.com', 'rr1.googlevideo.com', 'translate.googleapis.com', 'amp.shazam.com',
   'musicbrainz.org', 'coverartarchive.org', 'archive.org', 'lrclib.net', 'api.betterlyrics.org', 'lyrics.kugou.com', 'music.163.com', 'lrc.red',
   'unison.boidu.dev', 'lyricsplus.binimum.org', 'api.lyrics.ovh', 'www.reddit.com', 'souloverai.com', 'raw.githubusercontent.com',
   'ws.audioscrobbler.com', 'www.last.fm', 'api.listenbrainz.org'
