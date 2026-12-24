@@ -2,6 +2,7 @@
 # Builds the desktop app for the computer this runs on, with the server packed inside.
 #   scripts/build-app.sh           the finished app
 #   scripts/build-app.sh --debug   builds faster, and has the web inspector
+#   scripts/build-app.sh --bundles dmg   a package to give away instead: dmg, deb, appimage or nsis
 set -euo pipefail
 cd "$(dirname "$0")/.."
 root="$PWD"
@@ -14,8 +15,8 @@ SEEDEE_SERVER_SHA256="$(cat "${file%.tar.gz}.sha256")"; export SEEDEE_SERVER_SHA
 cd app
 npm ci --no-audit --no-fund --silent
 inside="$(node -p 'JSON.stringify({ bundle: { resources: { [process.argv[1]]: "server.tar.gz" } } })' "$file")"
-if [[ "$(uname)" == Darwin ]]; then kind=(--bundles app); else kind=(--no-bundle); fi
-npx tauri build "${kind[@]}" --config "$inside" "$@"
+if [[ " $* " == *" --bundles "* ]]; then kind=(); elif [[ "$(uname)" == Darwin ]]; then kind=(--bundles app); else kind=(--no-bundle); fi
+npx tauri build ${kind[@]+"${kind[@]}"} --config "$inside" "$@"
 
 out="$root/app/src-tauri/target/release"; for a in "$@"; do [[ "$a" == --debug ]] && out="$root/app/src-tauri/target/debug"; done
-echo; if [[ "$(uname)" == Darwin ]]; then echo "Ready: open \"$out/bundle/macos/Seedee.app\""; else echo "Ready: $out/seedee"; fi
+echo; if [[ ${#kind[@]} == 0 ]]; then echo "Ready: in $out/bundle"; elif [[ "$(uname)" == Darwin ]]; then echo "Ready: open \"$out/bundle/macos/Seedee.app\""; else echo "Ready: $out/seedee"; fi
