@@ -9,6 +9,7 @@ const Home = () => import('#controllers/home_controller')
 const Lyrics = () => import('#controllers/lyrics_controller')
 const Media = () => import('#controllers/media_controller')
 const Plays = () => import('#controllers/plays_controller')
+const Scrobbling = () => import('#controllers/scrobbling_controller')
 const Store = () => import('#controllers/store_controller')
 
 router.group(() => {
@@ -48,6 +49,11 @@ router.group(() => {
     router.delete('plays', [Plays, 'clear'])
     router.get('replay', [Plays, 'replay'])
     router.get('rewind/:year', [Plays, 'rewind'])
+    router.get('scrobbling', [Scrobbling, 'index'])
+    router.post('scrobbling/listenbrainz', [Scrobbling, 'listenbrainz'])
+    router.post('scrobbling/lastfm', [Scrobbling, 'lastfm'])
+    router.post('scrobbling/lastfm/finish', [Scrobbling, 'finish'])
+    router.delete('scrobbling/:service', [Scrobbling, 'remove'])
   }).use(middleware.member())
 
   // What the store finds for somebody

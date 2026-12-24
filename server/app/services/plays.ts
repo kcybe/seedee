@@ -1,7 +1,9 @@
 // What everybody listened to. Each account has its own history, and nobody sees another's.
+import logger from '@adonisjs/core/services/logger'
 import db from '@adonisjs/lucid/services/db'
 import type { Play } from '../types.ts'
 import { ALBUM_ID, ARTIST_ID, FILE_ID, OWN_ID, VIDEO_ID } from './ids.js'
+import { forgetScrobbles, queueScrobbles } from './scrobbling.ts'
 import { isStarter } from './starter.ts'
 
 interface Row { at: number; song: string; title: string; artist: string; artist_id: string | null; album: string; disc: string | null; art: string | null; ms: number; heard: number }
@@ -35,12 +37,16 @@ export function sane(given: unknown, now = Date.now()): Play | null {
 export async function takePlays(userId: number, given: unknown[]) {
   const { preferences, history_since: since }: { preferences: string | null; history_since: number | null } = await db.from('users').where('id', userId).select('preferences', 'history_since').firstOrFail()
   if (preferences && JSON.parse(preferences).history === false) return
-  await keepPlays(userId, given.map((p) => sane(p)).filter((p) => p !== null && p.at >= (since ?? 0)) as Play[])
+  const kept = given.map((p) => sane(p)).filter((p) => p !== null && p.at >= (since ?? 0)) as Play[]
+  await keepPlays(userId, kept)
+  // for somebody who wants them told elsewhere too; that is no reason for the app to hear of trouble
+  await queueScrobbles(userId, kept).catch((e) => logger.warn(`scrobbling: ${e.message}`))
 }
 
 export async function clearPlays(userId: number) {
   await db.from('users').where('id', userId).update({ history_since: Date.now() })
   await db.from('plays').where('user_id', userId).delete()
+  await forgetScrobbles(userId)
 }
 /** Somebody wants a history. If they didn't until now, it begins now. */
 export const wantPlays = (userId: number) => db.from('users').where('id', userId).whereRaw(`json_extract(preferences, '$.history') = 0`).update({ history_since: Date.now() })

@@ -14,6 +14,9 @@ export default await Env.create(new URL('../', import.meta.url), {
   SEEDEE_DOWNLOADS: Env.schema.boolean(),
   /** Web pages at other addresses that may use this server, separated by commas */
   SEEDEE_ORIGINS: Env.schema.string.optional(),
+  /** A Last.fm API key and its secret. With both, people can have what they play scrobbled there. */
+  SEEDEE_LASTFM_KEY: Env.schema.string.optional(),
+  SEEDEE_LASTFM_SECRET: Env.schema.secret.optional(),
   /** Set by the app: this server stops when the app that started it is gone */
   SEEDEE_PARENT: Env.schema.string.optional(),
 })

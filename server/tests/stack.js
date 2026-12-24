@@ -12,7 +12,7 @@ export async function stack(env = {}) {
   const [home, yt] = await Promise.all([fs.mkdtemp(path.join(os.tmpdir(), 'seedee-test-')), youtube()]);
   const server = spawn(process.execPath, ['--no-warnings', '--import', './tests/offline.js', '--import', '@poppinss/ts-exec', 'bin/server.ts'], {
     cwd: root, stdio: ['pipe', 'pipe', 'pipe', 'ipc'],
-    env: { ...process.env, NODE_ENV: 'test', LOG_LEVEL: 'warn', HOST: '127.0.0.1', PORT: 0, SEEDEE_HOME: home, SEEDEE_MUSIC: '', APP_KEY: '', FAKE_YOUTUBE: yt.url, YTDLP_PATH: '/nowhere', SEEDEE_DOWNLOADS: '0', ...env },
+    env: { ...process.env, NODE_ENV: 'test', LOG_LEVEL: 'warn', HOST: '127.0.0.1', PORT: 0, SEEDEE_HOME: home, SEEDEE_MUSIC: '', APP_KEY: '', FAKE_YOUTUBE: yt.url, YTDLP_PATH: '/nowhere', SEEDEE_DOWNLOADS: '0', SEEDEE_LASTFM_KEY: '', SEEDEE_LASTFM_SECRET: '', ...env },
   });
   let said = '';
   for (const out of [server.stdout, server.stderr]) out.on('data', (b) => { said += b; });
@@ -37,9 +37,12 @@ export async function stack(env = {}) {
     return { ...person, ...data };
   }
   let owner = null;
+  // asks for a job (offline.js) and waits to hear that it is done; the framework sends messages of its own
+  const doing = (job) => new Promise((ok) => { const heard = (m) => { if (m.done === job) { server.off('message', heard); ok(); } }; server.on('message', heard); server.send(job); });
   return {
     url, yt, home, call, member, process: server, gone, said: () => said,
-    tidy: () => new Promise((ok) => { server.once('message', ok); server.send('tidy'); }), // what it does once a day
+    tidy: () => doing('tidy'), // what it does once a day
+    send: () => doing('send'), // and a turn at sending scrobbles
     async close() { server.kill(); await gone; yt.close(); await fs.rm(home, { recursive: true, force: true }); },
   };
 }

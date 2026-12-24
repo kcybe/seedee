@@ -9,7 +9,7 @@ export async function ask(url, { headers, ...init } = {}) {
   const r = await fetch(url, { ...init, redirect: 'error', headers: { 'user-agent': UA, ...headers } }), parts = [];
   let size = 0;
   for await (const b of r.body ?? []) { if ((size += b.length) > MOST) throw new Error(`Too much from ${new URL(url).host}`); parts.push(b); }
-  return { ok: r.ok, status: r.status, text: Buffer.concat(parts).toString() };
+  return { ok: r.ok, status: r.status, headers: r.headers, text: Buffer.concat(parts).toString() };
 }
 
 export async function get(url, { tries = 3, timeout = 20000 } = {}) {

@@ -49,6 +49,12 @@ export interface Preferences {
   pronounce?: boolean;   // write lyrics in other scripts the way they sound
 }
 
+// Somebody's account at ListenBrainz or Last.fm, as far as they need to see it: the token is never sent back.
+// `refused`: it isn't taken any more. `waiting`: how many plays are stuck.
+export interface Scrobbler { name: string; refused: boolean; waiting: number }
+// Null: not connected. A server without a Last.fm key says nothing about Last.fm.
+export interface Scrobbling { listenbrainz: Scrobbler | null; lastfm?: Scrobbler | null }
+
 // A song somebody listened to. `at` is when it began, `heard` how many milliseconds of it they heard.
 export interface Play { at: number; song: string; title: string; artist: string; artistId?: string; album: string; disc?: string; art?: string; ms: number; heard: number }
 
