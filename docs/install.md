@@ -34,6 +34,10 @@ A new version has to be let through the same way. It may also ask again for thin
 
 It installs for you only and asks for no administrator password. Where Windows has no WebView2, which Windows 11 always has, the installer fetches it from Microsoft.
 
+On a computer with an ARM processor it runs on Windows 11, which [translates it](https://learn.microsoft.com/en-us/windows/arm/apps-on-arm-x86-emulation) as it goes. Windows 10 on ARM can’t run it. Windows 10 on other computers should, but it hasn’t been tried there.
+
+To remove it, open *Settings* → *Apps*, find Seedee and press *Uninstall*. The program goes, with the server it unpacked. Your collection, your settings and your music stay. Tick *Delete the application data* to take the collection and the settings too. The music in your *Music* folder stays either way.
+
 If Windows says *Smart App Control* blocked it, it can't be installed there: [that protection makes no exceptions](https://support.microsoft.com/en-us/windows/security/threat-malware-protection/smart-app-control-frequently-asked-questions) for a single app. It would take a signed build.
 
 ## Linux
@@ -78,3 +82,5 @@ Get-FileHash .\Seedee-*-windows-x64-setup.exe
 ## Updating
 
 Seedee doesn't update itself. Download the newer version and install it over the old one; your collection stays.
+
+On Windows the installer offers to remove the old version first. Leave *Delete the application data* unticked there, or your collection goes with it. If Seedee is still open, also in the tray, the installer asks before it closes it.
