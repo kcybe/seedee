@@ -69,6 +69,17 @@ suite('the desktop app', (it) => [
     assert.equal(await toggle(a, KEYS).isChecked(), false);
     assert.deepEqual(await a.page.evaluate(() => JSON.parse(localStorage.getItem('seedee.desktop'))), { keys: true });
   }),
+  it('the account page of the app leads to whose work it is made with, as written while it was built', async ({ s, on }) => {
+    const a = await on({ as: await s.member('Ada'), at: '/account', first: inShell() }), { page } = a;
+    let list = '<!doctype html>'; // the app’s own page is what comes back where no list was written
+    await page.route('**/notices.txt', (route) => route.fulfill({ body: list }));
+    const link = page.getByRole('link', { name: 'Made with other people’s work' }), heading = page.getByRole('heading', { name: 'Other people’s work' });
+    await link.press('Enter'); await heading.waitFor();
+    await page.getByText('this isn’t one').waitFor();
+    await page.getByRole('button', { name: 'Back' }).click(); await link.waitFor();
+    list = 'Seedee is under the MIT licence.\n\ngsap 1.0.0 [1]\n';
+    await page.reload(); await link.click(); await page.getByText('gsap 1.0.0 [1]').waitFor();
+  }),
   it('the window made small is the same player, and the room waits behind it', async ({ s, on }) => {
     const a = await on({ as: await s.member('Ada'), first: inShell() }), { page } = a, { keyboard } = page;
     await insert(a);

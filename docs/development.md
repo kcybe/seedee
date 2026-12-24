@@ -52,6 +52,8 @@ Cargo's registry and the compiled crates are cached for each system. Only runs o
 
 The Mac builds are signed ad hoc and the Windows one not at all ([what people then see](install.md)). A certificate would go into the `Build` step of [the shared build steps](../.github/actions/build/action.yml). The Linux builds are made on Ubuntu 22.04 so that they run on older systems; GitHub takes that runner away on 17 April 2027, and then the build has to move into an `ubuntu:22.04` container.
 
+A download carries the licences of what it is made of. `scripts/notices.mjs` writes them into one file while the app is built: the crates linked in on that system, the window's libraries and fonts, and the server's packages that don't bring a licence file. It isn't kept in the repo. Something under a licence that isn't on its short list stops the build: read the licence, then add it there or leave the thing out. `node --test scripts/notices.test.mjs` tries it on a made-up project. The libraries an AppImage takes from the system it is built on are listed inside it, with their Ubuntu packages, versions and where the source is (`scripts/appimage-libraries.mjs`). GSAP isn't open source; [its own terms](https://gsap.com/standard-license) allow its use in an app like this one and ask that its notices stay, which is why the build keeps such comments.
+
 ## How things move
 
 The case, the disc and the lid follow `app/src/cd/moves.js`. After changing a number there, run this in `app/`:

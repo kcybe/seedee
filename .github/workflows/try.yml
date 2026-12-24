@@ -11,8 +11,11 @@ on:
       - .github/workflows/try.yml
       - .github/block-outside.ps1
       - .github/release-notes.md
+      - scripts/appimage-libraries.mjs
       - scripts/build-app.sh
       - scripts/bundle-server.sh
+      - scripts/notices*.mjs
+      - scripts/licences/**
       - scripts/release*.mjs
       - scripts/try-download/**
       - app/src-tauri/**
@@ -21,7 +24,7 @@ permissions:
   contents: read
 
 jobs:
-  # the script that fills the draft, which no try below runs
+  # the script that fills the draft, which no try below runs, and the one that lists other people's licences
   draft-script:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -34,7 +37,7 @@ jobs:
           node-version: 24
           package-manager-cache: false
       - run: node scripts/release.mjs version
-      - run: node --test scripts/release.test.mjs
+      - run: node --test scripts/release.test.mjs scripts/notices.test.mjs
 
   # the songs the tries play, made once: not every runner can make them, or quickly
   tones:

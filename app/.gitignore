@@ -1,4 +1,5 @@
 node_modules
 dist
 src/routeTree.gen.ts
+public/notices.txt
 .tanstack
