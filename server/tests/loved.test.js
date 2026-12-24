@@ -106,7 +106,7 @@ test('songs somebody loves', { concurrency: 4 }, async (t) => {
     it('its songs are saved in the music folder, once each', async ({ call, member, home, yt }) => {
       yt.song = long(284); // as long as Airbag is, or the file of it wouldn’t be known for the same song
       const me = call.as(await member());
-      const tree = async () => { const dir = path.join(home, 'Music'); return (await fs.readdir(dir, { recursive: true, withFileTypes: true }).catch(() => [])).filter((f) => f.isFile() && !f.name.startsWith('.')).map((f) => path.relative(dir, path.join(f.parentPath, f.name))).filter((f) => /Airbag|Paranoid|HUMBLE/.test(f)).sort(); };
+      const tree = async () => { const dir = path.join(home, 'Music'); return (await fs.readdir(dir, { recursive: true, withFileTypes: true }).catch(() => [])).filter((f) => f.isFile() && !f.name.startsWith('.')).map((f) => path.relative(dir, path.join(f.parentPath, f.name)).replaceAll(path.sep, '/')).filter((f) => /Airbag|Paranoid|HUMBLE/.test(f)).sort(); };
       const saved = async (disc, n) => { for (let i = 0; (await me('/api/downloads')).data.local[disc]?.have !== n; i++) { assert.ok(i < 200, `not saved: ${await tree()}`); await new Promise((ok) => setTimeout(ok, 100)); } };
       await me('/api/shelf', post({ id: 'MPREb_okcomp' }));
       await saved('MPREb_okcomp', 2);
