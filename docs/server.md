@@ -18,6 +18,8 @@ In the app, choose *On a server you have* and type the address. A phone can open
 
 Outside your own network, put the server behind something that adds https. Browsers also want https before they let a web page use the microphone, open without a connection or go on a home screen as an app.
 
+If signing up says *This server doesn’t let this page in*, the page has another address than the one the server is asked by, as it can behind a proxy. Put the page’s address, such as `https://music.example.com`, in `SEEDEE_ORIGINS`.
+
 ## Settings
 
 All of them are environment variables, and all are optional.
