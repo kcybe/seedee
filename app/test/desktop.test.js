@@ -92,7 +92,7 @@ suite('the desktop app', (it) => [
     // showing all of Seedee from the tray, or starting it again, ends the small window too
     await page.getByRole('button', { name: 'Mini player' }).click(); await small.waitFor();
     await says(a, { key: 'eject' }); await small.getByText('Nothing playing').waitFor();
-    assert.deepEqual(await small.evaluate((d) => [d.querySelectorAll('.far').length, d.querySelectorAll('.keys :disabled').length]), [0, 3]);
+    assert.deepEqual(await small.evaluate((d) => [d.querySelectorAll('.far').length, d.querySelectorAll('.keys :disabled').length]), [0, 5]);
     await says(a, { full: true }); await small.waitFor({ state: 'detached' });
     assert.deepEqual(await last(a, 'mini_player'), { on: false });
   }),

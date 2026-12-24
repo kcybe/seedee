@@ -1,11 +1,12 @@
 // Between the 3D player (cd/engine.js) and the page around it: what it is doing, and what it can be told.
 import type { Collection } from './collection';
 import { Live } from './live';
+import { firstModes } from './modes';
 import type { Look } from './looks';
 import type { Album, Track } from './types';
 import { firstVolume } from './volume';
 
-export type Key = 'prev' | 'play' | 'next' | 'eject';
+export type Key = 'prev' | 'play' | 'next' | 'eject' | 'shuffle' | 'repeat';
 export type Scan = 'disc' | 'back' | 'tray' | 'booklet';
 
 export const cd = new Live({
@@ -18,6 +19,9 @@ export const cd = new Live({
   song: null as Track | null,    // what plays
   songs: 0,                      // how many the disc in the player has; a radio gets more
   volume: firstVolume,           // the one that counts: the slider, the keys, the deck and Discover all go by it
+  shuffle: firstModes.shuffle,
+  repeat: firstModes.repeat,
+  left: 0,                       // songs still to come in the order they are played in, with the one that plays
   playing: false,
   over: false,                   // nothing would play this track
   note: '',                      // what the player has to say

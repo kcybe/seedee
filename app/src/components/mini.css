@@ -22,7 +22,7 @@
 .mini-player .keys { grid-area: keys; align-self: end; justify-content: center; gap: 14px; }
 .mini-player .keys button { width: 40px; height: 40px; cursor: pointer; }
 .mini-player .keys button:disabled { opacity: .3; pointer-events: none; }
-.mini-player .keys svg { width: 24px; } .mini-player .keys button:nth-child(2) svg { width: 30px; }
+.mini-player .keys svg { width: 24px; } .mini-player .keys button:nth-child(3) svg { width: 30px; }
 .mini-player .full { grid-area: full; align-self: start; width: 30px; height: 30px; margin: -6px -6px 0 0; display: grid; place-items: center; border-radius: 50%; transition: background .2s; }
 .mini-player .full:hover { background: color-mix(in srgb, var(--tint, var(--ink)) 9%, transparent); }
 .mini-player .full svg { width: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }

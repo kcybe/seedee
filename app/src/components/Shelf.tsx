@@ -17,6 +17,7 @@ import { Heart, SongHeart } from './discs';
 import { Keep } from './discovery';
 import { Glass, Head, Left, Right, Wordmark } from './icons';
 import { Lyrics } from './Lyrics';
+import { RepeatKey, ShuffleKey } from './Modes';
 import { Panes } from './Panes';
 import { MiniButton } from './Mini';
 import { Note, openSearch } from './Sheet';
@@ -189,9 +190,11 @@ function Transport() {
         {sleeve && song && <SongHeart id="t-heart" song={sung(sleeve, song)} from={seenOn(sleeve, song, track >= 0)} />}
       </div>
       <div className="keys">
+        <ShuffleKey />
         <button id="prev" aria-label="Previous track" onClick={() => tell((e) => e.press('prev'))}><svg viewBox="0 0 32 32"><path d="M15.5 8.2v15.6L4.6 16zM27 8.2v15.6L16.1 16z" /></svg></button>
         <button id="play" aria-label={playing ? 'Pause' : 'Play'} onClick={() => tell((e) => e.press('play'))}><svg className="i-play" viewBox="0 0 32 32"><path d="M9 5.4v21.2L27 16z" /></svg><svg className="i-pause" viewBox="0 0 32 32"><path d="M8.5 6h5v20h-5zM18.5 6h5v20h-5z" /></svg></button>
         <button id="next" aria-label="Next track" onClick={() => tell((e) => e.press('next'))}><svg viewBox="0 0 32 32"><path d="M5 8.2v15.6L15.9 16zM16.5 8.2v15.6L27.4 16z" /></svg></button>
+        <RepeatKey />
       </div>
       <div className="side">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.6V5.4L7.5 9.5z" /><path d="M15.5 9a4.3 4.3 0 010 6M18 6.5a8 8 0 010 11" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" /></svg>

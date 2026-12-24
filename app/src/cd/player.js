@@ -11,13 +11,21 @@ const LIFT = 0.03, RECESS = 0.7, WELL = 0.645;
 
 const tri = (x, s) => { const p = new THREE.Shape(); p.moveTo(x - s * 0.5, -s * 0.62); p.lineTo(x + s * 0.62, 0); p.lineTo(x - s * 0.5, s * 0.62); return p; };
 const bar = (x, y, w, h) => { const p = new THREE.Shape(); p.moveTo(x - w / 2, y - h / 2); p.lineTo(x + w / 2, y - h / 2); p.lineTo(x + w / 2, y + h / 2); p.lineTo(x - w / 2, y + h / 2); return p; };
+// a straight stroke from one point to another, and the head of an arrow that points at `turn`
+const stroke = (x0, y0, x1, y1, w = 0.0062) => { const p = new THREE.Shape(), l = Math.hypot(x1 - x0, y1 - y0), dx = (-(y1 - y0) / l) * (w / 2), dy = ((x1 - x0) / l) * (w / 2); p.moveTo(x0 + dx, y0 + dy); p.lineTo(x0 - dx, y0 - dy); p.lineTo(x1 - dx, y1 - dy); p.lineTo(x1 + dx, y1 + dy); return p; };
+const head = (x, y, turn, s = 0.0115) => { const p = new THREE.Shape(), at = (r, a) => [x + r * Math.cos(turn + a), y + r * Math.sin(turn + a)]; p.moveTo(...at(s, 0)); p.lineTo(...at(s, 2.3)); p.lineTo(...at(s, -2.3)); return p; };
+const loop = (r, w, from, to) => { const p = new THREE.Shape(); p.absarc(0, 0, r + w / 2, from, to, false); p.absarc(0, 0, r - w / 2, to, from, true); return p; };
 const GLYPHS = {
   prev: [[tri(-0.006, 0.022), tri(0.013, 0.022)], Math.PI],
   play: [[tri(0, 0.032)], 0],
   pause: [[bar(-0.009, 0, 0.008, 0.032), bar(0.009, 0, 0.008, 0.032)], 0],
   next: [[tri(-0.006, 0.022), tri(0.013, 0.022)], 0],
   eject: [[bar(0, -0.013, 0.034, 0.006)], 0],
+  shuffle: [[stroke(-0.02, -0.011, -0.011, -0.011), stroke(-0.012, -0.011, 0.008, 0.011), stroke(0.007, 0.011, 0.013, 0.011), head(0.015, 0.011, 0), stroke(-0.02, 0.011, -0.011, 0.011), stroke(-0.012, 0.011, 0.008, -0.011), stroke(0.007, -0.011, 0.013, -0.011), head(0.015, -0.011, 0)], 0],
+  repeat: [[loop(0.0165, 0.0062, Math.PI * 0.62, Math.PI * 2.28), head(Math.cos(Math.PI * 0.28) * 0.0165, Math.sin(Math.PI * 0.28) * 0.0165, Math.PI * 0.8, 0.0125)], 0],
 };
+// each with its place on the front. Shuffle and repeat are smaller keys, under the others.
+const KEYS = [['prev', 0.2], ['play', 0.3], ['next', 0.4], ['eject', 0.5], ['shuffle', 0.3, 0.122, 0.68], ['repeat', 0.4, 0.122, 0.68]];
 
 export class Player {
   constructor() {
@@ -83,15 +91,16 @@ export class Player {
     g.add(this.hinge);
     this.lid = 0;
 
-    // front face: hidden display and four keys
+    // front face: hidden display and the keys
     this.display = new DotDisplay(0.6);
     this.display.mesh.position.set(-0.19, 0.2, HALF + 0.001);
     g.add(this.display.mesh);
     this.keys = {}; this.hits = []; // the keys, and what the pointer can hit of them
     const ink = this.ink = new THREE.MeshBasicMaterial(); this.caps = [];
-    ['prev', 'play', 'next', 'eject'].forEach((name, i) => {
+    KEYS.forEach(([name, x, y = 0.2, size = 1]) => {
       const k = new THREE.Group();
-      k.position.set(0.2 + i * 0.1, 0.2, HALF);
+      k.position.set(x, y, HALF);
+      k.scale.set(size, size, 1);
       const ring = lathe([[0.038, 0.0], [0.0395, 0.001], [0.041, 0.0]], dark); ring.rotation.x = Math.PI / 2;
       const cap = lathe([[0, 0.0035], [0.02, 0.004], [0.033, 0.006], [0.0355, 0.005], [0.037, 0.001], [0.037, -0.02]].reverse()); cap.rotation.x = Math.PI / 2; this.caps.push(cap);
       k.add(ring, cap);

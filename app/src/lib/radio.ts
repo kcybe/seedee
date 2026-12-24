@@ -6,8 +6,9 @@ import { link } from './server';
 const LEFT = 4;
 let asked = ''; // once for each song, unless nothing came back
 async function look() {
-  const { loaded, track } = cd.now, now = `${loaded?.id} ${track}`;
-  if (!loaded?.radio || !link.now.up || now === asked || loaded.tracks.length - track > LEFT) return;
+  const { loaded, track, shuffle, left } = cd.now, now = `${loaded?.id} ${track}`;
+  // shuffled, the songs aren't played in the order they stand in, so the player says how many are left
+  if (!loaded?.radio || !link.now.up || now === asked || (shuffle ? left : loaded.tracks.length - track) > LEFT) return;
   asked = now;
   const more = await goOn(loaded.id!).catch(() => null);
   if (!more) asked = '';

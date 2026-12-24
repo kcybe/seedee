@@ -36,7 +36,7 @@ const COVER = [[-0.012, W - 0.012, -H / 2, H / 2, T / 2 - 0.023, T / 2], ...[-1,
 const BASE = [-W / 2 - 0.001, W / 2 + 0.001, -H / 2, H / 2, -T / 2, 0.0175], CX = 0.055, base = block(BASE), hub = drum([-1, 0.071, -T / 2, 0.022]), step = drum([-1, 0.17, -T / 2, 0.002]), tray = hole(0.602, -0.012, 0.0175);
 const GLASS = [-1, 0.6945, -0.012, 0.0085], glass = drum(GLASS), MIDDLE = 0.688; // it lies flat, that far in front of its hinge
 const spindle = drum([-1, 0.0715, 0, DISC_Y + 0.026]), platter = drum([-1, 0.176, 0, DISC_Y - 0.007]), well = hole(0.645, TOP - 0.098, TOP - 0.024), ledge = hole(0.7, TOP - 0.024, TOP);
-const keys = block([-0.5, 0.59, 0.15, 0.25, 0, HALF + 0.008]), lens = block([-0.03, 0.03, 0, TOP - 0.084, 0.33, 0.39]);
+const keys = block([-0.5, 0.59, 0.09, 0.25, 0, HALF + 0.008]), lens = block([-0.03, 0.03, 0, TOP - 0.084, 0.33, 0.39]);
 const edge = squircle(HALF, 0.3), around = (d, y) => inset(edge, d).flatMap(([x, z], i, all) => line([x, y, z], [all[(i + 1) % all.length][0], y, all[(i + 1) % all.length][1]]).slice(1));
 const outline = (x, z) => { const u = abs(x) - HALF + 0.3, v = abs(z) - HALF + 0.3; return u > 0 && v > 0 ? (u ** 2.5 + v ** 2.5) ** 0.4 - 0.3 : max(u, v) - 0.3; };
 export const SOLIDS = {

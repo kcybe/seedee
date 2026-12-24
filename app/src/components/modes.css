@@ -1,0 +1,11 @@
+/* Shuffle and repeat (components/Modes.tsx). Smaller than the keys they stand by. One that is down has a fill, and a dot under it for whoever doesn't see the fill. */
+.keys .mode { position: relative; width: 36px; height: 36px; color: var(--soft); }
+.keys .mode svg { width: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.keys .mode:is([aria-pressed=true], [data-on]) { color: var(--ink); background: color-mix(in srgb, var(--tint, var(--ink)) 13%, transparent); }
+.keys .mode:is([aria-pressed=true], [data-on])::after { content: ''; position: absolute; bottom: 2px; left: calc(50% - 2px); width: 4px; height: 4px; border-radius: 50%; background: currentColor; }
+.keys .mode:disabled { opacity: .3; pointer-events: none; }
+@media (max-width: 370px) { .transport .keys { gap: 10px; } }
+/* in the mini player they share the row with the heart */
+.mini-player .keys { justify-content: flex-start; gap: 4px; }
+.mini-player .keys .mode { width: 30px; height: 40px; border-radius: 10px; }
+.mini-player .keys .mode svg { width: 18px; }
