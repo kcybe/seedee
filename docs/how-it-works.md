@@ -86,8 +86,8 @@ Between the app and the server, the app sends a token with what it asks. Songs a
 - A forgotten password can't be reset, because there's no email. Addresses aren't verified either.
 - A song on YouTube needs an upload that plays elsewhere. Premium-only, age-restricted and region-blocked ones don't. For those, put a signed-in browser's cookies, in Netscape format, in `cookies.txt` in the server's folder. Only yt-dlp reads them.
 - Saved songs are only as good as the YouTube stream there was. On a shared address where only the embedded player works, that's the sound of a 360p MP4. If no upload allows it, the song can't be saved. The disc says so and offers to try again.
-- These are private YouTube interfaces. They can change any day, and using them this way probably breaks YouTube's terms. Most of the lyrics services, Google Translate and Shazam are used without an agreement as well.
+- What comes from YouTube, the lyrics services, Google Translate and Shazam can change or stop working any day.
 - Recognising a song works best close to the speaker. In a noisy room it often finds nothing.
 - In the Linux app, songs with one channel (mono) can't be played from the folder: WebKit there goes down when a stereo song follows one.
 - Node's `vm` is not a sandbox. The player code from youtube.com runs with the server's own rights.
-- Artwork and recordings belong to their owners. Clear the rights before you publish a server.
+- Artwork and recordings belong to their owners.

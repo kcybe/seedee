@@ -94,7 +94,7 @@ Media keys work too. And if you've seen the disc go in often enough, click, or p
 
 ## Before you use it
 
-Songs that aren't your own files come from YouTube, through interfaces it doesn't offer to others. They can stop working any day, and using them this way probably breaks YouTube's terms.
+Songs that aren't your own files come from YouTube, and one can stop playing any day.
 
 Your server keeps what you listen to and tells nobody who you are. [What it asks other services](docs/how-it-works.md#what-goes-out) and [what doesn't work](docs/how-it-works.md#limits) are written down in full.
 
