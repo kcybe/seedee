@@ -10,6 +10,7 @@ import { followServer, refreshDownloads, serverDone } from './downloads';
 import { NotKept, bytesHere, bytesOf, dropRow, dropStrays, isKept, keepFile, kept, partOf, putRow, rows, saveSettings, settings, songHere, songKey, stir, type Row } from './kept.ts';
 import { useLive } from './live.ts';
 import { extrasOf } from './lyrics';
+import { learnSong } from './loudness.ts';
 import { preferences } from './preferences';
 import { HERE, Refused, ask, askAgain, keptFile, link, look, nameOf, send, server, shelfChanged } from './server.ts';
 import type { Album, Lyrics, Track } from './types';
@@ -118,7 +119,11 @@ async function bring(a: Album) {
   try {
     for await (const thing of thingsOf(a)) for (let tries = 1; ; tries++) {
       if (next() !== a) return;
-      try { await (typeof thing === 'string' ? keep(a, thing) : keepSong(a, thing)); break; } catch (e) {
+      try {
+        if (typeof thing === 'string') await keep(a, thing);
+        else { await keepSong(a, thing); await learnSong(a, thing); } // and how loud it is, for when the server is away
+        break;
+      } catch (e) {
         if (e instanceof NotKept || next() !== a) throw e;
         if (!(e instanceof Refused && e.status)) { // the connection broke
           if (!await look()) return;

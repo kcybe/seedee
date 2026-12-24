@@ -5,7 +5,7 @@ import { whose } from './kept.ts';
 import { choiceChanged, server } from './server.ts';
 import type { Preferences, User } from './types';
 
-const DEFAULTS: Required<Preferences> = { look: '', sounds: true, history: true, skipAi: false, translateTo: '', pronounce: false };
+const DEFAULTS: Required<Preferences> = { look: '', sounds: true, history: true, skipAi: false, translateTo: '', pronounce: false, even: true };
 export const preferences = new Live({ ...DEFAULTS, whose: '' }); // `whose` account they are of, or '' for a guest
 export const usePreferences = () => useLive(preferences);
 

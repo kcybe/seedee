@@ -20,7 +20,7 @@ suite('the account', (it) => [
   }),
   it('there is only what somebody can do something with', async ({ s, on }) => {
     const ada = await s.member('Ada'), bob = await s.member('Bob'), switches = (a) => a.page.getByRole('switch').evaluateAll((all) => all.map((e) => e.labels[0].textContent)), rows = (a) => a.page.locator('.rows .row').evaluateAll((all) => all.map((b) => b.textContent));
-    const [a, b] = await Promise.all([on({ as: ada, at: '/account' }), on({ as: bob, at: '/account' })]), all = ['Keep my collection on this device', 'Sound effects', 'Remember what I play', 'Don’t suggest artists made by AI'];
+    const [a, b] = await Promise.all([on({ as: ada, at: '/account' }), on({ as: bob, at: '/account' })]), all = ['Keep my collection on this device', 'Sound effects', 'Even loudness', 'Remember what I play', 'Don’t suggest artists made by AI'];
     assert.deepEqual([await switches(a), await switches(b)], [[...all, 'Others can create an account'], all]);
     assert.deepEqual(await rows(b), ['Name Bob', 'Password ', 'ListenBrainz ', 'Clear history ', 'Delete account ', `Sign out ${bob.email}`]);
     assert.equal(await b.page.getByRole('link', { name: 'Soul Over AI' }).getAttribute('href'), 'https://souloverai.com');

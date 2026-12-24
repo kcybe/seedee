@@ -1,3 +1,4 @@
+import { measure } from './meter.js';
 import { Sounds } from './sounds.js';
 import { ease } from './watch.js';
 
@@ -21,6 +22,8 @@ const lead = (s) => (AHEAD && s > 0.1 ? Math.min(2.5, s) : 0);
 // song can follow another without a gap: while one is heard, the other buffers the next, starts it a moment
 // before the end and holds it back by just so much that the two meet. `el` is the one that is heard, and all
 // that is asked about the song goes by it. The small sounds (sounds.js) go the same way out, past the display.
+// A song that is louder or quieter than others is turned down or up in its own element's way to the display,
+// by a gain of its own, so that two that meet each keep theirs.
 export class Deck extends EventTarget {
   #next = null;      // what the other element has: { name, src, url, failed }
   #hand = null;      // the meeting that is planned: { end, bias, alarm, going }, with `end` on the clock of the audio
@@ -31,6 +34,9 @@ export class Deck extends EventTarget {
   #primed = new Set();
   #turning = false;  // the end is here, and what follows is asked for
   #cut = false;      // paused just as it ended: play goes on to the next
+  #trims = [];       // the gain nodes of the elements that have needed one
+  #wait = null;      // until it is known how loud the song is that was cued, and it may be started
+  #owed = false;     // play had to wait for that, and the element hasn't started since
 
   constructor() {
     super();
@@ -57,7 +63,8 @@ export class Deck extends EventTarget {
     for (const e of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(e, pressed, { capture: true, passive: true });
   }
   #follow(el) {
-    el.crossOrigin = 'anonymous'; el.preload = 'auto'; el.lag = 0; // how long it is held back
+    el.crossOrigin = 'anonymous'; el.preload = 'auto'; el.lag = 0; el.trim = 1; el.meter = null; // how long it is held back, and what its sound is multiplied by
+    el.addEventListener('pause', () => el.meter?.tell()); // also when it has ended, or is left for the next one
     const heard = (e, f) => el.addEventListener(e, () => { if (el === this.el) f(); });
     const say = (e) => { this.#stuck = e === 'waiting' ? el.currentTime : null; if (this.current) this.dispatchEvent(new Event(e)); };
     heard('ended', () => this.#ended());
@@ -95,7 +102,7 @@ export class Deck extends EventTarget {
     return el.ended ? Math.max(at, el.duration - Math.max(0, (this.#hand?.end ?? 0) - ctx.currentTime)) : at;
   }
   // Whether the listener wants music. That is over once pause is pressed, though the sound still fades.
-  get on() { return (!this.el.paused || (this.el.ended && !!this.#hand)) && !this.fading; }
+  get on() { return (!this.el.paused || (this.el.ended && !!this.#hand) || (this.#owed && this.meant)) && !this.fading; }
   wake() {
     if (!this.ctx) {
       const c = this.ctx = new AudioContext();
@@ -122,14 +129,16 @@ export class Deck extends EventTarget {
   }
   // Start buffering, to play from `from`. A song that is already buffering carries on; one that failed is tried again.
   // `free` is called once `src` is no longer needed. What the other element has ready is taken from there.
-  cue(src, from = 0, free = null) {
+  // `level`: how loud it is, as #trim takes it, or a promise of that. It counts for a song that is new to the element.
+  cue(src, from = 0, free = null, level = null) {
     const url = new URL(src, location.href).href, took = !from && this.#next?.url === url && !!this.ready(this.#next.name);
-    this.current = url; this.#cut = false;
-    if (took) this.#take();
+    this.current = url; this.#cut = false; this.#owed = false;
+    if (took) { this.#take(); this.#wait = null; }
     else {
       this.#drop();
-      if (this.#next?.failed) this.#next = null;
-      if (this.el.src !== url || this.el.error) { this.el.src = src; this.el.currentTime = from; this.#hold(this.el, 0); }
+      // one that isn't buffering yet is given up, or it could come to hold what plays here by then
+      if (this.#next && (this.#next.failed || !this.#next.url)) this.#next = null;
+      if (this.el.src !== url || this.el.error) { this.el.src = src; this.el.currentTime = from; this.#hold(this.el, 0); this.#await(this.el, level); }
       this.el.free?.(); this.el.free = free;
     }
     this.#clocks = []; this.#began = null; this.#stuck = null;
@@ -154,12 +163,14 @@ export class Deck extends EventTarget {
     return true;
   }
   get expecting() { return !!this.#next; }
+  // What is made ready for next is made ready anew, unless it is being started already.
+  renew() { if (!this.#hand?.going) this.forget(); }
   // What was to come next isn't any more. The end of a song that is still being heard out stays as it is.
   forget() { if (!this.#hand?.tail) this.#drop(); this.#next = null; }
-  prepare(name, src, free) {
+  prepare(name, src, free, level = null) {
     const el = this.#spare;
     if (this.#next?.name !== name || this.#next.url) return free();
-    el.src = src; this.#hold(el, 0);
+    el.src = src; this.#hold(el, 0); this.#trim(el, level);
     el.free?.(); el.free = free;
     Object.assign(this.#next, { src, url: el.src });
   }
@@ -167,7 +178,27 @@ export class Deck extends EventTarget {
   ready(name) { const n = this.#next, el = this.#spare; return n?.url && n.name === name && !n.failed && !el.error && this.#primed.has(el) ? { src: n.src } : null; }
 
   // ---------- from one song to the next ----------
-  #delay(i) { const d = this.ctx.createDelay(LATEST); d.delayTime.value = this.els[i].lag; this.sources[i].connect(d).connect(this.an); return d; }
+  #delay(i) { const d = this.ctx.createDelay(LATEST); d.delayTime.value = this.els[i].lag; (this.#trims[i] ?? this.sources[i]).connect(d).connect(this.an); return d; }
+  // An element gets a song, and with it `level`: `gain`, by which its sound is multiplied, and `heard`, if how loud it is
+  // should be measured. All of it is set while the element is silent, and then stays. A song that is left as it is gets no node.
+  #trim(el, level) {
+    el.meter?.close(); el.meter = null; el.trim = level?.gain ?? 1;
+    if (!this.ctx) return;
+    const i = this.els.indexOf(el), source = this.sources[i];
+    if (!this.#trims[i] && el.trim !== 1) {
+      const trim = this.#trims[i] = this.ctx.createGain();
+      source.disconnect(this.delays[i]); source.connect(trim).connect(this.delays[i]);
+    }
+    if (this.#trims[i]) this.#trims[i].gain.value = el.trim; // before the delay, so what it still holds stays as loud as it was
+    if (level?.heard) el.meter = measure(this.ctx, source, el, level.heard);
+  }
+  // The same for the element that is about to be heard, which may not be told yet. play() waits for it.
+  #await(el, level) {
+    this.#wait = null;
+    if (!level?.then) return this.#trim(el, level);
+    this.#trim(el, null);
+    const wait = this.#wait = level.then((l) => { if (this.#wait === wait) { this.#wait = null; this.#trim(el, l); } });
+  }
   #hold(el, s) { el.lag = Math.min(LATEST, Math.max(0, s)); if (this.delays) this.delays[this.els.indexOf(el)].delayTime.value = el.lag; }
   // As the song goes on: where its end will be on the clock of the audio, and what is to be done by then.
   #watch() {
@@ -249,7 +280,7 @@ export class Deck extends EventTarget {
     el.pause(); el.currentTime = 0; el.lag = 0;
     // and with a new delay, so that nothing of it is left to come out later
     const i = this.els.indexOf(el);
-    this.sources[i].disconnect(); this.delays[i].disconnect(); this.delays[i] = this.#delay(i);
+    (this.#trims[i] ?? this.sources[i]).disconnect(this.delays[i]); this.delays[i].disconnect(); this.delays[i] = this.#delay(i);
   }
   #afresh() { this.#drop(); this.#clocks = []; this.#began = null; }
 
@@ -257,7 +288,8 @@ export class Deck extends EventTarget {
   clear(place = 0) {
     this.#still(); this.#afresh();
     this.current = ''; this.meant = false; this.#next = null; this.#cut = false;
-    for (const el of this.els) { el.pause(); el.removeAttribute('src'); el.load(); el.free?.(); el.free = null; this.#hold(el, 0); }
+    this.#wait = null;
+    for (const el of this.els) { this.#trim(el, null); el.pause(); el.removeAttribute('src'); el.load(); el.free?.(); el.free = null; this.#hold(el, 0); }
     this.el.currentTime = place;
     this.#state(false);
   }
@@ -266,8 +298,11 @@ export class Deck extends EventTarget {
     if (this.#cut) { this.#cut = false; if (this.el.ended) return void this.dispatchEvent(new Event('ended')); }
     this.unlock();
     this.#ramp(1, fade);
+    // A song that refuses can do so before the wait is over. Then it never starts, and is on all the same: what
+    // hears of the refusal (song.js) goes on to the next upload only if the music is meant to be playing.
+    if (this.#wait) { this.#owed = true; const cued = this.current; await this.#wait; if (!this.meant || this.current !== cued) return; }
     if (this.el.paused) this.#began = [this.ctx.currentTime, this.el.currentTime];
-    try { await this.el.play(); } catch (e) { if (e.name === 'NotAllowedError') this.dispatchEvent(new Event('blocked')); } // 'fail' covers the rest
+    try { await this.el.play(); this.#owed = false; } catch (e) { if (e.name === 'NotAllowedError') { this.#owed = false; this.dispatchEvent(new Event('blocked')); } } // 'fail' covers the rest
   }
   pause(fade = 0.12) {
     this.meant = false;

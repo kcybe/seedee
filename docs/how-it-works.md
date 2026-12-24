@@ -69,6 +69,14 @@ A song in line is heard after the one that plays, without a gap, and its disc do
 
 The line is kept on the device, for each account by itself. Without the server, what isn’t on the device waits for it.
 
+## How loud
+
+Songs from different records play about as loud as each other, at −14 LUFS, where the streaming services play. A record has one gain for all of its songs, so its quiet ones stay as much quieter than its loud ones as it was mastered. On a mix, a disc you burned and your loved songs, each song has its own. *Even loudness* in your account switches it off.
+
+How loud a song is comes from the ReplayGain or R128 tags of your own file, or from what YouTube says of an upload in the same answer as its address. Where neither says, the player measures it while it plays (ITU-R BS.1770, `app/src/cd/meter.worklet.js`). What is measured stays on the device. Half of a song, or two minutes of it, says how loud it is. Its highest sample only shows in all of it.
+
+Turning down is always safe. A song is turned up only when its highest sample is known, by 15 dB at most and never past 1 dB under full scale. While a record has songs nobody has heard, that isn't known, so it is only turned down. A song’s gain is set before it is heard and doesn’t move while it sounds: what is learnt counts from the next time, and for a record from the next time it goes into the player. Without a connection, what the device learnt while it had one holds.
+
 ## Without a connection
 
 *Keep on this device*, on a disc's page, brings it to the phone or computer you're at, with its covers and lyrics. *Keep my collection on this device*, in your account, does that for everything, newest first, up to the space you allow. While the server is away, discs that aren't on the device lose their colour.
@@ -131,7 +139,7 @@ Your server asks other services on your behalf. None of them is told who you are
 | ListenBrainz, if you connect it | your token, and what you play from then on: artist, title, record, length and time |
 | Last.fm, if you connect it | the server's key, your permission, and the same about what you play |
 
-A song that isn’t in the music folder is streamed from YouTube while it plays. The song that comes next is looked up as a song starts, and fetched only in its last half minute, so a song that is skipped early costs nothing more.
+A song that isn’t in the music folder is streamed from YouTube while it plays. The song that comes next is looked up as a song starts, and fetched only in its last half minute, so a song that is skipped early costs nothing more. Nothing is asked about [how loud](#how-loud) a song is: YouTube says it along with the address.
 
 Your mixes, the discs you burn, your hearts and your shelf stay on the server, and so does what you listened to, unless you [connect one of those two](#scrobbling). Their tokens are kept on the server, encrypted with its key, and are never sent back to an app.
 
@@ -142,6 +150,7 @@ Between the app and the server, the app sends a token with what it asks. Songs a
 - A forgotten password can't be reset, because there's no email. Addresses aren't verified either.
 - Last.fm leaves out plays that reach it very late (about two weeks) and those past its daily limit. Seedee doesn't try those again.
 - A song on YouTube needs an upload that plays elsewhere. Premium-only, age-restricted and region-blocked ones don't. For those, put a signed-in browser's cookies, in Netscape format, in `cookies.txt` in the server's folder. Only yt-dlp reads them.
+- A file without loudness tags, or an upload YouTube says nothing about, plays as it is the first time. Previews of new songs in the store are left as they are.
 - Saved songs are only as good as the YouTube stream there was. On a shared address where only the embedded player works, that's the sound of a 360p MP4. If no upload allows it, the song can't be saved. The disc says so and offers to try again.
 - What comes from YouTube, the lyrics services, Google Translate and Shazam can change or stop working any day.
 - Recognising a song works best close to the speaker. In a noisy room it often finds nothing.

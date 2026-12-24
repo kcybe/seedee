@@ -22,6 +22,7 @@ import { recordOf } from '../lib/collection.ts';
 import { isLovedDisc } from '../../../server/app/services/cd.js';
 import { fill, turn, worn } from '../lib/look.ts';
 import { preferences } from '../lib/preferences.ts';
+import { levelFor, putIn } from '../lib/loudness.ts';
 import { tones } from '../lib/looks.ts';
 import { hearing, listener } from '../lib/listening.ts';
 import { forgetPlace, keepPlace, placeOf } from '../lib/place.ts';
@@ -44,6 +45,8 @@ export async function start(canvas, collection, ask) {
   player.display.modes(cd.now.shuffle, cd.now.repeat);
   const audible = () => { deck.sounds.on = preferences.now.sounds; };
   audible(); preferences.follow(audible);
+  let even = preferences.now.even; // switched on or off, it counts from the next song on
+  preferences.follow(() => { if (even !== (even = preferences.now.even)) deck.renew(); });
 
   // ---------- state ----------
   const catalog = collection.shelf, cases = []; // side by side, in shelf order
@@ -269,7 +272,7 @@ export async function start(canvas, collection, ask) {
         S.loaded = cases.indexOf(c); S.track = first; S.playing = guest = null;
         mix = cd.now.shuffle && done ? { disc: a, order: new Order(keysOf(a.tracks), keysOf(a.tracks)[first], done) } : null;
         // start buffering while the lid closes; startTrack() carries on from there
-        const [id] = uploadsOf(a, a.tracks[first]), song = `/api/stream/${id}`; if (id && !isHere(song)) deck.cue(at(song), place);
+        const [id] = uploadsOf(a, a.tracks[first]), song = `/api/stream/${id}`; if (id && !isHere(song)) deck.cue(at(song), place, null, levelFor(a, a.tracks[first], id));
       }), from)
       .call(() => shoot('load', 2.4, 'power2.inOut'), null, 2.75)
       .call(() => { player.display.idle('READING'); }, null, seated + 0.9)
@@ -340,6 +343,7 @@ export async function start(canvas, collection, ask) {
     // Shuffled, one that wasn't left anywhere begins anywhere. A radio begins with the song it was asked for.
     const first = back?.n ?? chosen ?? (cd.now.shuffle && !a.radio ? anyOf(a) : 0);
     S.busy = true; asked = a;
+    putIn(a);
     focus(i);
     setView('loading');
     player.display.idle('GETTING READY');
@@ -396,7 +400,7 @@ export async function start(canvas, collection, ask) {
   const GOING_ON = 'Going on where you left off';
   let since = '', quiet = 0; // what it says for a while when there is nothing else to say
   const note = (text) => cd.set({ note: text || since, over: song.over });
-  const song = new Song(deck, { note, gaveUp });
+  const song = new Song(deck, { note, gaveUp }, undefined, levelFor);
   let failures = 0, skipTimer = 0; // songs in a row that nothing would play
   const failed = new Set(); // and which, since one last did: none of them is tried again by itself, so a repeated disc doesn't go round for ever
 

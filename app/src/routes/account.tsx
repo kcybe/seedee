@@ -23,7 +23,7 @@ export const Route = createFileRoute('/account')({
 });
 
 function AccountPage() {
-  const here = useDiscsHere(), user = useUser(), info = useServerInfo(), { sounds, history, skipAi } = usePreferences(), discs = useCollection().discs.length, router = useRouter(), navigate = useNavigate(), scrobbling = Route.useLoaderData();
+  const here = useDiscsHere(), user = useUser(), info = useServerInfo(), { sounds, even, history, skipAi } = usePreferences(), discs = useCollection().discs.length, router = useRouter(), navigate = useNavigate(), scrobbling = Route.useLoaderData();
   const scrobbles = !!(scrobbling?.listenbrainz || scrobbling?.lastfm);
   if (!user) return null; // on the way out
   const leave = async () => { await navigate({ to: '/' }); router.clearCache(); await router.invalidate({ sync: true }); };
@@ -43,6 +43,7 @@ function AccountPage() {
           <KeepAll />
           {isApp && <AppSwitches />}
           <Switch on={sounds} change={(sounds) => prefer({ sounds })} note="As you move the shelf or change a disc">Sound effects</Switch>
+          <Switch on={even} change={(even) => prefer({ even })} note="About as loud from one record to the next">Even loudness</Switch>
           <Switch on={history} change={async (history) => { if (!history) await settle(); await prefer({ history }); }} note={scrobbles ? 'For Replay, your mixes and scrobbling' : 'For Replay and your mixes'}>Remember what I play</Switch>
           <Switch on={skipAi} change={async (skipAi) => { await prefer({ skipAi }); await fresh(); }} note={<>As listed by <a href="https://souloverai.com" target="_blank" rel="noreferrer">Soul Over AI</a></>}>Don’t suggest artists made by AI</Switch>
           {user.owner && info && <Switch on={info.signups} change={async (yes) => { await letOthersIn(yes); await router.invalidate({ sync: true }); }}>Others can create an account</Switch>}

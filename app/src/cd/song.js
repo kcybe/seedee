@@ -9,7 +9,7 @@ export async function findUploads(album, track, not) {
 }
 
 export class Song {
-  #deck; #on; #find;
+  #deck; #on; #find; #level;
   #turn = 0; #ids = []; #at = 0; #asked = false; #album; #track; #src = '';
   #from = 0; // where the upload that plays was taken up
   #broken = false; // it broke while paused, and is taken up again once somebody wants to go on
@@ -17,8 +17,9 @@ export class Song {
   over = false; // true once every upload has refused
 
   // on.note(text): what to tell the listener. on.gaveUp(): nothing plays this song.
-  constructor(deck, on, find = findUploads) {
-    this.#deck = deck; this.#on = on; this.#find = find;
+  // level(album, track, upload): what the deck is to do about how loud it is (lib/loudness.ts).
+  constructor(deck, on, find = findUploads, level = () => null) {
+    this.#deck = deck; this.#on = on; this.#find = find; this.#level = level;
     deck.addEventListener('fail', (e) => { if (e.detail === this.#src) { if (deck.on) this.#mend(); else this.#broken = true; } });
   }
   start(album, track, from = 0) {
@@ -31,8 +32,8 @@ export class Song {
   async prepare(album, track) {
     const [id] = uploadsOf(album, track), name = id && this.#address(id);
     if (!name || !this.#deck.expect(name)) return;
-    const got = await source(name).catch(() => null);
-    if (got) this.#deck.prepare(name, got.src, got.free);
+    const [got, level] = await Promise.all([source(name).catch(() => null), this.#level(album, track, id)]);
+    if (got) this.#deck.prepare(name, got.src, got.free, level);
   }
   // The disc was written again: what the other element has may not be what comes next any more.
   follow(album, track) { if (!track) this.#deck.forget(); else if (this.#deck.expecting) this.prepare(album, track); }
@@ -73,11 +74,12 @@ export class Song {
       if (i >= this.#ids.length) { this.over = true; this.#on.gaveUp(); return; }
     }
     this.#at = i; this.#from = from;
-    const name = this.#address(this.#ids[i]), ready = from ? null : this.#deck.ready?.(name);
+    const id = this.#ids[i], name = this.#address(id), ready = from ? null : this.#deck.ready?.(name);
     if (!ready) this.#on.note(i ? 'Trying another upload…' : 'Loading…');
     const { src, free } = ready ?? await source(name); // one that is ready is there at once, without a moment in between
     if (turn !== this.#turn) return free?.();
-    this.#src = this.#deck.cue(src, from, free);
+    // how loud it is, the deck waits for by itself. One that was made ready has been told.
+    this.#src = this.#deck.cue(src, from, free, ready ? null : this.#level(this.#album, this.#track, id));
     this.#deck.play(0.15);
   }
 }
