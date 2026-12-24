@@ -84,9 +84,19 @@ fn hosted() -> bool {
     let ask = || -> zbus::Result<bool> {
         let bus = zbus::blocking::connection::Builder::session()?.method_timeout(std::time::Duration::from_secs(1)).build()?;
         let watcher = "org.kde.StatusNotifierWatcher";
-        let answer = bus.call_method(Some(watcher), "/StatusNotifierWatcher", Some("org.freedesktop.DBus.Properties"), "Get", &(watcher, "IsStatusNotifierHostRegistered"))?;
-        let value: zbus::zvariant::OwnedValue = answer.body().deserialize()?;
-        Ok(bool::try_from(value)?)
+        let get = |what: &str| -> zbus::Result<zbus::zvariant::OwnedValue> {
+            bus.call_method(Some(watcher), "/StatusNotifierWatcher", Some("org.freedesktop.DBus.Properties"), "Get", &(watcher, what))?.body().deserialize()
+        };
+        if !bool::try_from(get("IsStatusNotifierHostRegistered")?)? { return Ok(false); }
+        // Now and then the library under the icon asks too early at the start, and ours never gets there. A tray that
+        // doesn't say which it has is believed. It names them ":1.5/some/path" or ":1.5@/some/path".
+        let Ok(icons) = get("RegisteredStatusNotifierItems").and_then(|v| Ok(Vec::<String>::try_from(v)?)) else { return Ok(true) };
+        let ours = |icon: &String| -> zbus::Result<bool> {
+            let owner = icon.split(['/', '@']).next().unwrap_or_default();
+            let pid: u32 = bus.call_method(Some("org.freedesktop.DBus"), "/org/freedesktop/DBus", Some("org.freedesktop.DBus"), "GetConnectionUnixProcessID", &owner)?.body().deserialize()?;
+            Ok(pid == std::process::id())
+        };
+        Ok(icons.iter().any(|icon| ours(icon).unwrap_or(false)))
     };
     ask().unwrap_or(false)
 }
