@@ -70,17 +70,19 @@ suite('the slider', (it) => [
     await fillUp(a, 40); const [from] = await knob(a, 0), [to] = await knob(a, 30); await page.mouse.move(from, y); await page.mouse.down(); await page.mouse.move(to, y); await page.keyboard.press('Enter'); await a.view('playing'); await page.mouse.move(from, y); await page.mouse.up(); assert.deepEqual(await S(a, () => [__cd.S.held, document.querySelector('.slide').dataset.held ?? null]), [null, null]);
   }),
   it('letters that are typed go to a disc, and leave the other keys alone', async ({ on }) => {
+    // in one go: on a busy computer the letters of `keyboard.type` can come so far apart that each begins a new name
+    const type = (text) => page.evaluate((text) => [...text].map((key) => new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })).forEach((e) => document.body.dispatchEvent(e)), text);
     const a = await long(on, 104), { page } = a, artist = async () => { const i = await front(a); return page.evaluate((i) => __cd.catalog[i].artist, i); };
     await page.keyboard.press('m'); await page.waitForFunction(() => { const s = document.querySelector('.sign'); return s.dataset.on !== undefined && s.textContent === 'M'; }, null, { polling: 20 }); assert.match(await artist(), /Mband/); const m = await front(a); assert.doesNotMatch(await page.evaluate((i) => __cd.catalog[i - 1].artist, m), /Mband/, 'the first of them');
     await page.waitForFunction(() => document.querySelector('.sign').dataset.on === undefined);
-    await page.keyboard.type('mband 05x'); assert.match(await artist(), /Mband 05\d/, 'what isn’t there leads nowhere');
+    await type('mband 05x'); assert.match(await artist(), /Mband 05\d/, 'what isn’t there leads nowhere');
     await page.waitForTimeout(1000); await page.keyboard.press('Shift+C'); assert.match(await artist(), /Cband/); await page.waitForTimeout(1000);
     for (const key of ['Control+m', 'Alt+m', 'Meta+m', 'Tab', '.', 'Shift']) await page.keyboard.press(key); assert.match(await artist(), /Cband/, 'a key with another one is something else');
     await page.keyboard.press('/'); await page.waitForFunction(() => document.activeElement.id === 'find'); await page.keyboard.type('zband'); assert.match(await artist(), /Cband/, 'the search has its own letters'); assert.equal(await page.inputValue('#find'), 'zband'); await page.keyboard.press('Escape'); if (await S(a, () => document.querySelector('#store').open)) await page.click('#store-close'); await a.closed();
     await page.keyboard.press('Control+k'); await page.waitForFunction(() => document.querySelector('#store').open); await page.click('#store-close'); await a.closed();
     // a space within a name is part of it, and any other one is for the music
     await page.click('#load'); await a.view('playing'); await a.playing(); await page.keyboard.press('Escape'); await a.view('browse');
-    await page.keyboard.type('the d'); assert.match(await artist(), /Dband/); assert.equal(await S(a, () => __cd.deck.on), true); await page.waitForTimeout(1000); await page.keyboard.press(' '); await page.waitForFunction(() => !__cd.deck.playing);
+    await type('the d'); assert.match(await artist(), /Dband/); assert.equal(await S(a, () => __cd.deck.on), true); await page.waitForTimeout(1000); await page.keyboard.press(' '); await page.waitForFunction(() => !__cd.deck.playing);
     await page.evaluate(() => { const f = document.createElement('input'); document.querySelector('#browse').append(f); f.focus(); }); await page.keyboard.type('z'); assert.match(await artist(), /Dband/, 'nor a field that may come here');
   }),
   it('it counts what is shown, and moves once when others are', async ({ s, on }) => {
