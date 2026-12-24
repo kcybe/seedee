@@ -31,6 +31,8 @@ You begin with one disc, *Kid A* by Radiohead. After that it's your shelf: add r
 
 Drag it, scroll it, or type the first letters of an artist to jump there. From twenty discs on there's a slider too, with a click for every disc it passes. Heart the ones you love, and sort by artist, title, year, when you added them or how long you've listened.
 
+Burn your own, too. Put any song on a disc of your own, give it a title and a colour, and it stands on the shelf with the rest. It holds what a CD holds.
+
 ### A store that starts from your shelf
 
 <img src="docs/pictures/store.webp" width="100%" alt="The store, with records to add and mixes made for the day">
