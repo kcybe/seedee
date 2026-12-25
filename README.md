@@ -19,7 +19,7 @@
   <img src="docs/pictures/play.webp" width="100%" alt="A case leaves the shelf and opens, the disc flies into the player and starts to spin">
 </p>
 
-Seedee is a desktop app for Mac and Linux. The shelf, the cases and the player are 3D and drawn live with three.js. There are no model files in here, it's all code.
+Seedee is a desktop app for Mac, Windows and Linux. The shelf, the cases and the player are 3D and drawn live with three.js. There are no model files in here, it's all code.
 
 You begin with one disc, *Kid A* by Radiohead. After that it's your shelf: add records from the store, or your own music files.
 
@@ -81,7 +81,13 @@ Studio, Walnut, Jelly, Concrete, Rain, Daylight, Soda, Bubblegum and Night. You 
 
 ## Get it
 
-There's nothing to download yet, so you build it yourself. The first time takes several minutes, later ones are faster.
+Download it for Mac, Windows or Linux from [the latest release](https://github.com/kcybe/seedee/releases/latest). The builds aren't signed yet, so a Mac or Windows computer warns you the first time: [how to open it](docs/install.md).
+
+When you first open Seedee it asks where your collection should live. Pick *On this computer* and you're done. Pick *On a server you have* and all your devices share one collection. [That server](docs/server.md) is set up separately.
+
+### Build it yourself
+
+The first time takes several minutes, later ones are faster.
 
 You need [Node](https://nodejs.org) 24 or newer and [Rust](https://rustup.rs). On a Mac, also Apple's command line tools (`xcode-select --install`). On Linux, also [what Tauri needs](https://tauri.app/start/prerequisites/).
 
@@ -94,8 +100,6 @@ scripts/build-app.sh
 At the end it says where the app is. To update, run `git pull` and the script again. Your collection stays.
 
 On Windows, run `scripts/build-app.sh --bundles nsis` in Git Bash, then the installer it makes in `app/src-tauri/target/release/bundle/nsis`.
-
-When you first open Seedee it asks where your collection should live. Pick *On this computer* and you're done. Pick *On a server you have* and all your devices share one collection. [That server](docs/server.md) is set up separately.
 
 ## Controls
 

@@ -1,6 +1,6 @@
 # A server of your own
 
-The Mac and Linux apps bring a server along and run it while they are open. That's enough for one computer. If you want one collection on several devices, or on a phone, run the server on a machine that stays on.
+The app brings a server along and runs it while it is open. That's enough for one computer. If you want one collection on several devices, or on a phone, run the server on a machine that stays on.
 
 ## Pack it and run it
 
