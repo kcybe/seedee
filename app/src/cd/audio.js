@@ -13,6 +13,7 @@ const EDGES = Array.from({ length: 16 }, (_, i) => Math.floor(1.5 * 1.42 ** i));
 // says it is over), and when the next one is started: so early that a page busy drawing is still in time. LATEST is
 // the longest a song can be held back.
 const NEAR = 25, PLAN = 4, LEAD = 1.5, LATEST = 3; // seconds
+const STORE = 0.1; // how long an element that begins anew is left unconnected (see #unplug)
 const median = (all) => all.toSorted((a, b) => a - b)[all.length >> 1];
 // WebKit on Linux, which the app there runs in, says it is further in a song than what is heard of it, by about a second.
 // By how much is measured there, and only there: elsewhere a slow moment would pass for it.
@@ -53,6 +54,7 @@ export class Deck extends EventTarget {
   #wait = null;      // until it is known how loud the song is that was cued, and it may be started
   #owed = false;     // play had to wait for that, and the element hasn't started since
   #gains = [0, 0, 0, 0, 0]; // of the tone control
+  #taps = null;      // on Linux, what takes each element's sound into the audio graph, and `sources` what goes on from it
   #seen = {};        // where the song was at the last look, since when, and how often it was loaded afresh
 
   constructor() {
@@ -102,6 +104,10 @@ export class Deck extends EventTarget {
     // Once the window is back it plays whatever played last, also what we paused or took out meanwhile, or the one that waits.
     el.addEventListener('play', () => { el.told = false; if (el.src !== SILENCE && !(el === this.el ? this.meant : this.#hand?.going)) el.pause(); });
     el.addEventListener('pause', () => { el.told = el.paused; });
+    if (AHEAD) {
+      for (const e of ['loadstart', 'seeking']) el.addEventListener(e, () => this.#unplug(el));
+      for (const e of ['playing', 'seeked', 'timeupdate']) el.addEventListener(e, () => this.#plug(el));
+    }
     // el.error is already gone when this is a late report about the song before. What the other element can't load is nobody's news.
     el.addEventListener('error', () => {
       if (!el.error) return;
@@ -128,6 +134,10 @@ export class Deck extends EventTarget {
       this.gain = c.createGain(); this.gain.gain.value = 0;
       this.master = c.createGain(); this.master.gain.value = this.volume ** 2; // as setVolume has it
       this.sources = this.els.map((el) => c.createMediaElementSource(el));
+      if (AHEAD) {
+        this.#taps = this.sources;
+        this.sources = this.#taps.map((tap) => { const to = c.createGain(); tap.connect(to); return to; });
+      }
       this.delays = this.els.map((_, i) => this.#delay(i));
       this.tone = toneBetween(c, this.an, this.gain); this.tone.set(this.#gains);
       this.gain.connect(this.master).connect(c.destination);
@@ -197,6 +207,25 @@ export class Deck extends EventTarget {
   }
   /** What the other element has of the song called `name`, if it can be played from there. */
   ready(name) { const n = this.#next, el = this.#spare; return n?.url && n.name === name && !n.failed && !el.error && this.#primed.has(el) ? { src: n.src } : null; }
+
+  // ---------- the two sides of a song ----------
+  // WebKit on Linux keeps what each side of a song has for Web Audio in a store of its own, and takes from one and then
+  // the other. While the stores are all but empty, one can still have something and the other nothing, and from then on
+  // the sides are a few milliseconds apart. So an element that begins anew, or somewhere else in its song, is left
+  // unconnected for a moment: by the time the first is taken there is something in both.
+  #unplug(el) {
+    el.due = null;
+    if (el.out || !this.#taps) return;
+    el.out = true; this.#taps[this.els.indexOf(el)].disconnect();
+  }
+  #plug(el) {
+    if (!el.out || el.due || el.paused || el.seeking) return;
+    const due = el.due = {}, i = this.els.indexOf(el);
+    this.#alarm(this.ctx.currentTime + STORE, () => {
+      if (el.due !== due) return; // it began anew again meanwhile
+      el.due = null; el.out = false; this.#taps[i].connect(this.sources[i]);
+    });
+  }
 
   // ---------- from one song to the next ----------
   #delay(i) { const d = this.ctx.createDelay(LATEST); d.delayTime.value = this.els[i].lag; (this.#trims[i] ?? this.sources[i]).connect(d).connect(this.an); return d; }
@@ -286,7 +315,7 @@ export class Deck extends EventTarget {
     this.#drop();
     if (this.fading && this.#next) return void (this.#cut = true);
     // What is still to be heard of it: what is held back, or hasn't come out yet. Until then it can be paused like any other.
-    const rest = el.lag + this.#bias;
+    const rest = el.lag + this.#bias + (this.#taps ? STORE : 0);
     if (this.fading || !rest) return void this.dispatchEvent(new Event('ended'));
     const tail = this.#hand = { end: ctx.currentTime + rest, bias: this.#bias, tail: true };
     tail.alarm = this.#alarm(tail.end, () => this.#turn(tail));

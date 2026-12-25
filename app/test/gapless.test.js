@@ -389,3 +389,51 @@ suite('a song that stands still', (it) => [
     await untouched(a);
   }),
 ]);
+
+// In the Linux app a song that begins anew, or somewhere else, is left out of the audio graph for a moment, so that its two
+// sides stay together (audio.js). Here is written down what takes an element's sound is connected and disconnected, and when.
+const TAPPED = () => {
+  window.taps = [];
+  for (const how of ['connect', 'disconnect']) {
+    const was = AudioNode.prototype[how];
+    AudioNode.prototype[how] = function (...to) {
+      if (this instanceof MediaElementAudioSourceNode) taps.push({ how, el: this.mediaElement, when: performance.now() });
+      return was.apply(this, to);
+    };
+  }
+};
+// How the element that is heard is connected once it has gone on at `from`, and what happened to it since `since`.
+const tapped = (a, since) => a.page.evaluate((since) => {
+  const { el } = __cd.deck;
+  return taps.filter((t) => t.el === el && t.when > since).map((t) => [t.how, Math.round(t.when - since)]);
+}, since);
+const heard = (a) => a.page.waitForFunction(() => { const d = new Float32Array(1024); __cd.deck.an.getFloatTimeDomainData(d); return d.some((v) => Math.abs(v) > 0.02); });
+
+suite('the two sides of a song', (it) => [
+  it('on Linux it is connected a moment after it goes, when it starts and after a jump', async ({ s, on }) => {
+    const a = await start(on, await record(s, 1, 30), { first: `(${LINUX})(); (${TAPPED})()` });
+    await past(a, 1); await heard(a);
+    const first = await tapped(a, 0);
+    assert.equal(first.at(-1)[0], 'connect');
+    assert.equal(first.at(-2)[0], 'disconnect');
+    const jumped = await a.page.evaluate(() => { const now = performance.now(); __cd.deck.el.currentTime = 15; return now; });
+    await past(a, 16); await heard(a);
+    const after = await tapped(a, jumped);
+    assert.deepEqual(after.map(([how]) => how), ['disconnect', 'connect']);
+    assert.ok(after[1][1] - after[0][1] >= 80, `${after[1][1] - after[0][1]} ms`);
+  }),
+  it('one that is loaded again because it stands still is connected again', async ({ s, on }) => {
+    const a = await start(on, await record(s, 1, 30), { first: `(${LINUX})(); (${TAPPED})()` });
+    await past(a, 1); await heard(a); await loads(a);
+    const stood = await a.page.evaluate(() => performance.now()), was = await stand(a);
+    await loaded(a); await past(a, was + 0.5); await heard(a);
+    assert.deepEqual((await tapped(a, stood)).map(([how]) => how), ['disconnect', 'connect']);
+  }),
+  it('other browsers are left as they are', async ({ s, on }) => {
+    const a = await start(on, await record(s, 1, 30), { first: TAPPED });
+    await past(a, 1); await heard(a);
+    await a.page.evaluate(() => { __cd.deck.el.currentTime = 15; });
+    await past(a, 16); await heard(a);
+    assert.deepEqual(await a.page.evaluate(() => taps.filter((t) => t.how === 'disconnect').length), 0);
+  }),
+]);

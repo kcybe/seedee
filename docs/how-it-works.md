@@ -55,6 +55,8 @@ If the next song isn’t there in time, or won’t load, it begins as soon as th
 
 The player says where a song is to go on only once the song is known: told any sooner, the Linux app’s WebKit mostly never gets going. It also now and then stands still on a song it has all it needs of, a moment into it or after a jump. A song that hasn’t moved for about three seconds is loaded afresh and goes on from where it was. After three tries it’s left alone. It can also refuse a song that is kept on the device before it has read any of it; that one is loaded again, up to three times, before it counts as broken.
 
+In the Linux app a song that begins, or goes on somewhere else, reaches the audio graph a tenth of a second late. Without that WebKit there now and then plays the two sides a few thousandths of a second apart for the rest of the song.
+
 ## Shuffle and repeat
 
 The player has a SHUFFLE and a REPEAT key, small ones under the others, and both are beside it on the screen too (S and R on a keyboard). REPEAT goes through off, the whole disc and this one song. The display says SHUF, REP or REP 1. They stay as you pressed them until you press them again. That is kept on the device and not in your account: they are keys on this player, and whoever uses it finds them as they were left.
