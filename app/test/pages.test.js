@@ -25,11 +25,11 @@ suite('many discs', (it) => [
     assert.deepEqual(await page.evaluate(async () => {
       const { Collection } = await import('/src/lib/collection.ts'), own = new Collection(), disc = (id, title, more) => ({ id, title, artist: 'Björk', tracks: [], year: 1995, kind: 'Album', ...more }), found = (d) => own.find(d)?.id ?? null, said = [], other = (title) => ({ id: 'elsewhere', title, artist: 'bjork' });
       const first = own.put(disc('a', 'Post')); own.put(disc('b', 'POST!', { year: 1996 })); own.put(disc('burn:c', 'Burned', { kind: 'Mix' }));
-      said.push(found({ id: 'b' }), found(other('post')), found(other('Burned')), found({ ...other('Post'), kind: 'Mix' }), found(other('Debut')));
+      said.push(found({ id: 'b' }), found(other('post')), found(other('Burned')), found({ ...other('Post'), kind: 'Mix' }), found(other('Debut')), found({ id: 'nobody', title: 'Debut' })); // one without an artist is asked for like any other
       own.discs.splice(own.discs.indexOf(first), 1); said.push(found(other('post')), found({ id: 'a', title: 'x', artist: 'y' }));
       own.put(disc('burn:c', 'Another name', { kind: 'Mix' })); said.push(own.find({ id: 'burn:c', kind: 'Mix' }).title);
       return said;
-    }), ['b', 'a', null, null, null, 'b', null, 'Another name']);
+    }), ['b', 'a', null, null, null, null, 'b', null, 'Another name']);
   }),
   it('the disc behind a case shows when it is pointed at, and the last cover comes once it is scrolled to', async (t) => {
     const { page } = await many(t), first = page.locator('.grid .tile').first(), disc = () => first.locator('.cd').evaluate((e) => [getComputedStyle(e).visibility, getComputedStyle(e).translate]);
@@ -53,6 +53,17 @@ suite('many discs', (it) => [
     const fill = (more) => page.evaluate(async (more) => { const { getHome } = await import('/src/lib/api.ts'), home = await getHome(), { collection } = __cd; window.songs ??= collection.discs[0].tracks; home.own.added = [{ id: 'own:1', kind: 'Album', title: 'Half', artist: 'Ada', year: 2000, room: '#888888', link: '', art: null, at: 1, tracks: songs.slice(0, 2), ...(more && { title: 'Whole', year: 2001, art: '/art/kid-a.jpg?whole', tracks: songs.slice(0, 3) }) }]; collection.fill(home); }, more);
     await fill(false); await page.locator('.top').getByRole('link', { name: 'Collection' }).click(); await tile(page, 'own%3A1').or(tile(page, 'own:1')).getByText('Half').waitFor();
     await fill(true); const now = tile(page, 'own%3A1').or(tile(page, 'own:1')); await now.getByText('Whole').waitFor(); await now.getByText('2001').waitFor(); assert.match(await now.locator('.cover img').getAttribute('src'), /whole/);
+  }),
+  it('the rest of the tiles comes too when things go on changing meanwhile', async (t) => {
+    const { context, page } = await many(t), cdp = await context.newCDPSession(page); await page.click('#store-close'); await page.waitForFunction(() => !document.querySelector('.grid'));
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+    const seen = await page.evaluate(async () => {
+      const n = () => document.querySelectorAll('.grid .tile').length, { collection } = __cd, stir = setInterval(() => { collection.version++; collection.dispatchEvent(new CustomEvent('heart')); }, 50), seen = new Set();
+      [...document.querySelectorAll('.top a')].find((a) => a.textContent === 'Collection').click();
+      for (const end = performance.now() + 20_000; n() < 200 && performance.now() < end;) { await new Promise((ok) => setTimeout(ok, 20)); if (n()) seen.add(n()); }
+      clearInterval(stir); return [...seen];
+    });
+    assert.equal(seen.length, 2, `${seen}`); assert.equal(seen[1], 200);
   }),
   it('what fits in the window comes first and the rest moves nothing, and on going back all of it is there at once', async (t) => {
     const { page } = await many(t); await page.click('#store-close'); await page.waitForFunction(() => !document.querySelector('.grid'));

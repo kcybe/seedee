@@ -72,7 +72,7 @@ const remembered = (): View => {
 };
 
 // Whoever is asked for by a name is asked for by every tile on a page, so they are looked up. Of two with the same name it is the first.
-const recordKey = (a: Disc) => `${plain(a.title)}\n${plain(a.artist)}`;
+const recordKey = (a: Disc) => `${plain(a.title)}\n${plain(a.artist ?? '')}`;
 function firsts(discs: Album[], nameOf: (a: Album) => string) { const by = new Map<string, Album>(); for (const a of discs) { const k = nameOf(a); if (!by.has(k)) by.set(k, a); } return by; }
 
 export interface Fit { disc: Album; song?: number } // a disc that was searched for
