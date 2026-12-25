@@ -45,7 +45,7 @@ function paintInto(renderer, rt, material, keep = false) {
 
 const PLACE = /* glsl */`
   varying vec2 u; varying vec3 vFar;
-  uniform vec3 uA, uB, uLamp, uEye, uSun; uniform vec2 uC; uniform float uR, uAspect, uPulse, uTime; uniform sampler2D uMap, uLive;
+  uniform vec3 uA, uB, uLamp, uEye, uSun; uniform vec2 uC; uniform float uR, uAspect, uPulse, uTime; uniform sampler2D uMap, uLive; uniform float uLess;
   ${HASH} ${SCANNED}
   const float WALL = -4.4;
   vec3 light(vec3 c) { return pow(c, vec3(2.2)); } // from how a screen writes colours to amounts of light
@@ -212,7 +212,7 @@ export const ROOMS = {
       gl_FragColor = vec4(pow(c, vec3(1.0 / 2.2)), 1.0);
     }`,
     draw: /* glsl */`
-    vec3 city(vec2 q, float blur) { return light(textureLod(uLive, vec2(q.x * 0.11 + 0.5, (q.y + 1.7) * 0.25), blur).rgb); }
+    vec3 city(vec2 q, float blur) { return light(textureLod(uLive, vec2(q.x * 0.11 + 0.5, (q.y + 1.7) * 0.25), blur - uLess).rgb); }
     // Drops that sit on the glass and drops that run down. xy: how far they bend what is behind them; z: where the glass is wet.
     vec3 drops(vec2 p, float n, float share) {
       vec2 q = p * n, i = floor(q), f = fract(q) - 0.5; float h = hash(i + n);
@@ -280,8 +280,9 @@ export function buildRoom(renderer, name, shared, stir) {
   if (live) {
     const rt = new THREE.WebGLRenderTarget(512, 224, { depthBuffer: false, wrapS: THREE.MirroredRepeatWrapping, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
     const lights = new THREE.ShaderMaterial({ uniforms, depthTest: false, depthWrite: false, vertexShader: flat, fragmentShader: live });
+    const less = material.uniforms.uLess = { value: 0 };
     made.push(rt, lights); material.uniforms.uLive = { value: rt.texture };
-    refresh = () => paintInto(renderer, rt, lights, true);
+    refresh = (few) => { const [w, h] = few ? [128, 56] : [512, 224]; if (rt.width !== w) rt.setSize(w, h); less.value = few ? 2 : 0; paintInto(renderer, rt, lights, true); }; // big pixels show no more than a small one has
   }
   return { material, refresh, alive: !!alive, dispose() { for (const m of made) m.dispose(); } };
 }

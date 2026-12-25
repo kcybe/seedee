@@ -1,6 +1,6 @@
 # How it works
 
-[Accounts](#accounts) · [The shelf](#the-shelf) · [The store](#the-store) · [Where you were](#where-you-were) · [Where songs live](#where-songs-live) · [From one song to the next](#from-one-song-to-the-next) · [Shuffle and repeat](#shuffle-and-repeat) · [What comes next](#what-comes-next) · [Without a connection](#without-a-connection) · [Lyrics](#lyrics) · [Scans](#scans) · [What you play](#what-you-play) · [Scrobbling](#scrobbling) · [Looks](#looks) · [In the app](#in-the-app) · [What goes out](#what-goes-out) · [Limits](#limits)
+[Accounts](#accounts) · [The shelf](#the-shelf) · [The store](#the-store) · [Where you were](#where-you-were) · [Where songs live](#where-songs-live) · [From one song to the next](#from-one-song-to-the-next) · [Shuffle and repeat](#shuffle-and-repeat) · [What comes next](#what-comes-next) · [Without a connection](#without-a-connection) · [Lyrics](#lyrics) · [Scans](#scans) · [What you play](#what-you-play) · [Scrobbling](#scrobbling) · [Looks](#looks) · [Pixels](#pixels) · [In the app](#in-the-app) · [What goes out](#what-goes-out) · [Limits](#limits)
 
 ## Accounts
 
@@ -124,6 +124,14 @@ What can't be sent waits on the server, also across restarts, and is tried again
 ## Looks
 
 Choose how the room looks in your account, or change a look until it's yours. A link shares it with somebody else.
+
+## Pixels
+
+The room can be drawn as pixel art, with pixels in four sizes. *Pixels* is under the looks in your account, and in the room itself for guests. The bigger they are, the less work it is. The menus and the text stay as sharp as they were, and so do the pictures of your looks.
+
+It's meant for computers without a graphics card, a virtual machine for instance, where the processor has to draw everything. There it goes on by itself, says so once, and gets coarser if that isn't quick enough. Seedee knows such a computer by the name of its graphics driver. Where the name says nothing, it goes by the time the pictures take: if they have been slow for about three seconds, it draws a few more only to see how long each takes, so that a computer that is just busy isn't mistaken for a slow one. It never goes back by itself while the app is open. The next time it starts sharp again, until it has been too slow twice within a week.
+
+Once you move the slider, your choice counts, *Off* as well. It's kept on the device and not in your account.
 
 ## In the app
 

@@ -53,9 +53,9 @@ export class DotDisplay {
     this.idle('');
   }
   idle(text) { this.mode = 'text'; this.set(text); }
-  set(text) { this.cols = columns(text); this.t0 = performance.now(); this.stale = true; this.over = null; }
+  set(text) { this.text = text; this.cols = columns(text); this.t0 = performance.now(); this.stale = true; this.over = null; }
   // said for a moment over whatever is there, which goes on meanwhile
-  flash(text) { this.over = { cols: columns(text), until: performance.now() + 1500 }; this.stale = true; }
+  flash(text) { this.over = { text, cols: columns(text), until: performance.now() + 1500 }; this.stale = true; }
   // What is switched on is shown beside the time, one above the other, as players like this did.
   modes(shuffle, repeat) { this.lamps = [shuffle && 'SHUF', repeat !== 'off' && (repeat === 'one' ? 'REP 1' : 'REP')]; this.stale = true; }
   // scroll the title once, then settle on elapsed time and a spectrum

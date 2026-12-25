@@ -21,6 +21,7 @@ import { Glass, Head, Left, Right, Wordmark } from './icons';
 import { Lyrics } from './Lyrics';
 import { RepeatKey, ShuffleKey } from './Modes';
 import { Panes } from './Panes';
+import { Pixels, openPixels } from './Pixels';
 import { MiniButton } from './Mini';
 import { Note, openSearch } from './Sheet';
 import { Sign, Slider } from './Slider';
@@ -34,7 +35,7 @@ const filled = (part: number) => ({ '--f': `${part * 100}%` }) as CSSProperties;
 export function Shelf() {
   const canvas = useRef<HTMLCanvasElement>(null), router = useRouter(), collection = useCollection(), user = useUser(), id = user?.id, bare = useRouterState({ select: (s) => s.location.pathname === '/' });
   useEffect(() => {
-    startEngine(canvas.current!, collection, { search: () => openSearch(router), say });
+    startEngine(canvas.current!, collection, { search: () => openSearch(router), say, pixels: () => say('Drawn in pixels, as this computer is slow at drawing', { name: 'Change', job: openPixels }) });
   }, [collection, router]);
   useEffect(() => { if (id) void greet(user!.name); }, [id]);
   useEffect(() => (id ? followDownloads(collection) : undefined), [collection, id]);
@@ -49,6 +50,7 @@ export function Shelf() {
       <Sign />
       <Sleeve />
       <Transport />
+      <Pixels />
       {bare && <Note id="room-note" className="room-note" />}
     </>
   );
@@ -58,7 +60,7 @@ function Top() {
   const router = useRouter(), user = useUser(), { show } = useCollection().view, { loaded, playing, song } = useLive(cd);
   return (
     <header className="top">
-      <div className="lead"><h1 className="mark"><Wordmark /></h1><View /></div>
+      <div className="lead"><h1 className="mark"><Wordmark /></h1>{user ? <View /> : <div className="opener"><button type="button" aria-haspopup="dialog" onClick={openPixels}>Pixels</button></div> /* who has an account finds it with the looks */}</div>
       <button className="text-btn back" id="back" onClick={() => tell((e) => e.toShelf())}><Left />{SHOWS[user ? show : 'all']}</button>
       <button className="mini" id="mini" hidden={!loaded} onClick={() => tell((e) => e.toPlayer())}><span>{loaded && `${playing ? 'Playing' : 'Paused'}: ${song?.title ?? ''}`}</span></button>
       <nav className="top-right" aria-label="Main">

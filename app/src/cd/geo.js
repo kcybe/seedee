@@ -60,6 +60,10 @@ export function loft(rings, { capStart = false, capEnd = false } = {}) {
   return g;
 }
 
+// In big pixels a round thing needs far fewer corners, and those are most of the work there. `shape` makes it with few, the first time it is
+// drawn that way (pixels.js). It may give nothing, where there is nothing of it to be seen, or null for the thing as it is.
+export function simply(mesh, shape) { let made; mesh.userData.simple = () => (made ??= shape()); return mesh; }
+
 // Quarter-round steps between two profile points: returns [inset, y] pairs.
 export function fillet(r, y, dir, steps = 7) {
   const out = [];

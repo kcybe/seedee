@@ -1,0 +1,11 @@
+/* The size of the pixels (components/Pixels.tsx), in a panel like that of the tone. */
+.pixels-card p { margin: 8px 0 14px; font-size: 14px; line-height: 1.45; color: var(--soft); }
+.pixels-card input[type=range] { display: block; height: 32px; margin: 0; touch-action: none; }
+.pixels-card input[type=range]::-webkit-slider-thumb { scale: 1; }
+/* each name under its place: the knob is 14px wide, and its middle doesn't get nearer to the ends than half of that */
+.pixels-names { position: relative; display: flex; justify-content: space-between; height: 36px; font-size: 13px; color: var(--soft); }
+.pixels-names span { width: 14px; display: flex; justify-content: center; align-items: start; padding-top: 8px; white-space: nowrap; cursor: pointer; } .pixels-names [data-on] { color: var(--ink); font-weight: 600; }
+.pixels-names span:first-child { justify-content: start; } .pixels-names span:last-child { justify-content: end; }
+
+.pixels-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; min-height: 56px; margin-top: 26px; border-block: 1px solid var(--hair); font-weight: 600; font-size: 15px; text-align: left; } .pixels-row small { font-size: 15px; font-weight: 500; color: var(--soft); }
+.note button { margin: -8px -10px -8px 14px; padding: 8px 10px; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 3px; }

@@ -56,7 +56,7 @@ export interface Engine {
 let engine: Engine | null = null, starting: Promise<Engine | null> | null = null; // none, where the room can't be drawn
 const code = import('~/cd/engine.js'); // it is big, so it starts at once and doesn't wait for the page
 // What the player can't do itself.
-export interface Ask { search(): void; say(text: string): void }
+export interface Ask { search(): void; say(text: string): void; pixels(): void }
 export const startEngine = (canvas: HTMLCanvasElement, collection: Collection, ask: Ask) =>
   (starting ??= code.then(({ start }) => start(canvas, collection, ask)).then((e) => (engine = e)));
 export const touch = () => engine?.touch();

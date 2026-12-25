@@ -74,6 +74,7 @@ Studio, Walnut, Jelly, Concrete, Rain, Daylight, Soda, Bubblegum and Night. You 
 - Lyrics in the sleeve, word by word when somebody has timed them, with a translation if you want one
 - Real scans of the disc, the back and the booklet, for records that have them
 - Discs you keep on your phone or laptop play without a connection
+- The room can be drawn as pixel art, in four sizes, and does so by itself on a computer [without a graphics card](docs/how-it-works.md#pixels)
 - The app has a tray icon and a mini player, and can [go on with its window closed](docs/how-it-works.md#in-the-app)
 - Several people can use one server, each with their own shelf, hearts and history
 - What you play can be scrobbled to ListenBrainz and Last.fm, also what you played without a connection

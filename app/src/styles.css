@@ -58,9 +58,9 @@ a { color: inherit; }
 .avatar { display: grid; place-items: center; width: 30px; height: 30px; flex: none; border-radius: 50%; color: #fff; font-weight: 600; font-size: 14px; line-height: 1; transition: scale .25s var(--ease); }
 
 /* What is shown, and in which order */
-.chooser { position: relative; flex: none; } .chooser > button { display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px 0 14px; border-radius: 18px; font-weight: 600; white-space: nowrap; background: color-mix(in srgb, var(--tint, var(--ink)) 9%, transparent); transition: background .2s; }
-.chooser > button::after { content: ''; position: absolute; inset: -5px 0; } /* room for a thumb */
-.chooser > button:is(:hover, [aria-expanded=true]) { background: color-mix(in srgb, var(--tint, var(--ink)) 15%, transparent); } .chooser > button[aria-busy] { animation: wait .6s .3s ease-in-out infinite alternate; }
+:is(.chooser, .opener) { position: relative; flex: none; } :is(.chooser, .opener) > button { display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px 0 14px; border-radius: 18px; font-weight: 600; white-space: nowrap; background: color-mix(in srgb, var(--tint, var(--ink)) 9%, transparent); transition: background .2s; }
+:is(.chooser, .opener) > button::after { content: ''; position: absolute; inset: -5px 0; } /* room for a thumb */
+:is(.chooser, .opener) > button:is(:hover, [aria-expanded=true]) { background: color-mix(in srgb, var(--tint, var(--ink)) 15%, transparent); } :is(.chooser, .opener) > button[aria-busy] { animation: wait .6s .3s ease-in-out infinite alternate; }
 .chooser svg { flex: none; width: 16px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .menu { position: absolute; z-index: 3; top: calc(100% + 8px); left: 0; width: 244px; max-height: calc(100dvh - 90px); overflow-y: auto; overscroll-behavior: contain; padding: 8px; border-radius: 18px; outline: 0; background: var(--sheet-card, var(--raised)); box-shadow: 0 0 0 1px var(--hair), 0 16px 40px -10px rgb(0 0 0 / .32); font-size: 15px; animation: swap .2s var(--ease); } .menu[data-end] { left: auto; right: 0; }
 .menu > div > p { margin: 0; padding: 6px 12px 4px; font-size: 13px; color: var(--soft); } .menu > div + div { margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--hair); }
@@ -309,14 +309,14 @@ section + .finds { margin-top: clamp(32px, 4vw, 48px); padding-top: clamp(32px, 
 .browse.undrawn { inset: 0; display: grid; place-items: center; justify-content: stretch; overflow-y: auto; pointer-events: auto; padding-top: 100px; }
 .undrawn > div { width: min(100%, 640px); display: grid; justify-items: center; gap: 14px; text-align: center; }
 .undrawn h2 { font-size: clamp(30px, 3.5vw, 52px); line-height: 1.04; text-wrap: balance; } .undrawn p { max-width: 46ch; color: var(--soft); font-size: 17px; text-wrap: balance; } .undrawn .cta { margin-top: 12px; }
-[data-view=browse] :is(.browse, .mark, .lead > .chooser, .mini, .top-right),
+[data-view=browse] :is(.browse, .mark, .lead > :is(.chooser, .opener), .mini, .top-right),
 [data-view=playing] :is(.sleeve, .transport, .back) { opacity: 1; visibility: visible; translate: 0 0; transition-delay: 0s; }
 [data-view=loading] .mark { opacity: 1; visibility: visible; transition-delay: 0s; }
 
 @media (max-aspect-ratio: 1/1) {
   .top { grid-template-columns: auto minmax(0, 1fr); gap: 10px 16px; }
-  .lead { display: contents; } .mark, .back, .top-right { grid-column: 1 / -1; } .mark { grid-row: 1; justify-self: start; } .chooser { grid-area: 2 / 1; }
-  .mini { grid-area: 2 / 2; justify-self: end; max-width: 100%; } .lead:not(:has(.chooser)) ~ .mini { grid-column: 1 / -1; justify-self: start; }
+  .lead { display: contents; } .mark, .back, .top-right { grid-column: 1 / -1; } .mark { grid-row: 1; justify-self: start; } :is(.chooser, .opener) { grid-area: 2 / 1; }
+  .mini { grid-area: 2 / 2; justify-self: end; max-width: 100%; } .lead:not(:has(.chooser, .opener)) ~ .mini { grid-column: 1 / -1; justify-self: start; }
   .browse { flex-direction: column; align-items: center; text-align: center; gap: 20px; }
   .title { max-width: 100%; } .title .maker { justify-content: center; } .title .maker p { -webkit-line-clamp: 1; }
   .sleeve { left: var(--pad); width: auto; top: 45%; padding: 0; bottom: calc(178px + var(--b)); justify-content: flex-start; translate: 0 18px; }

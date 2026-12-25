@@ -54,8 +54,8 @@ export function Sheet({ children }: { children: ReactNode }) {
 }
 
 export function Note({ id, className = '' }: { id: string; className?: string }) {
-  const { text, on } = useLive(toast);
-  return <p className={`note ${className}`} id={id} role="status" data-on={on ? '' : undefined}>{text}</p>;
+  const { text, on, act } = useLive(toast);
+  return <p className={`note ${className}`} id={id} role="status" data-on={on ? '' : undefined}>{text}{act && <button type="button" onClick={() => { toast.set({ on: false }); act.job(); }}>{act.name}</button>}</p>;
 }
 
 function Find() {

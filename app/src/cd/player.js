@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { softSquare, squircle, inset, circleLike, loft, fillet } from './geo.js';
+import { softSquare, squircle, inset, circleLike, loft, fillet, simply } from './geo.js';
 import { glass, inRoom, lamp } from './materials.js';
 import { DotDisplay } from './dots.js';
 import { FINISHES } from './finishes.js';
@@ -30,25 +30,29 @@ const KEYS = [['prev', 0.2], ['play', 0.3], ['next', 0.4], ['eject', 0.5], ['shu
 export class Player {
   constructor() {
     const g = this.group = new THREE.Group();
-    const o = squircle(HALF, 0.3);
-    const circ = (r, y) => ({ pts: circleLike(o, r), y });
-    const rings = [];
-    // underside fillet, wall, top fillet
-    for (const [d, y] of fillet(0.035, LIFT + 0.035, -1).reverse()) rings.push({ pts: inset(o, d), y });
-    rings.push({ pts: o, y: LIFT + 0.06 }, { pts: o, y: TOP - 0.05 });
-    for (const [d, y] of fillet(0.028, TOP - 0.028, 1)) rings.push({ pts: inset(o, d), y });
-    rings.push({ pts: inset(o, 0.034), y: TOP });
-    // flat deck, then the step the lid drops into, then the disc well
-    rings.push(circ(RECESS + 0.012, TOP), circ(RECESS + 0.004, TOP), circ(RECESS + 0.001, TOP - 0.002), circ(RECESS, TOP - 0.006), circ(RECESS, TOP - 0.022), circ(RECESS - 0.003, TOP - 0.024));
-    rings.push(circ(WELL + 0.008, TOP - 0.024), circ(WELL + 0.002, TOP - 0.026), circ(WELL, TOP - 0.031));
-    const body = this.body = new THREE.Mesh(loft(rings)), deck = 18 * o.length * 6; // eighteen rings up begins the deck
-    body.geometry.addGroup(0, deck, 0); body.geometry.addGroup(deck, Infinity, 1);
+    const o = squircle(HALF, 0.3), few = squircle(HALF, 0.3, 2.5, 9, 8);
+    const circ = (r, y, of = o) => ({ pts: circleLike(of, r), y });
+    const hull = (o, steps) => {
+      const rings = [], at = (r, y) => rings.push(circ(r, y, o));
+      // underside fillet, wall, top fillet
+      for (const [d, y] of fillet(0.035, LIFT + 0.035, -1, steps).reverse()) rings.push({ pts: inset(o, d), y });
+      rings.push({ pts: o, y: LIFT + 0.06 }, { pts: o, y: TOP - 0.05 });
+      for (const [d, y] of fillet(0.028, TOP - 0.028, 1, steps)) rings.push({ pts: inset(o, d), y });
+      const deck = rings.length * o.length * 6;
+      rings.push({ pts: inset(o, 0.034), y: TOP });
+      // flat deck, then the step the lid drops into, then the disc well
+      at(RECESS + 0.012, TOP); at(RECESS + 0.004, TOP); at(RECESS + 0.001, TOP - 0.002); at(RECESS, TOP - 0.006); at(RECESS, TOP - 0.022); at(RECESS - 0.003, TOP - 0.024);
+      at(WELL + 0.008, TOP - 0.024); at(WELL + 0.002, TOP - 0.026); at(WELL, TOP - 0.031);
+      const g = loft(rings); g.addGroup(0, deck, 0); g.addGroup(deck, Infinity, 1);
+      return g;
+    };
+    const body = this.body = simply(new THREE.Mesh(hull(o, 7)), () => hull(few, 2));
     body.castShadow = body.receiveShadow = true;
     g.add(body);
 
     const dark = new THREE.MeshPhysicalMaterial({ color: 0x141416, metalness: 0.3, roughness: 0.5 });
-    const wellRings = [circ(WELL, TOP - 0.031), circ(WELL, TOP - 0.09), circ(WELL - 0.006, TOP - 0.097), circ(WELL - 0.02, TOP - 0.098), circ(0.3, TOP - 0.098), circ(0.2, TOP - 0.098)];
-    const well = new THREE.Mesh(loft(wellRings, { capEnd: true }), dark);
+    const pit = (rings, o) => loft(rings.map(([r, y]) => circ(r, TOP - y, o)), { capEnd: true });
+    const well = simply(new THREE.Mesh(pit([[WELL, 0.031], [WELL, 0.09], [WELL - 0.006, 0.097], [WELL - 0.02, 0.098], [0.3, 0.098], [0.2, 0.098]], o), dark), () => pit([[WELL, 0.031], [WELL, 0.098]], few));
     well.receiveShadow = true;
     g.add(well);
 
@@ -63,28 +67,26 @@ export class Player {
     const p = this.platter = new THREE.Group();
     p.position.y = DISC_Y;
     const chrome = inRoom(new THREE.MeshPhysicalMaterial({ color: 0xc9c9cc, metalness: 1, roughness: 0.16 }));
-    const lathe = (pts, m) => new THREE.Mesh(new THREE.LatheGeometry(pts.map((q) => new THREE.Vector2(...q)), 96), m);
+    const turned = (pts, n) => new THREE.LatheGeometry(pts.map((q) => new THREE.Vector2(...q)), n), lathe = (pts, m) => simply(new THREE.Mesh(turned(pts, 96), m), () => turned(pts, 24));
     p.add(
       lathe([[0, -0.007], [0.17, -0.007], [0.176, -0.012], [0.176, -0.045], [0, -0.045]].reverse(), dark),
       lathe([[0.0, 0.026], [0.05, 0.026], [0.062, 0.022], [0.0715, 0.01], [0.0715, -0.01]].reverse(), chrome),
     );
     for (let i = 0; i < 3; i++) {
       const b = new THREE.Mesh(new THREE.SphereGeometry(0.009, 16, 12), chrome);
-      const a = (i / 3) * Math.PI * 2; b.position.set(Math.cos(a) * 0.066, 0.012, Math.sin(a) * 0.066); p.add(b);
+      const a = (i / 3) * Math.PI * 2; b.position.set(Math.cos(a) * 0.066, 0.012, Math.sin(a) * 0.066); b.userData.smooth = true; p.add(b);
     }
     g.add(p);
 
     // flush glass lid on a rear hinge
     this.hinge = new THREE.Group();
     this.hinge.position.set(0, TOP - 0.008, -RECESS + 0.012);
-    const lid = [];
-    const R = RECESS - 0.006;
-    lid.push(circ(R - 0.004, -0.012), circ(R, -0.009), circ(R, 0.004), circ(R - 0.002, 0.007), circ(R - 0.006, 0.008), circ(R - 0.02, 0.008));
-    const glassMesh = new THREE.Mesh(loft(lid, { capStart: true, capEnd: true }), glass({ color: 0xb8bbc0, body: 0.02, edge: 0.2, roughness: 0.02, env: 0.2, veil: 0.07, along: [0.75, 0, 0.55], shift: 0.42 }));
+    const R = RECESS - 0.006, pane = (o) => loft([circ(R - 0.004, -0.012, o), circ(R, -0.009, o), circ(R, 0.004, o), circ(R - 0.002, 0.007, o), circ(R - 0.006, 0.008, o), circ(R - 0.02, 0.008, o)], { capStart: true, capEnd: true });
+    const glassMesh = simply(new THREE.Mesh(pane(o), glass({ color: 0xb8bbc0, body: 0.02, edge: 0.2, roughness: 0.02, env: 0.2, veil: 0.07, along: [0.75, 0, 0.55], shift: 0.42 })), () => pane(few));
     glassMesh.position.z = RECESS - 0.012; glassMesh.renderOrder = 5;
     // the thin polished rim is what the eye reads as "glass"
     const rim = new THREE.Mesh(loft([circ(R - 0.004, 0.0085), circ(R + 0.0005, 0.005), circ(R + 0.0005, -0.009)]), new THREE.MeshPhysicalMaterial({ color: 0xffffff, metalness: 0.2, roughness: 0.15, transparent: true, opacity: 0.4 }));
-    rim.position.z = RECESS - 0.012; rim.renderOrder = 6;
+    rim.position.z = RECESS - 0.012; rim.renderOrder = 6; rim.userData.smooth = true;
     const tab = this.tab = new THREE.Mesh(new THREE.CapsuleGeometry(0.014, 0.2, 6, 20));
     tab.rotation.z = Math.PI / 2; tab.position.set(0, 0.004, 0);
     this.hinge.add(glassMesh, rim, tab);
@@ -94,11 +96,11 @@ export class Player {
     // front face: hidden display and the keys
     this.display = new DotDisplay(0.6);
     this.display.mesh.position.set(-0.19, 0.2, HALF + 0.001);
-    g.add(this.display.mesh);
+    g.add(this.display.mesh); this.display.mesh.userData.smooth = true; // in pixels it is drawn in another way, and so are the keys (pixels.js)
     this.keys = {}; this.hits = []; // the keys, and what the pointer can hit of them
     const ink = this.ink = new THREE.MeshBasicMaterial(); this.caps = [];
     KEYS.forEach(([name, x, y = 0.2, size = 1]) => {
-      const k = new THREE.Group();
+      const k = new THREE.Group(); k.userData.smooth = true;
       k.position.set(x, y, HALF);
       k.scale.set(size, size, 1);
       const ring = lathe([[0.038, 0.0], [0.0395, 0.001], [0.041, 0.0]], dark); ring.rotation.x = Math.PI / 2;
@@ -121,7 +123,9 @@ export class Player {
     core.layers.set(MIRRORED); core.renderOrder = -1; g.add(core);
 
     // light seam under the body
-    this.seam = new THREE.Mesh(loft([{ pts: inset(o, 0.05), y: 0.002 }, { pts: inset(o, 0.05), y: LIFT + 0.01 }]), new THREE.MeshBasicMaterial({ color: 0x000000 }));
+    const strip = (o) => loft([{ pts: inset(o, 0.05), y: 0.002 }, { pts: inset(o, 0.05), y: LIFT + 0.01 }]);
+    this.seam = simply(new THREE.Mesh(strip(o), new THREE.MeshBasicMaterial({ color: 0x000000 })), () => strip(few));
+    this.seam.material.userData.pixel = { wider: true };
     g.add(this.seam);
     this.glow = new THREE.Mesh(new THREE.PlaneGeometry(2.15, 2.15), new THREE.MeshBasicMaterial({ map: softSquare(48, 34, 18, '#fff'), transparent: true, depthWrite: false, opacity: 0, blending: THREE.AdditiveBlending, toneMapped: false }));
     this.glow.rotation.x = -Math.PI / 2; this.glow.position.y = 0.003; this.glow.renderOrder = 0;
@@ -142,6 +146,7 @@ export class Player {
     const { body, deck, keys = body, sign, back, inside, made = [] } = FINISHES[look.finish](this.shine, stir);
     this.undress?.();
     this.body.material = deck ? [body, deck] : body;
+    for (const m of [body, deck]) if (m) m.userData.pixel = { ...m.userData.pixel, edged: true };
     this.tab.material = deck ?? keys; for (const c of this.caps) c.material = keys;
     this.ink.color.set(sign);
     const extra = [];

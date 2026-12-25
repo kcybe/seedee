@@ -46,11 +46,12 @@ export function useSource(address: string) {
 }
 
 // A line at the bottom of the store that goes away by itself.
-export const toast = new Live({ text: '', on: false });
+export const toast = new Live({ text: '', on: false, act: null as null | { name: string; job(): void } });
 let timer: ReturnType<typeof setTimeout>;
-export function say(text: string) {
-  toast.set({ text, on: true });
-  clearTimeout(timer); timer = setTimeout(() => toast.set({ on: false }), 3200);
+/** With something that can be done about it, it stays longer. */
+export function say(text: string, act: { name: string; job(): void } | null = null) {
+  toast.set({ text, on: true, act });
+  clearTimeout(timer); timer = setTimeout(() => toast.set({ on: false }), act ? 12_000 : 3200);
 }
 
 // A disc in full, to be played. What is here already is not asked for: somebody's own, what visits them, and the starter disc.

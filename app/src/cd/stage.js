@@ -3,6 +3,8 @@ import { Reflector } from 'three/addons/objects/Reflector.js';
 import { air, lamp, roomTint } from './materials.js';
 import { buildRoom } from './rooms.js';
 import { softSquare } from './geo.js';
+import { Pixels, block } from './pixels.js';
+import { STEPS } from '../lib/pixels.ts';
 import { watch } from './watch.js';
 
 const DEG = Math.PI / 180;
@@ -67,7 +69,7 @@ export class Stage {
     this.#floor();
     this.view = { x: 0, y: 0, z: 0, az: 0, el: 0, h: 3, w: 3, sx: 0, sy: 0 };
     this.sway = { x: 0, y: 0 };
-    this.moved = watch(); this.due = true;
+    this.moved = watch(); this.due = true; this.block = 1;
     this.wear(look);
   }
   // Something changed that isn't a number frame() looks at: a print, the size, a glyph.
@@ -85,10 +87,12 @@ export class Stage {
     Object.assign(shadow.camera, { left: -FLOOR.x * reach, right: FLOOR.x * reach, top: FLOOR.top * reach, bottom: -FLOOR.bottom * reach, near: 1, far: 14 }); shadow.camera.updateProjectionMatrix();
     this.shade.opacity = sun.shade; this.shade.color.set(sun.shadow && sun.shadow !== 'lamp' ? sun.shadow : '#000000');
     this.reflector.material.uniforms.uK.value = floor.shine; this.reflector.material.uniforms.uBlur.value = floor.blur;
-    this.around?.dispose(); this.around = blind() ? null : surroundings(this.renderer, look); this.scene.environment = this.around?.texture ?? null;
+    this.around?.dispose(); this.around = this.scene.environment = null;
     this.room?.dispose(); this.room = buildRoom(this.renderer, look.scene, this.bg, () => this.stir()); this.wall.material = this.room.material;
     this.bg.uSun.value.set(...sun.from);
   }
+  // What metal and plastic reflect. In pixels nothing does, so it is only made for the first picture that needs it.
+  #reflect() { this.around ??= surroundings(this.renderer, this.look); this.scene.environment = this.around.texture; }
   // Keep a picture of the room as it is now. The next one comes out from the player over it, while the caller moves `gone` from 0 to 2.1.
   keep() {
     if (this.was || blind()) return;
@@ -126,7 +130,7 @@ export class Stage {
 
   #floor() {
     const shadow = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), this.shade = new THREE.ShadowMaterial());
-    shadow.rotation.x = -Math.PI / 2; shadow.receiveShadow = true; shadow.renderOrder = -2;
+    shadow.rotation.x = -Math.PI / 2; shadow.receiveShadow = true; shadow.renderOrder = -2; shadow.userData.smooth = true;
     this.scene.add(shadow); unmirrored(shadow);
 
     const refl = this.reflector = new Reflector(new THREE.PlaneGeometry(14, 9), {
@@ -168,7 +172,7 @@ export class Stage {
     refl.material.transparent = true; refl.material.depthWrite = false;
     refl.material.blending = THREE.CustomBlending;
     refl.material.blendSrc = THREE.OneFactor; refl.material.blendDst = THREE.OneMinusSrcAlphaFactor;
-    refl.rotation.x = -Math.PI / 2; refl.position.y = 0.0005; refl.renderOrder = -3;
+    refl.rotation.x = -Math.PI / 2; refl.position.y = 0.0005; refl.renderOrder = -3; refl.userData.smooth = true; // in pixels there is no floor to shine or to take a soft shadow (pixels.js)
     this.scene.add(refl); refl.updateMatrixWorld();
     const { layers } = refl.getReflectionCamera(this.camera); layers.set(0); layers.enable(MIRRORED);
     // Reflector draws its picture in the middle of drawing the main one. three.js then takes all materials for
@@ -183,32 +187,59 @@ export class Stage {
   contact(w, d, strength, spread = 0.16) {
     const m = 256 * (spread / (w + 2 * spread)) + 6;
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w + 2 * spread, d + 2 * spread), new THREE.MeshBasicMaterial({ map: softSquare(m, 46, 16, '#000'), transparent: true, opacity: strength, depthWrite: false, toneMapped: false }));
-    mesh.rotation.x = -Math.PI / 2; mesh.position.y = 0.001; mesh.renderOrder = -1; unmirrored(mesh);
+    mesh.rotation.x = -Math.PI / 2; mesh.position.y = 0.001; mesh.renderOrder = -1; unmirrored(mesh); mesh.userData.smooth = true;
     return mesh;
   }
 
   resize(w, h) {
     this.w = w; this.h = h;
-    this.renderer.setPixelRatio(this.dpr);
-    this.renderer.setSize(w, h, false);
+    const { style } = this.renderer.domElement;
+    if (this.art) {
+      const { x, y, w, h } = this.#grid();
+      this.renderer.setPixelRatio(1); this.renderer.setSize(x, y, false); this.art.resize(x, y);
+      Object.assign(style, { width: `${w}px`, height: `${h}px`, imageRendering: 'pixelated' });
+    } else { this.renderer.setPixelRatio(this.dpr); this.renderer.setSize(w, h, false); Object.assign(style, { width: '', height: '', imageRendering: '' }); }
     this.camera.aspect = w / h;
     this.bg.uAspect.value = w / h;
     this.stir();
   }
 
+  // Draw in pixels of this size, or as ever with 1. The canvas is then a small one, which the browser shows larger. Each of its pixels has to be a whole number of
+  // the screen's own, so it may reach a little beyond the window at the right and below.
+  pixelate(step, player) {
+    this.step = step;
+    if (step > 1) this.art ??= new Pixels(this, player); else { this.art?.dispose(); this.art = null; this.block = 1; }
+    this.key.visible = !this.art; // no light, no shadows to draw
+    if (this.w) this.resize(this.w, this.h);
+  }
+  // Does it as if there were no pixels.
+  smoothly(job) {
+    const { art } = this;
+    this.art = null; this.key.visible = true;
+    try { return job(); } finally { this.art = art; this.key.visible = !art; }
+  }
+  // The key on the player that is drawn where a pointer is.
+  keyAt({ x, y }) { const { w, h, block } = this, k = (window.devicePixelRatio || 1) / block; return this.art.key((x + 1) / 2 * w * k, this.art.size.y - (1 - y) / 2 * h * k); }
+  #grid() {
+    const { w, h } = this, ratio = window.devicePixelRatio || 1, b = this.block = block(this.step, w, h, ratio, STEPS), x = Math.ceil((w * ratio) / b), y = Math.ceil((h * ratio) / b);
+    return { x, y, w: (x * b) / ratio, h: (y * b) / ratio };
+  }
+
   // The view is described by what must fit (h by w world units around a point),
-  // so the same shot works in landscape and portrait. Nothing to do while it stays the same.
+  // so the same shot works in landscape and portrait. Nothing to do while it stays the same; says whether it did.
   frame() {
     const v = this.view, c = this.camera, { uR, uPulse } = this.bg;
-    if (!this.moved(v.x, v.y, v.z, v.az, v.el, v.h, v.w, v.sx, v.sy, this.sway.x, this.sway.y, this.w, this.h, uR.value, uPulse.value, this.gone.value)) return;
+    if (!this.moved(v.x, v.y, v.z, v.az, v.el, v.h, v.w, v.sx, v.sy, this.sway.x, this.sway.y, this.w, this.h, uR.value, uPulse.value, this.gone.value, this.block)) return false;
     this.stir();
     const dist = this.#distance(v);
     const az = (v.az + this.sway.x) * DEG, el = (v.el + this.sway.y) * DEG;
     c.position.set(v.x + dist * Math.sin(az) * Math.cos(el), v.y + dist * Math.sin(el), v.z + dist * Math.cos(az) * Math.cos(el));
     c.lookAt(v.x, v.y, v.z);
-    c.setViewOffset(this.w, this.h, v.sx * this.w, v.sy * this.h, this.w, this.h);
+    const shown = this.art ? this.#grid() : this;
+    c.setViewOffset(this.w, this.h, v.sx * this.w, v.sy * this.h, shown.w, shown.h);
     c.updateMatrixWorld();
     this.bg.uEye.value.copy(c.position); this.bg.uBack.value.multiplyMatrices(c.matrixWorld, c.projectionMatrixInverse);
+    return true;
   }
   #distance({ h, w }) { const t = 2 * Math.tan((this.camera.fov / 2) * DEG); return Math.max(h / t, w / (t * this.w / this.h)); }
   // How many pixels something is tall in a view, if it stands `behind` what the view looks at.
@@ -219,18 +250,20 @@ export class Stage {
     if (blind()) return;
     const r = this.renderer;
     object.traverse((o) => { if (o.material?.map) r.initTexture(o.material.map); });
+    if (this.art) return this.art.ready(object);
+    this.#reflect();
     r.setRenderTarget(this.reflector.getRenderTarget()); r.compile(object, this.camera, this.scene);
     r.setRenderTarget(null); await Promise.all([r.compileAsync(object, this.camera, this.scene), r.compileAsync(this.bgScene, this.bgCam)]);
   }
   toScreen(vec) { const p = vec.clone().project(this.camera); return [p.x * 0.5 + 0.5, p.y * 0.5 + 0.5]; }
 
-  // Draw the picture, if it isn't the one that is there already.
+  // Draw the picture, if it isn't the one that is there already. Says whether it did.
   render() {
     const { due } = this;
-    if (!due && !this.airs) return;
+    if (!due && !this.airs) return false;
     this.due = this.airs = false;
     this.scene.updateMatrixWorld();
-    if (blind()) return;
+    if (blind()) return true;
     const r = this.renderer, b = this.bg;
     // the metal turns with the paper, slightly after the flood passes under it
     const turned = Math.min(1, b.uR.value * 1.6);
@@ -239,12 +272,17 @@ export class Stage {
     if (this.look.sun.shadow === 'lamp') this.shade.color.copy(lamp.value).convertSRGBToLinear();
     const peak = Math.max(air.value.r, air.value.g, air.value.b);
     roomTint.value.copy(air.value).multiplyScalar(0.92 / Math.max(peak, 0.35)).lerp(WHITE, 0.12);
-    this.room.refresh?.();
-    if (due) this.mirror();
-    r.clear();
-    r.render(this.bgScene, this.bgCam);
-    r.clearDepth();
-    r.render(this.scene, this.camera);
+    this.room.refresh?.(!!this.art);
+    if (this.art) this.art.render();
+    else {
+      this.#reflect();
+      if (due) this.mirror();
+      r.clear();
+      r.render(this.bgScene, this.bgCam);
+      r.clearDepth();
+      r.render(this.scene, this.camera);
+    }
     if (this.was) r.render(this.oldScene, this.bgCam);
+    return true;
   }
 }

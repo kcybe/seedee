@@ -30,6 +30,7 @@ function scanned(m, scan, size) {
         vec3 side = pow(abs(normalize(vOut)), vec3(6.0)), at = vAt * uSize + 0.37; side /= side.x + side.y + side.z;
         diffuseColor.rgb *= scanned(uScan, at.xy) * side.z + scanned(uScan, at.zy + 0.3) * side.x + scanned(uScan, at.xz) * side.y;`);
   };
+  m.userData.pixel = { scan, size };
   m.customProgramCacheKey = () => `scanned ${size}`;
   return m;
 }
@@ -49,6 +50,7 @@ function jelly(glow, back) {
         diffuseColor.a = ${back ? '0.86' : 'saturate(0.50 + 0.42 * rim + dot(reflectedLight.indirectSpecular, vec3(0.25)))'};
         #include <opaque_fragment>`);
   };
+  m.userData.pixel = { jelly: glow };
   m.customProgramCacheKey = () => (back ? 'jelly-back' : 'jelly');
   return m;
 }

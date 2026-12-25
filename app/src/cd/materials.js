@@ -25,6 +25,7 @@ export function glass({ color = 0xffffff, body = 0.05, edge = 0.35, roughness = 
         gl_FragColor = vec4((reflectedLight.directDiffuse + reflectedLight.indirectDiffuse) * ga + glassSpec, ga);`)
       .replace('#include <premultiplied_alpha_fragment>', '');
   };
+  m.userData.pixel = { glass: { along, shift } };
   m.customProgramCacheKey = () => `glass`;
   return m;
 }
@@ -61,6 +62,7 @@ export function fading(m, gone) {
         outgoingLight = mix(outgoingLight, faint, uGone);
         #include <opaque_fragment>`);
   };
+  m.userData.pixel = { gone };
   m.customProgramCacheKey = () => 'fading';
   return m;
 }
@@ -129,6 +131,7 @@ export function discMaterial({ map = null, shine = 1, side = 1 }) {
         metalnessFactor = 0.55 * silver;` : `
         totalEmissiveRadiance += diffraction(wn) * uShine;`}`);
   };
+  m.userData.pixel = { disc: true };
   m.customProgramCacheKey = () => (map ? 'disc-label' : 'disc-mirror');
   return m;
 }

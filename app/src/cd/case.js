@@ -3,6 +3,7 @@ import gsap from 'gsap';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { discMaterial, fading, glass } from './materials.js';
+import { simply } from './geo.js';
 import { unmirrored } from './stage.js';
 import { watch } from './watch.js';
 import { inkFor } from '../lib/colour.ts';
@@ -15,6 +16,13 @@ const at = (g, x, y, z) => { const n = g.index ? g.toNonIndexed() : g; n.transla
 const rbox = (w, h, d, x, y, z, r = 0.005) => at(new RoundedBoxGeometry(w, h, d, 2, r), x, y, z);
 // Put together, with each corner in it once: the graphics card works them out one by one.
 const weld = (parts) => mergeVertices(mergeGeometries(parts));
+
+// The printed side of a disc.
+function label(around, rings) {
+  const g = new THREE.RingGeometry(0.076, R - 0.004, around, rings), p = g.attributes.position, uv = g.attributes.uv;
+  for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / (2 * R) + 0.5, p.getY(i) / (2 * R) + 0.5);
+  return g.translate(0, 0, 0.0062);
+}
 
 let kit;
 function parts() {
@@ -52,22 +60,21 @@ function parts() {
   }
   const side = (s) => { const g = new THREE.PlaneGeometry(T * 0.6, H * 0.975); g.rotateY(s * Math.PI / 2); return at(g, s * (W / 2 + 0.0008), 0, -0.012); };
 
-  const label = new THREE.RingGeometry(0.076, R - 0.004, 128, 4);
-  const p = label.attributes.position, uv = label.attributes.uv;
-  for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / (2 * R) + 0.5, p.getY(i) / (2 * R) + 0.5);
-  label.translate(0, 0, 0.0062);
   const prof = [[0.075, 0.006], [0.075, -0.006], [R - 0.003, -0.006], [R, -0.003], [R, 0.003], [R - 0.004, 0.006]].map((q) => new THREE.Vector2(...q));
   const mirror = new THREE.LatheGeometry(prof, 128); mirror.rotateX(Math.PI / 2);
   // hard creases, so the flat side stays optically flat
   const m2 = mirror.toNonIndexed(); m2.computeVertexNormals();
 
   kit = {
-    lid, base, tray: mergeVertices(tray), label, mirror: mergeVertices(m2), spines: weld([side(-1), side(1)]),
+    lid, base, tray: mergeVertices(tray), label: label(128, 4), mirror: mergeVertices(m2), spines: weld([side(-1), side(1)]),
+    // the same for big pixels (pixels.js): a shut case is a block and a pane, and a disc is flat
+    block: at(new THREE.BoxGeometry(W, H, T - 0.022), 0, 0, -0.011), pane: at(new THREE.PlaneGeometry(W, H), W / 2 - 0.012, 0, T / 2),
     page: new THREE.PlaneGeometry(1.206, 1.206), whole: new THREE.BoxGeometry(W, H, T), unseen: new THREE.MeshBasicMaterial({ visible: false }),
     clear: glass({ color: 0xa6a9ae, body: 0.05, edge: 0.3, roughness: 0.07, env: 0.16, veil: 0.12, along: [0.75, 0.42, 0], shift: -0.3 }),
     trayMat: new THREE.MeshPhysicalMaterial({ color: 0x17181a, roughness: 0.38, metalness: 0, clearcoat: 0.3, clearcoatRoughness: 0.3, shadowSide: THREE.DoubleSide }),
     mirrorMat: discMaterial({ shine: 0.85 }),
   };
+  kit.trayMat.userData.pixel = { plain: true };
   return kit;
 }
 
@@ -139,7 +146,7 @@ export class Disc {
     const k = parts();
     this.group = new THREE.Group();
     this.mat = discMaterial({ map: tex, shine: 0.9 });
-    const top = fixed(new THREE.Mesh(k.label, this.mat)), under = fixed(new THREE.Mesh(k.mirror, k.mirrorMat));
+    const top = fixed(simply(new THREE.Mesh(k.label, this.mat), () => (k.round ??= label(40, 1)))), under = fixed(new THREE.Mesh(k.mirror, k.mirrorMat));
     top.castShadow = under.castShadow = true; top.receiveShadow = true;
     this.group.add(top, under); unmirrored(top); under.renderOrder = -2; // the underside glints below the player, so it comes before the core of that
   }
@@ -178,13 +185,16 @@ export class Case {
     const k = parts(), { album } = this, g = this.group = new THREE.Group();
     this.lidGroup = new THREE.Group(); this.lidGroup.position.set(HINGE, 0, 0);
     const shell = fixed(new THREE.Mesh(k.lid, k.clear)); shell.renderOrder = 3;
+    const shut = (geometry) => () => (this.open ? null : geometry);
     const front = this.front = new THREE.Mesh(k.page, fading(new THREE.MeshStandardMaterial({ color: album.room, roughness: 0.62, shadowSide: THREE.DoubleSide }), this.gone));
     front.position.set(CX - HINGE, 0, T / 2 - 0.02); front.castShadow = true;
     this.lidGroup.add(shell, fixed(front));
     const base = fixed(new THREE.Mesh(k.base, k.clear)); base.renderOrder = 2;
     const tray = this.tray = fixed(new THREE.Mesh(k.tray, k.trayMat)); tray.receiveShadow = tray.castShadow = true;
     tray.renderOrder = 1; // the cover hides most of it
+    tray.userData.simple = shut(k.block); shell.userData.simple = shut(k.pane); base.userData.simple = shut(false);
     this.spines = fixed(new THREE.Mesh(k.spines, fading(new THREE.MeshStandardMaterial({ roughness: 0.6 }), this.gone)));
+    this.spines.material.userData.pixel.thin = true;
     this.slot = new THREE.Group(); this.slot.position.set(CX, 0, SLOT[1]);
     g.add(tray, base, this.lidGroup, fixed(this.slot), this.spines);
     // what the pointer hits stands where the case does, but is nothing to draw
