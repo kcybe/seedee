@@ -34,7 +34,10 @@ await fs.writeFile(song, tone());
 
 const browser = await launch(['--enable-unsafe-swiftshader']), elsewhere = new Set(), broke = [];
 let page, shots = 0;
-const shot = (name) => page.screenshot({ path: path.join(SHOTS, `${String(++shots).padStart(2, '0')}-${name}.png`) });
+// Only to look at afterwards: a computer too slow for a picture has not failed at anything.
+const shot = async (name) => {
+  try { await page.screenshot({ path: path.join(SHOTS, `${String(++shots).padStart(2, '0')}-${name}.png`) }); } catch (e) { console.log(`     no picture of ${name}: ${e.message.split('\n')[0]}`); }
+};
 const step = (text) => console.log(`ok   ${text}`);
 // A browser of its own for somebody, as another device would be.
 async function visit(at) {
@@ -151,7 +154,7 @@ try {
   assert.deepEqual(broke, []);
   console.log(`All of it works. Pictures in ${SHOTS}`);
 } catch (e) {
-  await shot('failed').catch(() => {});
+  await shot('failed');
   console.error(`FAIL ${e.message}`);
   if (broke.length) console.error(`     errors on the page: ${broke.join('; ')}`);
   process.exitCode = 1;
