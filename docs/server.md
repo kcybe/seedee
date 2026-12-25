@@ -43,6 +43,12 @@ The server has to reach `ws.audioscrobbler.com` and `api.listenbrainz.org` for t
 
 Back up `SEEDEE_HOME` and the music folder and you have everything.
 
+## Going back
+
+When a new version changes the tables of the database, the server first copies it to `seedee-before-….sqlite` in `SEEDEE_HOME`, named after the first change that was missing. The last two of those are kept. If a change fails, the database is put back as it was and the server says so and doesn't start.
+
+A server doesn't start either on a database that a newer version has changed, because it could harm what it doesn't know. To go back to the older version, stop the server and put the copy in the place of `seedee.sqlite`, and remove `seedee.sqlite-wal` and `seedee.sqlite-shm` if they are there. What was added since the copy was made is gone then. Version 0.5.0 and older don't check this.
+
 ## Where the app keeps its own
 
 On a Mac, everything is in `~/Library/Application Support/io.github.kcybe.seedee`, and `home/server.log` in there says what the server did. Songs are in `~/Music/Seedee`.

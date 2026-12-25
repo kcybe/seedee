@@ -18,7 +18,7 @@ export async function stack(env = {}) {
   for (const out of [server.stdout, server.stderr]) out.on('data', (b) => { said += b; });
   const gone = new Promise((ok) => server.on('exit', ok));
   const port = await Promise.race([new Promise((ok) => server.once('message', (m) => ok(m.port))), gone.then(() => null)]), url = `http://127.0.0.1:${port}`;
-  if (!port || !(await fetch(`${url}/api/server`)).ok) throw new Error(`The server didn't start:\n${said}`);
+  if (!port || !(await fetch(`${url}/api/server`)).ok) { yt.close(); await fs.rm(home, { recursive: true, force: true }); throw new Error(`The server didn't start:\n${said}`); }
   // Ask as somebody: `call.as(pass)`. Gives { status, data, headers }.
   const asking = (pass) => Object.assign(async (target, { method = 'GET', body, headers } = {}) => {
     const r = await fetch(url + target, { method, headers: { ...(pass && { authorization: `Bearer ${pass.token}` }), ...(body && { 'content-type': 'application/json' }), ...headers }, body: body && JSON.stringify(body) });

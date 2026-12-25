@@ -45,6 +45,8 @@ new Ignitor(APP_ROOT, { importer: IMPORTER })
   .httpServer()
   .start()
   .catch((error) => {
+    // told in one line, which the app shows as it is (app/src-tauri/src/server.rs)
+    if (error?.name === 'Refusal') { console.error(error.message); process.exit(65) }
     process.exitCode = 1
     prettyPrintError(error)
   })
