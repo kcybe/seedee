@@ -98,7 +98,7 @@ export class Deck extends EventTarget {
       if (over) this.play();
     });
     heard('timeupdate', () => {
-      if (this.#ranOff()) return;
+      if (!el.seeking && this.#ranOff()) return; // one that was on its way when it was told to jump comes before 'seeking'
       // WebKit on Linux can say it waits and never that it plays again, while the music goes on
       if (this.#stuck !== null && !el.paused && !el.seeking && el.currentTime > this.#stuck + 0.25) say('playing');
       this.#watch();
@@ -112,7 +112,7 @@ export class Deck extends EventTarget {
       el.addEventListener('loadstart', () => { el.sought = null; el.cold = 0; });
       el.addEventListener('loadeddata', () => { el.cold = performance.now(); }); // loaded, and not played yet: see #anew
       el.addEventListener('playing', () => { el.cold = 0; });
-      el.addEventListener('seeking', () => { el.sought = { to: el.currentTime, when: this.ctx?.currentTime }; }); // see #ranOff
+      el.addEventListener('seeking', () => { el.sought = { src: el.src, to: el.currentTime, when: this.ctx?.currentTime }; }); // see #ranOff
       for (const e of ['loadstart', 'seeking']) el.addEventListener(e, () => this.#unplug(el));
       for (const e of ['playing', 'seeked', 'timeupdate']) el.addEventListener(e, () => this.#plug(el));
     }
@@ -387,7 +387,7 @@ export class Deck extends EventTarget {
   // wrong can look the same, and has to end some time.
   #ranOff() {
     const { el, ctx } = this, { sought } = el;
-    if (!sought) return false;
+    if (sought?.src !== el.src) return false; // no jump, or one in the song before
     const passed = ctx.currentTime - sought.when;
     if (!(passed < 10 && el.currentTime - sought.to > passed + 5)) return false;
     if (el.ran !== el.src) { el.ran = el.src; el.runs = 0; }

@@ -416,6 +416,28 @@ suite('a jump that runs to the end', (it) => [
     await nearly(a, 3); await track(a, 1);
     assert.equal(await a.page.evaluate(() => loads), 0);
   }),
+  it('a second jump, far ahead, soon after a first is not', async ({ s, on }) => {
+    const a = await start(on, await record(s, 1, 60), { first: LINUX });
+    await past(a, 1); await loads(a);
+    const at = await a.page.evaluate(async () => {
+      const { el } = __cd.deck, sought = () => new Promise((ok) => el.addEventListener('seeked', ok, { once: true }));
+      el.currentTime = 10; await sought();
+      el.currentTime = 40; el.dispatchEvent(new Event('timeupdate')); // one that was on its way, ahead of 'seeking'
+      await sought(); return el.currentTime;
+    });
+    assert.deepEqual([await a.page.evaluate(() => loads), at >= 40], [0, true], `${at}`);
+  }),
+  it('nor is another song that goes on from its own place soon after a jump', async ({ s, on }) => {
+    const a = await start(on, await record(s, 1, 60), { first: LINUX });
+    await past(a, 1);
+    const at = await a.page.evaluate(async () => {
+      const { deck } = __cd, { el } = deck;
+      el.currentTime = 5; await new Promise((ok) => el.addEventListener('seeked', ok, { once: true }));
+      deck.cue(`${el.src}&again`, 30); el.dispatchEvent(new Event('timeupdate')); // one that was on its way, ahead of 'loadstart'
+      await deck.play(); await new Promise((ok) => setTimeout(ok, 1500)); return el.currentTime;
+    });
+    assert.ok(at >= 30, `${at}`);
+  }),
 ]);
 
 // In the Linux app a song that begins anew, or somewhere else, is left out of the audio graph for a moment, so that its two
