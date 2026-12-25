@@ -390,6 +390,34 @@ suite('a song that stands still', (it) => [
   }),
 ]);
 
+// It also now and then says, right after a jump, that the song has run to its end, while it plays on from where it went.
+// Here it is made to say so: for one look it is at its end.
+const ranOff = (a) => a.page.evaluate(async () => {
+  const { el } = __cd.deck;
+  el.currentTime = 10; await new Promise((ok) => el.addEventListener('seeked', ok, { once: true }));
+  Object.defineProperty(el, 'currentTime', { configurable: true, get: () => { delete el.currentTime; return el.duration; } });
+  el.dispatchEvent(new Event('ended'));
+});
+
+suite('a jump that runs to the end', (it) => [
+  it('the song is loaded again where it would be, three times at most', async ({ s, on }) => {
+    const a = await start(on, await record(s, 2, 30), { first: LINUX });
+    await past(a, 1); await loads(a);
+    for (const time of [1, 2, 3]) {
+      await ranOff(a); await loaded(a, time); await past(a, 10.5);
+      const { track: n, on: playing, at } = await state(a);
+      assert.deepEqual([n, playing, at < 13], [0, true, true], `${at}`);
+    }
+    await ranOff(a); await track(a, 1); // after that it is taken at its word
+  }),
+  it('one that does end soon after a jump is not', async ({ s, on }) => {
+    const a = await start(on, await record(s, 2, 12), { first: LINUX });
+    await past(a, 1); await loads(a);
+    await nearly(a, 3); await track(a, 1);
+    assert.equal(await a.page.evaluate(() => loads), 0);
+  }),
+]);
+
 // In the Linux app a song that begins anew, or somewhere else, is left out of the audio graph for a moment, so that its two
 // sides stay together (audio.js). Here is written down what takes an element's sound is connected and disconnected, and when.
 const TAPPED = () => {

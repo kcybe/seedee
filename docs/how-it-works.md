@@ -53,7 +53,7 @@ A song that ends by itself is followed by the next one without a gap. The player
 
 If the next song isn’t there in time, or won’t load, it begins as soon as the one before has ended, as if it had been chosen then.
 
-The player says where a song is to go on only once the song is known: told any sooner, the Linux app’s WebKit mostly never gets going. It also now and then stands still on a song it has all it needs of, a moment into it or after a jump. A song that hasn’t moved for about three seconds is loaded afresh and goes on from where it was. After three tries it’s left alone. It can also refuse a song that is kept on the device before it has read any of it; that one is loaded again, up to three times, before it counts as broken.
+The player says where a song is to go on only once the song is known: told any sooner, the Linux app’s WebKit mostly never gets going. It also now and then stands still on a song it has all it needs of, a moment into it or after a jump. A song that hasn’t moved for about three seconds is loaded afresh and goes on from where it was. After three tries it’s left alone. It can also refuse a song that is kept on the device before it has read any of it; that one is loaded again, up to three times, before it counts as broken. And after a jump it now and then counts through the rest of a song in half a second and says that it has ended, while what is heard goes on from where the jump went; that song is loaded again, where it would be by then.
 
 In the Linux app a song that begins, or goes on somewhere else, reaches the audio graph a tenth of a second late. Without that WebKit there now and then plays the two sides a few thousandths of a second apart for the rest of the song.
 

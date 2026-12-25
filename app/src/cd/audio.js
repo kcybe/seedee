@@ -95,6 +95,7 @@ export class Deck extends EventTarget {
       if (over) this.play();
     });
     heard('timeupdate', () => {
+      if (this.#ranOff()) return;
       // WebKit on Linux can say it waits and never that it plays again, while the music goes on
       if (this.#stuck !== null && !el.paused && !el.seeking && el.currentTime > this.#stuck + 0.25) say('playing');
       this.#watch();
@@ -105,6 +106,8 @@ export class Deck extends EventTarget {
     el.addEventListener('play', () => { el.told = false; if (el.src !== SILENCE && !(el === this.el ? this.meant : this.#hand?.going)) el.pause(); });
     el.addEventListener('pause', () => { el.told = el.paused; });
     if (AHEAD) {
+      el.addEventListener('loadstart', () => { el.sought = null; });
+      el.addEventListener('seeking', () => { el.sought = { to: el.currentTime, when: this.ctx?.currentTime }; }); // see #ranOff
       for (const e of ['loadstart', 'seeking']) el.addEventListener(e, () => this.#unplug(el));
       for (const e of ['playing', 'seeked', 'timeupdate']) el.addEventListener(e, () => this.#plug(el));
     }
@@ -306,6 +309,7 @@ export class Deck extends EventTarget {
     if (was.ended) this.#state(false); // nothing has followed, not yet at least
   }
   #ended() {
+    if (this.#ranOff()) return;
     const { el, ctx } = this, hand = this.#hand;
     // The meeting is under way and says so itself. Unless the song ended long before it was due: then its length was wrong.
     if (hand && ctx.currentTime > hand.end - hand.bias - el.lag - 0.5) {
@@ -342,15 +346,32 @@ export class Deck extends EventTarget {
     const { el, ctx } = this, { currentTime: at, src } = el, seen = this.#seen, other = src !== seen.src;
     if (other || at > seen.stood + 3) seen.tries = 0; // 3 s: more than it can claim without having got going (see lead)
     if (other || at !== seen.at || !this.meant || el.paused || el.seeking || !has(el, at)) Object.assign(seen, { src, at, since: ctx.currentTime });
-    else if (ctx.currentTime - seen.since > 2.5 && seen.tries < 3) { seen.tries++; seen.stood = at; seen.since = ctx.currentTime; this.#reload(at); }
+    // it says it is about a second further than what was heard of it
+    else if (ctx.currentTime - seen.since > 2.5 && seen.tries < 3) { seen.tries++; seen.stood = at; seen.since = ctx.currentTime; this.#reload(at > 2.5 ? at - 1 : 0); }
     this.#alarm(ctx.currentTime + 1, () => this.#look());
   }
   #reload(at) {
     const { el } = this;
     el.load();
     this.#afresh(); this.#hold(el, 0);
-    if (at > 2.5) goOn(el, at - 1); // it says it is about a second further than what was heard of it
-    el.play().catch(() => {}); // 'fail' covers the rest
+    if (at) goOn(el, at);
+    if (this.meant) el.play().catch(() => {}); // 'fail' covers the rest
+  }
+
+  // It also now and then counts through the rest of a song in half a second after a jump, and says that it has ended,
+  // while what is heard goes on from where the jump went. No song gets further than the time that has passed: one that
+  // says so is loaded afresh, where it would be by now. Three times for each address, since a song whose length was told
+  // wrong can look the same, and has to end some time.
+  #ranOff() {
+    const { el, ctx } = this, { sought } = el;
+    if (!sought) return false;
+    const passed = ctx.currentTime - sought.when;
+    if (!(passed < 10 && el.currentTime - sought.to > passed + 5)) return false;
+    if (el.ran !== el.src) { el.ran = el.src; el.runs = 0; }
+    if (el.runs++ >= 3) return false;
+    el.sought = null;
+    this.#reload(sought.to + passed);
+    return true;
   }
 
   // It also says now and then that it can't play a song that is kept here, before it has read any of it, and often says
