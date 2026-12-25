@@ -13,17 +13,17 @@ const packed = process.env.PACKED && path.resolve(process.env.PACKED), own = pac
 const [node, start, cwd] = packed ? [fsSync.existsSync(own) ? own : process.execPath, ['bin/server.js'], packed] : [process.execPath, ['--import', '@poppinss/ts-exec', 'bin/server.ts'], root];
 
 // With the SEEDEE_HOME and PORT of one that was stopped, it is that one again.
-export async function stack(env = {}) {
+export async function stack(env = {}, how = {}) {
   const [home, yt] = await Promise.all([fs.mkdtemp(path.join(os.tmpdir(), 'seedee-test-')), youtube()]);
   const server = spawn(node, ['--no-warnings', '--import', pathToFileURL(path.join(root, 'tests/offline.js')).href, ...start], {
     cwd, stdio: ['pipe', 'pipe', 'pipe', 'ipc'],
-    env: { ...process.env, ...(packed && { PACKED: packed }), NODE_ENV: 'test', LOG_LEVEL: 'warn', HOST: '127.0.0.1', PORT: 0, SEEDEE_HOME: home, SEEDEE_MUSIC: '', APP_KEY: '', FAKE_YOUTUBE: yt.url, YTDLP_PATH: '/nowhere', SEEDEE_DOWNLOADS: '0', SEEDEE_LASTFM_KEY: '', SEEDEE_LASTFM_SECRET: '', ...env },
+    env: { ...process.env, ...(packed && { PACKED: packed }), NODE_ENV: 'test', LOG_LEVEL: 'warn', HOST: '127.0.0.1', PORT: 0, SEEDEE_HOME: home, SEEDEE_MUSIC: '', APP_KEY: '', FAKE_YOUTUBE: yt.url, YTDLP_PATH: '/nowhere', SEEDEE_DOWNLOADS: '0', SEEDEE_LASTFM_KEY: '', SEEDEE_LASTFM_SECRET: '', ...env }, ...how,
   });
   let said = '';
-  for (const out of [server.stdout, server.stderr]) out.on('data', (b) => { said += b; });
+  for (const out of [server.stdout, server.stderr]) out?.on('data', (b) => { said += b; });
   const gone = new Promise((ok) => server.on('exit', ok));
   const port = await Promise.race([new Promise((ok) => server.once('message', (m) => ok(m.port))), gone.then(() => null)]), url = `http://127.0.0.1:${port}`;
-  if (!port || !(await fetch(`${url}/api/server`)).ok) { yt.close(); await fs.rm(home, { recursive: true, force: true }); throw new Error(`The server didn't start:\n${said}`); }
+  if (!port || !(await fetch(`${url}/api/server`).catch(() => null))?.ok) { yt.close(); await fs.rm(home, { recursive: true, force: true }); throw new Error(`The server didn't start:\n${said}`); }
   // Ask as somebody: `call.as(pass)`. Gives { status, data, headers }.
   const asking = (pass) => Object.assign(async (target, { method = 'GET', body, headers } = {}) => {
     const r = await fetch(url + target, { method, headers: { ...(pass && { authorization: `Bearer ${pass.token}` }), ...(body && { 'content-type': 'application/json' }), ...headers }, body: body && JSON.stringify(body) });

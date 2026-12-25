@@ -1,5 +1,6 @@
 import './empty_home.js';
 import assert from 'node:assert/strict';
+import fsSync from 'node:fs';
 import fs from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
@@ -229,6 +230,14 @@ test('the server', { concurrency: 6 }, async (t) => {
       for (const at of ['/api/replay?by=week', `/api/stream/${OTHER}`, '/api/store/album/MPREb_okcomp', '/api/store/search?q=humble', '/api/match?artist=Radiohead&title=Idioteque&s=310']) assert.equal((await me(at)).status, 200, at);
       held.forEach((db) => db.close());
     }),
+    // NODE_ENV is asked for in config/, which is read before AdonisJS knows it itself.
+    it('for people it hashes with care and writes a line of JSON at a time, also where colours would do', async ({ member, home, said }) => {
+      await member();
+      const db = new DatabaseSync(path.join(home, 'seedee.sqlite'), { readOnly: true });
+      assert.match(db.prepare('SELECT password FROM users').get().password, /^\$scrypt\$n=16384,/); db.close();
+      const lines = said().trim().split('\n');
+      assert.ok(lines.length && lines.every((l) => JSON.parse(l).msg), said());
+    }, { NODE_ENV: 'production', LOG_LEVEL: 'info', FORCE_COLOR: '1' }),
     it('a key opens with its own secret, until it expires or is given back', async ({ call, member, home }) => {
       const ada = await member(), open = async (token) => (await call.as({ token })('/api/replay?by=week')).status, db = new DatabaseSync(path.join(home, 'seedee.sqlite')), [id] = ada.token.split('.');
       assert.deepEqual([await open(ada.token), await open(`${id}.${Buffer.from('somebody else').toString('base64url')}`), await open(`${ada.token}x`), await open('oat_x.y'), await open('')], [200, 401, 401, 401, 401]);
@@ -239,6 +248,17 @@ test('the server', { concurrency: 6 }, async (t) => {
       await call.as(ada)('/api/sign-out', { method: 'POST' }); assert.equal(await open(ada.token), 401);
     }),
   ]);
+});
+
+test('a log that can’t be written holds nobody up, and the server still ends when it is told to', { skip: !fsSync.existsSync('/dev/full'), timeout: 60_000 }, async () => {
+  const full = fsSync.openSync('/dev/full', 'w');
+  const s = await stack({ NODE_ENV: 'production', LOG_LEVEL: 'info' }, { stdio: ['pipe', full, full, 'ipc'], timeout: 30_000, killSignal: 'SIGKILL' });
+  try {
+    const me = s.call.as(await s.member());
+    assert.equal((await me('/api/home')).status, 200);
+  } finally { await s.close(); fsSync.closeSync(full); }
+  assert.equal(s.process.signalCode, null, 'it had to be cut off');
+  assert.equal(s.process.exitCode, 0);
 });
 
 test('audio is passed through, whole or in part, and a dead address is replaced once', async () => {

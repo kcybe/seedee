@@ -1,5 +1,4 @@
 import env from '#start/env'
-import app from '@adonisjs/core/services/app'
 import { defineConfig, destination, syncDestination } from '@adonisjs/core/logger'
 
 const loggerConfig = defineConfig({
@@ -27,9 +26,12 @@ const loggerConfig = defineConfig({
 
       /**
        * Written straight to the output. A transport would do it from a thread of its own, which takes longer to
-       * start than all the writing there is, and has to find its files beside it.
+       * start than all the writing there is, and has to find its files beside it. Line by line, since what is kept
+       * for later is tried again for ever at the end when the disk is full. A log that can’t be written is no
+       * reason to stop, though a pipe that nobody reads holds the server up until somebody does; the app has it in a
+       * file. `app.inProduction` isn’t known yet here (bin/server.ts).
        */
-      destination: app.inProduction ? destination(1) : await syncDestination(),
+      destination: env.get('NODE_ENV') === 'production' ? destination({ dest: 1, sync: true, maxLength: 1 << 20 }).on('error', () => {}) : await syncDestination(),
     },
   },
 })

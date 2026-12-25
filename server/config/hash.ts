@@ -1,4 +1,4 @@
-import app from '@adonisjs/core/services/app'
+import env from '#start/env'
 import { defineConfig, drivers } from '@adonisjs/core/hash'
 
 /**
@@ -32,7 +32,7 @@ const hashConfig = defineConfig({
        * Tests use a lower cost to run faster, since their hashes never
        * need to resist brute-force attacks.
        */
-      cost: app.inTest ? 1024 : 16384,
+      cost: env.get('NODE_ENV') === 'test' ? 1024 : 16384,
 
       /**
        * Block size (Node alias: r / blockSize).

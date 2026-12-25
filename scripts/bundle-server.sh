@@ -10,7 +10,7 @@ name="seedee-server-$(node -p 'process.platform + "-" + process.arch')"
 exe="$(node -p 'process.execPath')"
 
 npm ci --no-audit --no-fund --silent
-rm -rf build && node ace build
+rm -rf build "$out/server" && node ace build
 node scripts/pack.mjs "$out/server" # all of it in one file, with the licences of what is in it
 cd "$out/server"
 cp "$exe" . && chmod u+w node

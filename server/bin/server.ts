@@ -35,6 +35,7 @@ new Ignitor(APP_ROOT, { importer: IMPORTER })
     app.booting(async () => {
       await import('#start/env')
       // Named one by one, or AdonisJS looks through the folder for them. A new file in config/ has to be added here.
+      // They are read before AdonisJS looks at NODE_ENV, so they ask `env` for it and not `app`.
       const [http, auth, bodyparser, cors, database, encryption, hash, limiter, logger] = await Promise.all([
         import('#config/app'), import('#config/auth'), import('#config/bodyparser'), import('#config/cors'), import('#config/database'),
         import('#config/encryption'), import('#config/hash'), import('#config/limiter'), import('#config/logger'),

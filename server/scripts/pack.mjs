@@ -12,6 +12,8 @@ function stop(why) { console.error(`pack: ${why}`); process.exit(1); }
 const put = (file, text) => { const at = path.join(out, file); fs.mkdirSync(path.dirname(at), { recursive: true }); fs.writeFileSync(at, text); };
 const copy = (dir, to, filter) => fs.cpSync(dir, path.join(out, to), { recursive: true, filter });
 if (!fs.existsSync(path.join(from, 'bin/server.js'))) stop('Run `npm run build` first.');
+// The folder is made anew, so it had better be one of these.
+if (fs.existsSync(out) && fs.readdirSync(out).length && !fs.existsSync(path.join(out, 'app/server.js'))) stop(`${out} has something else in it. Name an empty folder, or a new one.`);
 const migrations = fs.readdirSync(path.join(from, 'database/migrations')).filter((f) => f.endsWith('.js'));
 
 // Never needed by a server that is only started: AdonisJS’s command line, its tests, and drivers for what isn’t used
