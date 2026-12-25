@@ -37,16 +37,19 @@ const DIR = path.join(env.get('SEEDEE_HOME'), 'Pictures');
 const fetching = new Map<string, Promise<Buffer>>();
 export const typeOf = (b: Buffer) => (b[0] === 0x89 ? 'image/png' : b[0] === 0x47 ? 'image/gif' : b.subarray(8, 12).toString() === 'WEBP' ? 'image/webp' : b.subarray(4, 8).toString() === 'ftyp' ? 'image/avif' : 'image/jpeg');
 
+async function keep(file: string, body: Buffer) {
+  await fs.mkdir(path.dirname(file), { recursive: true });
+  await fs.writeFile(`${file}.new`, body); await fs.rename(`${file}.new`, file);
+}
 // The picture in the folder if it is new enough, or a new one. Two people asking at once share one download.
 export async function keptPicture(name: string, days: number, make: () => Promise<Response>): Promise<Buffer> {
   const id = createHash('sha256').update(name).digest('hex'), file = path.join(DIR, id.slice(0, 2), id);
-  const at = await fs.stat(file).then((s) => s.mtimeMs, () => 0);
+  const at = await fs.stat(file).then((s) => (s.size ? s.mtimeMs : 0), () => 0); // an empty one is what a power cut can leave
   if (at && Date.now() - at < days * 864e5) return fs.readFile(file);
   if (!fetching.has(id)) fetching.set(id, (async () => {
     try {
       const body = Buffer.from(await (await make()).arrayBuffer());
-      await fs.mkdir(path.dirname(file), { recursive: true });
-      await fs.writeFile(`${file}.new`, body); await fs.rename(`${file}.new`, file);
+      await keep(file, body).catch(() => {}); // a full disk: it is made again next time
       return body;
     } catch (e) { if (at) return fs.readFile(file); throw e; }
   })().finally(() => fetching.delete(id)));

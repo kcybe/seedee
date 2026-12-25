@@ -15,6 +15,8 @@ import type { Album, Disc, Loudness, Track } from '../types.ts'
 import { fail } from './errors.ts'
 import { bare, core, fold, keyFor, lead, words } from './names.js'
 import { NEUTRAL, roomColor } from './palette.js'
+import { keptPicture } from './pictures.ts'
+import { remembered } from './remembered.ts'
 import { starter } from './starter.ts'
 import { dropSong, keepSong, knownSongs, readLoudness } from './store.js'
 
@@ -26,8 +28,8 @@ const FILMS: Record<string, string> = { 'video/mp4': '.mp4', 'video/webm': '.web
 const LARGEST = 2 * 1024 ** 3
 
 // `loud` is what its tags say of its loudness, and null if they say nothing; one that was read before tags were asked for that has none yet.
-// `upload`: it was saved from this upload on YouTube, byte for byte.
-interface Song { title: string; artist: string; by: string; album: string; year: number | null; no: number; side: number; ms: number; cover: boolean; loud?: Loudness | null; upload?: string }
+// `upload`: it was saved from this upload on YouTube, byte for byte. `room`: the colour of a room for the cover in it, once somebody asked.
+interface Song { title: string; artist: string; by: string; album: string; year: number | null; no: number; side: number; ms: number; cover: boolean; loud?: Loudness | null; upload?: string; room?: string }
 interface File extends Song { id: string; path: string; stamp: string }
 interface Own { id: string; key: string; files: File[] }
 
@@ -47,8 +49,8 @@ const tidyName = (s: string) => {
 }
 // What the folder can hold of a name: no "/" or "?", and not all of a very long one. Names are compared by
 // this, so that a song from the store and the file it was saved as are known to be the same.
-const held = (s: string) => bare(tidyName(s)).slice(0, 60)
-const name = (title: string) => held(core(title))
+const held = remembered((s) => bare(tidyName(s)).slice(0, 60))
+const name = remembered((title) => held(core(title)))
 const orMark = (s: string) => (tidyName(s) === '_' ? '_' : s) // of a record called "?" only its year would be left
 const recordKey = (s: Song) => `${fold(s.artist)}|${fold(s.album)}` // what its id is made from
 const recordName = (artist: string, title: string) => `${held(artist)}|${held(title)}`
@@ -87,19 +89,24 @@ async function read(file: string, called: string): Promise<Song> {
 const files = new Map<string, File>(), records = new Map<string, Own>()
 let byName = new Map<string, Own[]>(), byEdition = new Map<string, Own[]>() // the same records, to look them up
 let bySong = new Map<string, File[]>() // every song, by who plays it
+const byId = new Map<string, Own>(), byFile = new Map<string, File>()
 const entry = (at: string, stamp: string, s: Song): File => ({ ...s, path: at, stamp, id: `f-${hash([recordKey(s), s.side, s.no, name(s.title)].join('|'))}` })
 for (const r of knownSongs()) files.set(r.path as string, entry(r.path as string, r.stamp as string, JSON.parse(r.body as string) as Song))
 arrange()
 
 function arrange() {
-  records.clear()
+  for (const m of [records, byId, byFile]) m.clear()
   const { mixes = [], own = [] } = Object.groupBy(files.values(), (f) => (fromMix(f.path) ? 'mixes' : 'own'))
   for (const f of own.sort((a, b) => BEST.indexOf(kind(a.path)) - BEST.indexOf(kind(b.path)) || (a.path < b.path ? -1 : 1))) {
     const key = recordKey(f), r = records.get(key) ?? { id: `own:${hash(key)}`, key, files: [] }
     if (!r.files.some((o) => o.id === f.id)) r.files.push(f)
     records.set(key, r)
   }
-  for (const r of records.values()) r.files.sort((a, b) => a.side - b.side || a.no - b.no || (a.path < b.path ? -1 : 1))
+  for (const r of records.values()) {
+    r.files.sort((a, b) => a.side - b.side || a.no - b.no || (a.path < b.path ? -1 : 1))
+    byId.set(r.id, r)
+    for (const f of r.files) byFile.set(f.id, f)
+  }
   byName = Map.groupBy(records.values(), ({ files: [f] }) => recordName(f.artist, f.album))
   byEdition = Map.groupBy(records.values(), ({ files: [f] }) => keyFor(f.artist, f.album))
   bySong = Map.groupBy([...records.values()].flatMap((r) => r.files).concat(mixes), (f) => songName(f.by, f.title))
@@ -111,9 +118,9 @@ async function learn(at: string, stamp: string, known: Partial<Song> = {}) {
 // A song that was read before tags were asked how loud it is gets just that: the rest of what is known about it stays.
 async function askLoudness(f: File) {
   f.loud = loudness(await parseFile(path.join(DIR, f.path), { skipCovers: true, skipPostHeaders: true }))
-  const { id: _, path: at, stamp, ...song } = f
-  keepSong(at, stamp, song)
+  keep(f)
 }
+const keep = ({ id: _, path: at, stamp, ...song }: File) => keepSong(at, stamp, song)
 const stampOf = async (at: string) => { const s = await fs.stat(path.join(DIR, at)); return `${s.size} ${Math.round(s.mtimeMs)}` }
 
 let looked = 0, looking: Promise<void> | null = null
@@ -138,7 +145,6 @@ export const refresh = async (age = 0) => { if (Date.now() - looked > age) await
 
 // ---------- records ----------
 const disc = (r: Own): Disc => ({ id: r.id, title: r.files[0].album, artist: r.files[0].artist, lead: { name: r.files[0].artist }, year: r.files.find((f) => f.year)?.year ?? null, kind: 'Album', art: r.files.some((f) => f.cover) ? r.id : null })
-const byId = (id: string) => [...records.values()].find((r) => r.id === id)
 // The files that are from a record in the store: by its full name, or without "(Deluxe Edition)" if that leaves one record.
 function filesOf(d: Disc): File[] {
   const same = new Set(namesOf(d).flatMap((n) => byName.get(n) ?? []))
@@ -167,22 +173,35 @@ const SPARE = 5000, off = (a: { ms: number }, b: { ms: number }) => Math.abs(a.m
 const fileOf = (t: Track): File | undefined => bySong.get(songName(t.by ?? '', t.title))?.filter((f) => !t.ms || off(f, t) < SPARE).sort((a, b) => off(a, t) - off(b, t))[0]
 
 export async function ownRecord(id: string): Promise<Album | null> {
-  const r = byId(id)
+  const r = byId.get(id)
   if (!r) return null
-  const tracks = r.files.map((f): Track => ({ title: f.title, ms: f.ms, yt: [f.id], ...(fold(f.by) !== fold(f.artist) && { by: f.by }) }))
-  return { ...disc(r), link: '', tracks, room: await roomOf(id) }
+  const tracks = r.files.map((f): Track => ({ title: f.title, ms: f.ms, yt: [f.id], ...(f.by !== f.artist && fold(f.by) !== fold(f.artist) && { by: f.by }) }))
+  return { ...disc(r), link: '', tracks, room: await roomOf(r) }
 }
-const rooms = new Map<string, string>()
-async function roomOf(id: string) {
-  const cover = `${id} ${byId(id)?.files.find((f) => f.cover)?.stamp}`
-  if (!rooms.has(cover)) rooms.set(cover, await ownCover(id, 24).then((b) => roomColor(new Uint8Array(b)), () => NEUTRAL))
-  return rooms.get(cover)!
+// The colour is kept with what else is known of the file, so it goes when the file changes. A picture that can't be
+// read is only remembered as that until the next start.
+const rooms = new WeakMap<File, Promise<string>>()
+async function roomOf(r: Own) {
+  const f = r.files.find((x) => x.cover)
+  if (!f) return NEUTRAL
+  if (f.room) return f.room
+  if (!rooms.has(f)) rooms.set(f, pictureIn(f, 24).then((b) => {
+    f.room = roomColor(new Uint8Array(b))
+    if (files.get(f.path) === f) try { keep(f) } catch { /* a full disk: it is worked out again after the next start */ }
+    return f.room
+  }).catch(() => NEUTRAL))
+  return rooms.get(f)!
 }
-/** The picture inside one of the files of a record. */
-export async function ownCover(id: string, px = 1200) {
-  const f = byId(id)?.files.find((x) => x.cover), picture = f && selectCover((await parseFile(path.join(DIR, f.path))).common.picture)
+async function pictureIn(f: File, px: number) {
+  const picture = selectCover((await parseFile(path.join(DIR, f.path))).common.picture)
   if (!picture) throw fail(404, 'No picture')
   return sharp(picture.data).rotate().resize(px, px, { fit: 'inside', withoutEnlargement: px > 100 }).flatten({ background: '#fff' }).jpeg({ quality: 88 }).toBuffer()
+}
+/** The picture inside one of the files of a record. It is kept by the file's size and date, so another one is made when that changes. */
+export async function ownCover(id: string) {
+  const f = byId.get(id)?.files.find((x) => x.cover)
+  if (!f) throw fail(404, 'No picture')
+  return keptPicture(`own|${f.path}|${await stampOf(f.path)}`, Infinity, async () => new Response(new Uint8Array(await pictureIn(f, 1200))))
 }
 
 // ---------- playing ----------
@@ -199,7 +218,7 @@ export async function loudnessFor(id: string): Promise<Loudness> {
 async function songFor(id: string): Promise<File | null> {
   void refresh(60_000).catch(() => {})
   if (!files.size) return null
-  let f = [...records.values()].flatMap((r) => r.files).find((x) => x.id === id)
+  let f = byFile.get(id)
   if (!f && !id.startsWith('f-')) {
     const has = (a: Album) => a.tracks.some((t) => t.yt.includes(id))
     const albums = [...starter, ...(await db.from('records').select('body').whereRaw('instr(body, ?) > 0', [`"${id}"`])).map((r) => JSON.parse(r.body) as Album)].filter(has)

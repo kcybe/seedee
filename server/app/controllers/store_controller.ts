@@ -8,7 +8,7 @@ import { fail } from '#services/errors'
 import { BURN_ID, LOVED_ID, MIX_ID, VIDEO_ID } from '#services/ids'
 import { lovedOf } from '#services/loved'
 import { mixOf } from '#services/mixes'
-import { ownDiscs, ownFound, recordOf, refresh, sameRecord, takeIn } from '#services/music'
+import { namesOf, ownDiscs, ownFound, recordOf, refresh, sameRecord, takeIn } from '#services/music'
 import { cased, tile } from '#services/pictures'
 import { discsOf, loveDisc, putOnShelf, takeOffShelf } from '#services/shelf'
 import { alsoStarter, isStarter, starter, starterHas } from '#services/starter'
@@ -23,7 +23,7 @@ export default class StoreController {
   async front({ auth }: HttpContext) {
     const shelf = auth.user ? await discsOf(auth.user.id) : starter
     if (auth.user) await refresh(3000).catch(() => {})
-    const own = auth.user ? ownDiscs().filter((d) => !shelf.some((a) => !isWritten(a) && sameRecord(a, d))).map(tile) : []
+    const have = new Set(shelf.filter((a) => !isWritten(a)).flatMap(namesOf)), own = auth.user ? ownDiscs().filter((d) => !namesOf(d).some((n) => have.has(n))).map(tile) : []
     const front = await catalogue.front(shelf, auth.user?.preferences.skipAi ? aiArtists() : undefined).catch((e) => { if (!own.length) throw e; return { yours: false, fresh: [], discs: [], artists: [] } }) // the folder is there without YouTube too
     return { ...front, own }
   }

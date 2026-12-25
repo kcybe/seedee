@@ -34,12 +34,41 @@ async function heardIn(userId: number, stretches: Stretch[]) {
 }
 
 // ---------- favourites ----------
+// Plays of the same song on the same record by the same artist, added up. `last` is the last of them. All favourites
+// are counted from these, because going through years of plays is what takes long.
+interface Pile extends Heard { last: number; at: number; disc: string | null; title: string; artist: string; artist_id: string | null }
+const PILES = `select id as last, max(at) as at, disc, lower(title) as title, artist, artist_id, sum(heard) as ms, count(*) as plays ${IN} group by title, disc, artist, artist_id`
+// Whoever looks at a week looks at the month and the year next, and in winter each of them shows the year as well. So the
+// piles stay for a few minutes, and for as long as the history is the same: a play gets a number no other had, a play that
+// goes makes them fewer, and one that was heard for longer makes the sum more.
+const had = new Map<string, { mark: string; piles: Promise<Pile[]> }>(), STAY = 5 * 60_000, MOST = 6
+let clearing: ReturnType<typeof setTimeout> | undefined
+async function pilesIn(userId: number, when: Stretch): Promise<Pile[]> {
+  const { mark } = await one<{ mark: string }>(`select count(*) || ' ' || max(id) || ' ' || sum(heard) as mark from plays where user_id = ?`, [userId])
+  const key = [userId, ...when].join(' '), was = had.get(key), piles = was && was.mark === mark ? was.piles : all<Pile>(PILES, [userId, ...when])
+  had.delete(key); had.set(key, { mark, piles })
+  if (had.size > MOST) had.delete(had.keys().next().value!)
+  clearTimeout(clearing); clearing = setTimeout(() => had.clear(), STAY).unref()
+  return piles.catch((e) => { had.delete(key); throw e })
+}
+// The piles put together by what `of` says, in the order of that.
+function together(piles: Pile[], of: (p: Pile) => string): Pile[] {
+  const by = new Map<string, Pile>()
+  for (const p of piles) {
+    const k = of(p), was = by.get(k)
+    if (!was) by.set(k, { ...p })
+    else by.set(k, { ...(p.at > was.at ? p : was), ms: was.ms + p.ms, plays: was.plays + p.plays })
+  }
+  return [...by].sort(([a], [b]) => (a < b ? -1 : 1)).map(([, p]) => p)
+}
+const total = (piles: Pile[]) => piles.reduce((n, p) => n + p.ms, 0)
+
 // An artist is known by an id on some plays and only by name on others, and a record by two calls itself
 // "A & B": those with the same id or name are one, under the shortest name.
-async function artistsIn(userId: number, when: Stretch): Promise<(Lead & Heard)[]> {
-  const rows = await all<{ id: string | null; name: string } & Heard>(`select artist_id as id, artist as name, sum(heard) as ms, count(*) as plays ${IN} group by artist_id, artist`, [userId, ...when])
-  const ids = new Map(rows.flatMap((r) => (r.id ? [[fold(r.name), r.id]] : []))), by = new Map<string, Lead & Heard>()
-  for (const { id: own, name, ms, plays } of rows) {
+function artistsOf(piles: Pile[]): (Lead & Heard)[] {
+  const rows = together(piles, (p) => `${p.artist_id ?? ''}\n${p.artist}`)
+  const ids = new Map(rows.flatMap((r) => (r.artist_id ? [[fold(r.artist), r.artist_id]] : []))), by = new Map<string, Lead & Heard>()
+  for (const { artist_id: own, artist: name, ms, plays } of rows) {
     const id = own ?? ids.get(fold(name)), key = id ?? fold(name), a = by.get(key)
     if (!a) by.set(key, { ...(id && { id }), name, ms, plays })
     else Object.assign(a, { ms: a.ms + ms, plays: a.plays + plays, name: name.length < a.name.length ? name : a.name })
@@ -47,11 +76,15 @@ async function artistsIn(userId: number, when: Stretch): Promise<(Lead & Heard)[
   return [...by.values()].sort((a, b) => b.ms - a.ms || b.plays - a.plays)
 }
 
-interface Row extends Heard { disc: string; title: string; album: string; artist: string; artist_id: string | null; art: string | null; song: string }
+interface Row extends Heard { id: number; disc: string; title: string; album: string; artist: string; artist_id: string | null; art: string | null; song: string }
 const named = (r: Row): Disc => ({ ...(isStarter(r.disc) ? { slug: r.disc } : { id: r.disc }), title: r.album, artist: r.artist, lead: { ...(r.artist_id && { id: r.artist_id }), name: r.artist }, art: r.art })
-async function discsIn(userId: number, when: Stretch, n: number): Promise<(Disc & Heard)[]> {
-  // of the plays of a record the last one says what it is called and how it looks
-  const rows = await all<Row>(`select disc, album, artist, artist_id, art, max(at), sum(heard) as ms, count(*) as plays ${IN} and disc is not null group by disc order by ms desc, plays desc limit ?`, [userId, ...when, n])
+// Of the plays in a pile the last one says what it is called and how it looks.
+async function lastOf(piles: Pile[]): Promise<Row[]> {
+  const rows = new Map((await db.from('plays').whereIn('id', piles.map((p) => p.last)).select('id', 'disc', 'title', 'album', 'artist', 'artist_id', 'art', 'song') as Row[]).map((r) => [r.id, r]))
+  return piles.flatMap((p) => { const r = rows.get(p.last); return r ? [{ ...r, ms: p.ms, plays: p.plays }] : [] })
+}
+async function topDiscs(piles: Pile[], n: number): Promise<(Disc & Heard)[]> {
+  const rows = await lastOf(together(piles.filter((p) => p.disc !== null), (p) => p.disc!).sort((a, b) => b.ms - a.ms || b.plays - a.plays).slice(0, n))
   // a record by several artists is only known as that where somebody still has it
   const kept: { id: string; body: string }[] = await db.from('records').whereIn('id', rows.map((r) => r.disc)).select('id', 'body')
   const known = new Map([...starter.map((a) => [a.slug!, a] as const), ...kept.map((r) => [r.id, JSON.parse(r.body) as Album] as const)])
@@ -60,8 +93,9 @@ async function discsIn(userId: number, when: Stretch, n: number): Promise<(Disc 
     return { ...(slug ? { slug } : { id }), title, artist, lead, year, kind, art, ms: r.ms, plays: r.plays }
   })
 }
-// A song is the same one on another edition of its record.
-const songsIn = async (userId: number, when: Stretch, n: number) => (await all<Row>(`select title, artist, artist_id, song, disc, album, art, max(at), sum(heard) as ms, count(*) as plays ${IN} and disc is not null group by lower(title), artist order by plays desc, ms desc limit ?`, [userId, ...when, n])).map(asSong)
+// A song is the same one on another edition of its record. Of two that were played as much, the one later in the alphabet comes first.
+const bySong = (piles: Pile[]) => together(piles, (p) => `${p.title}\n${p.artist}`)
+const topSongs = async (piles: Pile[], n: number) => (await lastOf(bySong(piles.filter((p) => p.disc !== null)).reverse().sort((a, b) => b.plays - a.plays || b.ms - a.ms).slice(0, n))).map(asSong)
 const asSong = (r: Row): Disc & Heard => ({ ...named(r), pick: { id: r.song, title: r.title }, ms: r.ms, plays: r.plays })
 
 // ---------- the shelf ----------
@@ -69,9 +103,10 @@ const asSong = (r: Row): Disc & Heard => ({ ...named(r), pick: { id: r.song, tit
  * another id, such as their own files of it, counts for the disc with the same name. A disc they never played isn't in it. */
 export async function heardOn(userId: number, shelf: Album[]): Promise<Record<string, number>> {
   const rows = await all<{ disc: string; title: string; artist: string; ms: number }>('select p.disc, p.album as title, p.artist, t.ms from (select max(id) as last, sum(heard) as ms from plays where user_id = ? and disc is not null group by disc) t join plays p on p.id = t.last', [userId])
-  const there = new Set(shelf.map(idOf)), named = new Map(shelf.flatMap((a) => (isWritten(a) ? [] : namesOf(a).map((n) => [n, idOf(a)])))), heard: Record<string, number> = {}
+  const there = new Set(shelf.map(idOf)), heard: Record<string, number> = {}
+  let named: Map<string, string> | undefined // only when they played one that isn't there
   for (const { ms, ...d } of rows) {
-    const id = there.has(d.disc) ? d.disc : namesOf(d).map((n) => named.get(n)).find(Boolean)
+    const id = there.has(d.disc) ? d.disc : namesOf(d).map((n) => (named ??= new Map(shelf.flatMap((a) => (isWritten(a) ? [] : namesOf(a).map((n) => [n, idOf(a)] as const))))).get(n)).find(Boolean)
     if (id) heard[id] = (heard[id] ?? 0) + ms
   }
   return heard
@@ -95,18 +130,20 @@ export async function replayOf(userId: number, { by, on, zone, monday = 1 }: { b
   const last = by === 'all' ? null : from.minus({ [by]: 1 }).startOf('day'), units = ['months', 'days', 'milliseconds'] as const
   const then = last && (current ? DateTime.min(last.plus(now.diff(from, [...units])), from) : from)
   const season = now.month === 12 ? now.startOf('year') : now.month === 1 ? now.startOf('year').minus({ year: 1 }) : null
-  const when = stretch(from, until), [parts, near, artists, discs, songs, before, ...years] = await Promise.all([
+  const piles = await pilesIn(userId, stretch(from, until)), artists = artistsOf(piles), ms = total(piles)
+  const [parts, near, discs, songs, before, late] = await Promise.all([
     heardIn(userId, between(edges)),
     one<{ earlier: number | null; later: number | null }>('select (select max(at) from plays where user_id = ? and at < ?) as earlier, (select min(at) from plays where user_id = ? and at >= ?) as later', [userId, +from, userId, +until]),
-    artistsIn(userId, when), discsIn(userId, when, 12), songsIn(userId, when, 12),
+    topDiscs(piles, 12), topSongs(piles, 12),
     last && then ? heardIn(userId, [stretch(last, then)]).then(([ms]) => ms || null) : null,
-    ...[by === 'year' ? from : null, season].map(async (y) => (y && (await long(userId, y)) >= ENOUGH ? y.year : null)),
+    season && pilesIn(userId, stretch(...yearOf(season.year, zone))),
   ])
-  const told = years[0] ?? years[1], covers = told ? await discsIn(userId, stretch(...yearOf(told, zone)), 4) : []
+  const told = by === 'year' && ms >= ENOUGH ? from.year : late && total(late) >= ENOUGH ? season!.year : null
+  const covers = told ? await topDiscs(told === season?.year ? late! : piles, 4) : []
   const at = (ms: number | null) => (ms === null ? null : dayOf(DateTime.fromMillis(ms, { zone })))
   return {
     by, from: dayOf(from), to: dayOf(until.minus({ day: 1 })), now: current, few: FEW - few, before,
-    ms: artists.reduce((n, a) => n + a.ms, 0), plays: artists.reduce((n, a) => n + a.plays, 0),
+    ms, plays: piles.reduce((n, p) => n + p.plays, 0),
     earlier: at(near.earlier), later: current ? null : at(near.later) ?? dayOf(now),
     unit, parts: parts.map((ms, i) => ({ from: dayOf(edges[i]!), ms })),
     artists: artists.slice(0, 12), discs: discs.map(tile) as Replay['discs'], songs: songs.map(tile) as Replay['songs'],
@@ -126,18 +163,18 @@ const top = (list: number[]) => list.indexOf(Math.max(...list))
 export async function rewindOf(userId: number, year: number, zone: string): Promise<Rewind> {
   const [from, until] = yearOf(year, zone), when = stretch(from, until), over = until <= DateTime.now()
   const days = between(steps(from, 'day', from.daysInYear)), months = between(steps(from, 'month', 12))
-  const [perDay, perMonth, before, artists, firstRow] = await Promise.all([
-    heardIn(userId, days), heardIn(userId, months), long(userId, from.minus({ year: 1 })), artistsIn(userId, when),
+  const piles = await pilesIn(userId, when), artists = artistsOf(piles)
+  const [perDay, perMonth, before, firstRow] = await Promise.all([
+    heardIn(userId, days), heardIn(userId, months), long(userId, from.minus({ year: 1 })),
     one<Row & { at: number } | undefined>(`select *, heard as ms, 1 as plays ${IN} and disc is not null order by at limit 1`, [userId, ...when]),
   ])
   const ms = perMonth.reduce((a, b) => a + b, 0), plays = artists.reduce((n, a) => n + a.plays, 0), told = { year, over, ms, plays, months: perMonth, artistCount: artists.length }
   if (ms < ENOUGH) return { ...told, enough: false, before: null, first: null, month: null, day: null, artists: [], fresh: null, discs: [], discCount: 0, songs: [], songCount: 0 }
 
-  const longest = top(perDay), [discs, songs, monthly, daily, { discCount, songCount }, known] = await Promise.all([
-    discsIn(userId, when, 12).then(colors), songsIn(userId, when, 5).then(colors),
-    discsIn(userId, months[top(perMonth)]!, 1).then(colors), discsIn(userId, days[longest]!, 3).then(colors),
-    one<{ discCount: number; songCount: number }>(`select count(distinct disc) as discCount, count(distinct lower(title) || char(10) || artist) as songCount ${IN}`, [userId, ...when]),
-    artistsIn(userId, [0, +from]),
+  const longest = top(perDay), [discs, songs, monthly, daily, known] = await Promise.all([
+    topDiscs(piles, 12).then(colors), topSongs(piles, 5).then(colors),
+    pilesIn(userId, months[top(perMonth)]!).then((p) => topDiscs(p, 1)).then(colors), pilesIn(userId, days[longest]!).then((p) => topDiscs(p, 3)).then(colors),
+    pilesIn(userId, [0, +from]).then(artistsOf),
   ])
   // Somebody is only new to a listener whose listening before that we know something about.
   const had = new Set(known.flatMap((a) => [a.id, fold(a.name)])), stranger = before >= ENOUGH ? artists.find((a) => !(a.id && had.has(a.id)) && !had.has(fold(a.name))) : undefined
@@ -147,6 +184,6 @@ export async function rewindOf(userId: number, year: number, zone: string): Prom
     first: firstRow ? { on: dayOf(DateTime.fromMillis(firstRow.at, { zone })), song: await colored(asSong(firstRow)) } : null,
     month: monthly[0] ?? null, day: { on: dayOf(from.plus({ days: longest })), ms: perDay[longest]!, discs: daily },
     artists: artists.slice(0, 5), fresh: stranger && met ? { ...stranger, since: dayOf(DateTime.fromMillis(met.at, { zone })), room: (met.disc && (await colored(asSong(met))).room) || await catalogue.room(met.art) } : null,
-    discs, discCount, songs, songCount,
+    discs, discCount: new Set(piles.flatMap((p) => p.disc ?? [])).size, songs, songCount: bySong(piles).length,
   }
 }
