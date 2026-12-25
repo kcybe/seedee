@@ -40,11 +40,18 @@ suite('many discs', (it) => [
     await page.evaluate(() => { document.querySelector('#store').scrollTop = 2500; }); await page.waitForTimeout(200); const seen = page.locator('.grid .tile').nth(60); await seen.scrollIntoViewIfNeeded(); await page.waitForTimeout(200); const place = await page.evaluate(() => document.querySelector('#store').scrollTop);
     await seen.focus(); await page.keyboard.press('Enter'); await page.locator('.album').waitFor(); await page.goBack(); await page.waitForFunction((place) => Math.abs(document.querySelector('#store').scrollTop - place) < 2, place);
   }),
-  it('nothing stays behind of a page that was closed, though most of its covers were never seen', async (t) => {
-    const { context, page } = await many(t, { viewport: { width: 380, height: 600 } }), cdp = await context.newCDPSession(page), close = () => page.click('#store-close').then(() => page.waitForFunction(() => !document.querySelector('.grid')));
-    const nodes = async () => { await page.waitForTimeout(300); await cdp.send('HeapProfiler.collectGarbage'); return (await cdp.send('Memory.getDOMCounters')).nodes; };
-    await close(); const once = await nodes(); // 200 tiles are more than 3000 nodes
-    for (let n = 0; n < 3; n++) { await page.locator('.top').getByRole('link', { name: 'Collection' }).click(); await page.waitForFunction(() => document.querySelectorAll('.grid .tile').length === 200); await close(); }
-    const now = await nodes(); assert.ok(now < once + 2000, `${once} and then ${now}`);
+  // In Chromium an image that still waits to be scrolled to keeps its whole page in memory. Not as this app is built for the tests, though, so this looks at what the images are left with.
+  it('covers that were never seen wait for nothing once their page is closed', async (t) => {
+    const { page } = await many(t, { viewport: { width: 380, height: 600 } });
+    await page.evaluate(() => { window.covers = [...document.querySelectorAll('.grid .cover > img')].map((img) => ({ img, waits: false })); for (const c of covers) c.waits = !c.img.complete; });
+    await page.click('#store-close'); await page.waitForFunction(() => !document.querySelector('.grid'));
+    const [waited, still] = await page.evaluate(() => [covers.filter((c) => c.waits).length, covers.filter((c) => c.img.hasAttribute('src') && !c.img.complete).length]);
+    assert.ok(waited > 100, `${waited} waited`); assert.equal(still, 0);
+  }),
+  it('a disc that got more songs elsewhere shows its new name, year and cover while the page is open', async ({ s, on }) => {
+    const ada = await somebody(s), { page } = await on({ as: ada.person });
+    const fill = (more) => page.evaluate(async (more) => { const { getHome } = await import('/src/lib/api.ts'), home = await getHome(), { collection } = __cd; window.songs ??= collection.discs[0].tracks; home.own.added = [{ id: 'own:1', kind: 'Album', title: 'Half', artist: 'Ada', year: 2000, room: '#888888', link: '', art: null, at: 1, tracks: songs.slice(0, 2), ...(more && { title: 'Whole', year: 2001, art: '/art/kid-a.jpg?whole', tracks: songs.slice(0, 3) }) }]; collection.fill(home); }, more);
+    await fill(false); await page.locator('.top').getByRole('link', { name: 'Collection' }).click(); await tile(page, 'own%3A1').or(tile(page, 'own:1')).getByText('Half').waitFor();
+    await fill(true); const now = tile(page, 'own%3A1').or(tile(page, 'own:1')); await now.getByText('Whole').waitFor(); await now.getByText('2001').waitFor(); assert.match(await now.locator('.cover img').getAttribute('src'), /whole/);
   }),
 ]);

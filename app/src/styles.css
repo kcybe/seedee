@@ -226,9 +226,9 @@ section + .finds { margin-top: clamp(32px, 4vw, 48px); padding-top: clamp(32px, 
   -webkit-mask: radial-gradient(circle, transparent 7.2%, #000 7.6%); mask: radial-gradient(circle, transparent 7.2%, #000 7.6%);
   background: radial-gradient(circle, transparent 17.5%, rgb(120 122 130 / .55) 18% 18.6%, transparent 19%), radial-gradient(circle, rgb(236 237 241 / .85) 18%, transparent 18.4%),
     conic-gradient(from 20deg, #cfd1d7, #fbfbfd 6%, #c3cbe6 11%, #bfe3dc 14%, #efe6bd 17%, #edc6c8 20%, #c9cad1 26%, #a9abb4 40%, #dcdde2 50%, #fbfbfd 56%, #c3cbe6 61%, #bfe3dc 64%, #efe6bd 67%, #edc6c8 70%, #c9cad1 76%, #a9abb4 90%, #cfd1d7); }
-/* Behind its case it can’t be seen, and it is much to draw where there are hundreds. */
-.tile .cd { visibility: hidden; transition: translate .6s var(--ease), rotate .9s var(--ease), visibility .9s; }
-@media (hover: hover) { .tile:hover .cd { visibility: visible; translate: 26% 0; rotate: 40deg; } }
+/* Behind its case it can’t be seen, and it is much to draw where there are hundreds. It goes only once it must be in again: a transition that turns back is shorter, a delay isn’t. */
+.tile .cd { visibility: hidden; transition: translate .6s var(--ease), rotate .9s var(--ease), visibility 0s .9s; }
+@media (hover: hover) { .tile:hover .cd { visibility: visible; transition-delay: 0s; translate: 26% 0; rotate: 40deg; } }
 .waiting .shell { background: var(--fill); box-shadow: none; } .waiting i { display: block; height: 12px; width: 70%; margin-top: 14px; border-radius: 6px; background: var(--fill); } .waiting i + i { width: 44%; margin-top: 8px; }
 .waiting { animation: wait 1s ease-in-out infinite alternate; }
 

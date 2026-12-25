@@ -104,7 +104,7 @@ export class Collection extends EventTarget {
   // Take over what the server says is on the shelf. Discs that stay are the same objects as before.
   fill(home: Home) {
     if (home === this.#from) return;
-    const begin = !this.#from, had = new Map([...this.discs, ...this.visitors].map((a) => [idOf(a), a])), another = this.#from?.user?.id !== home.user?.id, there = [...this.shelf], owned = [...this.discs], loved = this.loved.join();
+    const wrote = this.edits, begin = !this.#from, had = new Map([...this.discs, ...this.visitors].map((a) => [idOf(a), a])), another = this.#from?.user?.id !== home.user?.id, there = [...this.shelf], owned = [...this.discs], loved = this.loved.join();
     this.#from = home;
     if (begin) this.view = remembered();
     if (another) { this.played = home.own?.played ?? {}; this.#linger.clear(); this.#wishes = new Map(); this.#songs = new Map(); }
@@ -126,6 +126,7 @@ export class Collection extends EventTarget {
     for (const edit of edits) this.#tell('edit', edit);
     if (added.length || removed.length || edits.length || now.length !== owned.length || now.some((a) => !owned.includes(a))) this.#tell('change', { added, removed });
     else if (this.loved.join() !== loved) this.#tell('heart');
+    else if (this.edits !== wrote) { this.version++; this.#followers.forEach((f) => f()); } // one got more songs, and maybe a cover with them: nothing for the shelf, but a page shows it
   }
   /** Whether a disc has its place on the shelf as it is shown now. */
   belongs(a: Album) { return this.discs.includes(a) && this.#shows(a); }
