@@ -297,14 +297,14 @@ export class Pixels {
     if (!o.visible) return;
     if (o.isMesh) {
       const m = o.material, simple = o.userData.simple?.();
-      this.swapped.push(o, m, o.geometry); o.material = simple === false ? this.none : how(o, m); if (simple) o.geometry = simple;
+      this.swapped.push(o, m, o.geometry, o.onBeforeRender); o.material = simple === false ? this.none : how(o, m); if (simple) o.geometry = simple;
       o.userData.id = id / 255; o.onBeforeRender = mark;
     }
     for (const c of o.children) this.#dress(c, id, how);
   }
   #undress() {
     const { swapped, hidden } = this;
-    for (let i = 0; i < swapped.length; i += 3) { swapped[i].material = swapped[i + 1]; swapped[i].geometry = swapped[i + 2]; }
+    for (let i = 0; i < swapped.length; i += 4) { swapped[i].material = swapped[i + 1]; swapped[i].geometry = swapped[i + 2]; swapped[i].onBeforeRender = swapped[i + 3]; }
     for (const o of hidden) o.visible = true;
     swapped.length = hidden.length = 0;
   }

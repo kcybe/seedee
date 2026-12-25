@@ -4,12 +4,12 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { discMaterial, fading, glass } from './materials.js';
 import { simply } from './geo.js';
-import { unmirrored } from './stage.js';
+import { MIRRORED, unmirrored } from './stage.js';
 import { watch } from './watch.js';
 import { inkFor } from '../lib/colour.ts';
 
 export const W = 1.42, H = 1.25, T = 0.104;
-const CX = 0.055, HINGE = -W / 2 + 0.012, R = 0.6;
+const CX = 0.055, RIBS = -W / 2 + 0.07, HINGE = -W / 2 + 0.012, R = 0.6;
 export const SLOT = [CX, 0.0095]; // where the disc lies: how far to the right, and to the front
 
 const at = (g, x, y, z) => { const n = g.index ? g.toNonIndexed() : g; n.translate(x, y, z); return n; };
@@ -24,6 +24,28 @@ function label(around, rings) {
   return g.translate(0, 0, 0.0062);
 }
 
+// Much of a tray is where nobody can look while the case is shut: the hub and what is around it are under the cover, and its ribs go into the plate. So its triangles are listed
+// three times, and each picture takes the list it needs: `all`, those that can be `seen`, or those for the floor, which shows no more than the lowest ribs.
+function sorted(g) {
+  const p = g.attributes.position, all = [...g.index.array], seen = [], floor = [];
+  for (let i = 0; i < all.length; i += 3) {
+    const three = all.slice(i, i + 3), every = (is) => three.every((n) => is(p.getX(n), p.getY(n), p.getZ(n))), rib = (x) => x > RIBS - 0.043 && x < RIBS + 0.043;
+    if (every((x, y) => Math.abs(x - CX) < 0.47 && Math.abs(y) < 0.555) || every((x, y, z) => z < -0.0219) || every((x, y, z) => rib(x) && z > 0.0104 && z < 0.01201)) continue;
+    seen.push(...three);
+    if (!every((x, y, z) => rib(x) && y > -0.43 && z > 0.0104)) floor.push(...three);
+  }
+  g.setIndex([...all, ...seen, ...floor]);
+  g.userData = { all: [0, all.length], seen: [all.length, seen.length], floor: [all.length + seen.length, floor.length] };
+  g.setDrawRange(...g.userData.all);
+  return g;
+}
+// Is this seen from in front, and not from so far to the side that one could look in under the cover?
+function facing(o, camera) {
+  const m = o.matrixWorld.elements, c = camera.matrixWorld.elements, x = c[12] - m[12], y = c[13] - m[13], z = c[14] - m[14], along = (i) => x * m[i] + y * m[i + 1] + z * m[i + 2];
+  return Math.abs(along(0)) + 0.71 < 2.4 * along(8) && Math.abs(along(4)) + 0.63 < 0.85 * along(8);
+}
+
+const box = (x, y, z) => new THREE.Box3(new THREE.Vector3(-x, -y, -z), new THREE.Vector3(x, y, z));
 let kit;
 function parts() {
   if (kit) return kit;
@@ -45,7 +67,7 @@ function parts() {
   const plate = new THREE.ExtrudeGeometry(s, { depth: 0.026, bevelEnabled: true, bevelSize: 0.004, bevelThickness: 0.004, bevelSegments: 2, curveSegments: 72 });
   const hub = (r, z0, z1) => { const c = new THREE.CylinderGeometry(r, r, z1 - z0, 64); c.rotateX(Math.PI / 2); return at(c, CX, 0, (z0 + z1) / 2); };
   const ribs = [];
-  for (const sgn of [1, -1]) for (let i = 0; i < 8; i++) ribs.push(rbox(0.085, 0.011, 0.007, -W / 2 + 0.07, sgn * (0.3 + i * 0.038), 0.014, 0.003));
+  for (const sgn of [1, -1]) for (let i = 0; i < 8; i++) ribs.push(rbox(0.085, 0.011, 0.007, RIBS, sgn * (0.3 + i * 0.038), 0.014, 0.003));
   const tray = mergeGeometries([
     at(plate, 0, 0, -0.018),
     at(new THREE.CircleGeometry(0.609, 72), CX, 0, -0.012),
@@ -66,13 +88,15 @@ function parts() {
   const m2 = mirror.toNonIndexed(); m2.computeVertexNormals();
 
   kit = {
-    lid, base, tray: mergeVertices(tray), label: label(128, 4), mirror: mergeVertices(m2), spines: weld([side(-1), side(1)]),
+    lid, base, tray: sorted(mergeVertices(tray)), label: label(128, 4), mirror: mergeVertices(m2), spines: weld([side(-1), side(1)]),
     // the same for big pixels (pixels.js): a shut case is a block and a pane, and a disc is flat
     block: at(new THREE.BoxGeometry(W, H, T - 0.022), 0, 0, -0.011), pane: at(new THREE.PlaneGeometry(W, H), W / 2 - 0.012, 0, T / 2),
     page: new THREE.PlaneGeometry(1.206, 1.206), whole: new THREE.BoxGeometry(W, H, T), unseen: new THREE.MeshBasicMaterial({ visible: false }),
     clear: glass({ color: 0xa6a9ae, body: 0.05, edge: 0.3, roughness: 0.07, env: 0.16, veil: 0.12, along: [0.75, 0.42, 0], shift: -0.3 }),
     trayMat: new THREE.MeshPhysicalMaterial({ color: 0x17181a, roughness: 0.38, metalness: 0, clearcoat: 0.3, clearcoatRoughness: 0.3, shadowSide: THREE.DoubleSide }),
     mirrorMat: discMaterial({ shine: 0.85 }),
+    // the room that each takes at most (stage.js)
+    sizes: { shut: box(W / 2 + 0.01, H / 2 + 0.01, T / 2 + 0.01), open: box(3 * W / 2 + 0.01, H / 2 + 0.01, W + T), disc: box(R, R, 0.03) },
   };
   kit.trayMat.userData.pixel = { plain: true };
   return kit;
@@ -144,7 +168,7 @@ export const coverTexture = (a) => paper(a, 1024, 1024, (g) => {
 export class Disc {
   constructor(tex) {
     const k = parts();
-    this.group = new THREE.Group();
+    this.group = new THREE.Group(); this.group.userData.size = k.sizes.disc;
     this.mat = discMaterial({ map: tex, shine: 0.9 });
     const top = fixed(simply(new THREE.Mesh(k.label, this.mat), () => (k.round ??= label(40, 1)))), under = fixed(new THREE.Mesh(k.mirror, k.mirrorMat));
     top.castShadow = under.castShadow = true; top.receiveShadow = true;
@@ -192,6 +216,8 @@ export class Case {
     const base = fixed(new THREE.Mesh(k.base, k.clear)); base.renderOrder = 2;
     const tray = this.tray = fixed(new THREE.Mesh(k.tray, k.trayMat)); tray.receiveShadow = tray.castShadow = true;
     tray.renderOrder = 1; // the cover hides most of it
+    tray.onBeforeRender = (renderer, scene, camera) => { if (!this.open && facing(tray, camera)) k.tray.setDrawRange(...k.tray.userData[camera.layers.isEnabled(MIRRORED) ? 'floor' : 'seen']); };
+    tray.onAfterRender = () => k.tray.setDrawRange(...k.tray.userData.all); // as it is for the shadows
     tray.userData.simple = shut(k.block); shell.userData.simple = shut(k.pane); base.userData.simple = shut(false);
     this.spines = fixed(new THREE.Mesh(k.spines, fading(new THREE.MeshStandardMaterial({ roughness: 0.6 }), this.gone)));
     this.spines.material.userData.pixel.thin = true;
@@ -255,7 +281,7 @@ export class Case {
   place(x, y, z, turn) {
     if (!this.moved(x, y, z, turn.x, turn.y, turn.z, this.open)) return false;
     this.group.position.set(x, y, z); this.group.quaternion.setFromEuler(turn);
-    this.lidGroup.rotation.y = -this.open * 2.86;
+    this.lidGroup.rotation.y = -this.open * 2.86; this.group.userData.size = kit.sizes[this.open ? 'open' : 'shut'];
     return true;
   }
 }
