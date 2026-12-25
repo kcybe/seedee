@@ -9,9 +9,10 @@ export default class StartProvider {
   // Bring the tables up to date.
   async start() {
     if (this.app.getEnvironment() !== 'web') return
-    const [{ MigrationRunner }, { bringUp }, { default: env }, db] = await Promise.all([import('@adonisjs/lucid/migration'), import('#services/bring_up'), import('#start/env'), this.app.container.make('lucid.db')])
+    const [{ bringUp }, { default: env }, db] = await Promise.all([import('#services/bring_up'), import('#start/env'), this.app.container.make('lucid.db')])
     const known = (await fs.readdir(this.app.migrationsPath())).filter((f) => /^\d+_\w+\.[jt]s$/.test(f)).map((f) => f.slice(0, -3)).sort()
     await bringUp(path.join(env.get('SEEDEE_HOME'), 'seedee.sqlite'), known, async () => {
+      const { MigrationRunner } = await import('@adonisjs/lucid/migration')
       const run = new MigrationRunner(db, this.app, { direction: 'up' })
       await run.run()
       if (run.error) throw run.error

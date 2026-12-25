@@ -1,6 +1,6 @@
 import env from '#start/env'
 import app from '@adonisjs/core/services/app'
-import { defineConfig, syncDestination, targets } from '@adonisjs/core/logger'
+import { defineConfig, destination, syncDestination } from '@adonisjs/core/logger'
 
 const loggerConfig = defineConfig({
   /**
@@ -26,16 +26,10 @@ const loggerConfig = defineConfig({
       level: env.get('LOG_LEVEL'),
 
       /**
-       * Use sync destination in non-production for immediate flush.
+       * Written straight to the output. A transport would do it from a thread of its own, which takes longer to
+       * start than all the writing there is, and has to find its files beside it.
        */
-      destination: !app.inProduction ? await syncDestination() : undefined,
-
-      /**
-       * Configure where logs are written.
-       */
-      transport: {
-        targets: [targets.file({ destination: 1 })],
-      },
+      destination: app.inProduction ? destination(1) : await syncDestination(),
     },
   },
 })

@@ -34,6 +34,15 @@ new Ignitor(APP_ROOT, { importer: IMPORTER })
   .tap((app) => {
     app.booting(async () => {
       await import('#start/env')
+      // Named one by one, or AdonisJS looks through the folder for them. A new file in config/ has to be added here.
+      const [http, auth, bodyparser, cors, database, encryption, hash, limiter, logger] = await Promise.all([
+        import('#config/app'), import('#config/auth'), import('#config/bodyparser'), import('#config/cors'), import('#config/database'),
+        import('#config/encryption'), import('#config/hash'), import('#config/limiter'), import('#config/logger'),
+      ])
+      app.useConfig({
+        app: { ...http }, auth: auth.default, bodyparser: bodyparser.default, cors: cors.default, database: database.default,
+        encryption: encryption.default, hash: hash.default, limiter: limiter.default, logger: logger.default,
+      })
     })
     // A song that is playing or scans being fetched would keep the process around, so it has two seconds.
     app.listen('SIGTERM', () => {

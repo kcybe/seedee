@@ -22,7 +22,8 @@ export async function bringUp(file: string, known: string[], change: () => Promi
     const [copy] = copies(home)
     throw new Refusal(`A newer version of Seedee has changed this collection, so this one leaves it alone. Install the newer version again.${copy ? ` The collection as it was before is in ${copy}` : ''}`)
   }
-  if (!done.length || !missing) return change()
+  if (!missing) return
+  if (!done.length) return change()
 
   const copy = path.join(home, `seedee-before-${missing}.sqlite`)
   try { save(file, copy) }
