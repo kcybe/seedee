@@ -185,6 +185,7 @@ suite('without the server', (it) => [
     const a = await on({ as: (await somebody(s)).person }), speak = await silence(a);
     await a.page.reload();
     await a.page.getByRole('heading', { name: 'No answer' }).waitFor({ timeout: 30_000 });
+    await a.page.getByRole('alert').getByText('goes on by itself').waitFor();
     speak(); await there(a);
   }),
 ]);

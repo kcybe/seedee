@@ -31,7 +31,7 @@ export function Welcome({ onReady }: { onReady(): void }) {
       const address = place === HERE ? await startHere() : place, alone = await opensAlone(place);
       if (await greet(address, alone ? 3000 : 8000)) go(place, address);
       else if (alone) { setLink(false); go(place, address); } // there are discs on this device to go on with
-      else setStep({ is: 'down', place, silent: address, text: place ? `Nothing answers at ${new URL(address).host}. Is that computer on, and are you on the same network?` : 'The server isn’t answering. Try again in a moment.' });
+      else setStep({ is: 'down', place, silent: address, text: place && place !== HERE ? `Nothing answers at ${new URL(address).host}. Is that computer on, and are you on the same network?` : 'The server isn’t answering. Seedee goes on by itself once it does.' });
     } catch (e) { setStep({ is: 'down', place, text: wordsOf(e) }); }
   }
   async function install() {
@@ -75,7 +75,7 @@ export function Welcome({ onReady }: { onReady(): void }) {
   );
   if (step.is === 'down') return (
     <Card>
-      <h1>{step.place === HERE ? 'The server didn’t start' : 'No answer'}</h1>
+      <h1>{step.place === HERE && step.silent === undefined ? 'The server didn’t start' : 'No answer'}</h1>
       <p role="alert">{step.text}</p>
       <div className="row">
         <button className="cta" onClick={() => void (step.place === HERE ? install() : open(step.place))}>Try again</button>
