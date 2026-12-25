@@ -190,15 +190,13 @@ export async function ownRecord(id: string): Promise<Album | null> {
   return { ...disc(r), link: '', tracks, room: await roomOf(r) }
 }
 // The colour is kept with what else is known of the file, so it goes when the file changes. (Should palette.js ever give
-// others, it needs another name there.) A picture that can't be read is remembered as that until the next start. The first
-// time a whole shelf is asked for, and a few pictures are enough to have in memory at once.
-const rooms = new WeakMap<File, Promise<string>>(), lanes: Promise<unknown>[] = Array(4).fill(Promise.resolve())
-function inLane<T>(job: () => Promise<T>): Promise<T> { const next = lanes.shift()!.then(job, job); lanes.push(next); return next }
+// others, it needs another name there.) A picture that can't be read is remembered as that until the next start.
+const rooms = new WeakMap<File, Promise<string>>()
 async function roomOf(r: Own) {
   const f = r.files.find((x) => x.cover)
   if (!f) return NEUTRAL
   if (f.room) return f.room
-  if (!rooms.has(f)) rooms.set(f, inLane(() => pictureIn(f, 24)).then((b) => {
+  if (!rooms.has(f)) rooms.set(f, pictureIn(f, 24).then((b) => {
     f.room = roomColor(new Uint8Array(b))
     if (files.get(f.path) === f) try { keep(f) } catch { /* a full disk: it is worked out again after the next start */ }
     return f.room
