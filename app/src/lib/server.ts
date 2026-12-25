@@ -51,10 +51,14 @@ function patience(ms: number) {
   turn();
   return over.signal;
 }
+// The last question about a server got an answer that wasn’t one, such as a refused connection. That is not the same as
+// running out of time, which a server does that is there but not ready, and may be worth waiting for.
+export let turnedAway = false;
 // Is there a Seedee server at this address?
 export async function greet(address: string, ms = 8000): Promise<ServerInfo | null> {
-  const r = await fetch(`${address}/api/server`, { credentials: 'omit', signal: patience(ms) }).catch(() => null);
+  const time = patience(ms), r = await fetch(`${address}/api/server`, { credentials: 'omit', signal: time }).catch(() => null);
   const d = r?.ok ? await r.json().catch(() => null) as ServerInfo | null : null;
+  turnedAway = !d?.seedee && !time.aborted;
   return d?.seedee ? d : null;
 }
 export function setLink(up: boolean) {

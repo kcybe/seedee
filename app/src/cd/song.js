@@ -1,4 +1,4 @@
-import { ask, isHere, link, look, source, uploadsOf } from '../lib/server.ts';
+import { ask, isHere, link, look, source, turnedAway, uploadsOf } from '../lib/server.ts';
 
 // Plays one song. It can have several uploads on YouTube: when one refuses the next is tried,
 // then the server is asked for others, and only then is the song given up. Whatever happens, it goes on
@@ -43,14 +43,15 @@ export class Song {
   follow(album, track) { if (!track) this.#deck.forget(); else if (this.#deck.expecting) this.prepare(album, track); }
   stop() { this.#turn++; this.#src = ''; this.#broken = false; this.over = false; this.waiting = false; }
   // Nothing has refused the song: the server just doesn’t answer, as one that has only started may not for a while.
-  // What was asked for waits, and starts by itself from where it was.
+  // What was asked for waits, and starts by itself from where it was. One that turns us down is not waited for.
   async wait(ms = PATIENCE) {
-    const turn = this.#turn;
+    const turn = this.#turn, lost = () => this.#on.note('The server can’t be reached. Press play once it is back.');
+    if (turnedAway) return lost();
     this.waiting = true; this.#on.note('Loading…');
     for (const end = Date.now() + ms; !link.now.up && Date.now() < end && turn === this.#turn; ) { void look(); await new Promise((ok) => setTimeout(ok, 1000)); }
     if (turn !== this.#turn) return;
     this.waiting = false;
-    if (link.now.up) this.resume(); else this.#on.note('The server can’t be reached. Press play once it is back.');
+    if (link.now.up) this.resume(); else lost();
   }
   // Not wanted after all. Play asks for it again.
   hush() { this.#turn++; this.waiting = false; this.#on.note(''); }
