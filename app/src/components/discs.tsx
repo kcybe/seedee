@@ -43,9 +43,10 @@ export const Section = ({ title, children }: { title: string; children: ReactNod
 export const Empty = ({ title, text, children }: { title: string; text: string; children?: ReactNode }) => <div className="empty"><h1>{title}</h1><p>{text}</p>{children}</div>;
 export const Bones = ({ n }: { n: number }) => <ul className="grid waiting" aria-hidden="true">{Array.from({ length: n }, (_, i) => <li key={i}><span className="case"><span className="shell" /></span><i /><i /></li>)}</ul>;
 
-export function Faces<P extends Lead | Person>({ people, sub }: { people: P[]; sub?(a: P): string }) {
+/** `id`: the name under which how far it was scrolled is remembered, for a page that asks for that. */
+export function Faces<P extends Lead | Person>({ people, sub, id }: { people: P[]; sub?(a: P): string; id?: string }) {
   return (
-    <ul className="faces">
+    <ul className="faces" data-scroll-restoration-id={id}>
       {people.map((a) => <li key={a.id ?? a.name}><Link className="face" {...artistLink(a)}><Picture className="portrait" name={a.name} src={('art' in a && a.art) || at(faceOf(a))} /><span>{a.name}</span>{sub && <small>{sub(a)}</small>}</Link></li>)}
     </ul>
   );

@@ -54,4 +54,19 @@ suite('many discs', (it) => [
     await fill(false); await page.locator('.top').getByRole('link', { name: 'Collection' }).click(); await tile(page, 'own%3A1').or(tile(page, 'own:1')).getByText('Half').waitFor();
     await fill(true); const now = tile(page, 'own%3A1').or(tile(page, 'own:1')); await now.getByText('Whole').waitFor(); await now.getByText('2001').waitFor(); assert.match(await now.locator('.cover img').getAttribute('src'), /whole/);
   }),
+  it('what fits in the window comes first and the rest moves nothing, and on going back all of it is there at once', async (t) => {
+    const { page } = await many(t); await page.click('#store-close'); await page.waitForFunction(() => !document.querySelector('.grid'));
+    // how many tiles there are, and how long the page is, each time it is another and has been laid out
+    const watch = (job) => page.evaluate(async (job) => {
+      const seen = []; let done = false; const look = new MutationObserver(() => { const n = document.querySelectorAll('.grid .tile').length; if (n && seen.at(-1)?.n !== n) { const o = { n }; seen.push(o); requestAnimationFrame(() => setTimeout(() => { o.height = document.querySelector('#store').scrollHeight; done ||= n === 200; })); } }); look.observe(document.body, { childList: true, subtree: true });
+      if (job === 'open') [...document.querySelectorAll('.top a')].find((a) => a.textContent === 'Collection').click(); else history.back();
+      while (!done) await new Promise((ok) => setTimeout(ok, 10)); look.disconnect(); return seen;
+    }, job);
+    const [first, all, ...more] = await watch('open'); assert.ok(first.n > 12 && first.n < 100, `${first.n} first`); assert.equal(all.n, 200); assert.equal(more.length, 0); assert.ok(Math.abs(first.height - all.height) < 2, `${first.height}, ${all.height}`);
+    await page.evaluate(() => { document.querySelector('#store').scrollTop = 2500; }); await page.waitForTimeout(100); await page.evaluate(() => document.querySelectorAll('.grid .tile')[60].click()); await page.locator('.album').waitFor();
+    assert.deepEqual((await watch('back')).map((o) => o.n), [200]); await page.waitForFunction(() => document.querySelector('#store').scrollTop === 2500);
+    // nor is only the row of artists shorter than it was
+    await page.click('#store-close'); await page.waitForFunction(() => !document.querySelector('.grid')); await watch('open'); await page.evaluate(() => { document.querySelector('.faces').scrollLeft = 15000; }); await page.waitForTimeout(100); const far = await page.evaluate(() => document.querySelector('.faces').scrollLeft); assert.ok(far > 9000, `${far} far`);
+    await page.evaluate(() => document.querySelectorAll('.grid .tile')[3].click()); await page.locator('.album').waitFor(); await watch('back'); await page.waitForFunction((far) => document.querySelector('.faces').scrollLeft === far, far); assert.equal(await page.evaluate(() => document.querySelector('#store').scrollTop), 0);
+  }),
 ]);
