@@ -31,6 +31,15 @@ suite('many discs', (it) => [
       return said;
     }), ['b', 'a', null, null, null, 'b', null, 'Another name']);
   }),
+  it('the disc behind a case shows when it is pointed at, and the last cover comes once it is scrolled to', async (t) => {
+    const { page } = await many(t), first = page.locator('.grid .tile').first(), disc = () => first.locator('.cd').evaluate((e) => [getComputedStyle(e).visibility, getComputedStyle(e).translate]);
+    assert.deepEqual(await disc(), ['hidden', 'none']); await first.hover(); assert.deepEqual(await disc(), ['visible', '26%']);
+    const height = await page.evaluate(() => document.querySelector('#store').scrollHeight); await page.evaluate(() => { const s = document.querySelector('#store'); s.scrollTop = s.scrollHeight; });
+    await page.waitForFunction(() => [...document.querySelectorAll('.grid .cover > img')].at(-1).className === 'here'); assert.equal(await page.evaluate(() => document.querySelector('#store').scrollHeight), height, 'nothing moves for it');
+    // and back again from the page of a disc it is where it was
+    await page.evaluate(() => { document.querySelector('#store').scrollTop = 2500; }); await page.waitForTimeout(200); const seen = page.locator('.grid .tile').nth(60); await seen.scrollIntoViewIfNeeded(); await page.waitForTimeout(200); const place = await page.evaluate(() => document.querySelector('#store').scrollTop);
+    await seen.focus(); await page.keyboard.press('Enter'); await page.locator('.album').waitFor(); await page.goBack(); await page.waitForFunction((place) => Math.abs(document.querySelector('#store').scrollTop - place) < 2, place);
+  }),
   it('nothing stays behind of a page that was closed, though most of its covers were never seen', async (t) => {
     const { context, page } = await many(t, { viewport: { width: 380, height: 600 } }), cdp = await context.newCDPSession(page), close = () => page.click('#store-close').then(() => page.waitForFunction(() => !document.querySelector('.grid')));
     const nodes = async () => { await page.waitForTimeout(300); await cdp.send('HeapProfiler.collectGarbage'); return (await cdp.send('Memory.getDOMCounters')).nodes; };
