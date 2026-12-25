@@ -115,6 +115,10 @@ function arrange() {
 type Said = [path: string, stamp: string, body: Song]
 const said = ({ id: _, path: at, stamp, ...song }: File): Said => [at, stamp, song]
 const keep = (f: File) => keepSong(...said(f))
+// Many at once, which is much quicker. A song that was taken in anew meanwhile is known better already.
+function keepAll(list: File[]) {
+  try { keepSongs(list.splice(0).filter((f) => files.get(f.path) === f).map(said)) } catch { /* a full disk: it is found out again after the next start */ }
+}
 async function learn(at: string, stamp: string, known: Partial<Song> = {}) {
   const f = entry(at, stamp, { ...await read(path.join(DIR, at), at), ...known })
   keep(f); files.set(at, f)
@@ -132,9 +136,7 @@ async function look() {
   const there = await fs.readdir(DIR, { recursive: true, withFileTypes: true }).catch((e) => { if (e.code === 'ENOENT') return []; throw e })
   const now = new Set(there.filter((f) => f.isFile() && !f.name.startsWith('.') && kind(f.name) in TYPES).map((f) => path.relative(DIR, path.join(f.parentPath, f.name)))), todo = [...now]
   let changed = false
-  const fresh: File[] = [], save = () => { // a song that was taken in meanwhile is known better already
-    try { keepSongs(fresh.splice(0).filter((f) => files.get(f.path) === f).map(said)) } catch { /* a full disk: they are read again after the next start */ }
-  }
+  const fresh: File[] = []
   for (const at of had) if (!now.has(at)) { files.delete(at); dropSong(at); changed = true }
   await Promise.all(Array.from({ length: 6 }, async () => {
     for (let at = todo.pop(); at; at = todo.pop()) try {
@@ -142,12 +144,12 @@ async function look() {
       if (had?.stamp !== stamp) {
         const f = entry(at, stamp, await read(path.join(DIR, at), at))
         files.set(at, f); changed = true
-        if (fresh.push(f) >= 100) save()
+        if (fresh.push(f) >= 100) keepAll(fresh)
       }
       else if (had.loud === undefined) await askLoudness(had)
     } catch { /* gone again, or not music */ }
   }))
-  if (fresh.length) save()
+  if (fresh.length) keepAll(fresh)
   if (changed) arrange()
   looked = Date.now()
 }
@@ -191,14 +193,14 @@ export async function ownRecord(id: string): Promise<Album | null> {
 }
 // The colour is kept with what else is known of the file, so it goes when the file changes. (Should palette.js ever give
 // others, it needs another name there.) A picture that can't be read is remembered as that until the next start.
-const rooms = new WeakMap<File, Promise<string>>()
+const rooms = new WeakMap<File, Promise<string>>(), painted: File[] = []
 async function roomOf(r: Own) {
   const f = r.files.find((x) => x.cover)
   if (!f) return NEUTRAL
   if (f.room) return f.room
   if (!rooms.has(f)) rooms.set(f, pictureIn(f, 24).then((b) => {
     f.room = roomColor(new Uint8Array(b))
-    if (files.get(f.path) === f) try { keep(f) } catch { /* a full disk: it is worked out again after the next start */ }
+    if (painted.push(f) === 1) setTimeout(keepAll, 500, painted).unref() // a whole shelf is asked for at once, and nobody should wait for the disk
     return f.room
   }).catch(() => NEUTRAL))
   return rooms.get(f)!

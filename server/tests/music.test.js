@@ -136,8 +136,11 @@ test('the music folder', { concurrency: 4 }, async (t) => {
       const now = await room();
       assert.match(now, /^#[a-f]/); assert.notEqual(now, album.room);
 
+      // it is written down a moment later
+      const db = new DatabaseSync(path.join(home, 'fetched.sqlite')), written = () => JSON.parse(db.prepare('SELECT body FROM songs').get().body).room;
+      for (const end = Date.now() + 15_000; written() !== now && Date.now() < end;) await new Promise((ok) => setTimeout(ok, 50));
+      assert.equal(written(), now); db.close();
       server.kill(); await gone;
-      const db = new DatabaseSync(path.join(home, 'fetched.sqlite')); assert.equal(JSON.parse(db.prepare('SELECT body FROM songs').get().body).room, now); db.close();
       const s = await stack({ SEEDEE_HOME: home });
       try {
         assert.equal(await room(s.call.as(ada)), now, 'also after the next start');
