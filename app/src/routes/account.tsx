@@ -1,7 +1,8 @@
 import { Link, createFileRoute, redirect, useNavigate, useRouter } from '@tanstack/react-router';
 import { Avatar } from '~/components/Avatar';
 import { AppSwitches } from '~/components/Desktop';
-import { KeepAll, Space, useDiscsHere } from '~/components/Device';
+import { KeepAll, Space } from '~/components/Device';
+import { useDiscsHere } from '~/lib/keeping';
 import { Job, count } from '~/components/discs';
 import { Looks } from '~/components/Looks';
 import { Scrobblers } from '~/components/Scrobbling';

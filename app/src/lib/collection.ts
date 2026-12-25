@@ -71,6 +71,10 @@ const remembered = (): View => {
   return { show: Object.hasOwn(SHOWS, show) ? show as Show : 'all', order: Object.hasOwn(SORTS, order) ? order as Order : 'artist' };
 };
 
+// Whoever is asked for by a name is asked for by every tile on a page, so they are looked up. Of two with the same name it is the first.
+const recordKey = (a: Disc) => `${plain(a.title)}\n${plain(a.artist)}`;
+function firsts(discs: Album[], nameOf: (a: Album) => string) { const by = new Map<string, Album>(); for (const a of discs) { const k = nameOf(a); if (!by.has(k)) by.set(k, a); } return by; }
+
 export interface Fit { disc: Album; song?: number } // a disc that was searched for
 
 export class Collection extends EventTarget {
@@ -88,8 +92,14 @@ export class Collection extends EventTarget {
   stays: (a: Album) => boolean = () => false;
   seen = () => false;
   version = 0;
+  edits = 0; // how often what a disc says was written over, as they stay the same objects
+  #followers = new Set<() => void>();
+  #names: { n: number; ids: Map<string, Album>; records?: Map<string, Album> } | null = null; // the discs by what they are called
+  #artists: { of: unknown[]; are: Lead[] } | null = null;
   #from: Home | null = null;
   #jobs = new Map<string, Promise<unknown>>();
+
+  constructor() { super(); for (const e of ['change', 'order', 'heart', 'edit']) this.addEventListener(e, () => this.#followers.forEach((f) => f())); }
 
   // Take over what the server says is on the shelf. Discs that stay are the same objects as before.
   fill(home: Home) {
@@ -105,7 +115,7 @@ export class Collection extends EventTarget {
       if (!old || old === a) return a;
       if (isWritten(a) && written(old) !== written(a)) edits.push({ album: old, before: old.tracks });
       else if (old.tracks.length === a.tracks.length) return old;
-      return Object.assign(old, a);
+      return this.#write(old, a);
     });
     for (const a of this.visitors) if (another || now.includes(a)) this.#visitors.delete(a); // somebody else's, or kept on another device
     // taken off the shelf on another device while it plays here: it is a visitor until it is ejected
@@ -120,7 +130,9 @@ export class Collection extends EventTarget {
   /** Whether a disc has its place on the shelf as it is shown now. */
   belongs(a: Album) { return this.discs.includes(a) && this.#shows(a); }
   #shows(a: Album) { return this.view.show === 'all' || !this.#from?.own || this.#loves(idOf(a)) || this.#linger.has(a); } // a guest has no favourites
+  #write(old: Album, now: Partial<Album>) { this.edits++; return Object.assign(old, now); }
   #sort() {
+    this.#names = null;
     this.discs.sort((a, b) => SORTS[this.view.order](a, b, this.played));
     this.shelf.splice(0, this.shelf.length, ...this.discs.filter((a) => this.#shows(a) || this.stays(a)));
     for (const [a, next] of this.#visitors) {
@@ -217,16 +229,17 @@ export class Collection extends EventTarget {
     if (!a) { this.discs.push(fresh); this.#linger.add(fresh); this.#sort(); this.#tell('change', { added: [fresh], removed: [] }); return fresh; }
     if (written(a) === written(fresh)) return a;
     const before = a.tracks;
-    Object.assign(a, fresh); // it stays the same object, which may be playing
+    this.#write(a, fresh); // it stays the same object, which may be playing
     this.#sort(); this.#tell('edit', { album: a, before }); this.#tell('change', { added: [], removed: [] });
     return a;
   }
 
   // The disc on the shelf that is this record, if there is one. A burned disc is nobody's record, whatever it is called, and nor are loved songs.
   find(d: Disc) {
-    const id = idOf(d);
-    if (d.kind === 'Mix') return this.discs.find((a) => idOf(a) === id); // every day has a “Daily Mix 1”
-    return this.discs.find((a) => idOf(a) === id) ?? this.discs.find((a) => !isWritten(a) && plain(a.title) === plain(d.title) && plain(a.artist) === plain(d.artist));
+    if (this.#names?.n !== this.discs.length) this.#names = { n: this.discs.length, ids: firsts(this.discs, idOf) };
+    const names = this.#names!, there = names.ids.get(idOf(d));
+    if (there || d.kind === 'Mix') return there; // every day has a “Daily Mix 1”
+    return (names.records ??= firsts(this.discs.filter((a) => !isWritten(a)), recordKey)).get(recordKey(d));
   }
   // The disc that already has a song from the search on it, whichever edition that is.
   withSong(d: Disc) {
@@ -245,9 +258,12 @@ export class Collection extends EventTarget {
     return named.flatMap(({ disc, rest }) => { const song = disc.tracks.findIndex((t) => !lacks(songWords(t), rest).length); return song < 0 ? [] : [{ disc, song }]; });
   }
   get artists(): Lead[] {
+    const of = [this.edits, ...this.shown], was = this.#artists?.of;
+    if (was?.length === of.length && of.every((a, i) => a === was[i])) return this.#artists!.are;
     const by = new Map<string, Lead>();
     for (const a of this.shown) if (a.kind !== 'Video' && a.kind !== 'Mix') { const l = leadOf(a), k = plain(l.name); by.set(k, { ...by.get(k), ...l }); }
-    return [...by.values()].sort((a, b) => text(a.name, b.name));
+    this.#artists = { of, are: [...by.values()].sort((a, b) => text(a.name, b.name)) };
+    return this.#artists.are;
   }
 
   add(d: Disc) { return this.#once(d, async (id): Promise<Album> => {
@@ -255,7 +271,7 @@ export class Collection extends EventTarget {
     if (there) return there;
     const { album } = await addDisc(id, d), a = album ?? starter.find((s) => s.slug === id)!;
     const visitor = this.visitors.find((v) => idOf(v) === idOf(a));
-    if (visitor) { this.#visitors.delete(visitor); delete visitor.radio; Object.assign(visitor, a, visitor.tracks.length === a.tracks.length && { tracks: visitor.tracks }); } // it stays, and may be playing
+    if (visitor) { this.#visitors.delete(visitor); delete visitor.radio; this.#write(visitor, { ...a, ...(visitor.tracks.length === a.tracks.length && { tracks: visitor.tracks }) }); } // it stays, and may be playing
     this.discs.push(visitor ?? a); this.#linger.add(visitor ?? a); this.#sort(); this.#tell('change', { added: visitor ? [] : [a], removed: [] });
     return visitor ?? a;
   }); }
@@ -290,8 +306,6 @@ export class Collection extends EventTarget {
     return this.#jobs.get(id) as Promise<T>;
   }
   #tell(what: 'change' | 'order' | 'heart' | 'edit', detail?: { added: Album[]; removed: Album[] } | Partial<View> | Edit) { this.version++; this.dispatchEvent(new CustomEvent(what, { detail })); }
-  follow = (f: () => void) => {
-    for (const e of ['change', 'order', 'heart', 'edit']) this.addEventListener(e, f);
-    return () => { for (const e of ['change', 'order', 'heart', 'edit']) this.removeEventListener(e, f); };
-  };
+  /** Hears of all four. An EventTarget goes through everybody who listens for each one who comes or goes, and here that is a page full of tiles. */
+  follow = (f: () => void) => { this.#followers.add(f); return () => { this.#followers.delete(f); }; };
 }

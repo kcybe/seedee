@@ -4,12 +4,12 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { retryDownload } from '~/lib/api';
 import { idOf } from '~/lib/collection';
 import { refreshDownloads, useOffline, type Offline } from '~/lib/downloads';
-import { allow, canKeep, canPlay, keepAll, keepHere, letGo, removeAll, useDevice, useHere, type Here } from '~/lib/keeping';
+import { allow, canKeep, canPlay, hereIs, keepAll, keepHere, letGo, removeAll, useDevice, useHere, type Here } from '~/lib/keeping';
 import { NOT_KEPT } from '~/lib/kept';
 import { useLive } from '~/lib/live';
 import { HERE, isApp, link, server } from '~/lib/server';
 import type { Album, Disc } from '~/lib/types';
-import { say, useCollection } from '~/lib/use';
+import { say, useCollection, useKept } from '~/lib/use';
 import { Job, Sorter, count } from './discs';
 import { Here as HereIcon } from './icons';
 import { Row, Switch } from './settings';
@@ -59,17 +59,15 @@ export function Whereabouts({ disc, children }: { disc: Album; children: ReactNo
 // ---------- the collection ----------
 /** The small mark of a disc that is on this device, or on its way. */
 export function Mark({ disc }: { disc: Disc }) {
-  const here = useHere(useCollection().find(disc)), is = here?.is;
-  if (is !== 'whole' && is !== 'coming') return null;
+  const is = useKept(disc, '', (a) => { const is = canKeep() && hereIs(a).is; return is === 'whole' || is === 'coming' ? is : ''; });
+  if (!is) return null;
   return <span className="here-mark" data-coming={is === 'coming' || undefined} title={is === 'whole' ? 'On this device' : 'Coming to this device'}><HereIcon /><span className="sr">{is === 'whole' ? 'On this device. ' : 'Coming to this device. '}</span></span>;
 }
 /** Whether a disc on the shelf can't be played now. */
-export function useAway(disc: Disc) { const a = useCollection().find(disc); useHere(a); return !!a && !canPlay(a); }
+export const useAway = (disc: Disc) => useKept(disc, false, (a) => !canPlay(a));
 
 // ---------- the account ----------
 const GB: Record<string, string> = { 1: '1 GB', 5: '5 GB', 20: '20 GB', 50: '50 GB' };
-/** How many discs there is something of here. */
-export function useDiscsHere() { return useDevice().discs; }
 export function KeepAll() {
   const { auto, trouble, bytes, discs } = useDevice(), all = useCollection().discs.length, { up } = useLive(link);
   if (!canKeep()) return null;

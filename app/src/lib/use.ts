@@ -1,9 +1,10 @@
-import { useNavigate, useRouteContext, useRouter, useRouterState } from '@tanstack/react-router';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useNavigate, useRouter, useRouterState, type AnyRouter } from '@tanstack/react-router';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { getAlbum, type From } from './api';
 import { idOf, starter, trackOf, type Collection, type Sung, type View } from './collection';
 import { startRadio, type RadioFrom } from './discovery';
 import { canPlay, whyNot } from './keeping';
+import { kept } from './kept.ts';
 import { join, waiting } from './line';
 import { settle } from './listening';
 import { Live } from './live';
@@ -11,12 +12,21 @@ import { cd, play, show, touch } from './player';
 import { ask, isHere, link, source } from './server';
 import type { Album, Disc, Home, ServerInfo, User } from './types';
 
-export const useUser = (): User | null => useRouterState({ select: (s) => (s.matches[0]?.loaderData as Home | undefined)?.user ?? null });
+const userIn = (s: AnyRouter['state']) => (s.matches[0]?.loaderData as Home | undefined)?.user ?? null;
+export const useUser = (): User | null => useRouterState({ select: userIn });
 export const useServerInfo = (): ServerInfo | undefined => useRouterState({ select: (s) => (s.matches[0]?.loaderData as Home | undefined)?.server });
-export function useCollection() {
-  const { collection } = useRouteContext({ from: '__root__' }), read = () => collection.version;
-  useSyncExternalStore(collection.follow, read, read);
-  return collection;
+const useShelf = () => useRouter().options.context.collection; // always the same one
+/** Something about the collection that is a word, a number, or yes or no. Whoever asks is drawn again only once that is another, and there can be hundreds who do. */
+export function useOwn<T extends string | number | boolean>(ask: (own: Collection) => T): T {
+  const collection = useShelf(), read = () => ask(collection);
+  return useSyncExternalStore(collection.follow, read, read);
+}
+export function useCollection() { useOwn((own) => own.version); return useShelf(); }
+/** The same about one disc in it and this device: whether it is here and can be played. `none` while it isn't somebody's own. */
+export function useKept<T extends string | boolean>(disc: Disc, none: T, ask: (a: Album) => T): T {
+  const collection = useShelf(), read = () => { const a = collection.find(disc); return a ? ask(a) : none; };
+  const follow = useCallback((f: () => void) => { const stops = [collection, kept, link].map((o) => o.follow(f)); return () => stops.forEach((stop) => stop()); }, [collection]);
+  return useSyncExternalStore(follow, read, read);
 }
 
 let choice = 0;
@@ -66,18 +76,19 @@ export async function wholeDisc(collection: Collection, d: Disc): Promise<Album>
 export const playDisc = (collection: Collection, a: Album, track?: number) => play(collection.reveal(collection.discs.includes(a) ? a : collection.lend(a, cd.now.front, cd.now.loaded)), track);
 
 // What the buttons on a record do. Guests can play the starter disc; anything else needs an account, so they are asked to sign in and it goes on right after.
+// It looks at how things are when it is pressed, so a page full of them has nothing to follow.
 export function useDiscs() {
-  const router = useRouter(), navigate = useNavigate(), collection = useCollection(), user = useUser();
+  const router = useRouter(), navigate = useNavigate(), collection = useShelf();
   const signIn = (d: Disc, song?: number | string, love?: boolean) => navigate({ to: '/sign-in', search: { disc: idOf(d), title: d.title, artist: d.artist, play: song, love, next: router.state.location.href } });
   return {
     async toggle(d: Disc) {
-      if (!user) return void signIn(d);
+      if (!userIn(router.state)) return void signIn(d);
       const own = collection.find(d);
       if (own) await collection.remove(own); else await collection.add(d);
       say(own ? `Removed ${d.title}` : `${d.title} is on your shelf`);
     },
     async love(d: Disc, on: boolean) {
-      if (!user) return void signIn(d, undefined, on);
+      if (!userIn(router.state)) return void signIn(d, undefined, on);
       if (!link.now.up) throw new Error('Hearts can be changed once the server is back.');
       const own = collection.find(d);
       await collection.favourite(d, on);
@@ -92,7 +103,7 @@ export function useDiscs() {
     async play(d: Disc, song?: { at: number } | { id: string; title: string } | null) {
       touch();
       const from = router.state.location.href;
-      if (!user && !collection.withSong(d) && !collection.find(d)) return void signIn(d, !song ? -1 : 'at' in song ? song.at : song.id); // -1: the disc as a whole
+      if (!userIn(router.state) && !collection.withSong(d) && !collection.find(d)) return void signIn(d, !song ? -1 : 'at' in song ? song.at : song.id); // -1: the disc as a whole
       const a = await wholeDisc(collection, d);
       if (router.state.location.href !== from) return; // went on to something else meanwhile
       navigate({ to: '/' });
@@ -101,7 +112,7 @@ export function useDiscs() {
     /** Puts a disc, or a song of it, in line: `next` for before the rest. With nothing in the player it just plays. */
     async queue(d: Disc, song: { at: number } | { id: string; title: string } | undefined, next: boolean) {
       touch();
-      if (!user && !collection.withSong(d) && !collection.find(d)) return void signIn(d, !song ? -1 : 'at' in song ? song.at : song.id);
+      if (!userIn(router.state) && !collection.withSong(d) && !collection.find(d)) return void signIn(d, !song ? -1 : 'at' in song ? song.at : song.id);
       const a = await wholeDisc(collection, d), t = song && a.tracks['at' in song ? song.at : trackOf(a, song)];
       if (cd.now.undrawn) return void navigate({ to: '/' }); // where it says why nothing plays
       if (!cd.now.loaded) return void await playDisc(collection, a, t && a.tracks.indexOf(t));

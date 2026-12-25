@@ -2,6 +2,7 @@
 // want their whole collection here, what was added or played last, for as far as the space goes. One thing is
 // fetched after another, and only while the server is there. A song it is still getting from YouTube itself is
 // left to it, so that none is asked for twice.
+import { useSyncExternalStore } from 'react';
 import { scansOf } from '~/cd/scans.js';
 import { findUploads } from '~/cd/song.js';
 import { lyricsAt } from './api';
@@ -302,8 +303,11 @@ export function hereIs(a: Album): Here {
   return { is: 'waiting', n, part, waits: serverDone(a, Math.max(0, missing(a))) ? 'turn' : 'server' };
 }
 export function useHere(a?: Album | null): Here | null { useLive(kept); useLive(link); return a && canKeep() ? hereIs(a) : null; }
+const discsHere = () => (shelf?.discs ?? []).filter((a) => a.tracks.some((t) => songHere(a, t))).length;
+/** How many discs there is something of here. */
+export const useDiscsHere = () => useSyncExternalStore(kept.follow, discsHere, discsHere);
 /** How much is here, for the account. */
 export function useDevice() {
   useLive(kept);
-  return { ...settings(), trouble, bytes: bytesHere(), discs: (shelf?.discs ?? []).filter((a) => a.tracks.some((t) => songHere(a, t))).length };
+  return { ...settings(), trouble, bytes: bytesHere(), discs: discsHere() };
 }

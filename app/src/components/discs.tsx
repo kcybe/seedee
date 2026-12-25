@@ -1,12 +1,12 @@
 // The parts the store's pages are made of.
 import { Link, type LinkProps } from '@tanstack/react-router';
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { memo, useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { From } from '~/lib/api';
 import { faceOf, idOf, type Sung } from '~/lib/collection';
-import { refreshDownloads, useOffline, type Offline } from '~/lib/downloads';
+import { followServer, offlineOf, refreshDownloads, type Offline } from '~/lib/downloads';
 import { at, isHere, link } from '~/lib/server';
 import type { Album, Disc, Lead, Person } from '~/lib/types';
-import { say, useCollection, useDiscs, useSource, useUser } from '~/lib/use';
+import { say, useDiscs, useOwn, useSource, useUser } from '~/lib/use';
 import { isLovedDisc } from '../../../server/app/services/cd.js';
 import { AddToDisc } from './Burn';
 import { Mark, useAway } from './Device';
@@ -56,19 +56,22 @@ export function Grid({ discs, sub, owned = false, each }: Tiles & { owned?: bool
   useEffect(() => { if (owned) void refreshDownloads(); }, [owned]);
   return (
     <ul className="grid">
-      {discs.map((d, i) => <li key={idOf(d)}>{each ? each(d, i) : owned ? <><OwnTile disc={d} sub={sub} /><PlayButton disc={d} /></> : <><Link className="tile" {...albumLink(d)}><Jewel disc={d} /><strong>{d.title}</strong><span>{line(sub(d))}</span></Link><AddButton disc={d} /></>}</li>)}
+      {discs.map((d, i) => owned ? <Own key={idOf(d)} disc={d} sub={sub} /> : <li key={idOf(d)}>{each ? each(d, i) : <><Link className="tile" {...albumLink(d)}><Jewel disc={d} /><strong>{d.title}</strong><span>{line(sub(d))}</span></Link><AddButton disc={d} /></>}</li>)}
     </ul>
   );
 }
+// There can be hundreds, so each is drawn again only when something about it is another. What it says itself can be written over (`edits`).
+const Own = memo(function Own({ disc, sub }: { disc: Disc; sub: Sub }) { useOwn((own) => own.edits); return <li><OwnTile disc={disc} sub={sub} /><PlayButton disc={disc} /></li>; });
 export function OwnTile({ disc, sub, to = albumLink(disc) }: { disc: Disc; sub: Sub; to?: LinkProps & Pick<React.ComponentProps<'a'>, 'onClick' | 'title'> }) {
-  const o = useOffline(disc), loved = useCollection().isFavourite(disc);
-  return <Link className="tile" data-away={useAway(disc) || undefined} {...to}><Jewel disc={disc} /><strong>{loved ? <><span>{disc.title}</span><i role="img" aria-label="Favourite"><Shape /></i></> : disc.title}</strong><span><Mark disc={disc} />{(o && NOTES[o.is](o)) || line(sub(disc))}</span></Link>;
+  const note = useNote(disc), loved = useOwn((own) => own.isFavourite(disc));
+  return <Link className="tile" data-away={useAway(disc) || undefined} {...to}><Jewel disc={disc} /><strong>{loved ? <><span>{disc.title}</span><i role="img" aria-label="Favourite"><Shape /></i></> : disc.title}</strong><span><Mark disc={disc} />{note || line(sub(disc))}</span></Link>;
 }
 // How it is on the server takes the place of the artist while there is something to say about that.
 const NOTES: Record<Offline['is'], (o: Offline) => string> = {
   waiting: () => 'Waiting to be saved', saving: (o) => `Saving ${o.n} of ${o.of}`, saved: () => '',
   partly: (o) => `${o.n} of ${o.of} saved`, failed: () => 'Couldn’t be saved', not: () => '',
 };
+function useNote(disc: Disc) { const read = () => { const o = offlineOf(disc); return o ? NOTES[o.is](o) : ''; }; return useSyncExternalStore(followServer, read, read); }
 // The first few, and a button for the rest.
 export function Some({ discs, n, ...how }: Tiles & { n: number }) {
   const [all, setAll] = useState(discs.length <= n + 2);
@@ -108,17 +111,17 @@ export function PlayButton({ disc, song }: { disc: Disc | Album; song?: number }
 }
 /** Whether somebody loves a disc. It shows at once, and goes back if the server doesn't take it. */
 export function Heart({ disc }: { disc: Disc }) {
-  const { love } = useDiscs(), on = useCollection().isFavourite(disc), [pressed, setPressed] = useState(false);
+  const { love } = useDiscs(), on = useOwn((own) => own.isFavourite(disc)), [pressed, setPressed] = useState(false);
   if (isLovedDisc(disc)) return null; // it is there for the hearts of its songs, and has none of its own
   return <button className="heart" type="button" aria-label="Favourite" aria-pressed={on} data-beat={(on && pressed) || undefined} onClick={() => { setPressed(true); love(disc, !on).catch((e: Error) => say(e.message)); }}><Shape /></button>;
 }
 /** The heart of a song, in its row or beside what plays. `from` is where it is seen, which is all the server is told. Only for those with an account. */
 export function SongHeart({ song, from, id }: { song: Sung; from: From; id?: string }) {
-  const { loveSong } = useDiscs(), user = useUser(), on = useCollection().isLoved(song), [pressed, setPressed] = useState('');
+  const { loveSong } = useDiscs(), user = useUser(), on = useOwn((own) => own.isLoved(song)), [pressed, setPressed] = useState('');
   if (!user) return null;
   return <button className="love" id={id} type="button" aria-label={`Love ${song.title}`} title={on ? 'Take the heart away' : 'Love this song'} aria-pressed={on} data-beat={(on && pressed === from.song) || undefined} onClick={() => { setPressed(from.song); loveSong(song, from, !on).catch((e: Error) => say(e.message)); }}><Shape /></button>;
 }
 function AddButton({ disc }: { disc: Disc }) {
-  const { toggle } = useDiscs(), own = !!useCollection().find(disc);
+  const { toggle } = useDiscs(), own = useOwn((all) => !!all.find(disc));
   return <Job className="dot" aria-pressed={own} aria-label={own ? `Remove ${disc.title} from your collection` : `Add ${disc.title} to your collection`} title={own ? 'In your collection' : 'Add to collection'} job={() => toggle(disc)}><Plus /><Check /></Job>;
 }

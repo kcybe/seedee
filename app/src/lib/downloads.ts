@@ -40,8 +40,9 @@ export function followDownloads(collection: Collection) {
 // How a disc on the shelf is: `n` of its songs are saved, or have had their turn while it is still `saving`.
 // `again`: it could be tried again, which is up to somebody.
 export interface Offline { is: 'waiting' | 'saving' | 'saved' | 'partly' | 'failed' | 'not'; n: number; of: number; tried: boolean; again?: boolean }
-export function useOffline(disc?: Disc | null): Offline | null {
-  const { on, jobs, local } = useLive(downloads), id = disc ? idOf(disc) : '', job = jobs[id], { have = 0, total = 0 } = local[id] ?? {};
+export function useOffline(disc?: Disc | null) { useLive(downloads); return offlineOf(disc); }
+export function offlineOf(disc?: Disc | null): Offline | null {
+  const { on, jobs, local } = downloads.now, id = disc ? idOf(disc) : '', job = jobs[id], { have = 0, total = 0 } = local[id] ?? {};
   if (!total) return null; // the server hasn't said yet
   if (job && underWay(job)) return { is: job.status === 'queued' ? 'waiting' : 'saving', n: job.done, of: job.total, tried: true };
   const is = have >= total ? 'saved' : have ? 'partly' : job?.failed ? 'failed' : 'not';
