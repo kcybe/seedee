@@ -38,14 +38,15 @@ async function heardIn(userId: number, stretches: Stretch[]) {
 // are counted from these, because going through years of plays is what takes long.
 interface Pile extends Heard { last: number; at: number; disc: string | null; title: string; artist: string; artist_id: string | null }
 const PILES = `select id as last, max(at) as at, disc, lower(title) as title, artist, artist_id, sum(heard) as ms, count(*) as plays ${IN} group by title, disc, artist, artist_id`
+const DISCS = `select id as last, max(at) as at, disc, '' as title, '' as artist, null as artist_id, sum(heard) as ms, count(*) as plays ${IN} group by disc` // enough where only the records are shown, and quicker
 // Whoever looks at a week looks at the month and the year next, and in winter each of them shows the year as well. So the
 // piles stay for a few minutes, and for as long as the history is the same: a play gets a number no other had, a play that
 // goes makes them fewer, and one that was heard for longer makes the sum more.
 const had = new Map<string, { mark: string; piles: Promise<Pile[]> }>(), STAY = 5 * 60_000, MOST = 6
 let clearing: ReturnType<typeof setTimeout> | undefined
-async function pilesIn(userId: number, when: Stretch): Promise<Pile[]> {
+async function pilesIn(userId: number, when: Stretch, sql = PILES): Promise<Pile[]> {
   const { mark } = await one<{ mark: string }>(`select count(*) || ' ' || max(id) || ' ' || sum(heard) as mark from plays where user_id = ?`, [userId])
-  const key = [userId, ...when].join(' '), was = had.get(key), piles = was && was.mark === mark ? was.piles : all<Pile>(PILES, [userId, ...when])
+  const key = [userId, ...when, sql].join(' '), was = had.get(key), piles = was && was.mark === mark ? was.piles : all<Pile>(sql, [userId, ...when])
   had.delete(key); had.set(key, { mark, piles })
   if (had.size > MOST) had.delete(had.keys().next().value!)
   clearTimeout(clearing); clearing = setTimeout(() => had.clear(), STAY).unref()
@@ -56,8 +57,8 @@ function together(piles: Pile[], of: (p: Pile) => string): Pile[] {
   const by = new Map<string, Pile>()
   for (const p of piles) {
     const k = of(p), was = by.get(k)
-    if (!was) by.set(k, { ...p })
-    else by.set(k, { ...(p.at > was.at ? p : was), ms: was.ms + p.ms, plays: was.plays + p.plays })
+    if (!was || p.at > was.at) by.set(k, { ...p, ms: p.ms + (was?.ms ?? 0), plays: p.plays + (was?.plays ?? 0) })
+    else { was.ms += p.ms; was.plays += p.plays }
   }
   return [...by].sort(([a], [b]) => (a < b ? -1 : 1)).map(([, p]) => p)
 }
@@ -136,7 +137,7 @@ export async function replayOf(userId: number, { by, on, zone, monday = 1 }: { b
     one<{ earlier: number | null; later: number | null }>('select (select max(at) from plays where user_id = ? and at < ?) as earlier, (select min(at) from plays where user_id = ? and at >= ?) as later', [userId, +from, userId, +until]),
     topDiscs(piles, 12), topSongs(piles, 12),
     last && then ? heardIn(userId, [stretch(last, then)]).then(([ms]) => ms || null) : null,
-    season && pilesIn(userId, stretch(...yearOf(season.year, zone))),
+    season && (by === 'year' && season.year === from.year ? piles : pilesIn(userId, stretch(...yearOf(season.year, zone)), DISCS)),
   ])
   const told = by === 'year' && ms >= ENOUGH ? from.year : late && total(late) >= ENOUGH ? season!.year : null
   const covers = told ? await topDiscs(told === season?.year ? late! : piles, 4) : []
