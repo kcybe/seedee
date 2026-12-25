@@ -210,11 +210,13 @@ async function pictureIn(f: File, px: number) {
   if (!picture) throw fail(404, 'No picture')
   return sharp(picture.data).rotate().resize(px, px, { fit: 'inside', withoutEnlargement: px > 100 }).flatten({ background: '#fff' }).jpeg({ quality: 88 }).toBuffer()
 }
-/** The picture inside one of the files of a record. It is kept by the file's size and date, so another one is made when that changes. */
+/** The picture inside one of the files of a record. It is kept by when the file last changed in any way, so another one is made
+ * then, also after a program that puts the file's date back. */
 export async function ownCover(id: string) {
   const f = byId.get(id)?.files.find((x) => x.cover)
   if (!f) throw fail(404, 'No picture')
-  return keptPicture(`own|${f.path}|${await stampOf(f.path)}`, Infinity, async () => new Response(new Uint8Array(await pictureIn(f, 1200))))
+  const { size, mtimeMs, ctimeMs } = await fs.stat(path.join(DIR, f.path))
+  return keptPicture(`own|${f.path}|${size} ${mtimeMs} ${ctimeMs}`, Infinity, async () => new Response(new Uint8Array(await pictureIn(f, 1200))))
 }
 
 // ---------- playing ----------

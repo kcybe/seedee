@@ -149,6 +149,16 @@ test('the music folder', { concurrency: 4 }, async (t) => {
       } finally { await s.close(); }
     }),
 
+    it('a cover is new at once, even from a program that keeps the size and the date of the file', async ({ call, member, send, dir }) => {
+      const ada = await member('Ada'), me = call.as(ada), song = { ...OK, title: 'Airbag', trackNumber: 1 }, file = path.join(dir, 'Radiohead/OK Computer (1997)/01 Airbag.wav');
+      const both = await Promise.all(['#22c', '#c22'].map((cover) => songFile({ ...song, cover }))), most = Math.max(...both.map((b) => b.length)), [blue, red] = both.map((b) => Buffer.concat([b, Buffer.alloc(most - b.length)]));
+      const { data } = await send(ada, 'a.wav', blue), { data: { album } } = await me('/api/shelf', post({ id: data.id })), day = new Date('2025-01-01');
+      const write = async (b) => { await fs.writeFile(file, b); await fs.utimes(file, day, day); const { size, mtimeMs } = await fs.stat(file); return [size, mtimeMs]; };
+      const colour = async () => { const { r, b } = (await sharp((await me(album.art)).data).stats()).dominant; return r > b ? 'red' : 'blue'; };
+      const was = await write(blue); assert.equal(await colour(), 'blue');
+      assert.deepEqual(await write(red), was); assert.equal(await colour(), 'red');
+    }),
+
     it('when no picture can be kept, covers are there all the same', async ({ call, member, send, home }) => {
       const ada = await member('Ada'), me = call.as(ada);
       await fs.writeFile(path.join(home, 'Pictures'), 'in the way');
