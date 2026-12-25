@@ -91,7 +91,7 @@ export async function keepHome(place: string, user: User, key: string, home: str
   const mine = whose(place, user), was = await inside<About | undefined>('readonly', (s) => s.about.get(place));
   if (was && was.owner !== mine) await removeAccount(place);
   const now: About = { auto: false, limit: 5e9, ...(was?.owner === mine && was), owner: mine, key, home };
-  await inside('readwrite', (s) => { s.about.put(now, place); });
+  if (was?.owner !== mine || was.key !== key || was.home !== home) await inside('readwrite', (s) => { s.about.put(now, place); }); // mostly it is what it was the last time
   if (owner !== mine) await take(now); else about = now;
 }
 /** The same, read back. Only for the pass it was kept with. */

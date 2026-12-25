@@ -122,7 +122,12 @@ export const send = (path: string, { headers, signal, ...init }: RequestInit = {
 }).catch(() => { void look(); throw new Refused(NO_ANSWER, 0); });
 
 // Pictures in an answer come out with their full address.
-const open = (text: string) => JSON.parse(text, (_, v) => (typeof v === 'string' && v.startsWith('/api/') ? at(v) : v));
+// `JSON.parse` could do that by itself, but takes four times as long when it has to ask about everything it finds.
+const open = (text: string) => addressed({ '': JSON.parse(text) })[''];
+function addressed(o: any) {
+  for (const k in o) { const v = o[k]; if (typeof v === 'string') { if (v.startsWith('/api/')) o[k] = at(v); } else if (v && typeof v === 'object') addressed(v); }
+  return o;
+}
 const answerHere = async (path: string) => { const file = await fileOf(path); return file && open(await file.text()); };
 
 interface Question { method?: string; body?: unknown; file?: Blob; signal?: AbortSignal }
