@@ -40,15 +40,52 @@ When a pull request touches how the downloads are made, the Windows installer is
 
 ## Releases
 
-The version is in `app/package.json`, `server/package.json`, `app/src-tauri/tauri.conf.json` and `app/src-tauri/Cargo.toml`, the same in all four. Raise it there and merge: a merge to `main` that raises the version starts the [Release workflow](../.github/workflows/release.yml). It can also be started by hand, under *Actions*.
+The version is in `app/package.json`, `server/package.json`, `app/src-tauri/tauri.conf.json` and `app/src-tauri/Cargo.toml`, the same in all four. Raise it there, write what is new in [`.github/whats-new.md`](../.github/whats-new.md) under the same number, and merge. That text is what the app shows whoever has an older version, as plain text, and it stands on top of the release’s page: a merge to `main` that raises the version starts the [Release workflow](../.github/workflows/release.yml). It can also be started by hand, under *Actions*.
 
-It only builds. The downloads for Mac (both processors), Linux and Windows are built side by side on GitHub's runners and go into one draft release with `SHA256SUMS`. Nothing is published: open the draft under *Releases*, look, and press *Publish release*. The tag is made then, on the commit that was built.
+It only builds. The downloads for Mac (both processors), Linux and Windows are built side by side on GitHub's runners and go into one draft release with `SHA256SUMS`. Nothing is published: [allow the signature](#the-key-of-the-releases), open the draft under *Releases*, look, and press *Publish release*. The tag is made then, on the commit that was built.
 
-The Mac with Apple silicon has a [workflow of its own](../.github/workflows/release-apple-silicon.yml), which the Release workflow starts. GitHub often has no such Mac free. It cancels the job then, the run counts as failed, and whoever started it gets mail. A run started with another run's token mails nobody, so this one can start itself again, up to eight times. It builds the commit the draft was made for, and gives up once that draft is gone, published or made anew for another commit. Whichever of the two is last to finish takes the mark off the draft.
+The Mac with Apple silicon has a [workflow of its own](../.github/workflows/release-apple-silicon.yml), which the Release workflow starts. GitHub often has no such Mac free. It cancels the job then, the run counts as failed, and whoever started it gets mail. A run started with another run's token mails nobody, so this one can start itself again, up to eight times. It builds the commit the draft was made for, and gives up once that draft is gone, published or made anew for another commit. Whichever of the two is last to finish asks for the signature.
 
-While the draft is being filled, it's titled *not ready, don’t publish*. It stays that way until every file is there, and its text says which are missing and why. A build for Apple silicon that fails is only said there and under *Actions*. Running the Release workflow again replaces the files of the same draft. When the version is published already, the run does nothing. When GitHub has no runner for another system, the Release run counts as failed too, with a warning that says why: nothing in a workflow can change that.
+While the draft is being filled, it's titled *not ready, don’t publish*. It stays that way until every file is there, and its text says which are missing and why. Then it is *waiting for its signature, don’t publish*, and only a signed draft has its plain name. A build for Apple silicon that fails is only said there and under *Actions*. Running the Release workflow again replaces the files of the same draft. When the version is published already, the run does nothing. When GitHub has no runner for another system, the Release run counts as failed too, with a warning that says why: nothing in a workflow can change that.
 
 Trying the downloads is a [workflow of its own](../.github/workflows/try.yml), for pull requests that touch how they are made, and by hand. Pull requests leave Apple silicon out until February 2027, or until GitHub has enough of those Macs again. It builds them the same way, installs each on the system it's for, uses it and looks inside it (`scripts/try-download/`). GitHub's Intel Macs can't draw the room, so there only the app, the server in it, its files and the window saying why are tried; the run says so in a warning. `node --test scripts/release.test.mjs` tries the making of the draft, with a stand-in for `gh`.
+
+After that it builds everything once more with a lower version, and lets that one update itself to the first (`scripts/try-update/`): with an account, a disc and, where the room can be drawn, a song on. The old one is offered files that were changed, cut off, too big, signed with another key or for another version, and nothing at all, and is stopped halfway, given a full disk and opened several times at once. The keys are made for the run and thrown away. The scripts change the checkout they are in and remove the Seedee that is installed, so they too are for a computer that is thrown away.
+
+### Changes to the database
+
+A migration’s name begins with a number above every other one there is, also above those in open pull requests. By the names the server knows [whether to copy the database first](server.md#going-back) and whether a newer version has been at it, so a migration that was in a release is never renamed or removed.
+
+### The key of the releases
+
+Apps take a new version only if it is signed with a key whose public half is built into them, from [`updates.json`](../app/src-tauri/updates.json). **Whoever has the private half can put any program on the computer of everybody who uses Seedee. If it is lost, no app out there can ever update itself again.** So there are two: one that signs, and a spare that has never been near GitHub. Which one signed a file is in its signature, by number.
+
+Until the public halves are in that file, a build for a release stops and says so. To make them, once, on a computer you trust:
+
+1. In `app/`, after `npm ci`, make both, each with a long password of its own, in a folder outside the repo:
+   ```sh
+   (umask 077 && mkdir -p ~/seedee-keys)
+   npx tauri signer generate --write-keys ~/seedee-keys/main
+   npx tauri signer generate --write-keys ~/seedee-keys/spare
+   ```
+   It asks for the password. `main` is the private half, `main.pub` the public one.
+2. Keep both private halves in two places that don’t burn down together, such as a password manager and a USB stick in a drawer, and the passwords not beside them on the stick. Try the backup: `npx tauri signer sign --private-key-path <the copy> <any file>` has to work with it.
+3. Put the text of `main.pub` and `spare.pub` into `keys` in `app/src-tauri/updates.json`, in place of the stand-in. `node scripts/updates.mjs keys` then prints their numbers. These are public, and go in with a pull request.
+4. On GitHub, under *Settings* → *Environments*, make one called `release`:
+   - *Required reviewers*: yourself. Leave *Prevent self-review* off as long as nobody else could allow it.
+   - Turn off *Allow administrators to bypass configured protection rules*.
+   - *Deployment branches and tags*: *Selected branches*, and `main` only.
+   - *Environment secrets*: `UPDATE_KEY`, with the text of the file `main`, and `UPDATE_KEY_PASSWORD`. Never as secrets of the repository, which every workflow could read.
+5. Under *Settings* → *Rules* → *Rulesets*, protect `main`: no force pushes, no deletion.
+6. Delete `~/seedee-keys` from the computer.
+
+For a release, GitHub then writes once, when the draft has all its files. Under *Actions*, [Sign the release](../.github/workflows/release-sign.yml) waits: *Review deployments*, `release`, *Approve and deploy*. Look first at what commit it is for. It fetches the files of the draft, checks them against the checksums the builds left, signs them, checks the signatures the way an app does, adds `latest.json`, and only then takes the mark off the draft. A run that nobody allows in 30 days ends by itself; run the Release workflow again for another. Published, the release can be made unchangeable (*Immutable releases*, in the settings): nothing is added to it afterwards.
+
+What this stops: a workflow, a package or somebody with write access using the key without being seen. What it doesn’t: somebody who has the login of whoever allows it can allow it too, and change these settings. Two-factor login with a passkey or a hardware key is what guards that.
+
+If the main key may have got out, or is lost: put the spare’s private half in `UPDATE_KEY`, take the old public key out of `updates.json`, make a new spare and put its public half in. Apps from before take that release, because they know the spare, and from then on trust the old key no more. An app that never updates still does.
+
+Apps look at `latest.json` of the release marked as latest. To take a release back, mark the one before as latest: whoever has the newer one keeps it, and nobody else is offered it.
 
 Cargo's registry and the compiled crates are cached for each system. Only runs on `main` save them, so a pull request can use them and can't change what a release is built from. Nothing of Seedee itself goes into the cache, which anyone's pull request can read.
 

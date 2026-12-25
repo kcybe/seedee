@@ -7,14 +7,18 @@
 //                                             (the commit a push started from) already had it
 //   node scripts/release.mjs wanted           `go=false` once there is no draft of this version for this commit
 //   node scripts/release.mjs upload <file…>   files into the draft
-//   node scripts/release.mjs finish           once everything is there, adds SHA256SUMS and takes the mark off; until
-//                                             then the draft says what is missing and why, and `again=true` asks for
-//                                             another go at Apple silicon, when GitHub had no Mac for it (GO of 8)
+//   node scripts/release.mjs finish           `sign=true` once everything is there; until then the draft says what is
+//                                             missing and why, and `again=true` asks for another go at Apple silicon,
+//                                             when GitHub had no Mac for it (GO of 8)
+//   node scripts/release.mjs sign             signs what the app updates itself with, adds the list the apps look at
+//                                             (latest.json) and SHA256SUMS, and takes the mark off. The only step that
+//                                             needs the key; release-sign.yml runs it once somebody has said yes
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { LIST, keys, list, packages, refusal, sign as signed } from './updates.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
@@ -22,8 +26,8 @@ class Stop extends Error {}
 const stop = (why) => { throw new Stop(why); };
 
 // What a release is made of. Nothing gets to be ready with one of these missing, or with something else beside them.
-const files = (v) => ['mac-apple-silicon.dmg', 'mac-intel.dmg', 'linux-x64.AppImage', 'linux-x64-AppImage-sources.tar', 'linux-x64.deb', 'windows-x64-setup.exe'].map((end) => `Seedee-${v}-${end}`);
-const SUMS = 'SHA256SUMS';
+const files = (v) => ['mac-apple-silicon.dmg', 'mac-apple-silicon.app.tar.gz', 'mac-intel.dmg', 'mac-intel.app.tar.gz', 'linux-x64.AppImage', 'linux-x64-AppImage-sources.tar', 'linux-x64.deb', 'windows-x64-setup.exe'].map((end) => `Seedee-${v}-${end}`);
+const SUMS = 'SHA256SUMS', OURS = [SUMS, LIST]; // the last two are made here, from the others
 // how often release-apple-silicon.yml starts itself before it gives up
 const APPLE = 'mac-apple-silicon', GOES = 8;
 
@@ -37,7 +41,14 @@ function version() {
   const [v] = Object.values(found);
   if (!/^\d+\.\d+\.\d+(-[\w.]+)?$/.test(v ?? '') || Object.values(found).some((other) => other !== v))
     stop(`The version has to be the same in all four files:\n${Object.entries(found).map(([f, v]) => `  ${f}: ${v ?? 'none'}`).join('\n')}`);
+  whatsNew(v); // forgotten, it shows on the pull request that raises the version
   return v;
+}
+/** What the app shows about a new version, as plain text. */
+function whatsNew(v) {
+  const [, of, text] = /^# (\S+)\n([^]*)$/.exec(read('.github/whats-new.md').replaceAll('\r', '')) ?? [];
+  if (of !== v || !text.trim()) stop(`.github/whats-new.md is about ${of ?? 'nothing'}, and the version is ${v}. Write there what is new in ${v}: the app shows it to whoever has an older one.`);
+  return text.trim();
 }
 
 const gh = (...args) => execFileSync('gh', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'], maxBuffer: 1 << 26 });
@@ -46,7 +57,7 @@ const commit = () => process.env.COMMIT || process.env.GITHUB_SHA || stop('COMMI
 const repository = () => process.env.GITHUB_REPOSITORY || stop('GITHUB_REPOSITORY is not set.');
 
 // Every release of this version. Drafts are only listed to those who may write them, and there can be several with one tag.
-const releases = (tag) => lines(gh('api', '--paginate', 'repos/{owner}/{repo}/releases', '--jq', '.[] | {tag_name, draft, target_commitish, body, assets: [.assets[].name]}'))
+const releases = (tag) => lines(gh('api', '--paginate', 'repos/{owner}/{repo}/releases', '--jq', '.[] | {tag_name, name, draft, target_commitish, body, assets: [.assets[].name], digests: [.assets[].digest]}'))
   .map((l) => JSON.parse(l)).filter((r) => r.tag_name === tag);
 /** The one draft, or nothing. Stops when the version is out already, or when there is no telling which draft is meant. */
 function draftOf(v) {
@@ -80,6 +91,7 @@ function draft() {
   // a tag that is there already would be released as it is, whatever was built
   if (lines(gh('api', `repos/{owner}/{repo}/git/matching-refs/tags/${tag}`, '--jq', '.[].ref')).includes(`refs/tags/${tag}`))
     stop(`The tag ${tag} exists already, so a release would not be of the commit that was built. Raise the version, or delete the tag if nothing was released from it.`);
+  try { keys(); } catch (e) { stop(e.message); } // before an hour of building an app that could never be updated
   const title = `Seedee ${v}: not ready, don’t publish`;
   if (!old) gh('release', 'create', tag, '--draft', '--target', sha, '--title', title, '--notes', UNFINISHED);
   else {
@@ -100,7 +112,11 @@ function upload(paths) {
   const v = version();
   if (!paths.length) stop('No files to upload.');
   for (const p of paths) if (!files(v).includes(path.basename(p))) stop(`${path.basename(p)} is not one of the files of a release.`);
-  ours(v);
+  const stale = ours(v).assets.filter((n) => OURS.includes(n));
+  if (stale.length) { // it was signed, and that is over with this file
+    edit(v, `Seedee ${v}: not ready, don’t publish`, UNFINISHED);
+    for (const n of stale) gh('release', 'delete-asset', `v${v}`, n, '--yes');
+  }
   gh('release', 'upload', `v${v}`, ...paths, '--clobber');
 }
 
@@ -132,24 +148,54 @@ function unfinished(v, draft, missing) {
   console.log(`::warning title=The draft is not ready::${why.join(' ').replaceAll('- ', '').replaceAll('`', '')}`);
 }
 
-function finish() {
-  const v = version(), tag = `v${v}`, want = files(v), draft = ours(v), there = draft.assets.filter((n) => n !== SUMS);
-  const missing = want.filter((n) => !there.includes(n)), extra = there.filter((n) => !want.includes(n));
+/** What is missing from the draft. Stops when there is something in it that doesn't belong there. */
+function missingFrom(v, draft) {
+  const want = files(v), there = draft.assets.filter((n) => !OURS.includes(n)), extra = there.filter((n) => !want.includes(n));
   if (extra.length) stop(`The draft has what should not be there: ${extra.join(', ')}.`);
+  return want.filter((n) => !there.includes(n));
+}
+const WAITING = 'waiting for its signature, don’t publish';
+function finish() {
+  const v = version(), draft = ours(v), missing = missingFrom(v, draft);
   if (missing.length) return unfinished(v, draft, missing);
-  // summed from what GitHub has, which is what people will get
+  edit(v, `Seedee ${v}: ${WAITING}`, `Everything is built. What is left is to sign it, which waits for somebody to allow it: open the newest run of *Sign the release* under [Actions](https://github.com/${repository()}/actions/workflows/release-sign.yml) and press *Review deployments*. Don’t publish this before: an app could not update itself to it.`);
+  output('sign', true);
+}
+
+/** Everything the draft gets once nothing in it changes any more, so that it can be published as it is and stay that way. */
+function sign() {
+  const v = version(), tag = `v${v}`, want = files(v);
+  // It can have waited for days. What was asked of it then may be done, or no longer wanted, and neither is a failure.
+  const nothing = (why) => console.log(`::notice::${why}`), [draft, ...more] = releases(tag);
+  if (!draft?.draft || more.length || draft.target_commitish !== commit()) return nothing(`There is no draft of ${tag} for this commit any more, so there is nothing to sign.`);
+  if (OURS.every((n) => draft.assets.includes(n)) && draft.name === `Seedee ${v}`) return nothing(`${tag} is signed already.`);
+  if (missingFrom(v, draft).length) return nothing(`The draft of ${tag} is being filled again. It asks for its signature once it is complete.`);
   const at = fs.mkdtempSync(path.join(os.tmpdir(), 'seedee-release-'));
   try {
+    const known = keys(), hash = (n) => createHash('sha256').update(fs.readFileSync(path.join(at, n))).digest('hex');
+    // from what GitHub has, which is what people will get
     gh('release', 'download', tag, '--dir', at, '--pattern', 'Seedee-*');
-    const sums = path.join(at, SUMS);
-    fs.writeFileSync(sums, want.map((n) => `${createHash('sha256').update(fs.readFileSync(path.join(at, n))).digest('hex')}  ${n}\n`).join(''));
-    gh('release', 'upload', tag, sums, '--clobber');
+    const signatures = Object.fromEntries(Object.values(packages(v)).map((n) => {
+      const file = path.join(at, n), signature = signed(file, v), why = refusal(file, signature, v, known);
+      if (why) stop(`No app would take ${n}: ${why}.`);
+      return [n, signature];
+    }));
+    fs.writeFileSync(path.join(at, LIST), list(v, whatsNew(v), signatures, `https://github.com/${repository()}/releases/download/${tag}`));
+    fs.writeFileSync(path.join(at, SUMS), [...want, LIST].map((n) => `${hash(n)}  ${n}\n`).join(''));
+    for (const n of [SUMS, LIST]) gh('release', 'upload', tag, path.join(at, n), '--clobber');
+    // once more what is there now: exactly these files, and none was exchanged meanwhile
+    const now = ours(v), all = [...want, ...OURS];
+    const odd = [...all.filter((n) => !now.assets.includes(n)), ...now.assets.filter((n, i) => !all.includes(n) || (now.digests?.[i] && now.digests[i] !== `sha256:${hash(n)}`))];
+    if (odd.length) stop(`The draft changed while it was signed: ${odd.join(', ')}. Run the Release workflow again.`);
+  } catch (e) {
+    edit(v, `Seedee ${v}: not ready, don’t publish`, `This draft is not signed. Don’t publish it: no app could update itself to it.\n\n${e.message}`);
+    throw e instanceof Stop ? e : new Stop(e.message);
   } finally { fs.rmSync(at, { recursive: true, force: true }); }
-  const notes = read('.github/release-notes.md').replaceAll('{version}', v).replaceAll('{guide}', `https://github.com/${repository()}/blob/${commit()}/docs/install.md`);
+  const notes = read('.github/release-notes.md').replaceAll('{new}', whatsNew(v)).replaceAll('{version}', v).replaceAll('{guide}', `https://github.com/${repository()}/blob/${commit()}/docs/install.md`);
   edit(v, `Seedee ${v}`, notes);
 }
 
-const commands = { version: () => console.log(version()), draft, wanted, upload, finish };
+const commands = { version: () => console.log(version()), draft, wanted, upload, finish, sign };
 const [name, ...rest] = process.argv.slice(2);
 try {
   if (!Object.hasOwn(commands, name ?? '')) stop(`Say what to do: ${Object.keys(commands).join(', ')}.`);

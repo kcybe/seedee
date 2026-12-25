@@ -1,3 +1,5 @@
+{new}
+
 These builds are not signed yet: nobody at Apple or Microsoft has checked who made them, so your computer warns you the first time.
 
 | Your computer | File |
@@ -13,6 +15,8 @@ Opening it the first time:
 - **Mac** (13.5 or later): drag Seedee to Applications and open it. When macOS says *“Seedee” Not Opened*, press *Done*, open *System Settings* → *Privacy & Security*, and press *Open Anyway*.
 - **Windows**: when *Windows protected your PC* appears, press *More info*, then *Run anyway*. Smart App Control, where it is on, blocks the installer without asking.
 - **Linux**: `chmod +x` the AppImage and run it, or `sudo apt install ./Seedee-{version}-linux-x64.deb`.
+
+The two `.app.tar.gz` files and `latest.json` are for Seedee updating itself. You don’t need them.
 
 `SHA256SUMS` has the checksum of every file. [The full steps, and how to check a download]({guide}).
 

@@ -1,7 +1,8 @@
 name: Release
 
-# Builds the downloads and puts them into a draft release for the version in the repo. It never publishes: that is the
-# button on the Releases page. Nothing is tried here, because main was tried before it was merged (try.yml, which for
+# Builds the downloads and puts them into a draft release for the version in the repo. Once the draft has everything,
+# it is signed (release-sign.yml), which waits for somebody to allow it. It never publishes: that is the button on the
+# Releases page. Nothing is tried here, because main was tried before it was merged (try.yml, which for
 # now leaves Apple silicon out). It builds when a merge to main raises the version, or by hand. A version that is
 # published already is left alone, and by hand the files of a draft that is still open are replaced. Apple silicon is
 # built in a run of its own (release-apple-silicon.yml).
@@ -101,11 +102,27 @@ jobs:
     concurrency:
       group: release-finish # one at a time with release-apple-silicon.yml’s, so that the last one sees everything
       queue: max
+    outputs:
+      sign: ${{ steps.finish.outputs.sign }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: node scripts/release.mjs finish
+      - id: finish
+        run: node scripts/release.mjs finish
         env:
           GH_TOKEN: ${{ github.token }}
           APPLE_STARTED: ${{ needs.apple-silicon.result }}
+
+  sign:
+    name: ask for the signature
+    needs: finish
+    if: ${{ !cancelled() && needs.finish.outputs.sign == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - run: gh workflow run release-sign.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" -f commit="$GITHUB_SHA"
+        env:
+          GH_TOKEN: ${{ github.token }}

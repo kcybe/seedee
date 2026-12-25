@@ -1,0 +1,52 @@
+name: Sign the release
+run-name: Sign the release and make its draft ready
+
+# The last step of a release, and the only one that has the key every Seedee trusts: it signs what the app updates
+# itself with, and adds latest.json, which the apps look at, to the draft. The key is in the environment `release`,
+# which somebody has to allow (docs/development.md), so this is asked once for a release, when the draft has every file.
+# release.yml and release-apple-silicon.yml start it with their run’s token: a run started that way mails nobody but
+# whoever may allow it. It may wait for days. If the draft is gone or another one by then, it does nothing.
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: The commit the draft was made for
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  sign:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: release
+    permissions:
+      contents: write
+    env:
+      COMMIT: ${{ inputs.commit }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      # What is checked out here runs beside the key.
+      - name: Only a commit of main is signed
+        if: github.ref != 'refs/heads/main' || !inputs.commit
+        run: echo "::error::A release is made from main."; exit 1
+      - name: That it is one
+        run: |
+          [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] && [[ "$(gh api "repos/$GITHUB_REPOSITORY/compare/$COMMIT...main" --jq .status)" =~ ^(ahead|identical)$ ]] ||
+            { echo "::error::That commit isn’t part of main."; exit 1; }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false # nothing another run could have put there
+      # Tauri’s tool makes the signatures. Nothing of the packages runs while they are put in place.
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: app
+      - run: node scripts/release.mjs sign
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.UPDATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.UPDATE_KEY_PASSWORD }}

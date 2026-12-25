@@ -44,6 +44,7 @@ runs:
       shell: bash
       env:
         APPLE_SIGNING_IDENTITY: '-' # ad hoc: no certificate, but Apple silicon runs nothing that isn't signed at all
+        SEEDEE_UPDATES: ${{ github.workspace }}/app/src-tauri/updates.json # where new versions come from, and whose they are; the build stops at the stand-in for the key
       run: |
         # so that the binary doesn't say where on the building computer the crates were
         home="$HOME"; if [[ "$RUNNER_OS" == Windows ]]; then home="$(cygpath -w "$HOME")"; fi
@@ -58,7 +59,10 @@ runs:
       run: |
         v="$(node scripts/release.mjs version)"; from=app/src-tauri/target/release/bundle; mkdir download
         case "$SYSTEM" in
-          mac-*) cp "$from"/dmg/*.dmg "download/Seedee-$v-$SYSTEM.dmg" ;;
+          mac-*)
+            cp "$from"/dmg/*.dmg "download/Seedee-$v-$SYSTEM.dmg"
+            # the app by itself, which is what a Seedee that updates itself takes; without the files macOS makes up for what tar can’t hold
+            COPYFILE_DISABLE=1 tar --no-xattrs -czf "download/Seedee-$v-$SYSTEM.app.tar.gz" -C "$from/macos" Seedee.app ;;
           linux-*)
             cp "$from"/appimage/*.AppImage "download/Seedee-$v-linux-x64.AppImage"; cp "$from"/deb/*.deb "download/Seedee-$v-linux-x64.deb"
             # the source of what the AppImage carries under a licence that asks for it from the same place
