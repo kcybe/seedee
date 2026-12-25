@@ -16,7 +16,7 @@ Now make your account, right away: the first account made on a server owns it. A
 
 In the app, choose *On a server you have* and type the address. A phone can open the same address in its browser.
 
-Outside your own network, put the server behind something that adds https. Browsers also want https before they let a web page use the microphone, open without a connection or go on a home screen as an app.
+Outside your own network, put the server behind something that adds https. Browsers also want https before they let a web page use the microphone, open without a connection or go on a home screen as an app. It needn’t compress anything: the server does that itself for whoever isn’t on the same computer.
 
 If signing up says *This server doesn’t let this page in*, the page has another address than the one the server is asked by, as it can behind a proxy. Put the page’s address, such as `https://music.example.com`, in `SEEDEE_ORIGINS`.
 
