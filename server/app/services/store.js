@@ -62,6 +62,12 @@ export const keepArt = (key, kind, jpg) => q.keepArt.run(key, kind, jpg, Date.no
 // What a file in the music folder says about itself. `stamp` is its size and date, to see whether it changed.
 export const knownSongs = () => q.songs.all();
 export const keepSong = (path, stamp, body) => q.keepSong.run(path, stamp, JSON.stringify(body));
+/** Many at once, which is much quicker than one by one. @param {[path: string, stamp: string, body: object][]} songs */
+export function keepSongs(songs) {
+  db.exec('BEGIN');
+  try { for (const s of songs) keepSong(...s); db.exec('COMMIT'); }
+  catch (e) { if (db.isTransaction) db.exec('ROLLBACK'); throw e; }
+}
 export const dropSong = (path) => q.dropSong.run(path);
 
 // How loud YouTube says an upload is, in LUFS.

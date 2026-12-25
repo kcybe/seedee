@@ -46,9 +46,9 @@ const wav = (channels, seconds = 8) => {
   return b;
 };
 export const SONG = wav(2);
-// The same as a file with tags, and a blue cover if asked for.
+// The same as a file with tags, and a blue cover if asked for, or one of another colour.
 export async function songFile({ mono = false, cover = false, sound, ...tags } = {}) {
-  const data = cover && await sharp({ create: { width: 48, height: 48, channels: 3, background: '#22c' } }).jpeg().toBuffer();
+  const data = cover && await sharp({ create: { width: 48, height: 48, channels: 3, background: cover === true ? '#22c' : cover } }).jpeg().toBuffer();
   return Buffer.from(await updateBuffer(sound ?? wav(mono ? 1 : 2), { ...tags, ...(cover && { picture: [{ data, format: 'image/jpeg', type: 'Cover (front)' }] }) }));
 }
 const AHEAD = 1 << 20; // of a long song about a minute is sent at once, so a browser never has all of it

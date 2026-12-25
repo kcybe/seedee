@@ -6,8 +6,9 @@ import type { Album, Lead, Track } from '../types.ts'
 import { aiArtists } from './ai.ts'
 import { isLovedDisc } from './cd.js'
 import { idOf } from './ids.js'
-import { bare, fold, lead, songKey } from './names.js'
+import { bare, core, fold, lead } from './names.js'
 import { playsOf } from './plays.ts'
+import { remembered } from './remembered.ts'
 import { discsOf } from './shelf.ts'
 
 const DAY = 864e5
@@ -23,8 +24,11 @@ export interface Taste {
   may(song: Song, known?: boolean): boolean
 }
 
-export const who = (name: string) => bare(lead(name))
-export { songKey }
+// A year of plays goes through these, so each name does once.
+const folded = remembered(fold), first = remembered(lead), titled = remembered((title) => bare(core(title)))
+export const who = remembered((name) => bare(lead(name)))
+/** The same as `songKey` in names.js. */
+export const songKey = (by: string, title: string) => `${who(by)}|${titled(title)}`
 const ago = (at: number, now: number, half: number) => 0.5 ** (Math.max(0, now - at) / (half * DAY)) // counts half after `half` days
 
 /** The songs of a record, each with what is known about it. */
@@ -42,7 +46,7 @@ export async function tasteOf(user: User, now = Date.now()): Promise<Taste> {
     if (was) { was.weight += weight; was.last = Math.max(was.last, last) } else known.set(key, { song, key, weight, last })
   }
   const love = (l: Lead, weight: number) => {
-    const key = fold(l.name), was = artists.get(key)
+    const key = folded(l.name), was = artists.get(key)
     artists.set(key, { key, lead: was?.lead.id ? was.lead : l, weight: (was?.weight ?? 0) + weight })
   }
   // A disc somebody chose says something, and more so when it is new. What they really play says more.
@@ -54,7 +58,7 @@ export async function tasteOf(user: User, now = Date.now()): Promise<Taste> {
   for (const p of plays) {
     const worth = (p.heard > p.ms / 2 ? 1 : 0.2) * ago(p.at, now, 45) // half a minute counts as a play, but doesn't say much
     learn({ title: p.title, ms: p.ms, yt: [p.song], by: p.artist, byId: p.artistId, ...(p.disc && { on: { id: p.disc, title: p.album, art: p.art ?? null } }) }, worth, p.at)
-    if (!p.disc?.startsWith('yt:')) love({ id: p.artistId, name: lead(p.artist) }, worth) // the name with a video is only who put it there
+    if (!p.disc?.startsWith('yt:')) love({ id: p.artistId, name: first(p.artist) }, worth) // the name with a video is only who put it there
   }
   const refused = new Set<string>(), against = new Map<string, number>()
   for (const o of offers) if (o.refused) { refused.add(songKey(o.artist, o.title)); against.set(who(o.artist), (against.get(who(o.artist)) ?? 0) + 1) }

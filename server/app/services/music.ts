@@ -13,12 +13,13 @@ import sharp from 'sharp'
 import env from '#start/env'
 import type { Album, Disc, Loudness, Track } from '../types.ts'
 import { fail } from './errors.ts'
+import { VIDEO_ID } from './ids.js'
 import { bare, core, fold, keyFor, lead, words } from './names.js'
 import { NEUTRAL, roomColor } from './palette.js'
 import { keptPicture } from './pictures.ts'
 import { remembered } from './remembered.ts'
 import { starter } from './starter.ts'
-import { dropSong, keepSong, knownSongs, readLoudness } from './store.js'
+import { dropSong, keepSong, keepSongs, knownSongs, readLoudness } from './store.js'
 
 const DIR = env.get('SEEDEE_MUSIC'), INCOMING = path.join(env.get('SEEDEE_HOME'), 'Incoming')
 // `.mp4` and `.webm` are how most songs come from YouTube (downloads.ts), so they are last: somebody's own file goes first.
@@ -111,16 +112,18 @@ function arrange() {
   byEdition = Map.groupBy(records.values(), ({ files: [f] }) => keyFor(f.artist, f.album))
   bySong = Map.groupBy([...records.values()].flatMap((r) => r.files).concat(mixes), (f) => songName(f.by, f.title))
 }
+type Said = [path: string, stamp: string, body: Song]
+const said = ({ id: _, path: at, stamp, ...song }: File): Said => [at, stamp, song]
+const keep = (f: File) => keepSong(...said(f))
 async function learn(at: string, stamp: string, known: Partial<Song> = {}) {
-  const { id, path: _, stamp: __, ...song } = entry(at, stamp, { ...await read(path.join(DIR, at), at), ...known })
-  keepSong(at, stamp, song); files.set(at, { ...song, id, path: at, stamp })
+  const f = entry(at, stamp, { ...await read(path.join(DIR, at), at), ...known })
+  keep(f); files.set(at, f)
 }
 // A song that was read before tags were asked how loud it is gets just that: the rest of what is known about it stays.
 async function askLoudness(f: File) {
   f.loud = loudness(await parseFile(path.join(DIR, f.path), { skipCovers: true, skipPostHeaders: true }))
   keep(f)
 }
-const keep = ({ id: _, path: at, stamp, ...song }: File) => keepSong(at, stamp, song)
 const stampOf = async (at: string) => { const s = await fs.stat(path.join(DIR, at)); return `${s.size} ${Math.round(s.mtimeMs)}` }
 
 let looked = 0, looking: Promise<void> | null = null
@@ -129,14 +132,22 @@ async function look() {
   const there = await fs.readdir(DIR, { recursive: true, withFileTypes: true }).catch((e) => { if (e.code === 'ENOENT') return []; throw e })
   const now = new Set(there.filter((f) => f.isFile() && !f.name.startsWith('.') && kind(f.name) in TYPES).map((f) => path.relative(DIR, path.join(f.parentPath, f.name)))), todo = [...now]
   let changed = false
+  const fresh: File[] = [], save = () => { // a song that was taken in meanwhile is known better already
+    try { keepSongs(fresh.splice(0).filter((f) => files.get(f.path) === f).map(said)) } catch { /* a full disk: they are read again after the next start */ }
+  }
   for (const at of had) if (!now.has(at)) { files.delete(at); dropSong(at); changed = true }
   await Promise.all(Array.from({ length: 6 }, async () => {
     for (let at = todo.pop(); at; at = todo.pop()) try {
       const stamp = await stampOf(at), had = files.get(at)
-      if (had?.stamp !== stamp) { await learn(at, stamp); changed = true }
+      if (had?.stamp !== stamp) {
+        const f = entry(at, stamp, await read(path.join(DIR, at), at))
+        files.set(at, f); changed = true
+        if (fresh.push(f) >= 100) save()
+      }
       else if (had.loud === undefined) await askLoudness(had)
     } catch { /* gone again, or not music */ }
   }))
+  if (fresh.length) save()
   if (changed) arrange()
   looked = Date.now()
 }
@@ -180,12 +191,14 @@ export async function ownRecord(id: string): Promise<Album | null> {
 }
 // The colour is kept with what else is known of the file, so it goes when the file changes. A picture that can't be
 // read is only remembered as that until the next start.
-const rooms = new WeakMap<File, Promise<string>>()
+// The first time a whole shelf is asked for, and a few pictures at once are enough to have in memory.
+const rooms = new WeakMap<File, Promise<string>>(), lanes: Promise<unknown>[] = Array(4).fill(Promise.resolve())
+function inLane<T>(job: () => Promise<T>): Promise<T> { const next = lanes.shift()!.then(job, job); lanes.push(next); return next }
 async function roomOf(r: Own) {
   const f = r.files.find((x) => x.cover)
   if (!f) return NEUTRAL
   if (f.room) return f.room
-  if (!rooms.has(f)) rooms.set(f, pictureIn(f, 24).then((b) => {
+  if (!rooms.has(f)) rooms.set(f, inLane(() => pictureIn(f, 24)).then((b) => {
     f.room = roomColor(new Uint8Array(b))
     if (files.get(f.path) === f) try { keep(f) } catch { /* a full disk: it is worked out again after the next start */ }
     return f.room
@@ -208,23 +221,29 @@ export async function ownCover(id: string) {
 /** The file to play for a song: one of the folder's own, or an upload on YouTube that we have as a file. */
 export async function fileFor(id: string): Promise<{ path: string; type: string } | null> {
   const f = await songFor(id)
-  return f && { path: path.join(DIR, f.path), type: TYPES[kind(f.path)] }
+  return f ? { path: path.join(DIR, f.path), type: TYPES[kind(f.path)] } : null
 }
-/** How loud that is: what its own tags say, or else what YouTube said of the upload it was saved from, or is. */
-export async function loudnessFor(id: string): Promise<Loudness> {
-  const f = await songFor(id), upload = f ? f.upload : id, lufs = f?.loud?.lufs === undefined && upload ? readLoudness(upload) : undefined
-  return { ...(lufs !== undefined && { lufs }), ...f?.loud, ...(f && { file: hash(`${f.path}|${f.stamp}`) }) }
+/** How loud songs are, by their ids: what their own tags say, or else what YouTube said of the upload each was saved from, or is. */
+export async function loudnessFor(ids: string[]): Promise<Record<string, Loudness>> {
+  const found = await songsFor(ids)
+  return Object.fromEntries(ids.map((id) => {
+    const f = found.get(id), upload = f ? f.upload : id, lufs = f?.loud?.lufs === undefined && upload ? readLoudness(upload) : undefined
+    return [id, { ...(lufs !== undefined && { lufs }), ...f?.loud, ...(f && { file: hash(`${f.path}|${f.stamp}`) }) }]
+  }))
 }
-async function songFor(id: string): Promise<File | null> {
+const songFor = async (id: string) => (await songsFor([id])).get(id)
+async function songsFor(ids: string[]): Promise<Map<string, File>> {
   void refresh(60_000).catch(() => {})
-  if (!files.size) return null
-  let f = byFile.get(id)
-  if (!f && !id.startsWith('f-')) {
-    const has = (a: Album) => a.tracks.some((t) => t.yt.includes(id))
-    const albums = [...starter, ...(await db.from('records').select('body').whereRaw('instr(body, ?) > 0', [`"${id}"`])).map((r) => JSON.parse(r.body) as Album)].filter(has)
-    for (const a of albums) f ??= filesFor(a)[a.tracks.findIndex((t) => t.yt.includes(id))]
+  const found = new Map(ids.flatMap((id) => { const f = byFile.get(id); return f ? [[id, f] as const] : [] })), left = files.size ? ids.filter((id) => !found.has(id) && VIDEO_ID.test(id)) : []
+  if (!left.length) return found
+  // The database finds one id in the records quickly, but for each of a whole disc it would go through all of them again.
+  const pattern = new RegExp(`"(?:${left.join('|')})"`), rows: { body: string }[] = await (left.length > 1 ? db.from('records').select('body') : db.from('records').select('body').whereRaw('instr(body, ?) > 0', [`"${left[0]}"`]))
+  const albums = [...starter, ...rows.filter((r) => pattern.test(r.body)).map((r) => JSON.parse(r.body) as Album)]
+  for (const id of left) for (const a of albums) {
+    const n = a.tracks.findIndex((t) => t.yt.includes(id)), f = n < 0 ? undefined : filesFor(a)[n]
+    if (f) { found.set(id, f); break }
   }
-  return f ?? null
+  return found
 }
 
 // ---------- taking in a file ----------

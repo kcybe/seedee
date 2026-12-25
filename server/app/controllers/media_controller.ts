@@ -48,7 +48,7 @@ export default class MediaController {
   async loudness({ request }: HttpContext) {
     const ids = String(request.input('ids') ?? '').split(',').filter((id) => VIDEO_ID.test(id) || FILE_ID.test(id)).slice(0, 100)
     if (request.input('now') !== undefined && ids.length === 1 && VIDEO_ID.test(ids[0]) && !(await fileFor(ids[0]))) await resolveVideo(ids[0]).catch(() => {}) // what is wrong with it is the player’s to find out
-    return Object.fromEntries(await Promise.all(ids.map(async (id) => [id, await loudnessFor(id)])))
+    return loudnessFor(ids)
   }
 
   // A song, whole or in part: from the music folder if it is there, or else from YouTube. `preload` only finds its address.

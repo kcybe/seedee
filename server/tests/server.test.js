@@ -6,6 +6,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { Readable } from 'node:stream';
 import test from 'node:test';
+import { gunzipSync } from 'node:zlib';
 import { stack } from './stack.js';
 import { RADIOHEAD, SONG } from './youtube.js';
 
@@ -164,6 +165,29 @@ test('the server', { concurrency: 6 }, async (t) => {
       const ask = await fetch(`${url}/api/shelf`, { method: 'OPTIONS', headers: { origin: 'tauri://localhost', 'access-control-request-method': 'POST', 'access-control-request-headers': 'authorization,content-type' } });
       assert.ok(ask.ok && /authorization/i.test(ask.headers.get('access-control-allow-headers')));
     }, { NODE_ENV: 'production', SEEDEE_ORIGINS: 'https://music.example.com' }),
+
+    it('a long answer is packed for whoever is somewhere else', async ({ url, call, member }) => {
+      const ada = await member('Ada'), me = call.as(ada);
+      await me('/api/shelf', post({ id: 'MPREb_okcomp' }));
+      await me('/api/account/preferences', { method: 'PATCH', body: { look: 'x'.repeat(400) } });
+      for (let i = 0; i < 6; i++) assert.equal((await me('/api/discs', post({ name: `Disc ${i}`, from: { disc: 'MPREb_okcomp', song: 'airbag00000' } }))).status, 200);
+      const plain = JSON.stringify((await me('/api/home')).data);
+      const as = (headers, target = '/api/home') => new Promise((ok, no) => http.get(`${url}${target}`, { headers: { authorization: `Bearer ${ada.token}`, ...headers } }, async (r) => { const parts = []; for await (const b of r) parts.push(b); ok({ how: r.headers['content-encoding'], type: r.headers['content-type'], vary: r.headers.vary, body: Buffer.concat(parts), length: Number(r.headers['content-length']) }); }).on('error', no));
+      const far = { host: 'music.example.com', 'accept-encoding': 'gzip, deflate, br' };
+      for (const headers of [far, { ...far, host: '192.168.1.5:5190' }, { ...far, host: '127.0.0.1:5190', 'x-forwarded-for': '203.0.113.7' }]) {
+        const r = await as(headers);
+        assert.deepEqual([r.how, r.type, r.length], ['gzip', 'application/json; charset=utf-8', r.body.length]);
+        assert.match(r.vary, /accept-encoding/i);
+        assert.equal(gunzipSync(r.body).toString(), plain); assert.ok(r.body.length < plain.length / 2);
+      }
+      const others = [await as({ 'accept-encoding': 'gzip' }), await as({ ...far, 'accept-encoding': 'identity' }), await as({ host: far.host })];
+      for (const r of others) assert.deepEqual([r.how, r.body.toString()], [undefined, plain], 'as it is on this computer, and for who can’t open it');
+      assert.equal((await as(far, '/api/server')).how, undefined, 'a short one isn’t worth it');
+      const user = JSON.parse(plain).user.id, at = Date.now() - 36e5;
+      await me('/api/plays', post({ user, plays: Array.from({ length: 12 }, (_, i) => ({ at: at + i, song: 'airbag00000', title: `Airbag ${i}`, artist: 'Radiohead', album: 'OK Computer', disc: 'MPREb_okcomp', ms: 1000, heard: 1000 })) }));
+      const asJson = await as(far, '/api/replay?by=month'), all = (await me('/api/replay?by=month')).data; // one the framework writes
+      assert.deepEqual([asJson.how, asJson.type, JSON.parse(gunzipSync(asJson.body))], ['gzip', 'application/json; charset=utf-8', all]);
+    }),
 
     it('a server that belongs to the app answers to this computer, and leaves with the app', async ({ url, process: server, gone }) => {
       const as = (host) => new Promise((ok, no) => http.get(`${url}/api/server`, { headers: { host } }, (r) => { r.resume(); ok(r.statusCode); }).on('error', no));

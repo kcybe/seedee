@@ -59,6 +59,17 @@ test('what somebody listened to', { timeout: 60_000 }, async (t) => {
       assert.deepEqual((({ from, to, ms }) => [from, to, ms])(await a.replay('week', '2025-04-01', { monday: 7 })), ['2025-03-30', '2025-04-05', 7 * MIN], 'where weeks begin on Sunday');
       assert.equal((await a.replay('month', '2025-02-01')).earlier, '2024-12-31', 'over a month with nothing in it');
     }),
+    it('what was looked at before is right again after every play', async (a) => {
+      const seen = async () => { const r = await a.replay('month', '2025-03-10'); return [r.plays, r.ms / MIN, r.songs.map((x) => x.pick.title), r.discs.map((d) => d.title)]; };
+      await a.hear(play('2025-03-10', { heard: MIN }));
+      assert.deepEqual([await seen(), await seen()], Array(2).fill([1, 1, ['Everything in Its Right Place'], ['Kid A']]));
+      await a.hear(play('2025-03-10', { heard: 3 * MIN }));
+      assert.deepEqual(await seen(), [1, 3, ['Everything in Its Right Place'], ['Kid A']], 'more of it was heard');
+      await a.hear(other('2025-03-11', { heard: 3 * MIN }), other('2025-03-12', { title: 'Lucky', song: 'lucky000000', heard: 3 * MIN }));
+      assert.deepEqual(await seen(), [3, 9, ['Lucky', 'Everything in Its Right Place', 'Airbag'], ['OK Computer', 'Kid A']]);
+      await a.me('/api/plays', { method: 'DELETE' });
+      assert.deepEqual(await seen(), [0, 0, [], []]);
+    }),
     it('the days are those of where they listen', async (a) => {
       await a.hear(play('2025-06-30T22:30Z'));
       const month = async (zone) => (await a.replay('month', '2025-06-15', { zone })).plays;

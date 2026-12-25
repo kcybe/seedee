@@ -2,7 +2,9 @@ import './empty_home.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
+import sharp from 'sharp';
 import { stack } from './stack.js';
 import { SONG, songFile } from './youtube.js';
 
@@ -113,6 +115,42 @@ test('the music folder', { concurrency: 4 }, async (t) => {
       const kept = (await me('/api/home')).data.own.added[0];
       assert.equal(kept.tracks.length, 2, 'the disc stays on the shelf');
       assert.equal((await me(`/api/stream/${kept.tracks[0].yt[0]}`)).status, 404);
+    }),
+
+    it('a cover and its room are made once, and again when the file has another picture', async ({ call, member, send, home, dir, process: server, gone }) => {
+      const ada = await member('Ada'), me = call.as(ada), song = { ...OK, title: 'Airbag', trackNumber: 1 }, file = path.join(dir, 'Radiohead/OK Computer (1997)/01 Airbag.wav');
+      const { data } = await send(ada, 'a.wav', await songFile({ ...song, cover: true })), { data: { album } } = await me('/api/shelf', post({ id: data.id }));
+      const cover = async (ask = me) => { const r = await ask(album.art); return r.status === 200 ? r.data : r.status; }, room = async (ask = me) => (await ask('/api/home')).data.own.added[0].room;
+      const pictures = async () => (await fs.readdir(path.join(home, 'Pictures'), { recursive: true, withFileTypes: true })).filter((f) => f.isFile()).map((f) => path.join(f.parentPath, f.name));
+      const blue = await cover(), [kept] = await pictures();
+      assert.equal(Buffer.compare(await cover(), blue), 0);
+      assert.equal(Buffer.compare(await fs.readFile(kept), blue), 0, 'it is kept as it is sent');
+      await fs.writeFile(kept, '');
+      assert.equal(Buffer.compare(await cover(), blue), 0, 'half a picture, from when the power went, is none');
+
+      await fs.writeFile(file, await songFile({ ...song, cover: '#c22' }));
+      const red = await cover(), { dominant } = await sharp(red).stats();
+      assert.ok(dominant.r > 150 && dominant.b < 80, 'the new one is there at once');
+      await new Promise((ok) => setTimeout(ok, 3100));
+      await me('/api/store/front'); // looks at the folder
+      const now = await room();
+      assert.match(now, /^#[a-f]/); assert.notEqual(now, album.room);
+
+      server.kill(); await gone;
+      const db = new DatabaseSync(path.join(home, 'fetched.sqlite')); assert.equal(JSON.parse(db.prepare('SELECT body FROM songs').get().body).room, now); db.close();
+      const s = await stack({ SEEDEE_HOME: home });
+      try {
+        assert.equal(await room(s.call.as(ada)), now, 'also after the next start');
+        await fs.rm(file);
+        assert.ok(await cover(s.call.as(ada)) >= 400, 'no picture of a file that is gone');
+      } finally { await s.close(); }
+    }),
+
+    it('when no picture can be kept, covers are there all the same', async ({ call, member, send, home }) => {
+      const ada = await member('Ada'), me = call.as(ada);
+      await fs.writeFile(path.join(home, 'Pictures'), 'in the way');
+      const { data } = await send(ada, 'a.wav', await songFile({ ...OK, title: 'Airbag', trackNumber: 1, cover: true })), { data: { album } } = await me('/api/shelf', post({ id: data.id }));
+      assert.equal((await me(album.art)).status, 200);
     }),
   ]);
 });
