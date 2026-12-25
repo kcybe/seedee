@@ -40,7 +40,7 @@ export function Sheet({ children }: { children: ReactNode }) {
   const close = () => { if (router.state.location.pathname !== '/') navigate({ to: '/' }); };
 
   return (
-    <dialog className="store" id="store" aria-label="Collection and store" ref={sheet} onClose={() => { close(); byId('browse')?.focus({ preventScroll: true }); } /* and not the link that opened it, or Enter would open it again */} data-scroll-restoration-id="sheet">
+    <dialog className="store" id="store" aria-label="Collection and store" ref={sheet} onClose={() => { if (sheet.current!.open) return; /* the browser tells a moment later, and by then it can be open again */ close(); byId('browse')?.focus({ preventScroll: true }); } /* and not the link that opened it, or Enter would open it again */} data-scroll-restoration-id="sheet">
       <header className="bar">
         <button className="bar-btn" id="store-back" aria-label="Back" hidden={path === '/store' || path === '/collection'} onClick={back}><Left /></button>
         <nav className="tabs" aria-label="Pages"><Link to="/collection">Collection</Link><Link to="/store">Store</Link></nav>

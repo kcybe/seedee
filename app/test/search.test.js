@@ -59,6 +59,16 @@ suite('the search', (it) => [
     await page.locator('.bar').getByRole('link', { name: 'Collection' }).click(); await page.locator('.head h1').waitFor(); await page.goBack(); await mine(a).waitFor(); assert.equal(await page.locator('.waiting').count(), 0);
     await page.fill('#find', ''); await a.at('/store');
   }),
+  it('stays when it is opened again as soon as it was closed', async ({ on }) => {
+    const a = await on(), { page } = a, { keyboard } = page, now = () => page.evaluate(() => [document.querySelector('#store').open, location.pathname, document.activeElement.id]);
+    for (const close of [() => page.click('#store-close'), () => keyboard.press('Escape')]) {
+      await keyboard.press('Control+k'); await a.at('/store');
+      // the key comes after the sheet has closed and before the browser tells of it, as it can on a busy computer
+      await page.evaluate(() => { const d = document.querySelector('#store'); window.told = new Promise((ok) => d.addEventListener('close', ok, { once: true })); new MutationObserver((_, o) => { o.disconnect(); document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true, cancelable: true })); }).observe(d, { attributeFilter: ['open'] }); });
+      await close(); await page.evaluate(async () => { await told; }); await page.waitForTimeout(500); assert.deepEqual(await now(), [true, '/store', 'find']);
+      await keyboard.press('Escape'); await a.closed(); await a.at('/');
+    }
+  }),
   it('finds them without the server too', async ({ s, on }) => {
     const ada = await s.member('Ada'); await collection(s, ada, 'MPREb_okcomp');
     const a = await on({ as: ada }), { page } = a, c = await cable(a);
