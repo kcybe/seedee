@@ -135,10 +135,16 @@ pub async fn start_server(app: AppHandle) -> Answer<String> {
 }
 /// Whoever used it last time will want it again, and it can start while the window is still being made. The page then
 /// asks as ever, and gets the one that is there. If it fails, it is tried again then, and the page says why.
+/// A page that hasn’t asked after a minute uses another server now, so this one goes, and doesn’t start early again.
 pub fn plugin() -> TauriPlugin<Wry> {
     Builder::new("server").setup(|app, _| {
         let app = app.clone();
-        std::thread::spawn(move || if places(&app).is_ok_and(|p| p.used.exists() && node(&p.program).exists()) { let _ = start(&app); });
+        std::thread::spawn(move || {
+            let Some(p) = places(&app).ok().filter(|p| p.used.exists() && node(&p.program).exists()) else { return };
+            let _ = start(&app);
+            std::thread::sleep(Duration::from_secs(60));
+            app.state::<Running>().end(&p.used, false);
+        });
         Ok(())
     }).build()
 }
@@ -238,12 +244,18 @@ fn stop_process(mut p: Process) {
     let _ = p.child.kill();
     let _ = p.child.wait();
 }
-pub fn stop(app: &AppHandle) {
-    let running = app.state::<Running>();
-    if let Some(p) = running.process.lock().unwrap().take() { stop_process(p); }
-    // started early for nothing: the page uses another one now
-    if !running.asked.load(Relaxed) { if let Ok(p) = places(app) { let _ = fs::remove_file(p.used); } }
+impl Running {
+    /// Ends the server if the app is closing, or if it was started early for nothing.
+    fn end(&self, used: &Path, closing: bool) {
+        let mut now = self.process.lock().unwrap();
+        // A page says that it wants it before it waits for the lock. So that is seen here, or the page finds none
+        // afterwards and starts it again.
+        let asked = self.asked.load(Relaxed);
+        if closing || !asked { if let Some(p) = now.take() { stop_process(p); } }
+        if !asked { let _ = fs::remove_file(used); }
+    }
 }
+pub fn stop(app: &AppHandle) { app.state::<Running>().end(&places(app).map(|p| p.used).unwrap_or_default(), true); }
 
 #[tauri::command]
 pub fn open_music(app: AppHandle) -> Answer<()> {
@@ -306,6 +318,20 @@ mod tests {
         assert_eq!(at.there(), ["fresh"]);
         assert_eq!(fs::read_to_string(at.places.program.join("app/server.js")).unwrap(), "code");
         at.install(b"not looked at any more", "").unwrap();
+    }
+
+    /// `cat` does what the server does: it ends once its input is closed.
+    #[test] #[cfg(unix)]
+    fn started_early_it_stays_only_if_the_page_asks() {
+        let at = At::new("early");
+        for (asked, closing, stays) in [(true, false, true), (false, false, false), (true, true, false), (false, true, false)] {
+            let mut child = Command::new("cat").stdin(Stdio::piped()).spawn().unwrap();
+            let running = Running { process: Mutex::new(Some(Process { stdin: child.stdin.take(), child, address: String::new() })), asked: asked.into() };
+            fs::write(&at.places.used, "").unwrap();
+            running.end(&at.places.used, closing);
+            assert_eq!((running.process.lock().unwrap().is_some(), at.places.used.exists()), (stays, asked), "asked {asked}, closing {closing}");
+            running.end(&at.places.used, true);
+        }
     }
 
     #[test]
