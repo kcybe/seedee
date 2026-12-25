@@ -1,0 +1,70 @@
+# The server built from the source and started with npm start, and as it is packed for the app.
+name: Server
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  source:
+    name: Built from the source
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: scripts/try-download/tones.sh tones
+      - run: npm ci --no-audit --no-fund
+        working-directory: server
+      - run: npm run build
+        working-directory: server
+      - run: npm ci --omit=dev --no-audit --no-fund
+        working-directory: server/build
+      - name: Use it, started with npm start
+        env:
+          # nothing is asked of outside services: what the server wants from them goes where nobody listens
+          SEEDEE_DOWNLOADS: '0'
+          YTDLP_PATH: /nowhere
+          NODE_USE_ENV_PROXY: '1'
+          HTTP_PROXY: http://127.0.0.1:9
+          HTTPS_PROXY: http://127.0.0.1:9
+          NO_PROXY: 127.0.0.1,localhost
+          SEEDEE_HOME: ${{ runner.temp }}/seedee
+        run: |
+          log="$RUNNER_TEMP/server.log"
+          (cd server/build && exec npm start) > "$log" 2>&1 &
+          for _ in $(seq 60); do curl -sf --noproxy '*' http://127.0.0.1:5190/api/server > /dev/null && break; sleep 1; done
+          node scripts/try-download/api.mjs first tones || { cat "$log"; exit 1; }
+
+  packed:
+    name: Packed, its tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci --no-audit --no-fund
+        working-directory: server
+      - run: npm run build && node scripts/pack.mjs ../dist/server
+        working-directory: server
+      - run: npm test
+        working-directory: server
+        env:
+          PACKED: ../dist/server

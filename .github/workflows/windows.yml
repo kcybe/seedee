@@ -19,7 +19,8 @@ env:
 
 jobs:
   # A new account, a song added and played in a real browser, and pages from elsewhere turned away. Once with
-  # both programs from `npm run dev`, once with a built server, which runs in production mode, behind the page.
+  # both programs from `npm run dev`, once with the server as the app brings it, packed and in production mode,
+  # behind the page.
   use:
     name: Use it, ${{ matrix.server }} server
     runs-on: windows-latest
@@ -27,7 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        server: [dev, built]
+        server: [dev, packed]
     env:
       SHOTS: ${{ github.workspace }}\out
     steps:
@@ -45,14 +46,13 @@ jobs:
         working-directory: server
       - run: npm ci --no-audit --no-fund
         working-directory: app
-      - name: Build the server
-        if: matrix.server == 'built'
+      - name: Build and pack the server
+        if: matrix.server == 'packed'
         working-directory: server
-        run: npm run build
-      - name: Install what the built server needs
-        if: matrix.server == 'built'
-        working-directory: server/build
-        run: npm ci --omit=dev --no-audit --no-fund
+        run: |
+          npm run build
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node scripts/pack.mjs ../dist/server
       - name: Block YouTube and the other outside services
         run: ./.github/block-outside.ps1
       - name: Start the server with npm run dev, from cmd.exe
@@ -61,9 +61,9 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force $env:SHOTS | Out-Null
           Start-Process cmd.exe -ArgumentList "/d /c npm run dev > `"$env:SHOTS\server.log`" 2>&1" -WorkingDirectory $pwd
-      - name: Start the built server with npm start
-        if: matrix.server == 'built'
-        working-directory: server/build
+      - name: Start the packed server with npm start
+        if: matrix.server == 'packed'
+        working-directory: dist/server
         env:
           SEEDEE_HOME: ${{ runner.temp }}\seedee
         run: |

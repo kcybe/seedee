@@ -36,6 +36,8 @@ Open http://localhost:5188 and make your account. If PowerShell says that runnin
 
 On every pull request [a workflow](../.github/workflows/windows.yml) also runs Seedee on Windows: the server’s tests, types and builds, and `app/scripts/try-dev.mjs`, which makes an account in a real browser, adds a song and plays it. That script runs anywhere, against a server nobody has used yet.
 
+[Another one](../.github/workflows/server.yml) tries the server on Linux: packed, with its tests, and started with `npm start` from what `npm run build` makes. On Windows it is the packed one that the browser uses, so something that only breaks the packed server shows up in a pull request.
+
 When a pull request touches how the downloads are made, the Windows installer is also tried by `scripts/try-download/windows-app.mjs`: it installs it, uses the app, types on other keyboard layouts, makes the window small, closes it to the tray and ends it in several ways, installs it over itself while it plays, and uninstalls it. The tray’s icon and menu aren’t part of it: the taskbar on GitHub’s runners has an administrator’s rights and shows no icon of an ordinary program, which is what the check starts. It moves your music and app data folders while it runs and uninstalls Seedee, so it is for a computer that is thrown away afterwards.
 
 ## How the server is packed
