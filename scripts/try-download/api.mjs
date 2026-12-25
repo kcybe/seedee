@@ -24,6 +24,10 @@ if (when === 'first') {
 }
 const disc = (await (await ask('home')).json()).own.added.find((d) => d.title === 'Test tones');
 ok(when === 'first' ? 'own files are added' : 'the disc is still on the shelf', disc?.tracks.length === files.length);
+// the picture in the first of them, made smaller by the part of the server that is compiled for this processor
+ok('it has a cover', !!disc.art);
+const cover = Buffer.from(await (await ask(disc.art.replace('/api/', ''))).arrayBuffer());
+ok('which is made into a JPEG', cover.length > 500 && cover.readUInt16BE(0) === 0xffd8);
 for (const [i, song] of disc.tracks.entries()) {
   const sent = Buffer.from(await (await ask(`stream/${song.yt[0]}?key=${pass.key}`)).arrayBuffer());
   ok(`${song.title} is sent as it was added`, sent.equals(fs.readFileSync(path.join(tones, files[i]))));

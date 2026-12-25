@@ -3,7 +3,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { until } from '../try-download/window.mjs';
+import { press, until } from '../try-download/window.mjs';
 
 const { platform, env } = process, mac = platform === 'darwin', windows = platform === 'win32', home = env.HOME;
 export const data = windows ? path.join(env.LOCALAPPDATA, 'io.github.kcybe.seedee') : mac ? path.join(home, 'Library/Application Support/io.github.kcybe.seedee') : path.join(home, '.local/share/io.github.kcybe.seedee');
@@ -53,19 +53,11 @@ export function start() {
 }
 /** As if the computer went off. */
 export function cutOff() { const { app, installer } = programs(); for (const { pid } of [...installer, ...app]) maybe(() => process.kill(pid, 'SIGKILL')); }
-const press = () => {
-  if (mac) maybe(() => run(env.AX, 'close'));
-  else if (windows) maybe(() => run('powershell', '-NoProfile', '-Command', 'Get-Process seedee | ForEach-Object { [void]$_.CloseMainWindow() }'));
-  else maybe(() => run('wmctrl', '-c', 'Seedee'));
-};
-/** The red button, or whatever closes a window here. `AX` is mac.swift’s program. There may be no window for a moment yet. */
+const pressed = () => (mac ? maybe(() => (run(env.AX, 'close'), true)) : press());
+/** The red button, or whatever closes a window here, pressed once. `AX` is mac.swift’s program. There may be no window for a moment yet. */
 export async function shut() {
-  let pressed = 0;
-  await until('everything to stop', () => {
-    const p = programs();
-    if (p.app.length && Date.now() - pressed > 3000) { press(); pressed = Date.now(); }
-    return !p.app.length && !p.server.length && !p.installer.length;
-  }, 40_000);
+  await until('a window to close', () => !programs().app.length || pressed());
+  await until('everything to stop', () => { const p = programs(); return !p.app.length && !p.server.length && !p.installer.length; }, 40_000);
 }
 
 const beside = () => (windows ? path.join(path.dirname(at.place), 'seedee.new') : path.join(path.dirname(at.place), `.${path.basename(at.place)}.new`));

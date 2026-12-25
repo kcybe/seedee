@@ -3,7 +3,7 @@
 //   node drive.mjs again <app> <tones> <shots>    open once more: the account and the disc are still there, close
 import fs from 'node:fs';
 import path from 'node:path';
-import { SONGS, click, close, end, find, heard, isOpen, js, moveIn, open, packedServer, room, shot, tell, trayLibrary, until } from './window.mjs';
+import { DISC, SONGS, click, close, end, find, heard, isOpen, js, moveIn, onTheShelf, open, packedServer, room, shot, tell, trayLibrary, until } from './window.mjs';
 
 const [run, application, tones, shots] = process.argv.slice(2), picture = (name) => shot(path.join(shots, `${run}-${name}.png`));
 fs.mkdirSync(shots, { recursive: true });
@@ -18,7 +18,7 @@ const LISTEN = `
 async function first() {
   await moveIn(tones, async () => { packedServer(); trayLibrary(); await picture('1-room'); });
   await picture('2-collection');
-  await click('//a[contains(@class, "tile")][.//*[contains(text(), "Test tones")]]');
+  await click(DISC);
   await js(LISTEN);
   await click('//article//button[normalize-space()="Play disc"]');
   for (const [i, [song]] of SONGS.entries()) {
@@ -41,8 +41,8 @@ async function again() {
   await find('//a[starts-with(@aria-label, "Your account, Ada")]');
   console.log('ok   the account is still signed in');
   await click('//nav//a[normalize-space()="Collection"]');
-  await find('//a[contains(@class, "tile")][.//*[contains(text(), "Test tones")]]');
-  console.log('ok   the disc is still on the shelf');
+  await onTheShelf();
+  console.log('ok   the disc is still on the shelf, with its cover');
   await picture('4-again');
 }
 

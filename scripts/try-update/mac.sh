@@ -19,7 +19,8 @@ runs() { local p; p="$(pgrep -f 'bin/server\.js')" && lsof -a -p "$p" -d cwd -Fn
 gone() { ! pgrep -x seedee >/dev/null && ! pgrep -f 'bin/server\.js' >/dev/null; }
 is() { curl -sf --noproxy '*' "http://127.0.0.1:3397/is/$1"; }
 asked() { [[ "$(curl -sf --noproxy '*' http://127.0.0.1:3397/asked)" != 0 ]]; }
-close() { ax close; until_ "closing leaves something running" gone; }
+# the server answers before there is a window
+close() { until_ "there is no window to close" "$AX" close; until_ "closing leaves something running" gone; }
 nothing_left() { [[ ! -e "$data/update/ready" && ! -e "$data/update/part" && ! -e /Applications/.Seedee.app.new ]]; }
 github() { node scripts/try-update/server.mjs "$offers" & github=$!; until_ "the stand-in for GitHub" is ok; }
 trap 'kill "${github:-}" 2>/dev/null || true' EXIT

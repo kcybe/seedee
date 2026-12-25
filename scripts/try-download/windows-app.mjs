@@ -476,7 +476,7 @@ try {
     await killAll(); await nothingLeft('killing it');
     const had = songsOnDisk();
     await uninstall(installed);
-    // the server goes after the program, and it is some thousands of files
+    // the server goes after the program
     await until('the unpacked server to be gone', () => !fs.existsSync(path.join(data, 'server')), 120_000);
     assert.ok(fs.readdirSync(path.join(data, 'home')).length, 'the collection is gone');
     assert.deepEqual(songsOnDisk(), had, 'music is gone');

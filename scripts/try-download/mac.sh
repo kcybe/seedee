@@ -68,7 +68,8 @@ start() {
   until_ "the server does not answer" answers
   packed && ok "the packed server runs" || no "the server that runs is not the one packed in the app"
 }
-close() { "$work/ax" close; until_ "closing leaves something running" gone; ok "closing leaves nothing running"; }
+# the server answers before there is a window
+close() { until_ "there is no window to close" "$work/ax" close; until_ "closing leaves something running" gone; ok "closing leaves nothing running"; }
 
 # GitHub’s Intel Macs are virtual machines whose graphics give a web view no usable WebGL, and the room is drawn with
 # it: there the window says so and nothing plays. That it does, and what is behind the window, can still be tried.
@@ -131,9 +132,6 @@ until_ "the window does not say why there is no player" says "Seedee can’t dra
 ok "the window says that it cannot draw"
 shot 3-window
 node scripts/try-download/api.mjs first tones
-# the parts of the server that are compiled for this processor: the database just was, the pictures are asked here
-(cd "$(ls -d "$data"/server/*/)" && ./node -e "require('sharp')({ create: { width: 8, height: 8, channels: 3, background: '#000' } }).jpeg().toBuffer().catch((e) => { console.error(e); process.exit(1) })") || no "the picture library does not load"
-ok "the picture library works"
 close
 
 start

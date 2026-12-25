@@ -84,14 +84,25 @@ export async function moveIn(tones, seen) {
   await click('//nav//a[normalize-space()="Collection"]');
   await find('//input[@aria-label="Music files"]');
   await type('//input[@aria-label="Music files"]', SONGS.map(([song, kind], i) => path.join(tones, `0${i + 1} ${song}.${kind}`)).join('\n'));
-  await find('//a[contains(@class, "tile")][.//*[contains(text(), "Test tones")]]');
-  console.log('ok   own files are added');
+  await onTheShelf();
+  console.log('ok   own files are added, and the disc has its cover');
 }
+export const DISC = '//a[contains(@class, "tile")][.//*[contains(text(), "Test tones")]]';
+/** The disc of the tones, with its cover: the server made that from the picture in the first of them. */
+export const onTheShelf = () => until('the disc and its cover', () => js(`return [...document.querySelectorAll('a.tile')].some((a) => a.textContent.includes('Test tones') && a.querySelector('.cover img')?.naturalWidth > 0)`));
 
 // ---------- closing, the way a person does ----------
+/** Whether there was a window to close. The server answers before there is one. */
+export function press() {
+  try {
+    if (windows) execFileSync('powershell', ['-NoProfile', '-Command', 'if (-not (Get-Process seedee | Where-Object { $_.CloseMainWindow() })) { exit 1 }'], { stdio: 'ignore' });
+    else execFileSync('wmctrl', ['-c', 'Seedee'], { stdio: 'ignore' });
+    return true;
+  } catch { return false; }
+}
+/** Pressed once: a window that doesn’t mind it is a fault. */
 export async function close() {
-  if (windows) execFileSync('powershell', ['-NoProfile', '-Command', 'Get-Process seedee | ForEach-Object { [void]$_.CloseMainWindow() }']);
-  else execFileSync('wmctrl', ['-c', 'Seedee']);
+  await until('a window to close', press);
   await until('the app and its server to stop', () => { const { app, server } = running(); return !app.length && !server.length; }, 20_000);
   console.log('ok   closing leaves nothing running');
 }

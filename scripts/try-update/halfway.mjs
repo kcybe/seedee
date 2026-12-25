@@ -12,8 +12,8 @@ import { at, comesUp, cutOff, data, folder, goingIn, leftovers, made, programs, 
 const [before, after, offers, old, fresh, small, locked] = process.argv.slice(2), here = at.place, home = path.join(data, 'home');
 const ok = (what) => console.log(`ok   ${what}`), must = (good, what) => { if (!good) throw new Error(`Not so: ${what}`); ok(what); };
 const failed = () => { try { return JSON.parse(fs.readFileSync(path.join(folder, 'failed.json'), 'utf8')).why; } catch { return null; } };
-/** The note is there for a moment only: the page takes it away once it has it. */
-async function why(job) { let said = null; const watch = setInterval(() => { said = failed() ?? said; }, 5); try { await job(); await wait(1500); } finally { clearInterval(watch); } return said; }
+/** The note is there for a moment only: the page takes it away once it has it, which may be after the server answers. */
+async function why(job) { let said = null; const watch = setInterval(() => { said = failed() ?? said; }, 5); try { await job(); await until('the page to take the note', () => failed() === null); await wait(1500); } finally { clearInterval(watch); } return said; }
 /** The account and the disc, asked of the server that runs. */
 async function kept() {
   const post = await fetch('http://127.0.0.1:5190/api/sign-in', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'ada@example.com', password: 'a tone for testing' }) });
