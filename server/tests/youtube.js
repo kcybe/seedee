@@ -62,17 +62,33 @@ function sound(req, res, { slow, song }) {
   if (m[2]) res.end(part); else send(part); // whoever asks for a piece gets it all
 }
 
+// Enough of a player for the solver: a signature comes out backwards, and an n backwards behind `n-`.
+export const PLAYER = (sts = 20444) => `var _yt_player={};(function(g){var window=this;
+g.config={signatureTimestamp:${sts}};
+g.U=function(){this.q={}};
+g.U.prototype.set=function(k,v){this.q[k]=v};
+g.U.prototype.get=function(k){return this.q[k]};
+g.U.prototype.turn=function(){if(this.q.n)this.q.n="n-"+this.q.n.split("").reverse().join("")};
+g.build=function(url,key,sig){var u=new g.U();u.set(key,sig&&encodeURIComponent(decodeURIComponent(sig).split("").reverse().join("")));u.set("alr","yes");return u};
+})(_yt_player);`;
+// What `puzzle` has it answer: only the television gets a sound, whose signature and n that player has to turn round first.
+const SOLVED = { sig: 'fedcba', n: 'n-54321' };
+const puzzle = (id) => ({ mimeType: 'audio/webm; codecs="opus"', bitrate: 1, signatureCipher: new URLSearchParams({ s: 'abcdef', sp: 'sig', url: `https://rr1.googlevideo.com/videoplayback/${id}?n=12345` }).toString() });
+
 // `asked` collects what was looked up. `down` makes it
 // refuse everything (but not what goes to Shazam, if it is 'YouTube'), `silent` only songs, `refused` the uploads in it. `slow` never finishes a song, and
 // the uploads in `cut` break off halfway. `lyrics` is what it answers about the words of an upload, `loud` what it says of its loudness. Songs last eight seconds, or what `lasting` says.
 export async function youtube() {
-  const red = await sharp({ create: { width: 48, height: 48, channels: 3, background: '#c22' } }).jpeg().toBuffer(), state = { asked: [], refused: new Set(), silent: false, slow: false, down: false, refuseSong: new Set(), cut: new Set(), lyrics: {}, loud: {}, song: SONG, lasting(seconds) { this.song = wav(2, seconds); } };
+  const red = await sharp({ create: { width: 48, height: 48, channels: 3, background: '#c22' } }).jpeg().toBuffer(), state = { asked: [], puzzle: false, refused: new Set(), silent: false, slow: false, down: false, refuseSong: new Set(), cut: new Set(), lyrics: {}, loud: {}, song: SONG, lasting(seconds) { this.song = wav(2, seconds); } };
   const server = http.createServer(async (req, res) => {
-    const { pathname } = new URL(req.url, 'http://x'), json = (v, status = 200) => res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(v));
+    const { pathname, searchParams } = new URL(req.url, 'http://x'), json = (v, status = 200) => res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(v));
     if (state.down && !(state.down === 'YouTube' && pathname.startsWith('/discovery/'))) return json({}, 500);
     if (pathname === '/oembed' && req.url.includes('attic')) return json({}, 401); // not to be shown elsewhere
     if (pathname === '/oembed') return json({ title: 'Live at Home', author_name: 'Somebody' });
+    if (pathname === '/tv') return res.end('"PLAYER_JS_URL":"/s/player/1111aaaa/tv-player-es6.vflset/tv-player-es6.js"');
+    if (pathname.startsWith('/s/player/')) return res.end(PLAYER());
     if (pathname.startsWith('/videoplayback/')) {
+      if (state.puzzle && Object.entries(SOLVED).some(([k, v]) => searchParams.get(k) !== v)) return res.writeHead(403).end();
       // A one-byte probe passes, but the whole song is refused once: the next way of resolving it works.
       if (req.headers.range !== 'bytes=0-0' && state.refuseSong.delete(pathname.split('/').pop())) return res.writeHead(403).end();
       if (req.headers.range !== 'bytes=0-0' && state.cut.has(pathname.split('/').pop())) return res.writeHead(200, { 'content-type': 'audio/wav', 'content-length': SONG.length }).write(SONG.subarray(0, SONG.length / 2), () => res.destroy());
@@ -81,6 +97,7 @@ export async function youtube() {
     if (req.method === 'GET') return res.writeHead(200, { 'content-type': 'image/jpeg', 'content-length': red.length }).end(red);
     const body = JSON.parse(Buffer.concat(await Array.fromAsync(req)).toString());
     if (pathname.endsWith('visitor_id')) return json({ responseContext: { visitorData: 'v' } });
+    if (pathname.endsWith('/player') && state.puzzle) return json(body.context.client.clientName === 'TVHTML5' ? { playabilityStatus: { status: 'OK' }, streamingData: { adaptiveFormats: [puzzle(body.videoId)] } } : { playabilityStatus: { status: 'ERROR', reason: 'Not for this client' } });
     if (pathname.endsWith('/player')) return json(state.silent || state.refused.has(body.videoId) ? { playabilityStatus: { status: 'ERROR', reason: 'Video unavailable' } }
       : { playabilityStatus: { status: 'OK' }, streamingData: { adaptiveFormats: [{ mimeType: 'audio/webm; codecs="opus"', bitrate: 1, approxDurationMs: '8000', url: `https://rr1.googlevideo.com/videoplayback/${body.videoId}?dur=8` }] }, ...(state.loud[body.videoId] && { playerConfig: { audioConfig: state.loud[body.videoId] } }) });
     if (pathname.startsWith('/discovery/')) return json(shazam(body));

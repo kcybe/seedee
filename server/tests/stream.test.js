@@ -9,6 +9,7 @@ import fs from 'node:fs/promises';
 import { syncBuiltinESMExports } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
+import { PLAYER } from './youtube.js';
 
 const SONG = 'songsongso1', OTHER = 'othersongs2';
 const soon = (seconds = 6 * 3600) => Math.floor(Date.now() / 1000) + seconds;
@@ -18,16 +19,6 @@ const hear = (...formats) => ({ playabilityStatus: { status: 'OK' }, streamingDa
 const no = (reason, status = 'UNPLAYABLE') => ({ playabilityStatus: { status, reason } });
 const BOT = () => no('Sign in to confirm you’re not a bot', 'LOGIN_REQUIRED');
 const nameOf = (url) => new URL(url).pathname.split('/').pop();
-
-// Enough of a player for the solver: a signature comes out backwards, and an n backwards behind `n-`.
-const PLAYER = (sts = 20444) => `var _yt_player={};(function(g){var window=this;
-g.config={signatureTimestamp:${sts}};
-g.U=function(){this.q={}};
-g.U.prototype.set=function(k,v){this.q[k]=v};
-g.U.prototype.get=function(k){return this.q[k]};
-g.U.prototype.turn=function(){if(this.q.n)this.q.n="n-"+this.q.n.split("").reverse().join("")};
-g.build=function(url,key,sig){var u=new g.U();u.set(key,sig&&encodeURIComponent(decodeURIComponent(sig).split("").reverse().join("")));u.set("alr","yes");return u};
-})(_yt_player);`;
 
 // Stands in for yt-dlp. What it does is in plan.json beside it: by the client it is asked to be, or `plain`.
 const YTDLP = `#!${process.execPath}

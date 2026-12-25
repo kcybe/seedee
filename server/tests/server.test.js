@@ -224,6 +224,12 @@ test('the server', { concurrency: 6 }, async (t) => {
       assert.equal((await me('/api/store/search?q=humble')).status, 200);
     }),
 
+    // tests/stream.test.js looks closer at this, but only in the source: a packed server has to find the solver’s files as well
+    it('a song whose address is a puzzle plays, solved by the player on a thread of its own', async ({ call, member, yt }) => {
+      yt.puzzle = true;
+      const song = await call.as(await member())(`/api/stream/${KID_A}`);
+      assert.equal(song.status, 200, JSON.stringify(song.data)); assert.deepEqual(song.data, SONG);
+    }),
     it('when nothing can be written, as with a full disk, people go on listening', async ({ call, member, home }) => {
       const ada = await member(), me = call.as(ada);
       const held = ['seedee', 'fetched'].map((n) => { const db = new DatabaseSync(path.join(home, `${n}.sqlite`)); db.exec('PRAGMA busy_timeout = 5000; BEGIN IMMEDIATE'); return db; }); // now nobody else can
