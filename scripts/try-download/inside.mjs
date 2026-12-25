@@ -12,7 +12,7 @@ let bad = 0;
 const is = (what, good, found = '') => { console.log(`${good ? 'ok  ' : 'FAIL'} ${what}${good || !found ? '' : `: ${found}`}`); bad ||= !good; };
 const under = (dir) => fs.readdirSync(dir, { withFileTypes: true, recursive: true }).filter((e) => e.isFile()).map((e) => path.join(e.parentPath, e.name));
 
-const packed = under(app).find((f) => path.basename(f) === 'server.tar.gz');
+const packed = under(app).find((f) => path.basename(f) === `server-${version}.tar.gz`);
 if (!packed) { console.error(`FAIL there is no server in ${app}`); process.exit(1); }
 const at = fs.mkdtempSync(path.join(os.tmpdir(), 'seedee-inside-'));
 fs.copyFileSync(packed, path.join(at, 'server.tar.gz')); // by a relative name: a tar on Windows takes “C:” for a computer

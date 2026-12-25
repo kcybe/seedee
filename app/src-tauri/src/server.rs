@@ -14,6 +14,8 @@ use tauri::{ipc::Channel, AppHandle, Manager, State};
 use tauri_plugin_opener::OpenerExt;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
+/// The server inside the app: scripts/build-app.sh gives it this name.
+pub const PACKED: &str = concat!("server-", env!("CARGO_PKG_VERSION"), ".tar.gz");
 const PORT: u16 = 5190;
 const LIMIT: u64 = 600 << 20;
 
@@ -27,7 +29,7 @@ struct Process {
 #[derive(Serialize, Clone)]
 pub struct News { done: u64, total: u64 }
 #[derive(Serialize)]
-pub struct Here { ready: bool, offered: bool, folder: String }
+pub struct Here { ready: bool, offered: bool, before: bool, folder: String } // `before`: an earlier version’s server was here
 
 type Answer<T> = Result<T, String>;
 fn said<E: std::fmt::Display>(what: &str) -> impl FnOnce(E) -> String + '_ { move |e| format!("{what} ({e})") }
@@ -41,7 +43,7 @@ fn checksum() -> Option<String> { setting("SEEDEE_SERVER_SHA256", option_env!("S
 enum Source { Inside(PathBuf), Address(String) }
 fn source(app: &AppHandle) -> Option<(Source, String)> {
     let sum = checksum()?;
-    let inside = app.path().resource_dir().ok().map(|d| d.join("server.tar.gz")).filter(|f| f.is_file());
+    let inside = app.path().resource_dir().ok().map(|d| d.join(PACKED)).filter(|f| f.is_file());
     let from = match inside { Some(file) => Source::Inside(file), None => Source::Address(setting("SEEDEE_SERVER_URL", option_env!("SEEDEE_SERVER_URL"))?) };
     Some((from, sum))
 }
@@ -61,7 +63,8 @@ fn node(program: &Path) -> PathBuf { program.join(if cfg!(windows) { "node.exe" 
 #[tauri::command]
 pub fn server_here(app: AppHandle) -> Answer<Here> {
     let p = places(&app)?;
-    Ok(Here { ready: node(&p.program).exists(), offered: source(&app).is_some(), folder: p.music.display().to_string() })
+    let before = fs::read_dir(&p.programs).into_iter().flatten().flatten().any(|e| node(&e.path()).exists());
+    Ok(Here { ready: node(&p.program).exists(), offered: source(&app).is_some(), before, folder: p.music.display().to_string() })
 }
 
 #[tauri::command]
@@ -167,7 +170,8 @@ fn start(app: &AppHandle, running: State<Running>) -> Answer<String> {
     let began = Instant::now();
     loop {
         if let Ok(Some(status)) = process.child.try_wait() {
-            let last = fs::read_to_string(&log).unwrap_or_default().lines().rev().find(|l| !l.trim().is_empty()).unwrap_or_default().chars().take(300).collect::<String>();
+            let last = fs::read_to_string(&log).unwrap_or_default().lines().rev().find(|l| !l.trim().is_empty()).unwrap_or_default().chars().take(800).collect::<String>();
+            if status.code() == Some(65) && !last.is_empty() { return Err(last); } // it says itself what somebody can do (server/bin/server.ts)
             return Err(format!("The server stopped right after starting ({status}). {last}"));
         }
         if answers(port) { break; }

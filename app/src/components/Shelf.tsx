@@ -26,6 +26,7 @@ import { MiniButton } from './Mini';
 import { Note, openSearch } from './Sheet';
 import { Sign, Slider } from './Slider';
 import { ToneKey } from './Tone';
+import { Slip } from './Update';
 import { View } from './View';
 
 const time = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -47,6 +48,7 @@ export function Shelf() {
       <canvas id="stage" ref={canvas} aria-hidden="true" />
       <Top />
       <Browse />
+      {isApp && <Slip />}
       <Sign />
       <Sleeve />
       <Transport />

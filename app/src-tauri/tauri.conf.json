@@ -25,6 +25,9 @@
       "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' http: https: data: blob:; media-src http: https: data: blob:; connect-src 'self' ipc: http://ipc.localhost http: https:"
     }
   },
+  "plugins": {
+    "updater": { "pubkey": "", "requireSignedVersion": true }
+  },
   "bundle": {
     "active": true,
     "targets": "all",

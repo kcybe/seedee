@@ -22,11 +22,18 @@ ureq = "3"
 tauri-plugin-opener = "2"
 tauri-plugin-single-instance = "2"
 tauri-plugin-global-shortcut = "2"
+tauri-plugin-updater = { version = "2.14", default-features = false, features = ["rustls-tls", "system-proxy"] }
+base64 = "0.23" # already there under Tauri; reads which key a new version was signed with
+tokio = { version = "1", features = ["macros"] } # already there under Tauri; stops a download that is too big
 
 # already there under the single-instance plugin and the tray; asks whether there is a tray, and which PulseAudio
 [target.'cfg(target_os = "linux")'.dependencies]
 zbus = "5"
 libloading = "0.9"
+
+# already there under Tauri; whether the app may replace itself where it is, and that it does so in one step
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
 
 # already there under Tauri; the job that ends the server with everything it started
 [target.'cfg(windows)'.dependencies]

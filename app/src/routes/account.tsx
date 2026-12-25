@@ -6,6 +6,7 @@ import { Job, count } from '~/components/discs';
 import { Looks } from '~/components/Looks';
 import { Scrobblers } from '~/components/Scrobbling';
 import { Form, Row, Rows, Switch } from '~/components/settings';
+import { Version } from '~/components/Update';
 import { changePassword, deleteAccount, getScrobbling, letOthersIn, rename, signOut } from '~/lib/api';
 import { openFolder } from '~/lib/here';
 import { clearHistory, forgetWaiting, settle } from '~/lib/listening';
@@ -63,6 +64,7 @@ function AccountPage() {
           )}</Row>
           <Space />
           {isApp && <Server />}
+          {isApp && <Version />}
           {scrobbling && <Scrobblers of={scrobbling} history={history} />}
           <Row title="Clear history">{(close) => (
             <>

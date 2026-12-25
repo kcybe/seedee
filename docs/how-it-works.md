@@ -139,14 +139,23 @@ The tray, or the menu bar on a Mac, says what is playing and has Play or Pause, 
 
 *Mini player*, next to *Eject*, makes the window small: the disc, the title, three keys and the song's heart, above other windows. Drag it by anything that isn’t a button. It stays where you put it, also the next time, and *Full window* or Esc gives the big window its size and place back. It is the same window and the same player, and the room isn’t drawn meanwhile.
 
-Two switches in your account are about the computer you’re at, so they aren’t kept on the server:
+Three switches in your account are about the computer you’re at, so they aren’t kept on the server:
 
 - *Keep playing when the window is closed.* Closing then hides the window, and the music and your server go on. The tray brings it back, and so does starting Seedee again. *Quit* really quits. Where there is no tray to come back from, closing still quits.
 - *Shortcuts everywhere on this computer.* Ctrl+Alt+Shift+P plays or pauses, with N it skips and with B it goes back. On a Mac those are Control, Option and Shift, and on Windows the Windows key takes the place of Shift, so that AltGr goes on typing its letters. If the system won’t hand them over, the row says so.
+- *Look for new versions of Seedee.* [Below](#new-versions) is what that does. It is on until you turn it off.
+
+### New versions
+
+A minute after it opens, and then once a day, Seedee looks on GitHub whether there is a newer version. If there is one, a slip on the shelf says so. Open it to read what is new, and press *Update now* or *Later*; later is a week, or the version after that one. The music goes on while it is fetched, and nothing restarts by itself: the new version goes in when you next open Seedee, or when you press *Restart now*. Your collection, your account and your settings stay as they are. *Version*, in your account, says which one you have and has *Look now*.
+
+Seedee takes a new version only if it is signed with the key of its releases, for the version and the system it says it is for, and checks that again right before it goes in. If it can’t go in, or the computer goes off halfway, the version you had opens as before and says once what happened.
+
+When a look by itself comes to nothing, without a connection for example, it isn’t mentioned. *Look now*, under *Version* in your account, says why. Installed from the `.deb`, Seedee belongs to your system’s packages, so it shows the command and leaves the rest to you. One you [built yourself](../README.md#build-it-yourself) doesn’t look at all.
 
 ## What goes out
 
-Your server asks other services on your behalf. None of them is told who you are, unless you connect ListenBrainz or Last.fm, or give yt-dlp your cookies.
+Your server asks other services on your behalf, and the app itself asks GitHub about new versions. None of them is told who you are, unless you connect ListenBrainz or Last.fm, or give yt-dlp your cookies.
 
 | Who | What it gets |
 |---|---|
@@ -158,6 +167,7 @@ Your server asks other services on your behalf. None of them is told who you are
 | Shazam | a fingerprint of what the microphone heard, never the recording |
 | ListenBrainz, if you connect it | your token, and what you play from then on: artist, title, record, length and time |
 | Last.fm, if you connect it | the server's key, your permission, and the same about what you play |
+| GitHub, from the app, once a day unless you [turn that off](#in-the-app) | nothing but the question, which is the same from everybody. As with any website, it sees the address you are on the internet with, and when. When you press *Update now* it also sees which file is fetched, and so which system you have |
 
 A song that isn’t in the music folder is streamed from YouTube while it plays. The song that comes next is looked up as a song starts, and fetched only in its last half minute, so a song that is skipped early costs nothing more. Nothing is asked about [how loud](#how-loud) a song is: YouTube says it along with the address.
 

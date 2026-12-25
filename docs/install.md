@@ -25,7 +25,7 @@ macOS 13.5 or later.
 
 From then on it opens like any app. This lets through this one app and nothing else ([Apple on it](https://support.apple.com/en-us/102445)).
 
-A new version has to be let through the same way. It may also ask again for things you had allowed, such as the microphone or your local network: without a signature macOS can't tell that it's the same app as before.
+A new version you download yourself has to be let through the same way; one that Seedee [fetched itself](#updating) doesn't. After either, macOS may ask again for things you had allowed, such as the microphone or your local network: without a signature macOS can't tell that it's the same app as before.
 
 ## Windows
 
@@ -81,6 +81,13 @@ Get-FileHash .\Seedee-*-windows-x64-setup.exe
 
 ## Updating
 
-Seedee doesn't update itself. Download the newer version and install it over the old one; your collection stays.
+From version 0.6.0 on, Seedee tells you when there is a new version and can [put it in by itself](how-it-works.md#new-versions). 0.5.0 can't, so the first time you do it by hand: download the newer version and install it over the old one. Your collection stays.
 
-On Windows the installer offers to remove the old version first. Leave *Delete the application data* unticked there, or your collection goes with it. If Seedee is still open, also in the tray, the installer asks before it closes it.
+- **Mac**: Seedee has to be in *Applications*, not still on the disk image or in *Downloads*. macOS may also refuse to let an app that isn't signed replace itself. Seedee then says so and stays as it was, and you download the new version as you did the first time.
+- **Windows**: a small window shows the installer at work, and Seedee opens again after it.
+- **AppImage**: the new one takes the place of the old one, under the name you gave it. If Seedee may not write to that folder, it says so.
+- **.deb**: Seedee shows you the command. It doesn't ask for your password.
+
+When a new version changes how the collection is stored, it first puts a copy beside it, called `seedee-before-….sqlite`. The last two are kept. An older Seedee doesn't open a collection that a newer one has changed: [how to go back](server.md#going-back).
+
+When you run the installer on Windows yourself, it offers to remove the old version first. Leave *Delete the application data* unticked there, or your collection goes with it. If Seedee is still open, also in the tray, the installer asks before it closes it.

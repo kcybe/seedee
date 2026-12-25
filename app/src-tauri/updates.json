@@ -1,0 +1,5 @@
+{
+  "address": "https://github.com/kcybe/seedee/releases/latest/download/latest.json",
+  "page": "https://github.com/kcybe/seedee/releases",
+  "keys": ["STAND-IN: the public key of the releases goes here, see docs/development.md"]
+}

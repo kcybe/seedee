@@ -76,6 +76,7 @@ Studio, Walnut, Jelly, Concrete, Rain, Daylight, Soda, Bubblegum and Night. You 
 - Discs you keep on your phone or laptop play without a connection
 - The room can be drawn as pixel art, in four sizes, and does so by itself on a computer [without a graphics card](docs/how-it-works.md#pixels)
 - The app has a tray icon and a mini player, and can [go on with its window closed](docs/how-it-works.md#in-the-app)
+- It says when there is a [new version](docs/how-it-works.md#new-versions), and puts it in when you like
 - Several people can use one server, each with their own shelf, hearts and history
 - What you play can be scrobbled to ListenBrainz and Last.fm, also what you played without a connection
 - *Replay* shows what you listened to in any week, month or year, and *Rewind* tells the story of a whole year

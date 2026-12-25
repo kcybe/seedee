@@ -6,7 +6,7 @@ import { HERE, chosen, connectTo, forgetServer, greet, isApp, opensAlone, setLin
 import { Left, Wordmark } from './icons';
 
 // `silent`: the address at which nothing answered
-type Step = { is: 'wait'; text?: string } | { is: 'choose' } | { is: 'address' } | { is: 'install'; part: number; done: number } | { is: 'down'; text: string; place: string; silent?: string };
+type Step = { is: 'wait'; text?: string } | { is: 'choose' } | { is: 'address' } | { is: 'install'; part: number; done: number; before?: boolean } | { is: 'down'; text: string; place: string; silent?: string };
 
 const wordsOf = (e: unknown) => (typeof e === 'string' ? e : (e as Error).message) || 'Something went wrong. Try again.';
 
@@ -35,9 +35,9 @@ export function Welcome({ onReady }: { onReady(): void }) {
     } catch (e) { setStep({ is: 'down', place, text: wordsOf(e) }); }
   }
   async function install() {
-    setStep({ is: 'install', part: 0, done: 0 });
     try {
-      if (!(here?.ready ?? (await lookHere()).ready)) await installHere((part, done) => setStep({ is: 'install', part, done }));
+      const { ready, before } = here ?? await lookHere();
+      if (!ready) { setStep({ is: 'install', part: 0, done: 0, before }); await installHere((part, done) => setStep({ is: 'install', part, done, before })); }
       await open(HERE);
     } catch (e) { setStep({ is: 'down', place: HERE, text: wordsOf(e) }); }
   }
@@ -67,8 +67,8 @@ export function Welcome({ onReady }: { onReady(): void }) {
   if (step.is === 'wait') return <Card quiet={!step.text}><p className="late" role="status">{step.text}</p></Card>;
   if (step.is === 'install') return (
     <Card>
-      <h1>Setting up</h1>
-      <p>Getting the server for this computer. This happens once.</p>
+      <h1>{step.before ? 'A new Seedee' : 'Setting up'}</h1>
+      <p>{step.before ? 'Its server is being unpacked. Your collection stays where it is.' : 'Getting the server for this computer. This happens once.'}</p>
       <progress max={1} value={step.part || undefined} aria-label="Download" />
       <p role="status">{step.done > 0 ? `${Math.round(step.done / 1e6)} MB${step.part ? ` of ${Math.round(step.done / step.part / 1e6)}` : ''}` : 'Starting…'}</p>
     </Card>

@@ -16,7 +16,9 @@ cd app
 npm ci --no-audit --no-fund --silent
 # Other people's work that doesn't bring its licence along is listed in one file: in the package, and in the app's account page.
 node "$root/scripts/notices.mjs" public/notices.txt
-inside="$(node -p 'const [, server, notices] = process.argv; JSON.stringify({ bundle: { resources: { [server]: "server.tar.gz", [notices]: "NOTICES.txt" } } })' "$file" "$root/app/public/notices.txt")"
+# Named after the version (app/src-tauri/src/server.rs looks for that): on Windows a new version is put beside the old
+# one, and if that is cut off the old one still has its own.
+inside="$(node -p 'const [, server, notices] = process.argv; JSON.stringify({ bundle: { resources: { [server]: `server-${require("./src-tauri/tauri.conf.json").version}.tar.gz`, [notices]: "NOTICES.txt" } } })' "$file" "$root/app/public/notices.txt")"
 if [[ " $* " == *" --bundles "* ]]; then kind=(); elif [[ "$(uname)" == Darwin ]]; then kind=(--bundles app); else kind=(--no-bundle); fi
 # On a Mac the disk image is packed in a step of its own: GitHub's Macs now and then find "Resource busy" there, which
 # the next go doesn't, while a fault of the build still fails at once.

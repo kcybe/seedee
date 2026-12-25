@@ -11,12 +11,14 @@ type Told = { key: 'toggle' | 'next' | 'prev' | 'eject' } | { away: boolean } | 
 export const desk = new Live({ keep: false, keys: false, refused: '', tray: true });
 
 const NAME = 'seedee.desktop';
-const read = (): { keep?: boolean; keys?: boolean } => { try { return { ...JSON.parse(localStorage.getItem(NAME) ?? '{}') }; } catch { return {}; } };
-const write = (change: ReturnType<typeof read>) => { try { localStorage.setItem(NAME, JSON.stringify({ ...read(), ...change })); } catch { /* it is chosen until the app closes */ } };
+// `looks` and `later` are about new versions (update.ts)
+interface Chosen { keep?: boolean; keys?: boolean; looks?: boolean; later?: { version: string; until: number } }
+export const chosenHere = (): Chosen => { try { return { ...JSON.parse(localStorage.getItem(NAME) ?? '{}') }; } catch { return {}; } };
+export const chooseHere = (change: Chosen) => { try { localStorage.setItem(NAME, JSON.stringify({ ...chosenHere(), ...change })); } catch { /* it is chosen until the app closes */ } };
 
 export async function setKeep(on: boolean) {
   const tray = await invoke<boolean>('keep_playing', { on });
-  write({ keep: on });
+  chooseHere({ keep: on });
   desk.set({ keep: on, tray });
 }
 /** Whether there is a tray is asked again whenever somebody looks, because trays come and go. */
@@ -26,7 +28,7 @@ async function takeKeys(on: boolean) {
   try { await invoke('take_keys', { on }); desk.set({ keys: on, refused: '' }); return true; }
   catch (e) { desk.set({ keys: false, refused: String(e) }); return false; }
 }
-export async function setKeys(on: boolean) { if (await takeKeys(on)) write({ keys: on }); }
+export async function setKeys(on: boolean) { if (await takeKeys(on)) chooseHere({ keys: on }); }
 
 /** Make the window a small player, or give it its old size and place back. */
 export async function setMini(on: boolean) {
@@ -55,7 +57,7 @@ function say() {
 /** Listen to the app and tell it how things are. Once, when the page has loaded. */
 export async function attend() {
   void invoke('waited_late').then((late) => { waited.late &&= late !== false; }, () => {}); // not known is taken for yes
-  const { keep, keys } = read();
+  const { keep, keys } = chosenHere();
   desk.set({ keep: !!keep }); // so that whoever asks meanwhile doesn't take it back
   try {
     const news = new Channel<Told>();

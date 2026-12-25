@@ -163,7 +163,7 @@ dialog[open] { display: flex; }
 .scan figcaption { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-top: 12px; font-size: 14px; }
 
 /* Collection and store, and what opens over the room in their colours */
-.store, .menu, .picker-card {
+.store, .menu, .picker-card, .slip-card {
   --ink: var(--sheet-ink, #1d1d1f); --room: var(--sheet-room, #f6f6f8); --soft: var(--sheet-soft, #5c5c62); --hair: var(--sheet-hair, #dcdce1); --fill: var(--sheet-fill, #e9e9ed);
   --on-ink: var(--sheet-on-ink, #fff); --raised: var(--sheet-raised, #fff); --pressed: var(--sheet-pressed, #dadae0); --blank: var(--sheet-blank, #d8d8dd); --faint: var(--sheet-faint, #77777f); --alarm: var(--sheet-alarm, #b3261e); --slab: var(--sheet-slab, var(--ink)); --on-slab: var(--sheet-on-slab, var(--on-ink)); --heart: var(--sheet-heart, #e0243b);
   --heading: var(--sheet-heading); color-scheme: var(--sheet-scheme, only light); color: var(--ink);

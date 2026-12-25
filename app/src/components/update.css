@@ -1,0 +1,21 @@
+/* A new version of the app: a slip under the name in the corner, and what it opens. */
+.slip { position: fixed; z-index: 2; top: calc(var(--pad) + 44px + env(safe-area-inset-top, 0px)); left: var(--l); opacity: 0; visibility: hidden; transition: opacity .5s ease, visibility 0s linear .5s; }
+[data-view=browse] .slip, [data-view=undrawn] .slip { opacity: 1; visibility: visible; transition-delay: 0s; }
+/* On the colour of the room, as what is drawn behind it can be of any other. */
+.slip-key { position: relative; display: inline-flex; align-items: center; gap: 8px; min-height: 36px; margin: 4px 0; padding: 0 12px 0 14px; border-radius: 18px; background: color-mix(in srgb, var(--room) 75%, transparent); font-size: 15px; font-weight: 600; white-space: nowrap; animation: swap .5s var(--ease); }
+.slip-key::after { content: ''; position: absolute; inset: -4px 0; } /* room for a thumb */
+.slip-key svg { width: 16px; fill: none; stroke: var(--soft); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: rotate .25s var(--ease); } .slip-key[aria-expanded=true] svg { rotate: 90deg; }
+/* The room's own note comes under it, or it would lie over it wherever the window isn't wide. What is folded out is on top. */
+[data-view=browse]:has(.slip-key) .note.room-note { top: calc(var(--pad) + 96px + env(safe-area-inset-top, 0px)); } .slip:has(.slip-card) { z-index: 5; }
+/* a little disc, which fills while the new version comes */
+.slip-key i { width: 14px; height: 14px; border-radius: 50%; background: conic-gradient(var(--ink) var(--f, 100%), var(--hair) 0); mask: radial-gradient(circle, transparent 2px, #000 2.6px); }
+.slip-card { position: absolute; top: calc(100% + 4px); left: 0; width: min(340px, 100vw - 2 * var(--pad)); max-height: calc(100dvh - 160px); overflow-y: auto; padding: 18px; border-radius: 18px; background: var(--sheet-card, var(--raised)); box-shadow: 0 0 0 1px var(--hair), 0 16px 40px -10px rgb(0 0 0 / .32); animation: swap .35s var(--ease); font-size: 15px; line-height: 1.45; }
+:is(.slip-card, .version) { display: grid; gap: 12px; } :is(.slip-card, .version) > * { margin: 0; min-width: 0; } :is(.slip-card, .version) > p { color: var(--soft); } .version p:empty { display: none; }
+:is(.slip-card, .version) .buttons { gap: 10px; margin: 4px 0 0; } .slip-card .cta { height: 44px; padding: 0 20px; font-size: 15px; }
+.slip-card .new, .version .new { max-height: min(220px, 32dvh); overflow-y: auto; overscroll-behavior: contain; white-space: pre-line; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.version h3 { font-size: 16px; font-weight: 600; }
+:is(.slip-card, .version) code { display: block; margin-top: 6px; padding: 8px 10px; border-radius: 8px; background: var(--fill); color: var(--ink); font-size: 13px; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
+:is(.slip-card, .version) progress { display: block; appearance: none; -webkit-appearance: none; width: 100%; height: 4px; border: 0; border-radius: 2px; background: var(--hair); overflow: hidden; }
+:is(.slip-card, .version) progress::-webkit-progress-bar { background: var(--hair); } :is(.slip-card, .version) progress::-webkit-progress-value { background: var(--ink); border-radius: 2px; transition: width .3s; }
+:is(.slip-card, .version) .amount { font-size: 14px; font-variant-numeric: tabular-nums; }
+@media (max-aspect-ratio: 1/1) { [data-view=browse]:has(.slip-key) .note.room-note { top: calc(var(--pad) + 140px + env(safe-area-inset-top, 0px)); } .slip { top: calc(var(--pad) + 88px + env(safe-area-inset-top, 0px)); left: 50%; translate: -50%; } .slip-card { left: 50%; translate: -50%; } }
