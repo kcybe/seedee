@@ -36,7 +36,7 @@ const filled = (part: number) => ({ '--f': `${part * 100}%` }) as CSSProperties;
 export function Shelf() {
   const canvas = useRef<HTMLCanvasElement>(null), router = useRouter(), collection = useCollection(), user = useUser(), id = user?.id, bare = useRouterState({ select: (s) => s.location.pathname === '/' });
   useEffect(() => {
-    startEngine(canvas.current!, collection, { search: () => openSearch(router), say, pixels: () => say('Drawn in pixels, as this computer is slow at drawing', { name: 'Change', job: openPixels }) });
+    startEngine(canvas.current!, collection, { search: () => openSearch(router), say, pixels: () => say('Drawn in pixels, as this device is slow at drawing', { name: 'Change', job: openPixels }) });
   }, [collection, router]);
   useEffect(() => { if (id) void greet(user!.name); }, [id]);
   useEffect(() => (id ? followDownloads(collection) : undefined), [collection, id]);

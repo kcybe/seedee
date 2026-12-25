@@ -68,7 +68,7 @@ suite('new versions', (it) => [
     await slip(a, 'is out').waitFor();
     for (const [width, height] of [[1280, 820], [760, 560], [390, 844], [320, 568]]) {
       await page.setViewportSize({ width, height });
-      await page.evaluate(async () => (await import('/src/lib/use.ts')).say('Drawn in pixels, as this computer is slow at drawing', { name: 'Change', job() {} }));
+      await page.evaluate(async () => (await import('/src/lib/use.ts')).say('Drawn in pixels, as this device is slow at drawing', { name: 'Change', job() {} }));
       await note.waitFor(); await page.waitForTimeout(400);
       const [line, said] = [await slip(a, 'is out').boundingBox(), await note.boundingBox()];
       assert.ok(said.y >= line.y + line.height && said.y + said.height < height / 2 && said.x >= 0 && said.x + said.width <= width, `${width}: ${JSON.stringify([line, said])}`);

@@ -1,5 +1,8 @@
 {
   "address": "https://github.com/kcybe/seedee/releases/latest/download/latest.json",
   "page": "https://github.com/kcybe/seedee/releases",
-  "keys": ["STAND-IN: the public key of the releases goes here, see docs/development.md"]
+  "keys": [
+    "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDM2Njk5NTk1QkJEMUQ0NzkKUldSNTFORzdsWlZwTmhEcGkxTnB1V1V2QXNmcFVHU2NuRjcrQW1lZmxaQkcvSkpvcDNJWmllQ1AK",
+    "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDkwOTlDREI1NjQ4QUFGNEMKUldSTXI0cGt0YzJaa0NKbVl4TkxKYmw2L1FsUkxpdk1qSFdDSGprU0RuZnJpV3NibUFvVFRJUW8K"
+  ]
 }

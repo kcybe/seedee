@@ -87,7 +87,7 @@ suite('pixels', (it) => [
     await note.getByText('Drawn in pixels').waitFor(); const first = await now(a); assert.ok(first.block > 1 && first.kept === null, JSON.stringify(first));
     await again(a); await drawn(a, true); await page.waitForTimeout(500); assert.equal(await note.count(), 0);
     await page.evaluate(() => localStorage.removeItem('seedee.slow')); await again(a);
-    await note.getByRole('button', { name: 'Change' }).click(); await page.getByText('this computer draws slowly').waitFor(); await slider(a).press('Home'); await drawn(a, false);
+    await note.getByRole('button', { name: 'Change' }).click(); await page.getByText('this device draws slowly').waitFor(); await slider(a).press('Home'); await drawn(a, false);
     await again(a); await page.waitForTimeout(500); assert.deepEqual([(await now(a)).block, (await now(a)).kept], [1, '1']);
   }),
   it('what was too slow twice begins with pixels the next time, for a week, and nonsense that is kept does no harm', async ({ on }) => {

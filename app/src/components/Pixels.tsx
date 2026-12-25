@@ -22,7 +22,7 @@ export function Pixels() {
     <dialog className="tone-sheet" id={ID} aria-label="Pixels" ref={dialog} onClick={(e) => { if (e.target === dialog.current) close(); }}>
       <div className="tone-card pixels-card">
         <header><h3>Pixels</h3><button className="text-btn" type="button" onClick={close}>Done</button></header>
-        <p id="pixels-why">{!own && step > 1 ? 'On because this computer draws slowly. ' : 'Draws the room as pixel art. '}The bigger they are, the less work it is.</p>
+        <p id="pixels-why">{!own && step > 1 ? 'On because this device draws slowly. ' : 'Draws the room as pixel art. '}The bigger they are, the less work it is.</p>
         <input id="pixels-size" type="range" min={0} max={ALL.length - 1} step={1} value={at} style={{ '--f': `${(at / (ALL.length - 1)) * 100}%` } as CSSProperties} aria-label="Size of the pixels" aria-describedby="pixels-why" aria-valuetext={NAMES[step]} onChange={(e) => pixelate(ALL[+e.target.value]!)} />
         <div className="pixels-names" aria-hidden="true">{ALL.map((s) => <span key={s} data-on={s === step || undefined} onClick={() => pixelate(s)}>{NAMES[s]}</span>)}</div>
       </div>
