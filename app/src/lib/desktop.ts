@@ -1,6 +1,7 @@
 // What only the desktop app can do: a tray, a small window, keys everywhere on the computer, and going on while the
 // window is closed (app/src-tauri/src/desktop.rs). What somebody chooses here is about this computer, so it stays on it.
 import { Channel, invoke } from '@tauri-apps/api/core';
+import { waited } from '~/cd/audio.js';
 import { Live } from './live';
 import { cd, glass, tell } from './player';
 import { heard, press } from './system';
@@ -53,6 +54,7 @@ function say() {
 
 /** Listen to the app and tell it how things are. Once, when the page has loaded. */
 export async function attend() {
+  void invoke('waited_late').then((late) => { waited.late &&= late !== false; }, () => {}); // not known is taken for yes
   const { keep, keys } = read();
   desk.set({ keep: !!keep }); // so that whoever asks meanwhile doesn't take it back
   try {

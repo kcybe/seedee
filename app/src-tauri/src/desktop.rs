@@ -264,3 +264,26 @@ fn refused() -> Result<(), String> {
     }
     Ok(())
 }
+
+// ---------- the sound ----------
+/// Whether a song that has waited plays late, as it does with PulseAudio's library before 17 (`#anew` in
+/// app/src/cd/audio.js). WebKit plays through the library found here: in the AppImage its own, else the computer's.
+/// None where that can't be found out.
+#[tauri::command]
+pub fn waited_late() -> Option<bool> {
+    #[cfg(target_os = "linux")]
+    return pulse().map(|version| version < 17);
+    #[cfg(not(target_os = "linux"))]
+    Some(false)
+}
+#[cfg(target_os = "linux")]
+fn pulse() -> Option<u32> {
+    use std::{ffi::{c_char, CStr}, mem::ManuallyDrop};
+    // SAFETY: a library that every sound of the app goes through anyway; it stays loaded, and the text it gives is its own
+    let version = unsafe {
+        let library = ManuallyDrop::new(libloading::Library::new("libpulse.so.0").ok()?);
+        let ask = library.get::<unsafe extern "C" fn() -> *const c_char>(b"pa_get_library_version\0").ok()?;
+        CStr::from_ptr(ask())
+    };
+    version.to_str().ok()?.split('.').next()?.parse().ok()
+}

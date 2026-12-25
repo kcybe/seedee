@@ -465,3 +465,58 @@ suite('the two sides of a song', (it) => [
     assert.deepEqual(await a.page.evaluate(() => taps.filter((t) => t.how === 'disconnect').length), 0);
   }),
 ]);
+
+// In the Linux app, on some versions of WebKit, an element that has waited without ever playing is as late as it waited. So
+// one that has waited is loaded anew as it is told to play (audio.js). Here is counted how often an element is loaded.
+const watched = (a) => a.page.evaluate(() => {
+  window.anew = 0;
+  __cd.deck.els.find((e) => e !== __cd.deck.el).addEventListener('loadstart', () => anew++);
+});
+// How often the element that is heard is loaded, when the same song is cued anew at 12 s and played so long after.
+const cuedAndPlayed = (a, after) => a.page.evaluate(async (after) => {
+  const { deck } = __cd, { el } = deck;
+  let n = 0;
+  el.addEventListener('loadstart', () => n++);
+  deck.pause(0);
+  deck.cue(`${el.src}&again=${after}`, 12);
+  await new Promise((ok) => setTimeout(ok, after));
+  await deck.play();
+  await new Promise((ok) => setTimeout(ok, 1500));
+  return [n, el.paused, el.currentTime > 12.5 && el.currentTime < 16];
+}, after);
+const overTheJoin = async (a) => {
+  await watched(a);
+  await nearly(a, 14); await waiting(a); await a.page.waitForTimeout(1000);
+  await nearly(a, 3); await track(a, 1); await past(a, 1);
+  return a.page.evaluate(() => anew);
+};
+
+suite('a song that has waited', (it) => [
+  it('on Linux the next one is loaded anew when its turn comes, and meets this one', async ({ s, on }) => {
+    const a = await start(on, await record(s, 2, 30), { first: LINUX });
+    await past(a, 1);
+    assert.equal(await overTheJoin(a), 2); // made ready, then anew as it starts
+    await heard(a);
+  }),
+  it('one that is heard and was left waiting is loaded anew as it is played, and one played at once is not', async ({ s, on }) => {
+    const a = await start(on, await record(s, 1, 30), { first: LINUX });
+    await past(a, 1);
+    assert.deepEqual(await cuedAndPlayed(a, 1000), [2, false, true]);
+    assert.deepEqual(await cuedAndPlayed(a, 0), [1, false, true]);
+  }),
+  it('it isn’t where the app says that PulseAudio is mended', async ({ s, on }) => {
+    const a = await start(on, await record(s, 2, 30), { first: LINUX });
+    await a.page.evaluate(async () => { (await import('/src/cd/audio.js')).waited.late = false; });
+    await past(a, 1);
+    assert.equal(await overTheJoin(a), 1);
+    await nearly(a, 25);
+    assert.deepEqual(await cuedAndPlayed(a, 1000), [1, false, true]);
+  }),
+  it('other browsers are left as they are', async ({ s, on }) => {
+    const a = await start(on, await record(s, 2, 30));
+    await past(a, 1);
+    assert.equal(await overTheJoin(a), 1);
+    await nearly(a, 25);
+    assert.deepEqual(await cuedAndPlayed(a, 1000), [1, false, true]);
+  }),
+]);

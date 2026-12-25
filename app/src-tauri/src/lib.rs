@@ -13,7 +13,7 @@ pub fn run() {
         .manage(desktop::Desk::default())
         .invoke_handler(tauri::generate_handler![
             server::server_here, server::install_server, server::start_server, server::open_music,
-            desktop::attach, desktop::now_playing, desktop::keep_playing, desktop::mini_player, desktop::drag_window, desktop::take_keys,
+            desktop::attach, desktop::now_playing, desktop::keep_playing, desktop::mini_player, desktop::drag_window, desktop::take_keys, desktop::waited_late,
         ])
         .setup(|app| { desktop::tray(app.handle()); Ok(()) })
         .on_window_event(desktop::window_event)

@@ -10,15 +10,18 @@ export const SILENCE = 'data:audio/wav;base64,UklGRiwAAABXQVZFZm10IBAAAAABAAIAQB
 const EDGES = Array.from({ length: 16 }, (_, i) => Math.floor(1.5 * 1.42 ** i));
 
 // How near the end a song is when the next one is buffered, when the meeting of the two is timed (before the element
-// says it is over), and when the next one is started: so early that a page busy drawing is still in time. LATEST is
-// the longest a song can be held back.
-const NEAR = 25, PLAN = 4, LEAD = 1.5, LATEST = 3; // seconds
+// says it is over), and when the next one is started: so early that a page busy drawing is still in time, and a second
+// earlier where it has to be loaded again first (see #anew). LATEST is the longest a song can be held back.
+const NEAR = 25, PLAN = 4, LATEST = 4; // seconds
 const STORE = 0.1; // how long an element that begins anew is left unconnected (see #unplug)
 const median = (all) => all.toSorted((a, b) => a - b)[all.length >> 1];
 // WebKit on Linux, which the app there runs in, says it is further in a song than what is heard of it, by about a second.
 // By how much is measured there, and only there: elsewhere a slow moment would pass for it.
 const AHEAD = /X11.*AppleWebKit(?!.*(Chrome|Chromium))/.test(navigator.userAgent);
 const lead = (s) => (AHEAD && s > 0.1 ? Math.min(2.5, s) : 0);
+// Whether a song that has waited plays late (see #anew). The app finds out (lib/desktop.ts); a page can't tell.
+export const waited = { late: AHEAD };
+const early = () => (waited.late ? 2.5 : 1.5);
 // whether the element has the song from `at` on for more than a moment, so that it isn't the file that it waits for
 const has = ({ buffered: b }, at) => Array.from({ length: b.length }, (_, i) => b.start(i) <= at && b.end(i) > at + 2).includes(true);
 
@@ -82,7 +85,7 @@ export class Deck extends EventTarget {
     for (const e of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(e, pressed, { capture: true, passive: true });
   }
   #follow(el) {
-    el.crossOrigin = 'anonymous'; el.preload = 'auto'; el.lag = 0; el.trim = 1; el.meter = null; // how long it is held back, and what its sound is multiplied by
+    el.crossOrigin = 'anonymous'; el.preload = 'auto'; el.lag = 0; el.trim = 1; el.meter = null; el.cold = 0; // how long it is held back, and what its sound is multiplied by
     el.addEventListener('pause', () => el.meter?.tell()); // also when it has ended, or is left for the next one
     const heard = (e, f) => el.addEventListener(e, () => { if (el === this.el) f(); });
     const say = (e) => { this.#stuck = e === 'waiting' ? el.currentTime : null; if (this.current) this.dispatchEvent(new Event(e)); };
@@ -106,7 +109,9 @@ export class Deck extends EventTarget {
     el.addEventListener('play', () => { el.told = false; if (el.src !== SILENCE && !(el === this.el ? this.meant : this.#hand?.going)) el.pause(); });
     el.addEventListener('pause', () => { el.told = el.paused; });
     if (AHEAD) {
-      el.addEventListener('loadstart', () => { el.sought = null; });
+      el.addEventListener('loadstart', () => { el.sought = null; el.cold = 0; });
+      el.addEventListener('loadeddata', () => { el.cold = performance.now(); }); // loaded, and not played yet: see #anew
+      el.addEventListener('playing', () => { el.cold = 0; });
       el.addEventListener('seeking', () => { el.sought = { to: el.currentTime, when: this.ctx?.currentTime }; }); // see #ranOff
       for (const e of ['loadstart', 'seeking']) el.addEventListener(e, () => this.#unplug(el));
       for (const e of ['playing', 'seeked', 'timeupdate']) el.addEventListener(e, () => this.#plug(el));
@@ -230,6 +235,21 @@ export class Deck extends EventTarget {
     });
   }
 
+  // ---------- an element that has waited ----------
+  // Sound on Linux goes out through PulseAudio's library, with PipeWire too. In version 16 of it (Ubuntu 22.04 and 24.04,
+  // and the AppImage, which has its own) a stream that was made and not started yet counts the time all the same, so an
+  // element that hasn't played since it was loaded stands for as long as it had waited, once it is told to play.
+  // Mended in 17: https://gitlab.freedesktop.org/pulseaudio/pulseaudio/-/issues/1383 and .../-/merge_requests/745
+  // Neither a seek nor having played a moment unheard can be relied on to stop that. One that is loaded again as it is
+  // told to play goes at once, so that is what is done with one that has waited.
+  #anew(el) {
+    if (!waited.late || !el.paused || !el.cold || el.readyState < 3 || performance.now() - el.cold < 500) return false;
+    const at = el.currentTime;
+    el.load();
+    if (at) goOn(el, at);
+    return true;
+  }
+
   // ---------- from one song to the next ----------
   #delay(i) { const d = this.ctx.createDelay(LATEST); d.delayTime.value = this.els[i].lag; (this.#trims[i] ?? this.sources[i]).connect(d).connect(this.an); return d; }
   // An element gets a song, and with it `level`: `gain`, by which its sound is multiplied, and `heard`, if how loud it is
@@ -267,7 +287,7 @@ export class Deck extends EventTarget {
     this.#drop();
     const hand = this.#hand = { end, bias: this.#bias };
     // A busy page hears from its alarm late, so what is due is done now and not left to a new one each time.
-    if (end - LEAD <= ctx.currentTime) this.#go(hand); else hand.alarm = this.#alarm(end - LEAD, () => this.#go(hand));
+    if (end - early() <= ctx.currentTime) this.#go(hand); else hand.alarm = this.#alarm(end - early(), () => this.#go(hand));
   }
   // A call at a moment on the clock of the audio, which the timers of a hidden page are not held to.
   #alarm(at, then) {
@@ -284,6 +304,9 @@ export class Deck extends EventTarget {
     const el = this.#spare, called = this.ctx.currentTime;
     hand.going = true;
     this.#hold(el, hand.end - called);
+    // how far one says it is ahead of itself shows from when it goes, which for one that loads first is later
+    let went = called;
+    if (this.#anew(el)) el.addEventListener('playing', () => { went = this.ctx.currentTime; }, { once: true });
     el.play().catch(() => { if (this.#hand === hand) { this.#drop(); this.#next.failed = true; } });
     hand.alarm = this.#alarm(hand.end, () => this.#turn(hand));
     // How long to hold it is known better once it moves. What both elements are ahead of themselves by falls out.
@@ -292,7 +315,7 @@ export class Deck extends EventTarget {
       if (!el.paused && el.currentTime > 0) seen.push(this.ctx.currentTime - el.currentTime);
       if (seen.length < 6 && this.ctx.currentTime < hand.end - 0.02) return setTimeout(measure, 10);
       if (!seen.length) return;
-      const zero = median(seen), read = called - zero; // where it says it was when it was told to play
+      const zero = median(seen), read = went - zero; // where it says it was when it began
       this.#hold(el, hand.end - hand.bias - zero);
       this.#bias = lead(read) || this.#bias; // one that hasn't jumped ahead yet tells nothing
       if (Math.abs(this.#bias - hand.bias) > 0.1) { this.#silence(hand.alarm); hand.end += this.#bias - hand.bias; hand.bias = this.#bias; hand.alarm = this.#alarm(hand.end, () => this.#turn(hand)); }
@@ -313,7 +336,7 @@ export class Deck extends EventTarget {
     const { el, ctx } = this, hand = this.#hand;
     // The meeting is under way and says so itself. Unless the song ended long before it was due: then its length was wrong.
     if (hand && ctx.currentTime > hand.end - hand.bias - el.lag - 0.5) {
-      if (!hand.tail && ctx.currentTime >= hand.end - LEAD) this.#go(hand); // it is due, and the alarm for it still on its way
+      if (!hand.tail && ctx.currentTime >= hand.end - early()) this.#go(hand); // it is due, and the alarm for it still on its way
       return void setTimeout(() => this.#turn(hand), (hand.end - ctx.currentTime) * 1000 + 250); // should that one not come
     }
     this.#drop();
@@ -403,7 +426,9 @@ export class Deck extends EventTarget {
     // A song that refuses can do so before the wait is over. Then it never starts, and is on all the same: what
     // hears of the refusal (song.js) goes on to the next upload only if the music is meant to be playing.
     if (this.#wait) { this.#owed = true; const cued = this.current; await this.#wait; if (!this.meant || this.current !== cued) return; }
-    if (this.el.paused) this.#began = [this.ctx.currentTime, this.el.currentTime];
+    const { el } = this, from = el.currentTime;
+    if (this.#anew(el)) el.addEventListener('playing', () => { this.#began = [this.ctx.currentTime, from]; }, { once: true });
+    else if (el.paused) this.#began = [this.ctx.currentTime, from];
     try { await this.el.play(); this.#owed = false; } catch (e) { if (e.name === 'NotAllowedError') { this.#owed = false; this.dispatchEvent(new Event('blocked')); } } // 'fail' covers the rest
   }
   pause(fade = 0.12) {

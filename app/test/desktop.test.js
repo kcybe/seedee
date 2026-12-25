@@ -4,9 +4,11 @@ import assert from 'node:assert/strict';
 import { suite } from './device.js';
 import { until } from './steps.js';
 
-// `tray`: there is one. `refused`: what it says instead of giving the shortcuts.
-function shell({ tray, refused }) {
+// `tray`: there is one. `refused`: what it says instead of giving the shortcuts. `late`: whether a song that has waited
+// plays late, null for not known; then it is Linux.
+function shell({ tray, refused, late }) {
   const calls = [], callbacks = new Map();
+  if (late !== undefined) Object.defineProperty(Navigator.prototype, 'userAgent', { get: () => 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/60.5 Safari/605.1.15' });
   let n = 0;
   window.__shell = { calls, tray, refused, says(told) { this.news.onmessage(told); } };
   window.__TAURI_INTERNALS__ = {
@@ -14,6 +16,7 @@ function shell({ tray, refused }) {
     async invoke(command, args) {
       if (command === 'attach') window.__shell.news = args.news; else calls.push([command, args]);
       if (command === 'keep_playing') return window.__shell.tray;
+      if (command === 'waited_late') return late;
       if (command === 'take_keys' && args.on && window.__shell.refused) throw window.__shell.refused;
     },
   };
@@ -135,5 +138,14 @@ suite('the desktop app', (it) => [
     await see(true); await says(a, { key: 'eject' }); await a.view('browse');
     await see(false); assert.equal(await byItself('play'), true, 'taken out while it was hidden');
     await insert(a);
+  }),
+  it('the player hears whether a song that has waited plays late here, and takes it for yes if the app can’t tell', async ({ s, on }) => {
+    const as = await s.member('Ada'), taken = (a) => a.page.evaluate(async () => (await import('/src/cd/audio.js')).waited.late);
+    for (const [late, want] of [[false, false], [true, true], [null, true]]) {
+      const a = await on({ as, first: inShell({ late }) });
+      await until(async () => (await asked(a, 'waited_late')).length);
+      assert.equal(await taken(a), want);
+    }
+    assert.equal(await taken(await on({ as })), false); // no Linux, nothing to mend
   }),
 ]);

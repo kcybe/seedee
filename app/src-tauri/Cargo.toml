@@ -23,9 +23,10 @@ tauri-plugin-opener = "2"
 tauri-plugin-single-instance = "2"
 tauri-plugin-global-shortcut = "2"
 
-# already there under the single-instance plugin; asks whether there is a tray
+# already there under the single-instance plugin and the tray; asks whether there is a tray, and which PulseAudio
 [target.'cfg(target_os = "linux")'.dependencies]
 zbus = "5"
+libloading = "0.9"
 
 # already there under Tauri; the job that ends the server with everything it started
 [target.'cfg(windows)'.dependencies]
