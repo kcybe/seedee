@@ -1,7 +1,8 @@
 name: Try the downloads
 
-# Builds every download and uses it the way somebody would (scripts/try-download/): on pull requests that touch how
-# the downloads are made, and by hand. It makes no release.
+# Builds every download and uses it the way somebody would (scripts/try-download/), then has an older version update
+# itself to it (scripts/try-update/): on pull requests that touch how the downloads are made, and by hand. It makes no
+# release. The keys are made for the run, and what it builds looks for new versions on its own computer only.
 on:
   workflow_dispatch:
   pull_request:
@@ -9,9 +10,11 @@ on:
       - .github/actions/build/**
       - .github/workflows/release.yml
       - .github/workflows/release-apple-silicon.yml
+      - .github/workflows/release-sign.yml
       - .github/workflows/try.yml
       - .github/block-outside.ps1
       - .github/release-notes.md
+      - .github/whats-new.md
       - scripts/appimage-*.mjs
       - scripts/build-app.sh
       - scripts/bundle-server.sh
@@ -19,6 +22,8 @@ on:
       - scripts/licences/**
       - scripts/release*.mjs
       - scripts/try-download/**
+      - scripts/try-update/**
+      - scripts/updates.mjs
       - app/src-tauri/**
 
 permissions:
@@ -66,11 +71,21 @@ jobs:
         # one out until February 2027, or until the shortage is over. Started by hand, all four are tried.
         system: ${{ fromJSON(github.event_name == 'pull_request' && '["mac-intel","linux-x64","windows-x64"]' || '["mac-apple-silicon","mac-intel","linux-x64","windows-x64"]') }}
     runs-on: ${{ fromJSON('{"mac-apple-silicon":"macos-26","mac-intel":"macos-26-intel","linux-x64":"ubuntu-22.04","windows-x64":"windows-2025"}')[matrix.system] }}
-    timeout-minutes: 60
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Make keys for this run
+        shell: bash
+        run: |
+          npm ci --prefix app --no-audit --no-fund --silent
+          node scripts/try-update/prepare.mjs "$RUNNER_TEMP/keys"
+          echo "NEW=$(node scripts/release.mjs version)" >> "$GITHUB_ENV"
       - uses: ./.github/actions/build
         with:
           system: ${{ matrix.system }}
@@ -105,6 +120,38 @@ jobs:
           rustc -O scripts/try-download/yt-dlp.rs -o yt-dlp-stand-in.exe
           pwsh ./.github/block-outside.ps1
           node scripts/try-download/windows-app.mjs download/*-setup.exe yt-dlp-stand-in.exe shots
+
+      # The same once more with a lower version, which then updates itself to the one above.
+      - name: Put the new version aside
+        shell: bash
+        run: |
+          mv download new; rm -r app/src-tauri/target/release/bundle
+          # the build takes this away and stops if it isn’t there, which it isn’t the second time
+          if [[ "$RUNNER_OS" == Linux ]]; then sudo touch /usr/lib/x86_64-linux-gnu/gstreamer-1.0/libgstrtp.so; fi
+          echo "OLD=$(node scripts/try-update/prepare.mjs older)" >> "$GITHUB_ENV"
+      - uses: ./.github/actions/build
+        with:
+          system: ${{ matrix.system }}
+      - name: Offer the new version, and some that are no good
+        shell: bash
+        run: |
+          mv download old
+          # signed as the version it is, which is not the one this source says it is by now
+          node scripts/try-update/offers.mjs new "$NEW" "$RUNNER_TEMP/keys" offers
+          rm -r "$RUNNER_TEMP/keys"
+      - name: Try the update on Linux
+        if: runner.os == 'Linux'
+        timeout-minutes: 25
+        run: scripts/try-update/linux.sh old new offers "$OLD" "$NEW"
+      - name: Try the update on a Mac
+        if: runner.os == 'macOS'
+        timeout-minutes: 35
+        run: scripts/try-update/mac.sh old/*.app.tar.gz new/*.app.tar.gz offers "$OLD" "$NEW"
+      - name: Try the update on Windows
+        if: runner.os == 'Windows'
+        timeout-minutes: 25
+        shell: pwsh
+        run: ./scripts/try-update/windows.ps1 (Resolve-Path old/*-setup.exe).Path (Resolve-Path new/*-setup.exe).Path "$PWD\offers" $env:OLD $env:NEW
 
       # Pictures of the screen only, never the apps: anybody with a GitHub account can fetch these.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

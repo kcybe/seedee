@@ -3,11 +3,11 @@
 # by somebody who isn't root, then used through the real window with no network at all. For the runners of try.yml.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-work="$(mktemp -d)"; mkdir -p shots
-cargo install tauri-driver --locked --quiet --root "$work/tools"
+work="$(mktemp -d)" driver="${RUNNER_TEMP:-/tmp}/driver"; mkdir -p shots
+cargo install tauri-driver --locked --quiet --root "$driver" # scripts/try-update/linux.sh uses it as well
 cp -r tones "$work/"
 cp download/*.deb "$work/seedee.deb"; cp download/*.AppImage "$work/Seedee.AppImage"
-cp "$(command -v node)" "$work/tools/bin/tauri-driver" scripts/try-download/drive.mjs "$work/"
+cp "$(command -v node)" "$driver/bin/tauri-driver" scripts/try-download/{drive,window}.mjs "$work/"
 
 # Inside the container: a screen, a window manager, a sound server whose speakers can be listened to, and the driver.
 cat > "$work/session.sh" <<'SESSION'
@@ -24,7 +24,7 @@ sleep 2
 for run in first again; do /work/node /work/drive.mjs "$run" "$1" /work/tones /shots || { grep -vi mesa /tmp/driver.log | tail -30; exit 1; }; done
 SESSION
 
-tools="xvfb openbox wmctrl dbus-x11 pulseaudio pulseaudio-utils webkit2gtk-driver procps libgl1-mesa-dri tcpdump fuse3" # fuse3 is on every Ubuntu desktop
+tools="xvfb openbox wmctrl dbus-x11 pulseaudio pulseaudio-utils webkit2gtk-driver procps libgl1-mesa-dri tcpdump fuse3 ca-certificates" # the last two are on every Ubuntu desktop
 chmod -R a+rX "$work" # mktemp's folder is the runner's alone, and ada has to read it
 for ubuntu in 22.04 24.04; do
   for kind in deb AppImage; do

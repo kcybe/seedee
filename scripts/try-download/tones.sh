@@ -1,6 +1,6 @@
 #!/bin/bash
 # Tones to play, one in each of the formats songs come in, for the tries of try.yml. Needs ffmpeg.
-# In stereo: WebKit on Linux goes down when a stereo song follows a mono one.
+# In stereo, as songs are.
 set -euo pipefail
 mkdir -p "$1"; i=1
 for tone in First:mp3:libmp3lame:440 Second:m4a:aac:554 Third:webm:libopus:659 Fourth:opus:libopus:784; do

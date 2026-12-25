@@ -46,8 +46,11 @@ public static class Win {
   [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct STARTUPINFO { public int cb; public string reserved, desktop, title; public int x, y, xs, ys, xc, yc, fill, flags; public short show, cb2; public IntPtr r2, i, o, e; }
   [StructLayout(LayoutKind.Sequential)] struct PROCESS_INFORMATION { public IntPtr process, thread; public int pid, tid; }
   [StructLayout(LayoutKind.Sequential)] struct LABEL { public IntPtr sid; public int attributes; }
-  [DllImport("advapi32.dll", SetLastError = true)] static extern bool SaferCreateLevel(int scope, int level, int flags, out IntPtr handle, IntPtr reserved);
-  [DllImport("advapi32.dll", SetLastError = true)] static extern bool SaferComputeTokenFromLevel(IntPtr level, IntPtr token, out IntPtr result, int flags, IntPtr reserved);
+  [DllImport("kernel32.dll")] static extern IntPtr GetCurrentProcess();
+  [DllImport("advapi32.dll", SetLastError = true)] static extern bool CreateRestrictedToken(IntPtr token, int flags, int n1, IntPtr off, int n2, IntPtr drop, int n3, IntPtr restrict, out IntPtr result);
+  [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)] static extern bool ConvertStringSecurityDescriptorToSecurityDescriptor(string text, int revision, out IntPtr sd, IntPtr size);
+  [DllImport("advapi32.dll", SetLastError = true)] static extern bool GetSecurityDescriptorDacl(IntPtr sd, out bool there, out IntPtr acl, out bool byDefault);
+  [DllImport("advapi32.dll", SetLastError = true)] static extern bool SetTokenInformation(IntPtr token, int what, ref IntPtr pointer, int size);
   [DllImport("advapi32.dll", SetLastError = true)] static extern bool ConvertStringSidToSid(string text, out IntPtr sid);
   [DllImport("advapi32.dll", SetLastError = true)] static extern bool SetTokenInformation(IntPtr token, int what, ref LABEL label, int size);
   [DllImport("advapi32.dll", SetLastError = true)] static extern bool GetTokenInformation(IntPtr token, int what, IntPtr into, int size, out int needed);
@@ -55,9 +58,14 @@ public static class Win {
   [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)] static extern bool CreateProcessAsUser(IntPtr token, string file, StringBuilder line, IntPtr pa, IntPtr ta, bool inherit, int flags, IntPtr env, string cwd, ref STARTUPINFO si, out PROCESS_INFORMATION pi);
   static void Must(bool ok, string what) { if (!ok) throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error(), what + ": " + new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error()).Message); }
   public static int StartLimited(string file, string args) {
-    IntPtr level, token, medium;
-    Must(SaferCreateLevel(2, 0x20000, 1, out level, IntPtr.Zero), "level");
-    Must(SaferComputeTokenFromLevel(level, IntPtr.Zero, out token, 0, IntPtr.Zero), "token");
+    // The kind Windows makes for an administrator who signs in. One made with Safer still says it is elevated, and then
+    // an installer can't open the app it has put in. What it makes has to belong to the user, not to the administrators.
+    IntPtr mine, token, medium, user, sd, acl; bool there, byDefault;
+    string me = System.Security.Principal.WindowsIdentity.GetCurrent().User.Value;
+    Must(OpenProcessToken(GetCurrentProcess(), 0xF01FF, out mine), "own token");
+    Must(CreateRestrictedToken(mine, 4, 0, IntPtr.Zero, 0, IntPtr.Zero, 0, IntPtr.Zero, out token), "token");
+    Must(ConvertStringSidToSid(me, out user) && SetTokenInformation(token, 4, ref user, IntPtr.Size), "owner");
+    Must(ConvertStringSecurityDescriptorToSecurityDescriptor("D:(A;;GA;;;" + me + ")(A;;GA;;;SY)", 1, out sd, IntPtr.Zero) && GetSecurityDescriptorDacl(sd, out there, out acl, out byDefault) && SetTokenInformation(token, 6, ref acl, IntPtr.Size), "access");
     Must(ConvertStringSidToSid("S-1-16-8192", out medium), "sid");
     var label = new LABEL { sid = medium, attributes = 0x20 };
     Must(SetTokenInformation(token, 25, ref label, Marshal.SizeOf(label) + 12), "integrity");
