@@ -91,6 +91,8 @@ The *Tone* key beside the volume has five bands, at about 60 Hz, 250 Hz, 1, 4 an
 
 What you play meanwhile is added to your history once the server is back. Signing out removes what was kept.
 
+A server can also be silent for a moment only, for instance just after it has started. A song you ask for then says *Loading…* and begins by itself, where you left it, once the server answers. After a minute without an answer it says that the server can't be reached; pressing play while it still loads stops the wait. “The music was cut off” is only said of a song that was playing. When the app opens and gets no answer, it says so and goes on asking, and carries on by itself.
+
 Over https, or on this computer, the web page also keeps itself in the browser and can go on a phone's home screen. Over plain http it needs the server to open.
 
 ## Lyrics
