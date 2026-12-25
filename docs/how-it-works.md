@@ -168,6 +168,5 @@ Between the app and the server, the app sends a token with what it asks. Songs a
 - Some Linux desktops, such as GNOME without an extension for it, have no tray. There closing the window quits.
 - The tone control makes room for what it turns up, but filtering also moves peaks about. On a record mastered right up to full scale some can come out up to about 3 dB over it, also when a band is only turned down. With *Even loudness* off and the volume near the top, those are clipped.
 - One disc doesn’t run into the next, and silence that a file has at its own ends stays. Where songs meet, a few thousandths of a second can be off; in the Linux app a few hundredths, and more on a computer that is very busy.
-- In the Linux app, songs with one channel (mono) can't be played from the folder: WebKit there goes down when a stereo song follows one.
 - Node's `vm` is not a sandbox. The player code from youtube.com runs with the server's own rights.
 - Artwork and recordings belong to their owners.

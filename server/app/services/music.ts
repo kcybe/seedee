@@ -27,7 +27,7 @@ const LARGEST = 2 * 1024 ** 3
 
 // `loud` is what its tags say of its loudness, and null if they say nothing; one that was read before tags were asked for that has none yet.
 // `upload`: it was saved from this upload on YouTube, byte for byte.
-interface Song { title: string; artist: string; by: string; album: string; year: number | null; no: number; side: number; ms: number; mono: boolean; cover: boolean; loud?: Loudness | null; upload?: string }
+interface Song { title: string; artist: string; by: string; album: string; year: number | null; no: number; side: number; ms: number; cover: boolean; loud?: Loudness | null; upload?: string }
 interface File extends Song { id: string; path: string; stamp: string }
 interface Own { id: string; key: string; files: File[] }
 
@@ -72,7 +72,7 @@ function loudness({ common: c, native }: IAudioMetadata): Loudness | null {
 async function read(file: string, called: string): Promise<Song> {
   const tags = await parseFile(file, { duration: true, skipPostHeaders: true }).catch(() => null), { common: c, format: f } = tags ?? {}
   if (!tags || !c || !f || !(f.duration || f.sampleRate)) throw fail(415, `${path.basename(called)} can’t be read as music`)
-  const [folder, above] = path.dirname(called).split(/[\\/]/).filter((d) => d && d !== '.').reverse(), sound = { ms: Math.round((f.duration ?? 0) * 1000), mono: f.numberOfChannels === 1, cover: !!c.picture?.length, loud: loudness(tags) }
+  const [folder, above] = path.dirname(called).split(/[\\/]/).filter((d) => d && d !== '.').reverse(), sound = { ms: Math.round((f.duration ?? 0) * 1000), cover: !!c.picture?.length, loud: loudness(tags) }
   if (fromMix(called)) return { title: path.basename(called, path.extname(called)).replace(/ \([2-9]\)$/, ''), by: folder, artist: folder, album: '', year: null, no: 0, side: 1, ...sound }
   const [, no, rest] = /^(?:\d+-)?(\d{1,3})[\s._-]+(.+)$/.exec(path.basename(called, path.extname(called))) ?? []
   const [, album, year] = /^(.+?)(?: \((\d{4})\))?$/.exec(folder ?? '') ?? [], line = (s?: string | null) => s?.replace(/[\s\p{Cc}]+/gu, ' ').trim().slice(0, 200)
@@ -186,19 +186,17 @@ export async function ownCover(id: string, px = 1200) {
 }
 
 // ---------- playing ----------
-// WebKit on Linux goes down when a stereo song follows a song with one channel, so it isn't given those.
-const FRAGILE = /X11.*AppleWebKit(?!.*(Chrome|Chromium))/
 /** The file to play for a song: one of the folder's own, or an upload on YouTube that we have as a file. */
-export async function fileFor(id: string, browser = ''): Promise<{ path: string; type: string } | null> {
-  const f = await songFor(id, browser)
+export async function fileFor(id: string): Promise<{ path: string; type: string } | null> {
+  const f = await songFor(id)
   return f && { path: path.join(DIR, f.path), type: TYPES[kind(f.path)] }
 }
 /** How loud that is: what its own tags say, or else what YouTube said of the upload it was saved from, or is. */
-export async function loudnessFor(id: string, browser = ''): Promise<Loudness> {
-  const f = await songFor(id, browser), upload = f ? f.upload : id, lufs = f?.loud?.lufs === undefined && upload ? readLoudness(upload) : undefined
+export async function loudnessFor(id: string): Promise<Loudness> {
+  const f = await songFor(id), upload = f ? f.upload : id, lufs = f?.loud?.lufs === undefined && upload ? readLoudness(upload) : undefined
   return { ...(lufs !== undefined && { lufs }), ...f?.loud, ...(f && { file: hash(`${f.path}|${f.stamp}`) }) }
 }
-async function songFor(id: string, browser: string): Promise<File | null> {
+async function songFor(id: string): Promise<File | null> {
   void refresh(60_000).catch(() => {})
   if (!files.size) return null
   let f = [...records.values()].flatMap((r) => r.files).find((x) => x.id === id)
@@ -207,7 +205,7 @@ async function songFor(id: string, browser: string): Promise<File | null> {
     const albums = [...starter, ...(await db.from('records').select('body').whereRaw('instr(body, ?) > 0', [`"${id}"`])).map((r) => JSON.parse(r.body) as Album)].filter(has)
     for (const a of albums) f ??= filesFor(a)[a.tracks.findIndex((t) => t.yt.includes(id))]
   }
-  return f && !(f.mono && FRAGILE.test(browser)) ? f : null
+  return f ?? null
 }
 
 // ---------- taking in a file ----------

@@ -58,12 +58,12 @@ test('the music folder', { concurrency: 4 }, async (t) => {
       assert.ok(await play('paranoid000') >= 500, 'the others still come from YouTube');
     }),
 
-    it('a song with one channel is kept from the app on Linux', async ({ call, member, send }) => {
+    it('a song with one channel goes to the app on Linux like any other', async ({ call, member, send }) => {
       const ada = await member('Ada'), me = call.as(ada), mono = await songFile({ ...OK, title: 'Airbag', trackNumber: 1, mono: true });
       const { data } = await send(ada, 'a.wav', mono), { data: { album } } = await me('/api/shelf', post({ id: data.id }));
       await me('/api/shelf', post({ id: 'MPREb_okcomp' }));
       const as = async (id, agent) => { const r = await me(`/api/stream/${id}`, { headers: { 'user-agent': agent } }); return r.status === 200 ? r.data.length : r.status; };
-      assert.deepEqual([await as(album.tracks[0].yt[0], LINUX_APP), await as('airbag00000', LINUX_APP), await as('airbag00000', LINUX_APP.replace('X11; Linux x86_64', 'Macintosh; Intel Mac OS X 10_15_7'))], [404, SONG.length, mono.length]);
+      assert.deepEqual([await as(album.tracks[0].yt[0], LINUX_APP), await as('airbag00000', LINUX_APP), await as('airbag00000', LINUX_APP.replace('X11; Linux x86_64', 'Macintosh; Intel Mac OS X 10_15_7'))], [mono.length, mono.length, mono.length]);
     }),
 
     it('only the owner adds files, only music, and nothing lands outside the folder', async ({ call, member, send, all, home, dir }) => {

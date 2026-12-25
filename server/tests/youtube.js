@@ -38,7 +38,7 @@ function found({ query, params }) {
   return [];
 }
 
-// Near silence, on two channels: one is enough to bring down WebKitGTK (see audio.js in the app).
+// Near silence.
 const wav = (channels, seconds = 8) => {
   const rate = 8000, n = rate * channels * seconds, b = Buffer.alloc(44 + n, 128);
   b.write('RIFF', 0); b.writeUInt32LE(36 + n, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(channels, 22);

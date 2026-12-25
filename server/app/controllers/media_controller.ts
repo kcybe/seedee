@@ -46,14 +46,14 @@ export default class MediaController {
   // How loud songs are, as far as this server knows. `now` is for the one that is about to play, and finds its
   // address first, which is where YouTube says it: the player would ask for that anyway.
   async loudness({ request }: HttpContext) {
-    const ids = String(request.input('ids') ?? '').split(',').filter((id) => VIDEO_ID.test(id) || FILE_ID.test(id)).slice(0, 100), browser = request.header('user-agent')
-    if (request.input('now') !== undefined && ids.length === 1 && VIDEO_ID.test(ids[0]) && !(await fileFor(ids[0], browser))) await resolveVideo(ids[0]).catch(() => {}) // what is wrong with it is the player’s to find out
-    return Object.fromEntries(await Promise.all(ids.map(async (id) => [id, await loudnessFor(id, browser)])))
+    const ids = String(request.input('ids') ?? '').split(',').filter((id) => VIDEO_ID.test(id) || FILE_ID.test(id)).slice(0, 100)
+    if (request.input('now') !== undefined && ids.length === 1 && VIDEO_ID.test(ids[0]) && !(await fileFor(ids[0]))) await resolveVideo(ids[0]).catch(() => {}) // what is wrong with it is the player’s to find out
+    return Object.fromEntries(await Promise.all(ids.map(async (id) => [id, await loudnessFor(id)])))
   }
 
   // A song, whole or in part: from the music folder if it is there, or else from YouTube. `preload` only finds its address.
   async song(ctx: HttpContext) {
-    const { request, response, params } = ctx, file = await fileFor(String(params.id), request.header('user-agent'))
+    const { request, response, params } = ctx, file = await fileFor(String(params.id))
     if (file) return request.input('preload') !== undefined ? response.status(204) : this.#file(ctx, file)
     if (FILE_ID.test(params.id)) throw fail(404, 'That song isn’t in the music folder any more')
     if (!VIDEO_ID.test(params.id)) throw fail(400, 'That is not a song')
