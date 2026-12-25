@@ -5,6 +5,8 @@ import { fillUp } from './steps.js';
 
 const S = (a, f) => a.page.evaluate(f), still = (a) => a.page.waitForFunction(() => __cd.S.cursor === __cd.S.focus && __cd.S.held === null && !__cd.S.stand), slider = (a) => a.page.getByRole('slider', { name: 'Disc on the shelf' });
 const front = async (a) => { await still(a); return S(a, () => __cd.S.focus); }, spoken = (a) => slider(a).getAttribute('aria-valuetext'), sign = (a) => S(a, () => { const s = document.querySelector('.sign'); return s.dataset.on === undefined ? null : s.textContent; });
+/** Writes down every letter that is shown from here on. It goes after 0.9 s, which on a busy computer is over before somebody has asked for it. */
+const signs = (a) => S(a, () => { const s = document.querySelector('.sign'); window.shown = []; new MutationObserver(() => { if (s.dataset.on !== undefined && shown.at(-1) !== s.textContent) shown.push(s.textContent); }).observe(s, { attributes: true, childList: true, characterData: true, subtree: true }); }), shown = (a) => S(a, () => window.shown);
 /** Where on the page the knob is with that disc in front. */
 const knob = (a, i) => a.page.evaluate((i) => { const { left, top, width, height } = document.querySelector('.slide').getBoundingClientRect(); return [left + 11 + ((width - 22) * i) / (__cd.cases.length - 1), top + height / 2]; }, i);
 const long = async (on, n, how) => { const a = await on(how); await fillUp(a, n); return a; };
@@ -73,7 +75,7 @@ suite('the slider', (it) => [
     // in one go: on a busy computer the letters of `keyboard.type` can come so far apart that each begins a new name
     const type = (text) => page.evaluate((text) => [...text].map((key) => new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })).forEach((e) => document.body.dispatchEvent(e)), text);
     const a = await long(on, 104), { page } = a, artist = async () => { const i = await front(a); return page.evaluate((i) => __cd.catalog[i].artist, i); };
-    await page.keyboard.press('m'); await page.waitForFunction(() => { const s = document.querySelector('.sign'); return s.dataset.on !== undefined && s.textContent === 'M'; }, null, { polling: 20 }); assert.match(await artist(), /Mband/); const m = await front(a); assert.doesNotMatch(await page.evaluate((i) => __cd.catalog[i - 1].artist, m), /Mband/, 'the first of them');
+    await signs(a); await page.keyboard.press('m'); assert.match(await artist(), /Mband/); assert.deepEqual(await shown(a), ['M']); const m = await front(a); assert.doesNotMatch(await page.evaluate((i) => __cd.catalog[i - 1].artist, m), /Mband/, 'the first of them');
     await page.waitForFunction(() => document.querySelector('.sign').dataset.on === undefined);
     await type('mband 05x'); assert.match(await artist(), /Mband 05\d/, 'what isn’t there leads nowhere');
     await page.waitForTimeout(1000); await page.keyboard.press('Shift+C'); assert.match(await artist(), /Cband/); await page.waitForTimeout(1000);
@@ -110,8 +112,8 @@ suite('the slider', (it) => [
   }),
   it('letters leave the menu of the shelf alone', async ({ s, on }) => {
     const a = await long(on, 40, { as: await s.member('Ada') }), { page } = a, menu = page.locator('[role=menu]'), button = page.locator('.top .chooser > button'), at = () => S(a, () => __cd.S.focus);
-    await button.click(); await menu.waitFor(); await page.keyboard.press('m'); await page.evaluate(() => document.activeElement.blur()); await page.keyboard.press('m'); assert.deepEqual([await at(), await sign(a), await menu.count()], [0, null, 1]);
-    await page.mouse.click(640, 60); await menu.waitFor({ state: 'detached' }); await page.keyboard.press('m'); assert.ok(await front(a) > 10); assert.equal(await sign(a), 'M');
+    await signs(a); await button.click(); await menu.waitFor(); await page.keyboard.press('m'); await page.evaluate(() => document.activeElement.blur()); await page.keyboard.press('m'); assert.deepEqual([await at(), await shown(a), await menu.count()], [0, [], 1]);
+    await page.mouse.click(640, 60); await menu.waitFor({ state: 'detached' }); await page.keyboard.press('m'); assert.ok(await front(a) > 10); assert.deepEqual(await shown(a), ['M']);
     // the letter is above the disc in front, below the bar, and touches nothing
     for (const [width, height] of [[1280, 800], [1920, 1080], [1024, 640], [390, 844], [390, 664], [375, 667], [320, 568], [844, 390]]) {
       await page.setViewportSize({ width, height }); await page.waitForTimeout(150); await page.keyboard.press('m');

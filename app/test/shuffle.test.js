@@ -158,7 +158,9 @@ suite('shuffle and repeat', (it) => [
     await nearly(a, 3); await begun(a);
     await page.keyboard.press('r'); // off: the next one
     await track(a, 1);
-    assert.equal(await page.evaluate(() => __cd.deck.els.filter((e) => !e.paused).length), 1);
+    // the one before is left to end by itself, and may be a few milliseconds from it
+    assert.equal(await page.evaluate(() => __cd.deck.els.filter((e) => !e.paused && (e === __cd.deck.el || e.duration - e.currentTime > 0.3)).length), 1);
+    await page.waitForFunction(() => __cd.deck.els.filter((e) => !e.paused).length === 1);
     // and at the last song, where off means the end
     await page.keyboard.press('r'); await playAt(a, 2); await nearly(a, 3); await begun(a);
     await page.keyboard.press('r'); await page.keyboard.press('r');

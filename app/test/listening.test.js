@@ -53,7 +53,7 @@ suite('listening', (it) => [
     await a.page.route('**/api/plays', (r) => r.abort());
     await start(s, a); await hear(a, 50); await pause(a);
     await change(a, bea, () => a.page.unroute('**/api/plays')); // the connection is back once Ada is gone
-    await start(s, a); await hear(a, 40); await pause(a); await until(async () => (await bea.all()).plays);
+    await start(s, a); await hear(a, 40); await pause(a); await until(async () => (await bea.all()).plays); await until(async () => (await waiting(a)).length < 2); // the device hears a moment later that the server has it
     // whatever would go to the server for Bea has gone by now
     assert.deepEqual([(await bea.all()).plays, (await bea.all()).ms, (await ada.all()).plays, await waiting(a)], [1, 40_000, 0, [first.title]]);
     await change(a, ada); await until(async () => !(await waiting(a)).length);

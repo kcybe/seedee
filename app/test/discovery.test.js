@@ -174,9 +174,9 @@ suite('discovery', (it) => [
       await page.waitForFunction(() => window.sample && !sample.paused && sample.readyState > 2 && !__cd.deck.playing); const was = await name();
       await page.evaluate(() => { const el = sample; window.sample = null; for (let i = 0; i < 6; i++) __hear(5.1, el); }); await page.waitForFunction((t) => document.querySelector('.feed h1').textContent !== t, was);
     }
-    await page.click('#store-close'); await page.click('#mini'); await a.view('playing'); await hear(a, 10); await pause(a); await until(async () => (await ada.all()).ms === 50_000);
+    await page.click('#store-close'); await page.click('#mini'); await a.view('playing'); await hear(a, 10); await pause(a); await until(async () => (await ada.all()).ms === 50_000); await until(async () => !(await waiting(a)).length); // the device hears a moment later that the server has it
     const { plays, songs } = await ada.all();
-    assert.deepEqual([plays, songs.map((x) => x.pick.title), await waiting(a)], [1, ['Everything In Its Right Place'], []], 'only the disc, which waited meanwhile');
+    assert.deepEqual([plays, songs.map((x) => x.pick.title)], [1, ['Everything In Its Right Place']], 'only the disc, which waited meanwhile');
   }),
   it('a radio gets longer while the lyrics are open and the song is counted', async ({ s, on }) => {
     const ada = await somebody(s), a = await on({ as: ada.person, at: '/album/MPREb_okcomp' }), { page } = a, asked = [], songs = () => page.evaluate(() => __cd.catalog[__cd.S.loaded].tracks);
