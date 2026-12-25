@@ -104,7 +104,7 @@ function parts() {
   // Tauri puts it beside the app in every Linux package, already built
   if (process.platform === 'linux') app.push({ name: 'Tauri’s GStreamer plugin (libgsttauriasset.so)', licence: 'MIT', texts: [], by: ['© Tauri Programme within The Commons Conservancy'], note: 'Its source: https://github.com/tauri-apps/tauri-gstreamer-plugin' });
   const server = packages('server');
-  // those that keep their licence files are in the server’s folder with them
+  // server/scripts/pack.mjs puts the licence files there are into the server’s folder
   const bare = server.filter((e) => !e.texts.length && !vips(e.name));
   if (server.some((e) => vips(e.name))) bare.push({ name: 'libvips, which sharp brings, and the libraries in it', licence: 'LGPL-3.0-or-later', by: ['© the authors of libvips and of those libraries'], note: 'What they are is listed in the README.md of its package, in the server’s folder. Its source: https://github.com/lovell/sharp-libvips', texts: ['LGPL-3.0', 'GPL-3.0'].map((n) => read(at(`scripts/licences/${n}.txt`))) });
   for (const e of [...window, ...app, ...server]) {
@@ -142,8 +142,8 @@ function write(sections) {
   const order = [], number = (key) => { if (!order.includes(key)) order.push(key); return `[${order.indexOf(key) + 1}]`; };
   const lines = [
     'Seedee is under the MIT licence: the file LICENSE. It is made with other people’s work, which stays under its own',
-    'licences. Listed here is what is in this build and doesn’t bring its licence along. The packages of the server keep',
-    'theirs beside them in the server’s folder, and Node.js, which runs it, has its own there, in NODE-LICENSE.',
+    'licences. Listed here is what is in this build and doesn’t bring its licence along. Those of the server’s packages are',
+    'in the server’s folder, in LICENCES.txt, and Node.js, which runs it, has its own there, in NODE-LICENSE.',
     'The number in brackets after a name is the text of its licence, further down.',
     ...(process.platform === 'linux' ? ['An AppImage also carries libraries of the system it was built on: usr/share/doc/seedee/system-libraries.txt in it.'] : []),
   ];

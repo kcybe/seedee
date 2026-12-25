@@ -24,6 +24,9 @@ on:
       - scripts/try-download/**
       - scripts/try-update/**
       - scripts/updates.mjs
+      - server/bin/**
+      - server/package-lock.json
+      - server/scripts/pack.mjs
       - app/src-tauri/**
 
 permissions:

@@ -38,6 +38,21 @@ On every pull request [a workflow](../.github/workflows/windows.yml) also runs S
 
 When a pull request touches how the downloads are made, the Windows installer is also tried by `scripts/try-download/windows-app.mjs`: it installs it, uses the app, types on other keyboard layouts, makes the window small, closes it to the tray and ends it in several ways, installs it over itself while it plays, and uninstalls it. The tray’s icon and menu aren’t part of it: the taskbar on GitHub’s runners has an administrator’s rights and shows no icon of an ordinary program, which is what the check starts. It moves your music and app data folders while it runs and uninstalls Seedee, so it is for a computer that is thrown away afterwards.
 
+## How the server is packed
+
+`scripts/bundle-server.sh` builds the server and lets `server/scripts/pack.mjs` put it into one file, `app/server.js`, with every package it uses. Node reads that in a fraction of the time that thousands of small files take. Beside it stay the two packages with native code, `better-sqlite3` and `sharp`, only for the kind of computer it is packed on, and a few short files that AdonisJS looks for by name. `npm run dev` and `npm test` have nothing to do with it and use the source.
+
+The packed server is tested by the same tests, in `server/`:
+
+```sh
+PACKED=../dist/server npm test     # after scripts/bundle-server.sh
+```
+
+- A new file in `server/config/` has to be added to the list in `server/bin/server.ts`.
+- A package that loads files of its own by their path, or has native code, doesn’t fit into one file. `pack.mjs` stops when something it needs isn’t there, but it can’t see everything, so run the tests like this after adding one.
+- What the server never needs, such as AdonisJS’s command line and drivers for other databases, is left out by name in `pack.mjs`.
+- The first start writes what V8 made of the code into `cache/` in the server’s folder, about 3 MB, and later ones begin with it. It can be deleted at any time. Node doesn’t use one that belongs to other code or is damaged.
+
 ## Releases
 
 The version is in `app/package.json`, `server/package.json`, `app/src-tauri/tauri.conf.json` and `app/src-tauri/Cargo.toml`, the same in all four. Raise it there, write what is new in [`.github/whats-new.md`](../.github/whats-new.md) under the same number, and merge. That text is what the app shows whoever has an older version, as plain text, and it stands on top of the release’s page: a merge to `main` that raises the version starts the [Release workflow](../.github/workflows/release.yml). It can also be started by hand, under *Actions*.
@@ -91,7 +106,7 @@ Cargo's registry and the compiled crates are cached for each system. Only runs o
 
 The Mac builds are signed ad hoc and the Windows one not at all ([what people then see](install.md)). A certificate would go into the `Build` step of [the shared build steps](../.github/actions/build/action.yml). The Linux builds are made on Ubuntu 22.04 so that they run on older systems; GitHub takes that runner away on 17 April 2027, and then the build has to move into an `ubuntu:22.04` container.
 
-A download carries the licences of what it is made of. `scripts/notices.mjs` writes them into one file while the app is built: the crates linked in on that system, the window's libraries and fonts, and the server's packages that don't bring a licence file. It isn't kept in the repo. Something under a licence that isn't on its short list stops the build: read the licence, then add it there or leave the thing out. `node --test scripts/notices.test.mjs` tries it on a made-up project. The libraries an AppImage takes from the system it is built on are listed inside it, with their Ubuntu packages, versions and where the source is (`scripts/appimage-libraries.mjs`). Some of them are under a version 2 of the GPL or LGPL with no later one, which asks for the source from the same place as the program: the script has their names and why, and `scripts/appimage-sources.mjs` fetches exactly those versions from Launchpad into `Seedee-…-linux-x64-AppImage-sources.tar`, one more file of the release. The names are kept by hand, so a library that newly comes into the AppImage under such a licence has to be added. GSAP isn't open source; [its own terms](https://gsap.com/standard-license) allow its use in an app like this one and ask that its notices stay, which is why the build keeps such comments.
+A download carries the licences of what it is made of. `scripts/notices.mjs` writes them into one file while the app is built: the crates linked in on that system, the window's libraries and fonts, and the server's packages that don't bring a licence file. It isn't kept in the repo. The licences of the server’s packages that do bring one are in `LICENCES.txt` in the server’s folder, written by `server/scripts/pack.mjs`. Something under a licence that isn't on its short list stops the build: read the licence, then add it there or leave the thing out. `node --test scripts/notices.test.mjs` tries it on a made-up project. The libraries an AppImage takes from the system it is built on are listed inside it, with their Ubuntu packages, versions and where the source is (`scripts/appimage-libraries.mjs`). Some of them are under a version 2 of the GPL or LGPL with no later one, which asks for the source from the same place as the program: the script has their names and why, and `scripts/appimage-sources.mjs` fetches exactly those versions from Launchpad into `Seedee-…-linux-x64-AppImage-sources.tar`, one more file of the release. The names are kept by hand, so a library that newly comes into the AppImage under such a licence has to be added. GSAP isn't open source; [its own terms](https://gsap.com/standard-license) allow its use in an app like this one and ask that its notices stay, which is why the build keeps such comments.
 
 ## How things move
 

@@ -24,7 +24,13 @@ is(`the server says ${version}`, JSON.parse(fs.readFileSync(path.join(at, 'packa
 is('Node’s licence is with it', server.some((f) => rel(f) === 'NODE-LICENSE' && fs.statSync(f).size > 10_000));
 const libvips = server.map(rel).filter((f) => /@img\/sharp-libvips-[^/]+\/package\.json$/.test(f)).map(path.posix.dirname);
 is('what libvips is made of is written beside it', libvips.every((d) => fs.existsSync(path.join(at, d, 'README.md'))), libvips.join(', '));
-is('packages keep their licences', server.filter((f) => /node_modules\/.*\/licen[cs]e[^/]*$/i.test(rel(f))).length > 100);
+// All the packages of the server are in one file, each under a line that says where it is from, and their licences in another.
+const PACKAGE = /^\/\/ \.\.\/node_modules\/((?:@[^/\n]+\/)?[^/\n]+)\/.*$/gm, code = fs.readFileSync(path.join(at, 'app/server.js'), 'utf8').replace(/^\/\/ [\w@.\\/-]+$/gm, (l) => l.replaceAll('\\', '/'));
+const packages = [...new Set([...code.matchAll(PACKAGE)].map((m) => m[1]))], licences = fs.readFileSync(path.join(at, 'LICENCES.txt'), 'utf8');
+const without = packages.filter((p) => !licences.includes(`\n${'='.repeat(100)}\n${p} `));
+is(`the licences of its ${packages.length} packages are with it`, packages.length > 100 && !without.length, without.join(', '));
+const native = server.map(rel).filter((f) => /^node_modules\/(@img\/)?[^/]+\/package\.json$/.test(f)).map(path.posix.dirname);
+is('and those that are files of their own keep theirs', native.length > 1 && native.every((d) => libvips.includes(d) || server.some((f) => path.posix.dirname(rel(f)) === d && /licen[cs]e/i.test(path.basename(f)))), native.join(', '));
 const licence = fs.readFileSync(path.join(root, 'LICENSE'), 'utf8'), ours = (f) => fs.existsSync(f) && fs.readFileSync(f, 'utf8') === licence;
 is('the licence is in the app', under(app).some((f) => path.basename(f) === 'LICENSE' && ours(f)));
 is('and in the server', ours(path.join(at, 'LICENSE')));
@@ -36,7 +42,7 @@ const unnamed = under(app).filter((f) => /\.so(\.\d+)*$/.test(f)).map((f) => pat
 is('every library it carries is named', !unnamed.length, unnamed.join(', '));
 
 // Ours, as opposed to what came ready-made from others, who have build computers of their own.
-const theirs = (f) => /^(node_modules\/|NODE-LICENSE$|node(\.exe)?$)/.test(rel(f));
+const theirs = (f) => /^(node_modules\/|(NODE-LICENSE|LICENCES\.txt|node(\.exe)?)$)/.test(rel(f));
 const own = [...server.filter((f) => !theirs(f)), ...under(path.join(root, 'app/dist'))], program = under(app).find((f) => path.basename(f) === binary);
 is(`the app’s binary is there`, !!program);
 const spellings = (p) => [...new Set([p, p.replaceAll('\\', '/'), p.replaceAll('/', '\\')])];
@@ -62,8 +68,10 @@ const registry = (after) => /^[\\/]\.cargo[\\/]registry[\\/]src[\\/]/.test(after
 const home = found([...own, ...(program ? [program] : [])], spellings(os.homedir()), registry);
 is('nothing of ours names the builder’s home', !home.length, list(home));
 // Other people's addresses are left out of this one: the binary, as the crates built into it carry who wrote them; the
-// notices, which are their copyright lines; and in the window's code the comments that say whose a piece is.
-const mail = own.filter((f) => path.basename(f) !== 'notices.txt').flatMap((f) => (fs.readFileSync(f, 'latin1').replace(/\/\*![\s\S]*?\*\//g, '').match(/[\w.+-]{2,}@[a-z0-9-]+(\.[a-z0-9-]+)*\.(com|net|org|io|dev|me|il)\b/gi) ?? []).filter((m) => !/@example\./.test(m)).map((m) => `${path.basename(f)}: ${m}`));
+// notices, which are their copyright lines; in the window's code the comments that say whose a piece is; and in the
+// server's the packages, from the line that names one to the next that names a file of ours.
+const ours_in = (f) => fs.readFileSync(f, 'latin1').replace(/\/\*![\s\S]*?\*\//g, '').replace(/^\/\/ \.\.[\\/]node_modules[\\/][\s\S]*?(?=^\/\/ (?!\.\.[\\/])[\w.\\/-]+\.js$|(?![\s\S]))/gm, '');
+const mail = own.filter((f) => path.basename(f) !== 'notices.txt').flatMap((f) => (ours_in(f).match(/[\w.+-]{2,}@[a-z0-9-]+(\.[a-z0-9-]+)*\.(com|net|org|io|dev|me|il)\b/gi) ?? []).filter((m) => !/@example\./.test(m)).map((m) => `${path.basename(f)}: ${m}`));
 is('nothing of ours has an e-mail address in it', !mail.length, list(mail));
 const left = server.map(rel).filter((f) => !f.startsWith('node_modules/') && /(^|\/)(\.env[^/]*|[^/]*\.(log|sqlite3?|db|test\.\w+)|key)$|^(tests?|tmp|coverage)\//i.test(f));
 is('nothing is left from developing or testing', !left.length, list(left));

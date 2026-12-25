@@ -1,18 +1,23 @@
 // The real server for a test: a process of its own on an empty folder, with a made-up YouTube behind it.
 import { spawn } from 'node:child_process';
+import fsSync from 'node:fs';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { youtube } from './youtube.js';
 
 const root = path.resolve(import.meta.dirname, '..');
+// PACKED=<folder> tries what scripts/pack.mjs made instead of the source, with the Node in it if there is one.
+const packed = process.env.PACKED && path.resolve(process.env.PACKED), own = packed && path.join(packed, process.platform === 'win32' ? 'node.exe' : 'node');
+const [node, start, cwd] = packed ? [fsSync.existsSync(own) ? own : process.execPath, ['bin/server.js'], packed] : [process.execPath, ['--import', '@poppinss/ts-exec', 'bin/server.ts'], root];
 
 // With the SEEDEE_HOME and PORT of one that was stopped, it is that one again.
 export async function stack(env = {}) {
   const [home, yt] = await Promise.all([fs.mkdtemp(path.join(os.tmpdir(), 'seedee-test-')), youtube()]);
-  const server = spawn(process.execPath, ['--no-warnings', '--import', './tests/offline.js', '--import', '@poppinss/ts-exec', 'bin/server.ts'], {
-    cwd: root, stdio: ['pipe', 'pipe', 'pipe', 'ipc'],
-    env: { ...process.env, NODE_ENV: 'test', LOG_LEVEL: 'warn', HOST: '127.0.0.1', PORT: 0, SEEDEE_HOME: home, SEEDEE_MUSIC: '', APP_KEY: '', FAKE_YOUTUBE: yt.url, YTDLP_PATH: '/nowhere', SEEDEE_DOWNLOADS: '0', SEEDEE_LASTFM_KEY: '', SEEDEE_LASTFM_SECRET: '', ...env },
+  const server = spawn(node, ['--no-warnings', '--import', pathToFileURL(path.join(root, 'tests/offline.js')).href, ...start], {
+    cwd, stdio: ['pipe', 'pipe', 'pipe', 'ipc'],
+    env: { ...process.env, ...(packed && { PACKED: packed }), NODE_ENV: 'test', LOG_LEVEL: 'warn', HOST: '127.0.0.1', PORT: 0, SEEDEE_HOME: home, SEEDEE_MUSIC: '', APP_KEY: '', FAKE_YOUTUBE: yt.url, YTDLP_PATH: '/nowhere', SEEDEE_DOWNLOADS: '0', SEEDEE_LASTFM_KEY: '', SEEDEE_LASTFM_SECRET: '', ...env },
   });
   let said = '';
   for (const out of [server.stdout, server.stderr]) out.on('data', (b) => { said += b; });

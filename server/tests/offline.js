@@ -1,4 +1,6 @@
 import net from 'node:net';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 // Loaded before the server in a test, so that nothing it does leaves this computer: what is meant for
 // YouTube goes to the made-up one at FAKE_YOUTUBE, and everything else has no answer.
@@ -19,8 +21,11 @@ const { listen } = net.Server.prototype;
 net.Server.prototype.listen = function (...how) { this.once('listening', () => process.send?.({ port: this.address().port })); return listen.apply(this, how); };
 
 // What the server does once a day, or whenever something is due to be sent, when a test asks for it.
+// A packed server has its own of everything (scripts/pack.mjs), so it is asked for them.
+const packed = process.env.PACKED && pathToFileURL(path.resolve(process.env.PACKED, 'app/server.js')).href;
+const part = async (name) => (packed ? (await import(packed)).parts[`app/services/${name}.js`]() : import(`#services/${name}`));
 process.on('message', async (job) => {
-  if (job === 'tidy') { const { tidy } = await import('#services/tidy'); await tidy(); }
-  else { const { send } = await import('#services/scrobbling'); await send(); }
+  if (job === 'tidy') { const { tidy } = await part('tidy'); await tidy(); }
+  else { const { send } = await part('scrobbling'); await send(); }
   process.send({ done: job });
 });
