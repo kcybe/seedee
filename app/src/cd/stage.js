@@ -36,7 +36,9 @@ function surroundings(renderer, { walls: [low, high], boxes }) {
   g.dispose(); for (const m of s.children) { m.geometry.dispose(); m.material.dispose(); }
   return around;
 }
+const SHADOWS = 1024;
 const FLOOR = { x: 3.4, top: 3.2, bottom: 2.4 }; // how far around the player there are shadows
+const box = new THREE.Box3(), there = new THREE.Matrix4();
 
 export class Stage {
   constructor(canvas, look) {
@@ -59,7 +61,7 @@ export class Stage {
     const key = this.key = new THREE.DirectionalLight();
     key.castShadow = true;
     // blurred this much, a finer map would look the same and take four times the work with every move
-    key.shadow.mapSize.set(1024, 1024);
+    key.shadow.mapSize.set(SHADOWS, SHADOWS);
     key.shadow.blurSamples = 8;
     key.shadow.bias = -0.0004; key.shadow.normalBias = 0.012;
     key.shadow.camera.layers.enable(UNMIRRORED);
@@ -82,7 +84,7 @@ export class Stage {
     if (known) return; // somebody's own version of a theme has other colours, but the same light
     this.renderer.setClearColor(0x000000, 0); // where nothing stands the floor has nothing to show
     key.position.set(...sun.from); key.intensity = sun.power; key.color.set(sun.colour ?? '#ffffff');
-    shadow.radius = sun.blur;
+    shadow.radius = sun.blur; this.shaded = null;
     const reach = sun.reach ?? 1;
     Object.assign(shadow.camera, { left: -FLOOR.x * reach, right: FLOOR.x * reach, top: FLOOR.top * reach, bottom: -FLOOR.bottom * reach, near: 1, far: 14 }); shadow.camera.updateProjectionMatrix();
     this.shade.opacity = sun.shade; this.shade.color.set(sun.shadow && sun.shadow !== 'lamp' ? sun.shadow : '#000000');
@@ -183,6 +185,20 @@ export class Stage {
     this.scene.matrixWorldAutoUpdate = false; // once is enough for both
   }
 
+  // Shadows are drawn and blurred only where something stands, or stood when they were last: all around that the floor is as light as it was. Each thing says how big it is.
+  #cast() {
+    const { shadow } = this.key, was = this.shaded, now = this.shaded = new THREE.Box3(), wide = Math.ceil(shadow.radius) + 1;
+    shadow.updateMatrices(this.key);
+    for (const { visible, matrixWorld, userData: { size } } of this.scene.children) if (visible && size) now.union(box.copy(size).applyMatrix4(there.multiplyMatrices(shadow.matrix, matrixWorld)));
+    if (was) box.copy(now).union(was); else { box.min.setScalar(0); box.max.setScalar(1); } // all of it in another light, and the first time, when there are no maps yet
+    // The floor is in the map too, and the blur looks a little further than it is drawn. So what it is made from is drawn a little further out.
+    [shadow.mapPass, shadow.map].forEach((map, n) => {
+      if (!map) return;
+      const on = (v, by) => Math.min(SHADOWS, Math.max(0, Math.round(v * SHADOWS) + by * (2 + n) * wide)), l = on(box.min.x, -1), b = on(box.min.y, -1);
+      map.scissorTest = true; map.scissor.set(l, b, on(box.max.x, 1) - l, on(box.max.y, 1) - b);
+    });
+  }
+
   // A soft dark patch where an object nearly touches the table.
   contact(w, d, strength, spread = 0.16) {
     const m = 256 * (spread / (w + 2 * spread)) + 6;
@@ -276,6 +292,7 @@ export class Stage {
     if (this.art) this.art.render();
     else {
       this.#reflect();
+      if (r.shadowMap.needsUpdate) this.#cast();
       if (due) this.mirror();
       r.clear();
       r.render(this.bgScene, this.bgCam);

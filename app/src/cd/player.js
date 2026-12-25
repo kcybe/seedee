@@ -29,7 +29,7 @@ const KEYS = [['prev', 0.2], ['play', 0.3], ['next', 0.4], ['eject', 0.5], ['shu
 
 export class Player {
   constructor() {
-    const g = this.group = new THREE.Group();
+    const g = this.group = new THREE.Group(); g.userData.size = new THREE.Box3(new THREE.Vector3(-0.79, 0, -0.79), new THREE.Vector3(0.79, TOP + 0.05, 0.79)); // without the lid, which casts no shadow
     const o = squircle(HALF, 0.3), few = squircle(HALF, 0.3, 2.5, 9, 8);
     const circ = (r, y, of = o) => ({ pts: circleLike(of, r), y });
     const hull = (o, steps) => {

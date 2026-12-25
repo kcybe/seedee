@@ -95,7 +95,7 @@ function parts() {
     clear: glass({ color: 0xa6a9ae, body: 0.05, edge: 0.3, roughness: 0.07, env: 0.16, veil: 0.12, along: [0.75, 0.42, 0], shift: -0.3 }),
     trayMat: new THREE.MeshPhysicalMaterial({ color: 0x17181a, roughness: 0.38, metalness: 0, clearcoat: 0.3, clearcoatRoughness: 0.3, shadowSide: THREE.DoubleSide }),
     mirrorMat: discMaterial({ shine: 0.85 }),
-    // the room that each takes at most (stage.js)
+    // how big each is at most, for its shadow (stage.js)
     sizes: { shut: box(W / 2 + 0.01, H / 2 + 0.01, T / 2 + 0.01), open: box(3 * W / 2 + 0.01, H / 2 + 0.01, W + T), disc: box(R, R, 0.03) },
   };
   kit.trayMat.userData.pixel = { plain: true };

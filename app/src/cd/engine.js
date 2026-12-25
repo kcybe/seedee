@@ -1016,16 +1016,16 @@ export async function start(canvas, collection, ask) {
       stage.sway.x = ease(stage.sway.x, (Math.abs(ptr.x) > 1 ? 0 : ptr.x * 3) + (shot === 'playing' && !stage.art ? Math.sin(now / 5200) * 2.4 : 0), 0.04, dt, 0.001);
       stage.sway.y = ease(stage.sway.y, Math.abs(ptr.y) > 1 ? 0 : ptr.y * 1.4, 0.04, dt, 0.001);
     }
-    // shadows only change while something is moving; the spinning disc does not count. The renderer puts
+    // shadows only change while a case or a disc on its way is moving; the spinning disc does not count, nor the lid, which is clear, nor the camera. The renderer puts
     // needsUpdate back once it has drawn them, so what moves under the open store is caught up with after.
     const by = gsap.globalTimeline.time() - moved; moved += by; // everything here is moved by gsap, whose clock may be a frame ahead or behind
     if (by > 0) {
       S.pace = (S.part - S.was) / by; S.was = S.part; aside.pace = (aside.much - aside.was) / by; aside.was = aside.much; for (const c of cases) { c.pace = (c.k - c.was) / by; c.was = c.k; }
       for (const key in seen) { going[key] = (stage.view[key] - seen[key]) / by; seen[key] = stage.view[key]; }
     }
-    const moves = placeCases(dt) || S.busy; if (moves) settling = 4;
+    const moves = placeCases(dt) || cases[S.hero]?.disc?.group.parent === scene; if (moves) settling = 4;
     if (settling > 0) { settling--; stage.renderer.shadowMap.needsUpdate = true; stir(); }
-    const turns = stage.frame() || moves || settling > 0;
+    const turns = stage.frame() || moves || S.busy || settling > 0;
     if (!drag.on && !asleep() && (stage.due || aimed)) { pick(); canvas.style.cursor = hover >= 0 || hoverKey ? 'pointer' : ''; }
     if (S.loaded !== null) clock.set({ now: deck.place, end: trackLength() });
     if (worn.now.look !== stage.look && (!hidden || now > chosen + 120)) dressUp(hidden);
