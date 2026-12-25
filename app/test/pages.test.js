@@ -31,4 +31,11 @@ suite('many discs', (it) => [
       return said;
     }), ['b', 'a', null, null, null, 'b', null, 'Another name']);
   }),
+  it('nothing stays behind of a page that was closed, though most of its covers were never seen', async (t) => {
+    const { context, page } = await many(t, { viewport: { width: 380, height: 600 } }), cdp = await context.newCDPSession(page), close = () => page.click('#store-close').then(() => page.waitForFunction(() => !document.querySelector('.grid')));
+    const nodes = async () => { await page.waitForTimeout(300); await cdp.send('HeapProfiler.collectGarbage'); return (await cdp.send('Memory.getDOMCounters')).nodes; };
+    await close(); const once = await nodes(); // 200 tiles are more than 3000 nodes
+    for (let n = 0; n < 3; n++) { await page.locator('.top').getByRole('link', { name: 'Collection' }).click(); await page.waitForFunction(() => document.querySelectorAll('.grid .tile').length === 200); await close(); }
+    const now = await nodes(); assert.ok(now < once + 2000, `${once} and then ${now}`);
+  }),
 ]);

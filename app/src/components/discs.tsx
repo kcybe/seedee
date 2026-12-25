@@ -29,7 +29,12 @@ export function Picture({ className, name, src, now = false }: { className: stri
 }
 function Arriving({ src: address, now }: { src: string; now: boolean }) {
   const src = useSource(address), [state, setState] = useState<'coming' | 'here' | 'gone'>('coming');
-  const look = useCallback((img: HTMLImageElement | null) => { if (img?.complete && img.naturalWidth) setState('here'); }, []); // it may have come before the scripts
+  const look = useCallback((img: HTMLImageElement) => {
+    if (src && !img.hasAttribute('src')) img.src = src; // React does all this twice while developing
+    if (img.complete && img.naturalWidth) setState('here'); // it may have come before the scripts
+    // One that was never scrolled to goes on waiting for that, and in Chromium the whole page it was on stays in memory with it.
+    return () => { if (!img.complete) img.removeAttribute('src'); };
+  }, [src]);
   return state === 'gone' || !src ? null : <img ref={look} src={src} alt="" decoding="async" loading={now ? 'eager' : 'lazy'} className={state === 'here' ? 'here' : undefined} onLoad={() => setState('here')} onError={() => setState('gone')} />;
 }
 export const Jewel = ({ disc, big = false }: { disc: Disc; big?: boolean }) => <span className="case"><span className="cd" /><span className="shell">{disc.kind === 'Mix' ? <Burned disc={disc} big={big} /> : <Picture className="cover" name={disc.title} src={coverOf(disc, big)} now={big} />}</span></span>;
