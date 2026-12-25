@@ -48,7 +48,7 @@ suite('drawing', (it) => [
       };
       hold.go(4); same('the shelf'); __cd.focus(6); hold.go(0.4); same('along the shelf');
       __cd.load(3); await hold.ready(); for (let i = 0; i < 4; i++) { hold.go(0.65); grab(); } same('a disc on its way'); hold.go(6); same('playing');
-      __cd.openShelf(); hold.go(3); stage.sway.x = 3; stage.sway.y = -1.4; stage.frame(); same('from the side');
+      __cd.openShelf(); hold.go(3); stage.sway.x = 3; stage.sway.y = -1.4; stage.frame(); same('from the side'); stage.sway.x = 70; stage.frame(); same('from far to the side');
       return wrong;
     });
     assert.deepEqual(wrong, []);

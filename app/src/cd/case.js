@@ -26,6 +26,7 @@ function label(around, rings) {
 
 // Much of a tray is where nobody can look while the case is shut: the hub and what is around it are under the cover, and its ribs go into the plate. So its triangles are listed
 // three times, and each picture takes the list it needs: `all`, those that can be `seen`, or those for the floor, which shows no more than the lowest ribs.
+// The numbers here and in facing() go by the tray, by how deep a case is, and by the cover page: where it lies (T / 2 - 0.02) and how big it is (1.206). Change one, and look at them again.
 function sorted(g) {
   const p = g.attributes.position, all = [...g.index.array], seen = [], floor = [];
   for (let i = 0; i < all.length; i += 3) {
