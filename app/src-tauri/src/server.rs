@@ -5,12 +5,12 @@
 
 use std::{
     fs, io::{self, Read, Write}, net::{SocketAddr, TcpListener, TcpStream}, path::{Path, PathBuf},
-    process::{Child, ChildStdin, Command, Stdio}, sync::Mutex, time::{Duration, Instant},
+    process::{Child, ChildStdin, Command, Stdio}, sync::{atomic::{AtomicBool, Ordering::Relaxed}, Mutex}, time::{Duration, Instant},
 };
 
 use serde::Serialize;
 use sha2::{Digest, Sha256};
-use tauri::{ipc::Channel, AppHandle, Manager, State};
+use tauri::{ipc::Channel, plugin::{Builder, TauriPlugin}, AppHandle, Manager, State, Wry};
 use tauri_plugin_opener::OpenerExt;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -20,7 +20,7 @@ const PORT: u16 = 5190;
 const LIMIT: u64 = 600 << 20;
 
 #[derive(Default)]
-pub struct Running(Mutex<Option<Process>>);
+pub struct Running { process: Mutex<Option<Process>>, asked: AtomicBool } // `asked`: the page wanted it since the app was opened
 struct Process {
     child: Child, stdin: Option<ChildStdin>, address: String,
     #[cfg(windows)] _all: Option<std::os::windows::io::OwnedHandle>, // the job; letting go of it ends what is left
@@ -48,7 +48,7 @@ fn source(app: &AppHandle) -> Option<(Source, String)> {
     Some((from, sum))
 }
 
-struct Places { programs: PathBuf, program: PathBuf, home: PathBuf, music: PathBuf }
+struct Places { programs: PathBuf, program: PathBuf, home: PathBuf, music: PathBuf, used: PathBuf }
 fn places(app: &AppHandle) -> Answer<Places> {
     let data = app.path().app_local_data_dir().map_err(said("There is no folder for the app’s data"))?;
     let home = data.join("home");
@@ -56,7 +56,7 @@ fn places(app: &AppHandle) -> Answer<Places> {
     let programs = data.join("server");
     // named after what is in it, so another build of the app brings its own server
     let name = checksum().map_or(VERSION.to_owned(), |s| format!("{VERSION}-{}", s.chars().take(12).collect::<String>()));
-    Ok(Places { program: programs.join(name), programs, home, music })
+    Ok(Places { program: programs.join(name), programs, home, music, used: data.join("server-used") })
 }
 fn node(program: &Path) -> PathBuf { program.join(if cfg!(windows) { "node.exe" } else { "node" }) }
 
@@ -77,7 +77,7 @@ pub async fn install_server(app: AppHandle, news: Channel<News>) -> Answer<()> {
 fn install(p: &Places, from: Source, sum: &str, news: &Channel<News>) -> Answer<()> {
     if node(&p.program).exists() { return Ok(()); }
     fs::create_dir_all(&p.programs).map_err(said("Could not make a folder for the server"))?;
-    let (file, fresh) = (p.programs.join("download"), p.programs.join("new"));
+    let fresh = p.programs.join("new");
     let (from, total): (Box<dyn Read>, u64) = match from {
         Source::Inside(packed) => {
             let f = fs::File::open(packed).map_err(said("The server inside the app could not be opened"))?;
@@ -90,31 +90,26 @@ fn install(p: &Places, from: Source, sum: &str, news: &Channel<News>) -> Answer<
             (Box::new(r.into_body().into_reader()), size)
         }
     };
-    let (mut body, mut out, mut hash) = (from.take(LIMIT), fs::File::create(&file).map_err(said("Could not save the download"))?, Sha256::new());
+    // kept in memory until it is checked, so that what is unpacked is what was checked
+    let (mut body, mut packed, mut hash) = (from.take(LIMIT), Vec::with_capacity(total.min(LIMIT) as usize), Sha256::new());
     let (mut part, mut done, mut told) = (vec![0u8; 1 << 16], 0u64, Instant::now());
     loop {
         let n = body.read(&mut part).map_err(said("The download broke off. Try again."))?;
         if n == 0 { break; }
         hash.update(&part[..n]);
-        out.write_all(&part[..n]).map_err(said("Could not save the download. Is the disk full?"))?;
+        packed.extend_from_slice(&part[..n]);
         done += n as u64;
         if told.elapsed() > Duration::from_millis(80) { told = Instant::now(); let _ = news.send(News { done, total }); }
     }
-    out.sync_all().map_err(said("Could not save the download"))?;
     let _ = news.send(News { done, total: done });
     let got = hash.finalize().iter().map(|b| format!("{b:02x}")).collect::<String>();
-    if got != sum {
-        let _ = fs::remove_file(&file);
-        return Err("That isn’t the server that belongs to this app, so it was thrown away. Try again.".into());
-    }
+    if got != sum { return Err("That isn’t the server that belongs to this app, so it was thrown away. Try again.".into()); }
     // unpacked beside its place and then moved, so a server that is there is always whole
     let _ = fs::remove_dir_all(&fresh);
-    tar::Archive::new(flate2::read::GzDecoder::new(fs::File::open(&file).map_err(said("Could not open the download"))?))
-        .unpack(&fresh).map_err(said("Could not unpack the server. Is the disk full?"))?;
+    tar::Archive::new(flate2::read::GzDecoder::new(&packed[..])).unpack(&fresh).map_err(said("Could not unpack the server. Is the disk full?"))?;
     put(&fresh, &p.program).map_err(said("Could not put the server in its place"))?;
-    let _ = fs::remove_file(&file);
-    // the servers of earlier versions have no use any more
-    for old in fs::read_dir(&p.programs).into_iter().flatten().flatten().filter(|e| e.path() != p.program) { let _ = fs::remove_dir_all(old.path()); }
+    // the servers of earlier versions have no use any more, nor has what they were unpacked from
+    for old in fs::read_dir(&p.programs).into_iter().flatten().flatten().map(|e| e.path()).filter(|f| *f != p.program) { let _ = fs::remove_dir_all(&old).or_else(|_| fs::remove_file(&old)); }
     Ok(())
 }
 
@@ -131,11 +126,26 @@ fn put(fresh: &Path, place: &Path) -> io::Result<()> {
 
 #[tauri::command]
 pub async fn start_server(app: AppHandle) -> Answer<String> {
-    tauri::async_runtime::spawn_blocking(move || start(&app, app.state::<Running>())).await.map_err(said("The server didn’t start"))?
+    app.state::<Running>().asked.store(true, Relaxed);
+    tauri::async_runtime::spawn_blocking(move || {
+        let address = start(&app)?;
+        if let Ok(p) = places(&app) { if !p.used.exists() { let _ = fs::write(p.used, b""); } }
+        Ok(address)
+    }).await.map_err(said("The server didn’t start"))?
+}
+/// Whoever used it last time will want it again, and it can start while the window is still being made. The page then
+/// asks as ever, and gets the one that is there. If it fails, it is tried again then, and the page says why.
+pub fn plugin() -> TauriPlugin<Wry> {
+    Builder::new("server").setup(|app, _| {
+        let app = app.clone();
+        std::thread::spawn(move || if places(&app).is_ok_and(|p| p.used.exists() && node(&p.program).exists()) { let _ = start(&app); });
+        Ok(())
+    }).build()
 }
 
-fn start(app: &AppHandle, running: State<Running>) -> Answer<String> {
-    let mut now = running.0.lock().unwrap();
+fn start(app: &AppHandle) -> Answer<String> {
+    let running: State<Running> = app.state();
+    let mut now = running.process.lock().unwrap();
     if let Some(p) = now.as_mut() { if matches!(p.child.try_wait(), Ok(None)) { return Ok(p.address.clone()); } }
     *now = None;
     let p = places(app)?;
@@ -167,16 +177,21 @@ fn start(app: &AppHandle, running: State<Running>) -> Answer<String> {
         child, stdin, address: format!("http://127.0.0.1:{port}"),
     };
 
-    let began = Instant::now();
+    // It writes its first line as soon as it listens, so that is when to ask. Without one it is asked now and then: on
+    // Windows it takes long to find out that nobody listens yet.
+    let (began, mut asked) = (Instant::now(), Instant::now());
     loop {
         if let Ok(Some(status)) = process.child.try_wait() {
             let last = fs::read_to_string(&log).unwrap_or_default().lines().rev().find(|l| !l.trim().is_empty()).unwrap_or_default().chars().take(800).collect::<String>();
             if status.code() == Some(65) && !last.is_empty() { return Err(last); } // it says itself what somebody can do (server/bin/server.ts)
             return Err(format!("The server stopped right after starting ({status}). {last}"));
         }
-        if answers(port) { break; }
+        if asked.elapsed() > Duration::from_millis(300) || fs::metadata(&log).is_ok_and(|m| m.len() > 0) {
+            if answers(port) { break; }
+            asked = Instant::now();
+        }
         if began.elapsed() > Duration::from_secs(40) { stop_process(process); return Err("The server is taking too long to start. Try again.".into()); }
-        std::thread::sleep(Duration::from_millis(60));
+        std::thread::sleep(Duration::from_millis(5));
     }
     let address = process.address.clone();
     *now = Some(process);
@@ -223,11 +238,90 @@ fn stop_process(mut p: Process) {
     let _ = p.child.kill();
     let _ = p.child.wait();
 }
-pub fn stop(app: &AppHandle) { if let Some(p) = app.state::<Running>().0.lock().unwrap().take() { stop_process(p); } }
+pub fn stop(app: &AppHandle) {
+    let running = app.state::<Running>();
+    if let Some(p) = running.process.lock().unwrap().take() { stop_process(p); }
+    // started early for nothing: the page uses another one now
+    if !running.asked.load(Relaxed) { if let Ok(p) = places(app) { let _ = fs::remove_file(p.used); } }
+}
 
 #[tauri::command]
 pub fn open_music(app: AppHandle) -> Answer<()> {
     let p = places(&app)?;
     fs::create_dir_all(&p.music).map_err(said("Could not make the folder"))?;
     app.opener().open_path(p.music.display().to_string(), None::<&str>).map_err(said("Could not open the folder"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A packed server with these files, and its checksum.
+    fn pack(files: &[(&str, &str)]) -> (Vec<u8>, String) {
+        let mut tar = tar::Builder::new(flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast()));
+        for (name, text) in files {
+            let mut head = tar::Header::new_gnu();
+            head.set_size(text.len() as u64);
+            head.set_mode(0o755);
+            tar.append_data(&mut head, name, text.as_bytes()).unwrap();
+        }
+        let packed = tar.into_inner().unwrap().finish().unwrap();
+        let sum = sum(&packed);
+        (packed, sum)
+    }
+    fn sum(packed: &[u8]) -> String { Sha256::digest(packed).iter().map(|b| format!("{b:02x}")).collect() }
+    const NODE: &str = if cfg!(windows) { "node.exe" } else { "node" };
+
+    /// The app's folder, where an earlier version left its server.
+    struct At { data: PathBuf, places: Places }
+    impl At {
+        fn new(name: &str) -> Self {
+            let data = std::env::temp_dir().join(format!("seedee-{name}-{}", std::process::id()));
+            let programs = data.join("server");
+            for f in [format!("old/{NODE}"), "old/node_modules/a/b/index.js".into(), "new/half".into()] {
+                let f = programs.join(f);
+                fs::create_dir_all(f.parent().unwrap()).unwrap();
+                fs::write(f, "old").unwrap();
+            }
+            fs::write(programs.join("download"), "half").unwrap();
+            Self { places: Places { program: programs.join("fresh"), programs, home: data.join("home"), music: data.join("music"), used: data.join("used") }, data }
+        }
+        fn install(&self, packed: &[u8], sum: &str) -> Answer<()> {
+            let file = self.data.join("packed");
+            fs::write(&file, packed).unwrap();
+            install(&self.places, Source::Inside(file), sum, &Channel::new(|_| Ok(())))
+        }
+        fn there(&self) -> Vec<String> {
+            let mut names: Vec<_> = fs::read_dir(&self.places.programs).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
+            names.sort();
+            names
+        }
+    }
+    impl Drop for At { fn drop(&mut self) { let _ = fs::remove_dir_all(&self.data); } }
+
+    #[test]
+    fn the_server_of_an_earlier_version_goes_when_the_new_one_is_there() {
+        let (at, (packed, sum)) = (At::new("goes"), pack(&[(NODE, "node"), ("app/server.js", "code")]));
+        at.install(&packed, &sum).unwrap();
+        assert_eq!(at.there(), ["fresh"]);
+        assert_eq!(fs::read_to_string(at.places.program.join("app/server.js")).unwrap(), "code");
+        at.install(b"not looked at any more", "").unwrap();
+    }
+
+    #[test]
+    fn what_is_not_the_server_is_not_unpacked() {
+        let (at, (packed, _)) = (At::new("not"), pack(&[(NODE, "node")]));
+        assert!(at.install(&packed, &sum(b"another")).unwrap_err().contains("thrown away"));
+        assert!(!at.places.program.exists() && at.there().contains(&"old".into()));
+    }
+
+    #[test]
+    fn half_a_server_never_gets_its_place_and_the_next_try_does() {
+        let (at, (packed, whole)) = (At::new("half"), pack(&[(NODE, "node"), ("app/server.js", &"code ".repeat(50_000))]));
+        let half = &packed[..packed.len() / 2];
+        assert!(at.install(half, &sum(half)).unwrap_err().contains("Could not unpack"));
+        assert!(!at.places.program.exists() && at.there().contains(&"old".into()));
+        at.install(&packed, &whole).unwrap();
+        assert_eq!(at.there(), ["fresh"]);
+    }
 }

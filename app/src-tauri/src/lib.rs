@@ -11,6 +11,7 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, _, _| desktop::show_all(app)))
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(update::plugin()) // a new version goes in here, before there is a window
+        .plugin(server::plugin()) // and only then a server
         .plugin(tauri_plugin_opener::init())
         .manage(server::Running::default())
         .manage(desktop::Desk::default())

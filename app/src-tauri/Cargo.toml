@@ -44,3 +44,7 @@ codegen-units = 1
 lto = true
 opt-level = "s"
 strip = true
+
+# reads all of the server before it is unpacked; on a processor that can't do that by itself, a third faster than for size
+[profile.release.package.sha2]
+opt-level = 3
