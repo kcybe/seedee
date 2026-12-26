@@ -1,6 +1,6 @@
 // The scene and everything that draws it.
 import * as THREE from 'three';
-import './lamps.js';
+import { lamplit } from './lamps.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { surroundings } from '../cd/stage.js';
 import { Player } from '../cd/player.js';
@@ -207,7 +207,8 @@ export class World {
     const drew = this.due; if (this.due) this.draw(); else if (airs) this.drawPane();
     return drew;
   }
-  draw() {
+  draw() { lamplit(() => this.paint()); }
+  paint() {
     const r = this.renderer, s = this.scene, t0 = performance.now(); this.due = false; r.info.reset();
     this.see(); this.far();
     const c = this.close, look = this.sun; this.near.intensity = look ? look.power * 0.85 * (this.shell.S.close ?? 1) * c * c : 0; this.key.intensity = this.keyPower * (1 - 0.55 * c); 

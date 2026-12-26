@@ -30,11 +30,13 @@ export function made(m, { grain, folds, worn, wood, woodSize = 0.2, dirt = 0.25,
         uniform mat3 normalMatrix;
         varying vec3 vAt, vOut, vShade;
         vec3 sides() { vec3 s = pow(abs(normalize(vOut)), vec3(5.0)); return s / (s.x + s.y + s.z); }
-        // how steep it is, and how high, from all three sides
+        // How steep it is, and how high, from all three sides. Most places look towards one of them, and the others needn't be looked up there.
         vec4 relief(sampler2D t, vec3 p, vec3 s) {
-          vec3 x = texture2D(t, p.zy).xyz, y = texture2D(t, p.xz + 0.31).xyz, z = texture2D(t, p.xy + 0.67).xyz;
-          x.xy = x.xy * 2.0 - 1.0; y.xy = y.xy * 2.0 - 1.0; z.xy = z.xy * 2.0 - 1.0;
-          return vec4(s.x * vec3(0.0, x.y, x.x) + s.y * vec3(y.x, 0.0, y.y) + s.z * vec3(z.xy, 0.0), s.x * x.z + s.y * y.z + s.z * z.z);
+          vec3 k = max(s - 0.04, 0.0), dx = dFdx(p), dy = dFdy(p), x = vec3(0.0), y = x, z = x; k /= k.x + k.y + k.z;
+          if (k.x > 0.0) { x = textureGrad(t, p.zy, dx.zy, dy.zy).xyz; x.xy = x.xy * 2.0 - 1.0; }
+          if (k.y > 0.0) { y = textureGrad(t, p.xz + 0.31, dx.xz, dy.xz).xyz; y.xy = y.xy * 2.0 - 1.0; }
+          if (k.z > 0.0) { z = textureGrad(t, p.xy + 0.67, dx.xy, dy.xy).xyz; z.xy = z.xy * 2.0 - 1.0; }
+          return vec4(k.x * vec3(0.0, x.y, x.x) + k.y * vec3(y.x, 0.0, y.y) + k.z * vec3(z.xy, 0.0), k.x * x.z + k.y * y.z + k.z * z.z);
         }
         vec4 gGrain, gFolds; float gCloud;
         void main() {`)
