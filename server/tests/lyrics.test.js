@@ -56,9 +56,9 @@ test('what is not sung is left out, and words whose times are made up', () => {
   assert.equal(tidy(plain('⼆⼈'), SONG)[0].text, '二人', 'signs for radicals become the letters they look like');
 });
 // Anybody can publish lyrics, and nobody else gets an answer while they are read.
-// Windows’ CI machines take about twice as long for this and count CPU time in steps of 16 ms, so there it has longer.
-// What this is after, a text that takes seconds, is still caught.
-const AT_ONCE = process.platform === 'win32' ? 250 : 100;
+// The slowest of these takes 70 ms on a desktop computer and up to 120 when that is busy, and other machines can be three
+// times as slow. What this is after takes more than a second there: a pattern that begins again at every letter.
+const AT_ONCE = 400;
 const quickly = (what, name) => { const took = Math.min(...[1, 2, 3].map(() => { const before = process.threadCpuUsage(); what(); return process.threadCpuUsage(before).user / 1000; })); assert.ok(took < AT_ONCE, `${name}: ${Math.round(took)} ms`); };
 const filled = (size) => (before, again, after = '') => before + again.repeat((size - before.length - after.length) / again.length) + after;
 test('hostile texts are read at once, whatever they are made of, and what is longer than any song isn’t', () => {
@@ -92,7 +92,7 @@ test('the same song under other names, and other songs under the same', () => {
   assert.equal(theSong(SONG, [{ t: 'Harbour', s: 204 }, { t: 'Harbour', s: 200 }, { t: 'Harbour (Live)', s: 200 }], (x) => ({ title: x.t, artist: 'The Ferries', s: x.s })).s, 200);
 });
 test('hostile names are compared at once', () => {
-  const full = filled(50_000), hostile = [' ', '(', '(feat', '(feat ', ' feat', 'a', 'a ', '&', ' &', '[(', '1', '1 ', '*', '작', ' - ', '\n', ' feat\n'].flatMap((x) => [full('', x), full('Harbour', x, 'b')]);
+  const full = filled(50_000), hostile = [' ', '(', '(feat', '(feat ', '(ft', ' feat', 'a', 'a ', '&', ' &', '[(', '1', '1 ', '*', '작', ' - ', '\n', ' feat\n'].flatMap((x) => [full('', x), full('Harbour', x, 'b')]);
   for (const text of hostile) {
     const name = JSON.stringify(text.slice(0, 20));
     for (const by of [bare, baseTitle, core, fold, inWordsOf, plainName]) quickly(() => by(text), `${by.name} of ${name}`);
