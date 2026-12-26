@@ -72,6 +72,12 @@ suite('a room', (it) => [
     const ada = await seen(s, 'Ada'); await furnish(s, ada); const a = await on({ as: ada, apart: true, first: () => { window.__TAURI_INTERNALS__ = { invoke: async () => null, transformCallback: () => 0 }; } });
     await go(a, '/people/ada/room'); await inside(a); await decorate(a); await tile(a, 3); await a.page.close(); await until(async () => await many(s, ada, 'ada') === 2, 5000);
   }),
+  it('leaves the keys to the search and the menu over it', async ({ s, on }) => {
+    const ada = await seen(s, 'Ada'), a = await on({ as: ada, at: '/people/ada/room' }), { page } = a, { keyboard } = page, menu = page.locator('.menu.mine'), account = page.getByRole('button', { name: 'Your account, Ada' }).last(); await inside(a);
+    await page.locator('#find').click(); await keyboard.type('a b'); assert.equal(await page.locator('#find').inputValue(), 'a b'); assert.equal(await page.locator('.front').count(), 0); await page.locator('#find').fill('');
+    await account.click(); await menu.waitFor(); const one = await page.evaluate(() => document.activeElement.textContent); await keyboard.press('ArrowDown'); assert.notEqual(await page.evaluate(() => document.activeElement.textContent), one); await keyboard.press('Escape'); await menu.waitFor({ state: 'detached' }); assert.equal(new URL(page.url()).pathname, '/people/ada/room');
+    await decorate(a); await account.click(); await menu.waitFor(); await keyboard.press('Escape'); await menu.waitFor({ state: 'detached' }); assert.equal(await page.locator('.deco').count(), 1, 'only the menu shuts');
+  }),
   it('can’t be shown without WebGL, and says so on both pages', async ({ s, on }) => {
     await seen(s, 'Bea'); const a = await on({ as: await s.member('Ada'), at: '/people/bea' }), { page } = a; // the app itself needs WebGL to be told apart from one that is still loading
     await page.evaluate(async () => { const { lounge } = await import('/src/lib/lounge.ts'); lounge.set({ undrawn: true }); }); await page.getByText('This browser can’t draw rooms.').waitFor();

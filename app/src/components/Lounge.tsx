@@ -30,7 +30,7 @@ export function Lounge({ of }: { of: Profile }) {
   const now = useRef({ back, tryPlay, front, deco }); now.current = { back, tryPlay, front, deco };
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
-      const { back, tryPlay, front, deco } = now.current, on = e.target as HTMLElement; if (deco || e.metaKey || e.ctrlKey || e.altKey) return;
+      const { back, tryPlay, front, deco } = now.current, on = e.target as HTMLElement; if (deco || e.metaKey || e.ctrlKey || e.altKey || on.closest?.('.bar')) return; // what is over the room has keys of its own
       const own = () => { e.preventDefault(); e.stopPropagation(); }, way = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
       if (e.key === 'Escape') { own(); back(); }
       else if (way && lounge.now.at === 'room') { own(); visit((v) => (lounge.now.shelf ? way[0] && v.leaf(way[0]) : v.look(-way[0] * 0.09, way[1] * -0.09))); }
