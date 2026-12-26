@@ -1,7 +1,7 @@
 // Finding new music, as somebody sees it. The made-up radios are in server/tests/discovery_world.js.
 import assert from 'node:assert/strict';
 import { home, suite } from './device.js';
-import { change, hear, pause, somebody, until, waiting, wind } from './steps.js';
+import { change, hear, own, pause, somebody, until, waiting, wind } from './steps.js';
 
 const count = (page, selector) => page.locator(selector).count();
 const visitors = (a) => a.page.evaluate(() => __cd.catalog.filter((d) => d.kind === 'Mix').map((d) => d.title));
@@ -326,7 +326,7 @@ suite('songs to try', (it) => [
     const f = await discover(t, 2), { page, net, songs } = f, first = (n) => f.is(`song ${n} plays first`, ({ at, sound, on }) => !at && sound === 'playing' && `${on}` === `${n}`); let go;
     const others = async (n) => { await until(() => go); await f.is('the one before is gone', ({ on, of }) => !of && !on.length); go(songs.slice(n, n + 2)); go = null; await first(n); };
     net.more = () => new Promise((ok) => { go = ok; }); await f.open(); await f.plays(0);
-    await page.click('#store-close'); await page.getByRole('link', { name: /^Your account/ }).click(); await page.getByRole('switch', { name: 'Don’t suggest artists made by AI' }).click();
+    await page.click('#store-close'); await own({ page }, 'Account'); await page.getByRole('switch', { name: 'Don’t suggest artists made by AI' }).click();
     await page.getByRole('link', { name: 'Store', exact: true }).last().click(); await f.open(); await others(2);
     // switched on another device, which this one may hear of while Discover is open and plays
     await page.evaluate(async () => { void (await import('/src/lib/feed.ts')).fillFeed('Ada, once more'); }); await others(4);

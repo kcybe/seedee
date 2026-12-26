@@ -3,7 +3,7 @@
 //   node walk.mjs <installed app> <tones> <offers> <shots> <old> <new>
 import fs from 'node:fs';
 import path from 'node:path';
-import { click, close, end, find, heard, isOpen, js, moveIn, open, shot, tell, until, wait } from '../try-download/window.mjs';
+import { account, click, close, end, find, heard, isOpen, js, moveIn, open, shot, tell, until, wait } from '../try-download/window.mjs';
 import { at, comesUp, folder, leftovers, runs, tidy } from './app.mjs';
 import { serve } from './server.mjs';
 
@@ -53,7 +53,7 @@ try {
   ok('Later puts it away');
 
   // ---------- what isn’t right ----------
-  await click('//a[starts-with(@aria-label, "Your account")]');
+  await account();
   await click('//button[@class="row"][starts-with(normalize-space(), "Version")]');
   const look = async (is, text) => {
     github.is = is;
@@ -106,7 +106,7 @@ try {
   await open(app);
   await until('the room', () => js('return document.body.dataset.view === "browse"'), 120_000);
   must(runs() === fresh, `${fresh} runs`);
-  await find('//a[starts-with(@aria-label, "Your account, Ada")]'); ok('the account is still signed in');
+  await find('//*[self::a or self::button][starts-with(@aria-label, "Your account, Ada")]'); ok('the account is still signed in');
   const is = await settings(), differ = JSON.parse(kept).filter(([k, v]) => !JSON.parse(is).some(([l, w]) => k === l && v === w)).map(([k]) => k);
   console.log(`     kept on this computer: ${JSON.parse(kept).map(([k]) => k).join(', ')}; changed since: ${differ.join(', ') || 'nothing'}`);
   await click('//nav//a[normalize-space()="Collection"]');
@@ -115,7 +115,7 @@ try {
   await plays(); ok('and the disc plays');
   await picture('7-new');
   await shelf();
-  await click('//a[starts-with(@aria-label, "Your account")]');
+  await account();
   await click('//button[@class="row"][starts-with(normalize-space(), "Version")]');
   await look('ok', 'This is the newest version.');
   await picture('8-version');

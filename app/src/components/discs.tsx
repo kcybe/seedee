@@ -27,7 +27,7 @@ const coverOf = (d: Disc, big: boolean) => (big && !(d.art && d.thumb && !isHere
 export function Picture({ className, name, src, now = false }: { className: string; name: string; src?: string | null; now?: boolean }) {
   return <span className={className} aria-hidden="true">{[...name.replace(/^the /i, '')][0]?.toUpperCase()}{src && <Arriving key={src} src={src} now={now} />}</span>;
 }
-function Arriving({ src: address, now }: { src: string; now: boolean }) {
+export function Arriving({ src: address, now }: { src: string; now: boolean }) {
   const src = useSource(address), [state, setState] = useState<'coming' | 'here' | 'gone'>('coming');
   const look = useCallback((img: HTMLImageElement) => {
     if (src && !img.hasAttribute('src')) img.src = src; // React does all this twice while developing
@@ -56,13 +56,15 @@ type Sub = (d: Disc) => (string | number | null | undefined | false)[];
 export const artistAndYear: Sub = (d) => [d.artist, d.year];
 const line = (parts: ReturnType<Sub>) => parts.filter(Boolean).join(' · ');
 
+export const Tile = ({ disc, sub }: { disc: Disc; sub: Sub }) => <Link className="tile" {...albumLink(disc)}><Jewel disc={disc} /><strong>{disc.title}</strong><span>{line(sub(disc))}</span></Link>;
+
 // `each`: a tile and its button that are something else than the way to its page and into the collection.
 interface Tiles { discs: Disc[]; sub: Sub; each?(d: Disc, i: number): ReactNode }
 export function Grid({ discs, sub, owned = false, each }: Tiles & { owned?: boolean }) {
   useEffect(() => { if (owned) void refreshDownloads(); }, [owned]);
   return (
     <ul className="grid">
-      {discs.map((d, i) => owned ? <Own key={idOf(d)} disc={d} sub={sub} /> : <li key={idOf(d)}>{each ? each(d, i) : <><Link className="tile" {...albumLink(d)}><Jewel disc={d} /><strong>{d.title}</strong><span>{line(sub(d))}</span></Link><AddButton disc={d} /></>}</li>)}
+      {discs.map((d, i) => owned ? <Own key={idOf(d)} disc={d} sub={sub} /> : <li key={idOf(d)}>{each ? each(d, i) : <><Tile disc={d} sub={sub} /><AddButton disc={d} /></>}</li>)}
     </ul>
   );
 }

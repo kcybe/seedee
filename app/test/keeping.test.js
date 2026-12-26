@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { stack } from '../../server/tests/stack.js';
 import { songFile } from '../../server/tests/youtube.js';
 import { home, suite } from './device.js';
-import { back, cable, collection, hear, line, press, row, signIn, stored, there, until, wind } from './steps.js';
+import { back, cable, collection, hear, line, me, own, press, row, signIn, stored, there, until, wind } from './steps.js';
 
 const src = (a) => a.page.evaluate(() => __cd.deck.el.src);
 
@@ -163,7 +163,7 @@ suite('discs on this device', (it) => [
     const other = await s.call('/api/sign-in', { method: 'POST', body: { email: bob.email, password: bob.password } });
     assert.equal((await s.call.as(other.data)('/api/account/password', { method: 'POST', body: { now: bob.password, new: 'battery staple' } })).status, 200);
     await b.page.goto(home); await there(b);
-    assert.deepEqual(await b.shelf(), ['Kid A']); await b.page.getByRole('link', { name: 'Your account, Bob' }).waitFor();
+    assert.deepEqual(await b.shelf(), ['Kid A']); await me(b, 'Bob').waitFor();
     d.cut = false;
     await b.page.getByRole('link', { name: 'Sign in' }).waitFor();
     for (const store of ['about', 'rows', 'files', 'parts']) assert.deepEqual(await stored(b, store), [], store);
@@ -178,19 +178,19 @@ suite('discs on this device', (it) => [
   }),
   it('of two tabs, the one with the old pass takes nothing from the one that signed in since', async ({ s, on }) => {
     const ada = await s.member('Ada'); await collection(s, ada, 'MPREb_okcomp');
-    const b = await on({ as: ada }), c = await cable(b), a = await on({ context: b.context }), account = (d) => d.page.getByRole('link', { name: 'Your account, Ada' });
+    const b = await on({ as: ada }), c = await cable(b), a = await on({ context: b.context });
     const out = (d) => row(d, 'Sign out'), song = (d) => d.page.evaluate(async () => (await import('/src/lib/server.ts')).at('/api/stream/x'));
-    await account(a).click(); await out(a); await a.page.getByRole('link', { name: 'Sign in' }).waitFor(); await signIn(a, ada);
+    await own(a, 'Account', 'Ada'); await out(a); await a.page.getByRole('link', { name: 'Sign in' }).waitFor(); await signIn(a, ada);
     await a.page.goto(`${home}/album/MPREb_okcomp`); await there(a); await press(a, 'Keep on this device'); await line(a, 'On this device');
     const songs = async () => (await stored(a, 'files')).filter((n) => n.startsWith('/api/stream/'));
     // the connection drops for a moment, and the old tab asks who is looking
     c.cut = true; await b.page.evaluate(() => { dispatchEvent(new Event('offline')); }); await until(() => b.page.evaluate(async () => !(await import('/src/lib/server.ts')).link.now.up));
     c.cut = false; c.asked = []; await back(b); await until(() => c.asked.includes('/api/home')); await b.page.waitForTimeout(500);
     assert.deepEqual(await songs(), ['/api/stream/airbag00000', '/api/stream/paranoid000']);
-    await until(async () => await song(b) === await song(a)); await account(b).waitFor();
+    await until(async () => await song(b) === await song(a)); await me(b, 'Ada').waitFor();
     for (const d of [a, b]) { await d.page.goto(`${home}/album/MPREb_okcomp`); await there(d); await line(d, 'On this device'); }
     // one tab signs out, and the other one does the same without knowing
-    await a.page.click('#store-close'); await account(a).click(); await out(a); await a.page.getByRole('button', { name: 'Sign out and remove 1 disc' }).click(); await a.page.getByRole('link', { name: 'Sign in' }).waitFor();
+    await a.page.click('#store-close'); await own(a, 'Account', 'Ada'); await out(a); await a.page.getByRole('button', { name: 'Sign out and remove 1 disc' }).click(); await a.page.getByRole('link', { name: 'Sign in' }).waitFor();
     await b.page.evaluate(async () => (await import('/src/lib/api.ts')).signOut());
     assert.deepEqual([await song(b), await b.page.evaluate(async () => { const { bytesHere, rows } = await import('/src/lib/kept.ts'); return [bytesHere(), rows.size]; })], ['/api/stream/x', [0, 0]], 'nothing of hers is left in its memory');
   }),
@@ -200,7 +200,7 @@ suite('discs on this device', (it) => [
       const ada = await s.member('Ada'), bob = await other.member('Bob'), a = await on(), { page } = a; await Promise.all([collection(s, ada, 'MPREb_okcomp'), collection(other, bob, 'MPREb_okcomp')]);
       await page.addInitScript(() => { window.__TAURI_INTERNALS__ = { invoke: async () => { throw new Error('There is no server on this computer'); } }; });
       await page.evaluate(([place, passes]) => localStorage.setItem('seedee.server', JSON.stringify({ place, passes })), [s.url, { [s.url]: { token: ada.token, key: ada.key }, [other.url]: { token: bob.token, key: bob.key } }]);
-      const album = async () => { await page.goto(`${home}/album/MPREb_okcomp`); await there(a); }, who = (name) => page.getByRole('link', { name: `Your account, ${name}` }).waitFor();
+      const album = async () => { await page.goto(`${home}/album/MPREb_okcomp`); await there(a); }, who = (name) => me(a, name).waitFor();
       const goTo = async (address) => { await page.goto(`${home}/account`); await there(a); await row(a, 'Server'); await page.getByRole('button', { name: 'Use another server' }).click(); await page.getByRole('button', { name: 'On a server you have' }).click(); await page.getByLabel('Address').fill(address); await page.getByRole('button', { name: 'Connect' }).click(); await there(a); };
       await album(); await press(a, 'Keep on this device'); await line(a, 'On this device');
       s.process.kill(); await s.gone; await goTo(other.url); await who('Bob'); await album(); await page.locator('.album').getByRole('button', { name: 'Keep on this device' }).waitFor();

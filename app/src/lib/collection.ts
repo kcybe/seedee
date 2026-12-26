@@ -16,7 +16,7 @@ const tune = (s: string) => plain(s.replace(/\s*[([](?:feat|ft|with|prod)\b[^)\]
 const songName = (s: string) => plain(s.replace(/[([].*?[)\]]/g, '')) || plain(s); // without "(feat. X)"
 // What somebody types is taken easily: capitals, accents and apostrophes don't matter, "and" is as good as "&", and "asap" finds A$AP.
 const LETTERS: Record<string, string> = { ø: 'o', ł: 'l', đ: 'd', ð: 'd', þ: 'th', ß: 'ss', æ: 'ae', œ: 'oe', ı: 'i' };
-const loose = (s: string) => ` ${s.normalize('NFKD').replace(/[\p{M}'’‘]/gu, '').toLowerCase().replace(/&/g, ' and ').replace(/\$/g, 's').replace(/[øłđðþßæœı]/g, (c) => LETTERS[c]!).replace(/[^\p{L}\p{N}]+/gu, ' ').trim()}`;
+export const loose = (s: string) => ` ${s.normalize('NFKD').replace(/[\p{M}'’‘]/gu, '').toLowerCase().replace(/&/g, ' and ').replace(/\$/g, 's').replace(/[øłđðþßæœı]/g, (c) => LETTERS[c]!).replace(/[^\p{L}\p{N}]+/gu, ' ').trim()}`;
 const closed = (s: string) => s.replaceAll(' ', ''); // "acdc" is AC/DC
 const SPACELESS = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u; // a word can begin anywhere there
 const begins = (names: string, word: string) => names.includes(` ${word}`) || (SPACELESS.test(word) && names.includes(word));

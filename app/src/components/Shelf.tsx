@@ -12,13 +12,13 @@ import { useLive } from '~/lib/live';
 import type { Album } from '~/lib/types';
 import { PANES, usePane } from '~/lib/pane';
 import { say, useCollection, useSource, useUser } from '~/lib/use';
-import { Avatar } from './Avatar';
 import { AddToDisc } from './Burn';
 import { Heart, SongHeart } from './discs';
 import { Keep } from './discovery';
 import { Line, QueueButton } from './Line';
 import { Glass, Head, Left, Right, Wordmark } from './icons';
 import { Lyrics } from './Lyrics';
+import { Me } from './Me';
 import { RepeatKey, ShuffleKey } from './Modes';
 import { Panes } from './Panes';
 import { Pixels, openPixels } from './Pixels';
@@ -70,7 +70,7 @@ function Top() {
         <Link className="text-btn" to="/store">Store</Link>
         <button className="text-btn search-btn" id="search-open" aria-label="Search" title="Search (/)" onClick={() => openSearch(router)}><Glass /></button>
         {user
-          ? <Link className="me" to="/account" aria-label={`Your account, ${user.name}`} title={user.name}><Avatar name={user.name} /></Link>
+          ? <Me />
           : <Link className="text-btn search-btn" to="/sign-in" aria-label="Sign in" title="Sign in"><Head /></Link>}
       </nav>
     </header>

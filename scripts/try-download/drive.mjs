@@ -38,7 +38,7 @@ async function first() {
 async function again() {
   await room();
   packedServer();
-  await find('//a[starts-with(@aria-label, "Your account, Ada")]');
+  await find('//*[self::a or self::button][starts-with(@aria-label, "Your account, Ada")]');
   console.log('ok   the account is still signed in');
   await click('//nav//a[normalize-space()="Collection"]');
   await onTheShelf();
