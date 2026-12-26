@@ -12,7 +12,7 @@ test('a room comes back as it was written', () => {
   assert.deepEqual([a.things.length, a.wall[0].disc, a.ledge, a.finish], [1, 'disc-3', ['disc-1', 'disc-2'], { wall: ['brick', '#a0523c'], floor: ['checks', '#1f1f22'] }]); assert.deepEqual(readRoom(JSON.stringify(a)), a);
 });
 test('what is no room is refused', () => {
-  for (const bad of [null, undefined, 1, 'x', '{', '[]', '"x"', [], {}, room({ v: 2 }), room({ shell: 'cellar' }), room({ shell: '__proto__' }), room({ shell: 'constructor' }), room({ look: 'no such look' }), room({ look: null }), room({ things: {} }), room({ wall: 'x' }), room({ ledge: null }),
+  for (const bad of [null, undefined, 1, 'x', '{', '[]', '"x"', [], {}, room({ v: 2 }), room({ shell: 'cellar' }), room({ shell: '__proto__' }), room({ shell: 'constructor' }), room({ shell: ['studio'] }), room({ look: 'no such look' }), room({ look: null }), room({ things: {} }), room({ wall: 'x' }), room({ ledge: null }),
     room({ things: Array(MOST + 1).fill(chair) }), room({ things: Array(MOST).fill(chair), wall: [{ is: 'poster', at: [9, 9] }] }), room({ ledge: Array(LEDGE + 1).fill('disc-1') }), JSON.stringify(room({ ledge: ['x'.repeat(20000)] })),
     ...[[14, 0], [-1, 0], [0, 12], [0.5, 1], ['1', 1], [1], [1, 1, 1], null, 'ab', { 0: 1, 1: 1, length: 2 }, [NaN, 1], [1e9, 1]].map((at) => room({ things: [{ ...chair, at }] })), ...[8, -1, 0.5, '1', NaN].map((turn) => room({ things: [{ ...chair, turn }] })), room({ wall: [{ is: 'poster', at: [33, 3] }] })]) assert.equal(readRoom(bad), null, JSON.stringify(bad)?.slice(0, 120));
 });
@@ -24,7 +24,7 @@ test('what isn’t known is left out, and the rest stays', () => {
 });
 test('walls and floors: only kinds there are, and only colours', () => {
   const of = (finish) => readRoom(room({ finish })).finish;
-  for (const none of [undefined, null, 'brick', [], { wall: 'brick' }, { wall: ['gold', '#ffffff'] }, { wall: ['__proto__', '#ffffff'] }, { ceiling: ['brick', '#ffffff'] }]) assert.equal(of(none), undefined);
+  for (const none of [undefined, null, 'brick', [], { wall: 'brick' }, { wall: ['gold', '#ffffff'] }, { wall: ['__proto__', '#ffffff'] }, { wall: [['brick'], '#ffffff'] }, { ceiling: ['brick', '#ffffff'] }]) assert.equal(of(none), undefined);
   assert.deepEqual(of({ wall: ['brick', 'red;}'], floor: ['mud', '#000000'] }), { wall: ['brick', WALLS.brick[1]] });
   for (const kinds of [WALLS, FLOORS]) for (const [name, colour] of Object.values(kinds)) assert.ok(name && isColour(colour), name);
 });

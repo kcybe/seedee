@@ -1,8 +1,12 @@
 // Somebody's lounge, as the pages see it: how things are there, and what can be done. What draws it (lounge/visit.js) is big, so it is fetched when somebody opens
 // a profile, and what it had on the graphics card is given back some time after they left.
+import { putRoom } from './api';
+import { listener } from './listening';
 import { Live } from './live';
 import { started } from './player';
+import { link } from './server';
 import type { Disc, Profile, Room } from './types';
+import { say } from './use';
 
 export const lounge = new Live({
   at: 'page' as 'page' | 'going' | 'room', // 'going': on the way between the two
@@ -15,7 +19,7 @@ export const lounge = new Live({
 
 /** What the pages use of it (lounge/visit.js). */
 interface Visit {
-  world: unknown; doc: Room; ids: string[]; slow?: boolean;
+  world: unknown; of?: Profile; doc: Room; ids: string[]; slow?: boolean;
   prepare(of: Profile): Promise<boolean>; stand(el: HTMLElement | null): void; still(): void; touch(x: number, y: number): void; let(): void;
   go(goal: 0 | 1): Promise<boolean>; appear(): void; arrive(): void; lodge(house: HTMLElement | null): void; tray(high: number): void; reach(to: 0 | 1, id?: string): boolean; leaf(by: number): void;
   at(x: number, y: number): Spot | null; press(x: number, y: number): Spot | null; glance(x: number, y: number): void; look(dx: number, dy: number): void; nearer(by: number): void;
@@ -36,12 +40,15 @@ function begin() {
 // A page is there for as long as it shows a cube or a room. Between two of them there is a moment with none.
 function stay() {
   guests++; clearTimeout(gone);
-  return () => { if (--guests) return; clearTimeout(gone); gone = setTimeout(() => { visit?.quit(); gone = setTimeout(() => { visit?.dispose(); visit = coming = null; lounge.set({ ready: false }); }, AWAY); }, 80); };
+  return () => { if (--guests) return; clearTimeout(gone); gone = setTimeout(() => { visit?.quit(); lounge.set({ trouble: false }); /* the next one may come */ gone = setTimeout(() => { visit?.dispose(); visit = coming = null; lounge.set({ ready: false }); }, AWAY); }, 80); };
 }
 
-// Of one's own room the newest is here. The server may answer with how it was before, if it was asked before it was told.
-let mine: { handle: string; room: Room; before: string } | null = null;
-const newest = (of: Profile): Profile => { if (mine?.handle !== of.handle) return of; if (JSON.stringify(of.room) === mine.before) return { ...of, room: mine.room }; mine = null; return of; };
+// Of one's own room the newest is here. The server may answer with one it had before (`were`), if it was asked before it was told. While something is still to be saved (`due`), that counts.
+let mine: { whose: string; handle: string; room: Room; were: Set<string>; due: boolean } | null = null;
+const newest = (of: Profile): Profile => {
+  if (mine?.handle !== of.handle || mine.whose !== listener()) return of;
+  if (mine.due || mine.were.has(JSON.stringify(of.room))) return { ...of, room: mine.room }; mine = null; return of;
+};
 
 /** The cube of a profile is on the page, here. Gives what ends that. */
 export function stand(of: Profile, el: HTMLElement) {
@@ -65,10 +72,34 @@ export async function fly(handle: string, signal: AbortSignal): Promise<Profile 
 }
 /** The room is there, whichever way somebody came. Gives what ends that. */
 export function enter(of: Profile, house: HTMLElement) {
-  const leave = stay(); let on = true; if (visit && lounge.now.at === 'room') { visit.lodge(house); visit.arrive(); }
+  const leave = stay(); let on = true;
+  if (visit && lounge.now.at === 'room') { if (visit.of?.handle === of.handle) { visit.lodge(house); visit.arrive(); } else visit.quit(); } // from one room straight into another, by the menu
   void begin().then(async (v) => { if (!v || !on || lounge.now.at === 'room') return; if (!await v.prepare(newest(of)) || !on) return; v.lodge(house); v.appear(); v.arrive(); });
   // Where the next page has no cube, that page is there at once, and the shelf has its canvas back.
   return () => { on = false; visit?.lodge(null); queueMicrotask(() => { if (visit && !visit.el && !visit.house) visit.quit(); }); leave(); };
 }
-/** One's own room was changed. Gives what is to be saved. */
-export function keep(handle: string, before: Room | null, now: Room) { const room = visit?.changed(now) ?? now; mine = { handle, room, before: mine?.handle === handle ? mine.before : JSON.stringify(before) }; return room; }
+
+// ---------- saving one's own ----------
+// A moment after the last change, and at once when somebody is done, leaves, or closes the window. There is one of this for all of the app, so that nothing older is ever sent after something
+// newer. What the server didn't get is sent again, from whatever page there is by then, but never as somebody else's.
+const RESTS = 900, AGAIN = 5000; // milliseconds after the last change, and after a failure
+let sending: Promise<void> | null = null, timer: ReturnType<typeof setTimeout>, said = false;
+/** One's own room was changed. */
+export function keep({ handle, room: before }: Profile, now: Room) {
+  const room = visit?.changed(now) ?? now, whose = listener(), were = mine?.whose === whose && mine.handle === handle ? mine.were : new Set([JSON.stringify(before)]);
+  mine = { whose, handle, room, were, due: true }; clearTimeout(timer); timer = setTimeout(save, RESTS);
+}
+/** Sends what isn't saved yet, if there is any. Done when the server has it, or didn't take it. */
+export async function save() { await sending; if (mine?.due) await (sending ??= put().finally(() => { sending = null; })); }
+async function put() {
+  clearTimeout(timer); const m = mine!, { room } = m, theirs = () => m.whose !== listener();
+  if (!theirs()) try { m.were.add(JSON.stringify(room)); await putRoom(room); if (mine?.room === room) mine.due = false; if (said) say('Your room is saved'); said = false; } catch (e) {
+    if (!theirs() && !said) { said = true; say(link.now.up ? `Your room isn’t saved yet. ${(e as Error).message}` : 'Your room isn’t saved yet. It will be once the server is back.'); }
+  }
+  if (theirs()) { said = false; if (mine?.whose === m.whose) mine = null; }
+  if (mine?.due) timer = setTimeout(save, said ? AGAIN : RESTS);
+}
+if (typeof document !== 'undefined') {
+  addEventListener('pagehide', () => { if (mine?.due && mine.whose === listener()) void putRoom(mine.room).catch(() => {}); }); // there is no waiting for the one before
+  document.addEventListener('visibilitychange', () => { if (document.hidden) void save(); });
+}

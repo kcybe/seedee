@@ -10,6 +10,7 @@ import { stock } from './records.js';
 import { begin } from './rooms.js';
 import { World, blind } from './world.js';
 import { frame } from '../lib/frame.ts';
+import { worn } from '../lib/look.ts';
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 // A moment in which nothing else goes on. What is made for a room is made in small pieces, or the page that is just opening would stand still.
@@ -39,25 +40,30 @@ export class Visit {
   constructor(engine, tell) {
     this.engine = engine; this.tell = tell; this.frame = (now) => this.tick(now); this.open = this.v = this.goal = 0; this.el = null; this.last = 0; this.over = false; this.lean = { az: 0, el: 0, up: 0 }; this.to = { az: 0, el: 0 };
     this.dpr = undefined; this.fresh = new Set(); this.landing = []; this.between = []; this.house = null; this.low = { is: 0, from: 0, to: 0, t: 1 };
-    this.lost = () => { this.key = null; stills.clear(); const w = this.world; this.world = null; try { w?.dispose(); } catch { /* it is gone with all there was */ } if (this.of) void this.prepare(this.of); };
+    this.stop = worn.follow(() => { this.dyed = true; }); // the page may have another colour now
+    // The graphics card lost all there was. Whoever is there gets it anew, as it is by now, and goes on from where they are; on the shelf that can wait until the next visit.
+    this.lost = () => { this.ready = false; this.key = null; stills.clear(); try { this.world?.dispose(); } catch { /* it is gone with all there was */ } if (this.of && !this.away) { this.tell({ ready: false }); void this.#begin(); } };
   }
 
   // ---------- the room ----------
   // Makes the room of a profile, a little at a time, and draws the cube.
   prepare(of) {
-    if (this.open > 0 || this.flying) { if (of.handle === this.of.handle) { this.later = of; return this.made; } this.quit(); }
+    if (this.open > 0 || this.flying) { if (of.handle === this.of.handle) { this.later = of; return this.made; } const { el } = this; this.quit(); this.el = el; }
     const discs = [...of.shelf, ...of.burned.filter((b) => !of.shelf.some((d) => d.id === b.id))].map((d) => ({ ...d, id: d.id ?? d.slug })), ids = discs.slice(0, of.shelf.length).map((d) => d.id);
     stock(discs, (g, a, x, y, size) => this.#paint(g, a, x, y, size));
     const doc = readRoom(structuredClone(of.room)) ?? begin('empty', ids), key = JSON.stringify([doc, ids]);
     this.of = of; this.discs = new Map([...of.shelf, ...of.burned].map((d) => [d.id ?? d.slug, d])); if (key === this.key) { if (this.away) this.#back(); return this.made; }
-    Object.assign(this, { key, doc, ids, ready: false, away: false }); return this.made = this.#make(key).catch((e) => { console.error(e); if (this.key === key) { this.key = null; this.tell({ trouble: true }); } return false; });
+    Object.assign(this, { doc, ids }); return this.#begin(key);
+  }
+  #begin(key = JSON.stringify([this.doc, this.ids])) {
+    Object.assign(this, { key, ready: false, away: false }); return this.made = this.#make(key).catch((e) => { console.error(e); if (this.key === key) { this.key = null; this.tell({ trouble: true }); } return false; });
   }
   async #make(key) {
-    const { doc, ids } = this, other = () => this.key !== key, stage = this.stage = this.engine.lend(this.frame, this.dpr), first = !this.world;
+    const { doc, ids } = this, other = () => this.key !== key, stage = this.stage = this.engine.lend(this.frame, this.dpr), first = !this.world || this.world.gone;
     if (first) stage.renderer.domElement.addEventListener('webglcontextrestored', this.lost);
     for (const is of new Set(['sideboard', ...[...doc.things, ...doc.wall].map((t) => t.is)])) if (!shaped(is)) { await idle(); if (other()) return false; shapeOf(is); }
     await idle(); if (other()) return false;
-    const w = this.world ??= new World(stage.renderer, { calm: calm.matches }); if (first) { await idle(); if (other()) return false; }
+    const w = this.world = first ? new World(stage.renderer, { calm: calm.matches }) : this.world; if (first) { await idle(); if (other()) return false; }
     w.open = this.open; w.dpr = stage.lent; this.#measure(); w.show(doc, ids); this.tell({ front: null });
     if (blind()) { this.ready = true; this.tell({ ready: true, trouble: false }); return true; }
     await idle(); if (other()) return false;
@@ -102,7 +108,7 @@ export class Visit {
   #cube() {
     const { el, world: w } = this; if (!el) return false;
     const page = this.#page(), was = page.style.transform; page.style.transform = ''; const b = el.getBoundingClientRect(); page.style.transform = was;
-    const r = window.devicePixelRatio || 1, on = (v) => Math.round(v * r) / r, x = on(b.left), y = on(b.top); w.rect = { x, y, w: on(b.width), h: on(b.height) }; w.page.set(this.#colour()); w.due = true;
+    const r = window.devicePixelRatio || 1, on = (v) => Math.round(v * r) / r, x = on(b.left), y = on(b.top); w.rect = { x, y, w: on(b.width), h: on(b.height) }; w.on(this.#colour()); w.due = true;
     const c = el.querySelector('canvas'); if (c) Object.assign(c.style, { left: `${x - b.left}px`, top: `${y - b.top}px`, width: `${w.rect.w}px`, height: `${w.rect.h}px` });
     return true;
   }
@@ -144,7 +150,7 @@ export class Visit {
   #unpose() { this.#clear(); document.body.dataset.lounge = 'page'; requestAnimationFrame(() => requestAnimationFrame(() => { if (document.body.dataset.lounge === 'page') delete document.body.dataset.lounge; })); }
 
   // ---------- its frame ----------
-  #measure() { this.f = frame(); this.world.under = this.f.under; this.world.page.set(this.#colour()); this.#frame(); }
+  #measure() { this.f = frame(); this.world.under = this.f.under; this.world.on(this.#colour()); this.#frame(); }
   #frame() { const { x, y, w, h, round } = this.f, r = window.devicePixelRatio || 1, f = { x, y, w, h: Math.round((h - this.low.is) * r) / r, round }; this.world.frame(f, this.stage.w, this.stage.h); this.#lay(f); }
   #lay({ x, y, w, h }) { if (this.house) Object.assign(this.house.style, { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px` }); }
   // What lies over the room is in here, just as large.
@@ -158,7 +164,7 @@ export class Visit {
     const dt = Math.min(0.05, (now - this.last) / 1000), { world: w, stage } = this; if (this.flying) this.times?.push(now - this.last); this.last = now;
     if (!w || !this.ready) return;
     this.#fold(dt);
-    if (stage.w !== w.W || stage.h !== w.H) { this.#measure(); if (this.open < 1) { if (this.flying) this.#cube(); else this.still(); } }
+    if (stage.w !== w.W || stage.h !== w.H || this.dyed) { this.dyed = false; this.#measure(); if (this.open < 1) { if (this.flying) this.#cube(); else this.still(); } }
     if (this.flying) this.#fly(dt, now);
     else if (this.open === 1) { this.#printed(); w.tick(now); this.#said(); }
     else {
@@ -230,5 +236,5 @@ export class Visit {
     const w = this.world; if (w) { w.open = w.close = w.row.out = 0; w.way = null; w.choose(null); for (const k in w.aim) w.aim[k] = w.look[k] = 0; } this.told = this.later = null; this.inside = false; Object.assign(this.low, { is: 0, to: 0, t: 1 });
     this.#unpose(); delete document.body.dataset.lounge; this.engine.lend(null); this.away = true; this.tell({ at: 'page', shelf: false, front: null });
   }
-  dispose() { this.stage?.renderer.domElement.removeEventListener('webglcontextrestored', this.lost); this.world?.dispose(); this.world = null; this.key = null; covers.clear(); asked.clear(); }
+  dispose() { this.stop(); this.stage?.renderer.domElement.removeEventListener('webglcontextrestored', this.lost); this.world?.dispose(); this.world = null; this.key = null; covers.clear(); asked.clear(); }
 }

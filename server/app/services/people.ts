@@ -35,7 +35,7 @@ async function named(name: string, q: Asks) {
   const own = loose(name).replace(/[^a-z0-9 ]/g, '').trim().replace(/ +/g, '.').slice(0, 24).replace(/\.$/, ''), first = own.length < 3 ? [own, 'listener'].filter(Boolean).join('.') : own
   for (let n = 1; ; n++) {
     const handle = n > 1 ? `${first.slice(0, 24 - String(n).length)}${n}` : first
-    if (!RESERVED.has(handle) && !(await q.from('profiles').where('handle', handle).first())) return handle
+    if (!RESERVED.has(handle) && !NAMELESS.test(handle) && !(await q.from('profiles').where('handle', handle).first())) return handle
   }
 }
 

@@ -56,6 +56,22 @@ suite('the small room on a profile', (it) => [
     await page.evaluate(() => { history.pushState({}, '', '/people/ada'); dispatchEvent(new PopStateEvent('popstate')); }); await until(async () => await cube(a).getAttribute('aria-label') === 'Your room'); await ready(a);
     assert.deepEqual(await shown(), [[null, here], [here]]); await page.getByRole('button', { name: 'Who can see your profile: anyone on this server' }).click(); await page.getByRole('button', { name: 'See it as others do' }).click(); await until(async () => await cube(a).getAttribute('aria-label') === 'Ada’s room'); await ready(a); assert.deepEqual(await shown(), [[null, here], [here]]);
   }),
+  it('comes back when the graphics card was lost, in the room, on the way and on the shelf after', async ({ s, on }) => {
+    await seen(s, 'Bea'); const a = await on({ as: await s.member('Ada'), at: '/people/bea', calm: false }), { page } = a, lose = () => page.evaluate(() => new Promise((ok) => { const x = __cd.stage.renderer.getContext().getExtension('WEBGL_lose_context'); x.loseContext(); setTimeout(() => { x.restoreContext(); setTimeout(ok, 100); }, 100); })); await ready(a); await flies(a);
+    const drawn = () => page.waitForFunction(() => window.__visit.world && !window.__visit.world.gone && window.__visit.ready);
+    await cube(a).click(); await page.waitForFunction(() => window.__visit.open > 0.2); await lose(); await inside(a); await drawn();
+    await lose(); await drawn(); await page.mouse.move(400, 300); await page.keyboard.press('Escape'); await a.at('/people/bea'); await outside(a); await ready(a);
+    await page.click('#store-close'); await a.closed(); await page.waitForFunction(() => !__cd.stage.lent); await lose(); await page.waitForTimeout(500); assert.equal(await page.evaluate(() => !!__cd.stage.lent), false, 'the shelf keeps its canvas');
+  }),
+  it('stands on the page in the colour that has now, also when that changes meanwhile', async ({ s, on }) => {
+    await seen(s, 'Bea'); const a = await on({ as: await s.member('Ada'), at: '/people/bea' }), { page } = a; await ready(a); const cut = () => page.evaluate(() => window.__visit.world.cube.ink.value.getHexString()), wear = (code) => page.evaluate(async (code) => { const [{ tryOn }, { readLook }] = await Promise.all([import('/src/lib/look.ts'), import('/src/lib/looks.ts')]); tryOn(readLook(code)); }, code);
+    const same = () => until(() => page.evaluate(() => { const g = document.createElement('canvas').getContext('2d'); g.fillStyle = getComputedStyle(document.querySelector('#store')).getPropertyValue('--room'); g.fillRect(0, 0, 1, 1); return window.__visit.world.page.getHexString() === [...g.getImageData(0, 0, 1, 1).data].slice(0, 3).map((v) => v.toString(16).padStart(2, '0')).join(''); }));
+    await same(); const light = await cut(); await wear('bubblegum-dark'); await same(); assert.notEqual(await cut(), light); await cube(a).click(); await inside(a); await wear('studio'); await same(); assert.equal(await cut(), light);
+  }),
+  it('is tried again with the next profile when its code didn’t come', async ({ s, on }) => {
+    await seen(s, 'Bea'); await seen(s, 'Cat'); const a = await on({ as: await s.member('Ada') }), { page } = a, go = (to) => page.evaluate((to) => { history.pushState({}, '', to); dispatchEvent(new PopStateEvent('popstate')); }, to); let cut = true;
+    await page.route('**/lounge/visit.js*', (r) => (cut ? r.abort() : r.fallback())); await go('/people/bea'); await page.locator('.no-room').waitFor(); cut = false; await page.click('#store-close'); await a.closed(); await page.waitForTimeout(300); await go('/people/cat'); await ready(a);
+  }),
   it('lets the music play on', async ({ s, on }) => {
     await seen(s, 'Bea'); const a = await on({ as: await s.member('Ada'), at: '/album/MPREb_okcomp', calm: false }), { page } = a; await page.locator('.album').getByRole('button', { name: 'Play disc', exact: true }).click(); await a.playing();
     await page.evaluate(() => { history.pushState({}, '', '/people/bea'); dispatchEvent(new PopStateEvent('popstate')); }); await ready(a);

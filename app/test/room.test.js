@@ -1,12 +1,19 @@
 // Somebody's room as a page: who gets in and how, their discs, and one's own room, which is furnished and saved.
 import assert from 'node:assert/strict';
 import { suite } from './device.js';
-import { until } from './steps.js';
+import { change, own, until } from './steps.js';
 
 const post = (body, method = 'POST') => ({ method, body }), seen = async (s, name, more) => { const p = await s.member(name), r = await s.call.as(p)('/api/profile', post({ seen: true, ...more }, 'PATCH')); assert.equal(r.status, 200, r.data.error); return p; };
-const inside = (a) => a.page.waitForFunction(() => document.body.dataset.lounge === 'room'), button = (a, name) => a.page.getByRole('button', { name, exact: true }), saved = (s, who, handle) => s.call.as(who)(`/api/people/${handle}`).then((r) => r.data.room);
+const inside = (a) => { a.page.setDefaultTimeout(40_000); return a.page.waitForFunction(() => document.body.dataset.lounge === 'room'); }, // without a graphics card five rooms at once take their time
+  button = (a, name) => a.page.getByRole('button', { name, exact: true }), saved = (s, who, handle) => s.call.as(who)(`/api/people/${handle}`).then((r) => r.data.room);
 const ROOM = { v: 1, look: 'studio', shell: 'studio', board: { place: 'left', tint: 'walnut' }, things: [{ is: 'armchair', at: [9, 6], turn: 1, tint: 'cognac' }], wall: [], ledge: [] };
 const puts = async (a) => { const got = []; await a.page.route('**/api/profile/room', (route) => { got.push(JSON.parse(route.request().postData())); return a.refuse ? route.fulfill({ status: 500, json: { error: 'The disk is full.' } }) : route.fallback(); }); return got; };
+const go = (a, to) => a.page.evaluate((to) => { history.pushState({}, '', to); dispatchEvent(new PopStateEvent('popstate')); }, to), tile = (a, n) => a.page.locator('.deco-tiles button').nth(n).click(), here = (a) => a.page.evaluate(() => window.__visit.world.doc.things.map((t) => t.is)), many = async (s, who, handle) => (await saved(s, who, handle)).things.length;
+const furnish = async (s, who, room = ROOM) => { const r = await s.call.as(who)('/api/profile/room', post(room, 'PUT')); assert.ok(r.status < 300, r.data?.error); }, decorate = async (a) => { await button(a, 'Decorate').click(); await a.page.locator('.deco-tiles button').first().waitFor(); };
+// Where things are on the screen, once the room has got out of the way of what one chooses from.
+const still = async (a) => { const spots = () => a.page.evaluate(() => { const w = window.__visit.world, r = document.querySelector('.deco-floor').getBoundingClientRect(); return [...w.furniture.values()].map((o) => { const [x, y] = w.screen(o.userData.box.getCenter(o.position.clone())); return [Math.round(x + r.left), Math.round(y + r.top)]; }); }); let was; await until(async () => { const now = `${await spots()}`, same = now === was; was = now; await a.page.waitForTimeout(150); return same; }); return spots(); };
+const clash = (a) => a.page.evaluate(async () => !!(await import('/src/lounge/doc.js')).firstTrouble(window.__visit.world.doc));
+const stands = (a, on) => until(() => a.page.evaluate((on) => document.activeElement.matches(on), on), on);
 
 suite('a room', (it) => [
   it('has an address of its own, and the way back from there is to whose it is', async ({ s, on }) => {
@@ -59,5 +66,55 @@ suite('a room', (it) => [
   it('never shows the address of who has not chosen one', async ({ s, on }) => {
     const hal = await s.member('Hal'), a = await on({ as: hal }), { page } = a; await page.getByRole('button', { name: 'Your account, Hal' }).click(); await page.getByRole('menuitem', { name: 'Your room' }).click(); await inside(a); await button(a, 'Decorate').waitFor();
     assert.match(new URL(page.url()).pathname, /^\/people\/listener\.[0-9a-f]{8}\/room$/); assert.doesNotMatch(await page.evaluate(() => document.title + document.body.innerText + [...document.querySelectorAll('[aria-label]')].map((e) => e.getAttribute('aria-label')).join()), /listener\./);
+  }),
+]);
+
+suite('furnishing one’s own', (it) => [
+  it('is one’s own when that is chosen in somebody else’s, and theirs isn’t saved as it', async ({ s, on }) => {
+    const bea = await seen(s, 'Bea'), ada = await seen(s, 'Ada'); await furnish(s, bea, { ...ROOM, things: [{ is: 'sofa', at: [7, 6], turn: 0 }, { is: 'sidetable', at: [2, 8], turn: 0 }] }); await furnish(s, ada);
+    const a = await on({ as: ada, at: '/people/bea/room' }); await inside(a); assert.deepEqual(await here(a), ['sofa', 'sidetable']); await own(a, 'Your room'); await a.at('/people/ada/room'); await button(a, 'Decorate').waitFor(); await a.page.waitForTimeout(500);
+    await decorate(a); await tile(a, 3); await until(async () => (await saved(s, ada, 'ada')).things.length !== 1); assert.deepEqual((await saved(s, ada, 'ada')).things.map((t) => t.is), ['armchair', 'cushion']);
+  }),
+  it('is never saved as it was before, however late', async ({ s, on }) => {
+    const ada = await seen(s, 'Ada'); await furnish(s, ada); const a = await on({ as: ada, at: '/people/ada/room' }), { page } = a, sent = await puts(a); await inside(a); a.refuse = true;
+    await decorate(a); await tile(a, 3); await until(() => sent.length); await page.locator('.deco-done').click(); await button(a, 'Decorate').waitFor(); await page.keyboard.press('Escape'); await a.at('/people/ada'); // that one is to be tried again
+    await page.locator('.room-cube:not([aria-busy])').click(); await inside(a); a.refuse = false; await decorate(a); assert.equal((await here(a)).length, 2, 'what isn’t saved yet is there'); await tile(a, 5); await until(async () => await many(s, ada, 'ada') === 3);
+    await page.waitForTimeout(5500); assert.equal(await many(s, ada, 'ada'), 3);
+  }),
+  it('is shown as it was left, also when the server knows only half of it', async ({ s, on }) => {
+    const ada = await seen(s, 'Ada'); await furnish(s, ada); const a = await on({ as: ada, at: '/people/ada/room' }), { page } = a, sent = await puts(a); await inside(a); await decorate(a); await tile(a, 3); await until(async () => await many(s, ada, 'ada') === 2);
+    a.refuse = true; await page.keyboard.press('Escape'); await tile(a, 5); await until(() => sent.length > 1); await page.locator('.deco-done').click(); await button(a, 'Decorate').waitFor(); await go(a, '/'); await a.closed(); await go(a, '/people/ada/room'); await inside(a); assert.equal((await here(a)).length, 3);
+  }),
+  it('that isn’t saved yet is never saved as that of who signs in next', async ({ s, on }) => {
+    const ada = await seen(s, 'Ada'), bob = await seen(s, 'Bob'); await furnish(s, ada); const a = await on({ as: ada, at: '/people/ada/room' }), sent = await puts(a); await inside(a); a.refuse = true; await decorate(a); await tile(a, 3); await until(() => sent.length); await a.page.locator('.deco-done').click();
+    await change(a, { person: bob }); a.refuse = false; await a.page.waitForTimeout(5500); assert.equal(await saved(s, bob, 'bob'), null); assert.equal(await many(s, bob, 'ada'), 1);
+  }),
+  it('is saved when the window is closed right after a change', async ({ s, on }) => {
+    const ada = await seen(s, 'Ada'); await furnish(s, ada); const a = await on({ as: ada, apart: true, first: () => { window.__TAURI_INTERNALS__ = { invoke: async () => null, transformCallback: () => 0 }; } });
+    await go(a, '/people/ada/room'); await inside(a); await decorate(a); await tile(a, 3); await a.page.close(); await until(async () => await many(s, ada, 'ada') === 2, 5000);
+  }),
+  it('leaves the keys to the search and the menu over it', async ({ s, on }) => {
+    const ada = await seen(s, 'Ada'), a = await on({ as: ada, at: '/people/ada/room' }), { page } = a, { keyboard } = page, menu = page.locator('.menu.mine'), account = page.getByRole('button', { name: 'Your account, Ada' }).last(); await inside(a);
+    await page.locator('#find').click(); await keyboard.type('a b'); assert.equal(await page.locator('#find').inputValue(), 'a b'); assert.equal(await page.locator('.front').count(), 0); await page.locator('#find').fill('');
+    await account.click(); await menu.waitFor(); const one = await page.evaluate(() => document.activeElement.textContent); await keyboard.press('ArrowDown'); assert.notEqual(await page.evaluate(() => document.activeElement.textContent), one); await keyboard.press('Escape'); await menu.waitFor({ state: 'detached' }); assert.equal(new URL(page.url()).pathname, '/people/ada/room');
+    await decorate(a); await account.click(); await menu.waitFor(); await keyboard.press('Escape'); await menu.waitFor({ state: 'detached' }); assert.equal(await page.locator('.deco').count(), 1, 'only the menu shuts');
+  }),
+  it('keeps the keyboard where one is, whatever comes and goes', async ({ s, on }) => {
+    const ada = await seen(s, 'Ada'); await furnish(s, ada); const a = await on({ as: ada, at: '/people/ada/room' }), { page } = a, { keyboard } = page, press = async (name) => { await page.getByRole('button', { name, exact: true }).focus(); await keyboard.press('Enter'); }; await inside(a);
+    await press('Look through your discs'); await stands(a, '.front .cta'); await keyboard.press('Escape'); await stands(a, 'footer .wide'); await press('Decorate'); await page.locator('.deco-tiles button').first().waitFor(); await stands(a, '.deco *');
+    await press('Walls and floor'); await press('Any colour'); await press('Done with this colour'); await stands(a, '.deco-any'); await keyboard.press('Enter'); await page.locator('.deco-mixer').waitFor(); await page.getByRole('button', { name: 'Done with this colour' }).focus(); await keyboard.press('Escape'); await stands(a, '.deco-any');
+    await page.locator('.deco-done').focus(); await keyboard.press('Enter'); await stands(a, 'header .solid');
+  }),
+  it('loses nothing to a key pressed while a new thing is pulled out', async ({ s, on }) => {
+    const ada = await seen(s, 'Ada'); await furnish(s, ada); const a = await on({ as: ada, at: '/people/ada/room', viewport: { width: 1280, height: 820 } }), { page } = a; await inside(a); await decorate(a);
+    const from = await page.locator('.deco-tiles button').nth(5).boundingBox(), [[X, Y]] = await still(a), [x, y] = [X, Y + 30];
+    await page.mouse.move(from.x + 20, from.y + 20); await page.mouse.down(); await page.mouse.move(x, y, { steps: 8 }); await page.keyboard.press('Delete'); await page.mouse.up(); await page.waitForTimeout(100); assert.ok((await here(a)).includes('armchair'));
+  }),
+  it('lets one finger go on with what it pulls out when another comes down', async ({ s, on }) => {
+    const ada = await seen(s, 'Ada'); await furnish(s, ada, { ...ROOM, things: [...ROOM.things, { is: 'pouf', at: [11, 9], turn: 0 }] }); const a = await on({ as: ada, at: '/people/ada/room', viewport: { width: 1280, height: 820 } }), { page } = a; await inside(a); await decorate(a);
+    const c = await a.context.newCDPSession(page), touch = (type, ...at) => c.send('Input.dispatchTouchEvent', { type, touchPoints: at.map(([x, y], id) => ({ id, x, y })) }), from = await page.locator('.deco-tiles button').nth(3).boundingBox(), x = from.x + 20, y = from.y + 20;
+    const [[X, Y], other] = await still(a), over = [X, Y + 30];
+    await touch('touchStart', [x, y]); for (let i = 1; i < 6; i++) await touch('touchMove', [x, y - 40 * i]); await touch('touchMove', over); assert.deepEqual(await here(a), ['armchair', 'pouf', 'cushion']); // where it can’t stand
+    await touch('touchStart', over, other); await touch('touchMove', over, [other[0] - 40, other[1] - 20]); assert.equal(await clash(a), true); await touch('touchEnd', over); await touch('touchEnd'); await until(async () => (await here(a)).length === 2); assert.equal(await clash(a), false, 'it goes back');
   }),
 ]);

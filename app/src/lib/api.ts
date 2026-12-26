@@ -56,7 +56,7 @@ export const getProfile = (handle: string) => ask<Profile>(`/api/people/${encode
 // What is changed of one's own. Each answers with the profile as others now see it.
 type Mine = Somebody & { seen: boolean };
 export const changeProfile = (change: ProfileChange) => post<Mine>('/api/profile', change, 'PATCH');
-export const putRoom = (doc: Room) => post('/api/profile/room', doc, 'PUT');
+export const putRoom = (doc: Room) => ask('/api/profile/room', { method: 'PUT', body: doc, keepalive: true });
 export const putPicture = (file: Blob) => ask<Mine>('/api/profile/picture', { method: 'PUT', file });
 export const removePicture = () => post<Mine>('/api/profile/picture', undefined, 'DELETE');
 

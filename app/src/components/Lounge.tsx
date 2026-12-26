@@ -2,12 +2,10 @@
 // canvas behind the sheet, which is clear for as long as this is here (lounge/visit.js, which also says how large the panel is).
 import { useNavigate, useRouter } from '@tanstack/react-router';
 import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
-import { putRoom } from '~/lib/api';
 import { idOf } from '~/lib/collection';
 import { useLive } from '~/lib/live';
-import { enter, keep, lounge, tell as visit } from '~/lib/lounge';
+import { enter, keep, lounge, save, tell as visit } from '~/lib/lounge';
 import { cd, tell, touch, type Key } from '~/lib/player';
-import { link } from '~/lib/server';
 import type { Disc, Profile, Room } from '~/lib/types';
 import { playDisc, say, useCollection, useDiscs, useOwn, useSource, wholeDisc } from '~/lib/use';
 import type { World } from './Decorate';
@@ -16,15 +14,15 @@ import { Left, Right } from './icons';
 import './lounge.css';
 
 const Decorate = lazy(() => import('./Decorate').then((m) => ({ default: m.Decorate })));
-const RESTS = 900, AGAIN = 5000; // milliseconds after the last change until it is saved, and until that is tried again
 
 export function Lounge({ of }: { of: Profile }) {
   const { at, shelf, front, undrawn, trouble } = useLive(lounge), router = useRouter(), navigate = useNavigate(), here = at === 'room', [deco, setDeco] = useState<Room | null>(null), whose = of.me ? 'your' : 'their';
   const house = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => enter(of, house.current!), []);
-  const collection = useCollection(), save = useSaving(of);
+  useEffect(() => () => void save(), []);
+  const collection = useCollection();
 
-  const home = () => { save.now(); if (router.history.location.state.cube) router.history.back(); else void navigate({ to: '/people/$handle', params: { handle: of.handle }, replace: true }); };
+  const home = () => { if (router.history.location.state.cube) router.history.back(); else void navigate({ to: '/people/$handle', params: { handle: of.handle }, replace: true }); };
   const back = () => { if (lounge.now.shelf) visit((v) => v.reach(0)); else home(); };
   const play = async (d: Disc) => { touch(); await playDisc(collection, await wholeDisc(collection, d)); };
   const tryPlay = (d: Disc) => void play(d).catch((e: Error) => say(e.message));
@@ -32,7 +30,7 @@ export function Lounge({ of }: { of: Profile }) {
   const now = useRef({ back, tryPlay, front, deco }); now.current = { back, tryPlay, front, deco };
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
-      const { back, tryPlay, front, deco } = now.current, on = e.target as HTMLElement; if (deco || e.metaKey || e.ctrlKey || e.altKey) return;
+      const { back, tryPlay, front, deco } = now.current, on = e.target as HTMLElement; if (deco || e.metaKey || e.ctrlKey || e.altKey || on.closest?.('.bar')) return; // what is over the room has keys of its own
       const own = () => { e.preventDefault(); e.stopPropagation(); }, way = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
       if (e.key === 'Escape') { own(); back(); }
       else if (way && lounge.now.at === 'room') { own(); visit((v) => (lounge.now.shelf ? way[0] && v.leaf(way[0]) : v.look(-way[0] * 0.09, way[1] * -0.09))); }
@@ -46,6 +44,10 @@ export function Lounge({ of }: { of: Profile }) {
     return () => { removeEventListener('keydown', keys, true); sheet.removeEventListener('cancel', stay); };
   }, []);
 
+  // What was pressed is gone by now, and the keyboard goes on with what came instead.
+  const from = useRef('');
+  useEffect(() => { if (deco) from.current = 'header .solid'; else if (shelf) from.current = 'footer .wide'; if (here && !deco && document.activeElement === document.body) house.current!.querySelector<HTMLElement>(shelf ? '.front .cta' : from.current || 'footer .wide')?.focus({ preventScroll: true }); }, [here, shelf, !front, !deco]);
+
   if (undrawn || trouble) return <div className="lounge" ref={house} data-bare=""><div className="none"><h1>{undrawn ? 'This browser can’t draw rooms' : 'The room can’t be shown just now'}</h1><button type="button" className="cta" onClick={home}>Back to {whose} profile</button></div></div>;
   const world = here ? visit((v) => v.world) as World : null;
   return (
@@ -53,7 +55,7 @@ export function Lounge({ of }: { of: Profile }) {
       <title>{`${of.me ? 'Your room' : `${of.name}’s room`} · Seedee`}</title>
       {deco && world ? (
         <Suspense>
-          <Decorate world={world} tray={(high) => visit((v) => v.tray(high))} doc={deco} mine={visit((v) => v.ids) ?? []} change={(room) => save.soon(keep(of.handle, of.room, room))} done={() => { save.now(); setDeco(null); }} />
+          <Decorate world={world} tray={(high) => visit((v) => v.tray(high))} doc={deco} mine={visit((v) => v.ids) ?? []} change={(room) => keep(of, room)} done={() => { void save(); setDeco(null); }} />
         </Suspense>
       ) : (
         <>
@@ -76,13 +78,14 @@ export function Lounge({ of }: { of: Profile }) {
 
 // The disc in front on their shelf.
 function Front({ disc: d, mine, play }: { disc: Disc; mine: boolean; play(): Promise<void> }) {
-  const { toggle } = useDiscs(), own = useOwn((own) => !!own.find(d));
+  const { toggle } = useDiscs(), own = useOwn((own) => !!own.find(d)), key = useRef<HTMLButtonElement>(null);
+  useEffect(() => { if (own && document.activeElement === document.body) key.current?.focus({ preventScroll: true }); }, [own]);
   return (
     <div className="card front">
       <button type="button" className="round" aria-label="Previous disc" onClick={() => visit((v) => v.leaf(-1))}><Left /></button>
       <div>
         <p role="status"><strong>{d.title}</strong><span>{[d.artist, d.year].filter(Boolean).join(' · ')}</span></p>
-        <Job className="cta" job={play}>Play disc</Job>
+        <Job className="cta" ref={key} job={play}>Play disc</Job>
         {!mine && (own ? <span className="on">On your shelf</span> : <Job className="cta quiet" job={() => toggle(d)}>Add to your shelf</Job>)}
       </div>
       <button type="button" className="round" aria-label="Next disc" onClick={() => visit((v) => v.leaf(1))}><Right /></button>
@@ -124,20 +127,4 @@ function Floor({ shelf, press }: { shelf: boolean; press(x: number, y: number): 
   };
   const end = (e: PointerEvent<HTMLDivElement>) => { const d = down.current.get(e.pointerId); down.current.delete(e.pointerId); if (d && !d.far && e.type === 'pointerup' && !down.current.size) press(d.x, d.y); };
   return <div className="floor" ref={el} aria-hidden="true" onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onContextMenu={(e) => e.preventDefault()} />;
-}
-
-// One's own room is saved a moment after the last change, and when somebody is done. What the server didn't get is sent again.
-function useSaving(of: Profile) {
-  const s = useRef({ room: null as Room | null, timer: 0, on: false, said: false }).current;
-  const send = useRef(async () => {
-    clearTimeout(s.timer); const room = s.room; if (!room || s.on) return;
-    s.on = true; s.room = null;
-    try { await putRoom(room); if (s.said) say('Your room is saved'); s.said = false; } catch (e) {
-      s.room ??= room; if (!s.said) say(link.now.up ? `Your room isn’t saved yet. ${(e as Error).message}` : 'Your room isn’t saved yet. It will be once the server is back.');
-      s.said = true; s.timer = window.setTimeout(() => void send(), AGAIN);
-    }
-    s.on = false; if (s.room && !s.said) s.timer = window.setTimeout(() => void send(), RESTS);
-  }).current;
-  useEffect(() => { const now = () => void send(); addEventListener('pagehide', now); return () => { removeEventListener('pagehide', now); now(); }; }, [of.handle, send]);
-  return { soon(room: Room) { s.room = room; clearTimeout(s.timer); s.timer = window.setTimeout(() => void send(), RESTS); }, now: () => void send() };
 }
