@@ -327,7 +327,7 @@ export class World {
   reach(to, ms, then) { if (this.calm) { this.close = this.row.out = to; this.stir(); then?.(); } else { this.way = { from: this.close, to, t: 0, ms, then }; this.stir(); } }
 
   // Draws it. A `part` of it is only what is there of it as a box on the page, and that goes into the lower left corner of the canvas, so many times as large.
-  draw(part = false) { if (blind()) { this.due = false; return; } this.borrow(() => { try { this.paint(part); } finally { this.scene.matrixWorldAutoUpdate = true; } }); }
+  draw(part = false) { if (blind()) { this.due = false; this.see(part); this.scene.updateMatrixWorld(); return; } this.borrow(() => { try { this.paint(part); } finally { this.scene.matrixWorldAutoUpdate = true; } }); }
   paint(part) {
     const r = this.renderer, s = this.scene, t0 = performance.now(), { shell, close: c, sun: look } = this; this.due = false; r.info.reset();
     if (clock.value > this.open && this.open < 1) { clock.value = this.open; this.flicker(); } // as a small box it is a still picture, and on the way there what burns comes to rest

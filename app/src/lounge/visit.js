@@ -4,7 +4,7 @@
 import { burnedCover } from '../cd/burned.js';
 import { loadPicture, taken } from '../cd/pictures.js';
 import { byProcessor } from '../cd/pace.js';
-import { LEDGE, readRoom } from './doc.js';
+import { LEDGE, known, readRoom } from './doc.js';
 import { shapeOf, shaped } from './pieces.js';
 import { stock } from './records.js';
 import { begin } from './rooms.js';
@@ -52,7 +52,7 @@ export class Visit {
     const discs = [...of.shelf, ...of.burned.filter((b) => !of.shelf.some((d) => d.id === b.id))].map((d) => ({ ...d, id: d.id ?? d.slug })), ids = discs.slice(0, of.shelf.length).map((d) => d.id);
     stock(discs, (g, a, x, y, size) => this.#paint(g, a, x, y, size));
     const doc = readRoom(structuredClone(of.room)) ?? begin('empty', ids), key = JSON.stringify([doc, ids]);
-    this.of = of; this.discs = new Map([...of.shelf, ...of.burned].map((d) => [d.id ?? d.slug, d])); if (key === this.key) { if (this.away) this.#back(); return this.made; }
+    this.of = of; this.newer = !!of.room && !known(of.room); this.discs = new Map([...of.shelf, ...of.burned].map((d) => [d.id ?? d.slug, d])); if (key === this.key) { if (this.away) this.#back(); return this.made; }
     Object.assign(this, { doc, ids }); return this.#begin(key);
   }
   #begin(key = JSON.stringify([this.doc, this.ids])) {
@@ -221,9 +221,9 @@ export class Visit {
   // be shown, but it hasn't left the room for that.
   changed(room) {
     this.doc = room; this.key = JSON.stringify([readRoom(structuredClone(room)), this.ids]);
-    const was = this.of.room, out = structuredClone(room), known = (id) => typeof id !== 'string' || this.ids.includes(id) || this.discs.has(id); if (!was) return out;
-    was.ledge.forEach((id, i) => { if (!known(id) && out.ledge.length < LEDGE) out.ledge.splice(i, 0, id); });
-    const bare = out.wall.filter((t) => t.disc === null), lost = was.wall.filter((t) => t.disc && !known(t.disc)), give = (same) => { for (const t of [...lost]) { const i = bare.findIndex((o) => o.is === t.is && same(o, t)); if (i >= 0) { bare.splice(i, 1)[0].disc = t.disc; lost.splice(lost.indexOf(t), 1); } } };
+    const was = this.of.room, out = structuredClone(room), here = (id) => typeof id !== 'string' || this.ids.includes(id) || this.discs.has(id); if (!was) return out;
+    was.ledge.forEach((id, i) => { if (!here(id) && out.ledge.length < LEDGE) out.ledge.splice(i, 0, id); });
+    const bare = out.wall.filter((t) => t.disc === null), lost = was.wall.filter((t) => t.disc && !here(t.disc)), give = (same) => { for (const t of [...lost]) { const i = bare.findIndex((o) => o.is === t.is && same(o, t)); if (i >= 0) { bare.splice(i, 1)[0].disc = t.disc; lost.splice(lost.indexOf(t), 1); } } };
     give((o, t) => `${o.at}` === `${t.at}`); give(() => true); return out;
   }
   // Look about a little: where a pointer is, between -1 and 1 each way.

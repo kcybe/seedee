@@ -26,6 +26,10 @@ export function readRoom(o) {
   if (Object.keys(finish).length) out.finish = finish; // without it, walls and floor are as the shell has them
   return out;
 }
+/** Whether all there is in a room is known here. Whoever saved one that isn't would throw away what a newer version put there. */
+export function known(o) {
+  const r = readRoom(structuredClone(o)); return !!r && r.things.length === o.things.length && r.wall.length === o.wall.length && Object.keys(r.finish ?? {}).length === Object.keys(o.finish ?? {}).length;
+}
 
 // ---------- where something is ----------
 export const boardAt = (doc) => { const [, x, z, turn] = PLACES[doc.board.place]; return { x, z, turn, ry: turn * Math.PI / 4 }; };

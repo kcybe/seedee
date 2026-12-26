@@ -19,7 +19,7 @@ export const lounge = new Live({
 
 /** What the pages use of it (lounge/visit.js). */
 interface Visit {
-  world: unknown; of?: Profile; doc: Room; ids: string[]; slow?: boolean;
+  world: unknown; of?: Profile; doc: Room; ids: string[]; slow?: boolean; newer?: boolean;
   prepare(of: Profile): Promise<boolean>; stand(el: HTMLElement | null): void; still(): void; touch(x: number, y: number): void; let(): void;
   go(goal: 0 | 1): Promise<boolean>; appear(): void; arrive(): void; lodge(house: HTMLElement | null): void; tray(high: number): void; reach(to: 0 | 1, id?: string): boolean; leaf(by: number): void;
   at(x: number, y: number): Spot | null; press(x: number, y: number): Spot | null; glance(x: number, y: number): void; look(dx: number, dy: number): void; nearer(by: number): void;
@@ -94,7 +94,7 @@ export async function save() { await sending; if (mine?.due) await (sending ??= 
 async function put() {
   clearTimeout(timer); const m = mine!, { room } = m, theirs = () => m.whose !== listener();
   if (!theirs()) try { m.were.add(JSON.stringify(room)); await putRoom(room); if (mine?.room === room) mine.due = false; if (said) say('Your room is saved'); said = false; } catch (e) {
-    if (!theirs() && !said) { said = true; say(link.now.up ? `Your room isn’t saved yet. ${(e as Error).message}` : 'Your room isn’t saved yet. It will be once the server is back.'); }
+    if (!theirs() && !said) { said = true; say(link.now.up ? `Your room isn’t saved yet. ${(e as Error).message}` : 'Your room isn’t saved yet. Keep Seedee open until the server is back.'); }
   }
   if (theirs()) { said = false; if (mine?.whose === m.whose) mine = null; }
   if (mine?.due) timer = setTimeout(save, said ? AGAIN : RESTS);

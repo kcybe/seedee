@@ -63,7 +63,7 @@ export function Lounge({ of }: { of: Profile }) {
           <header>
             {shelf ? <button type="button" className="chip leave" onClick={back}><Left /><span>Back to the room</span></button> : <i />}{/* out of the room it is the arrow of the sheet */}
             <h1>{of.me ? 'Your room' : <><bdi>{of.name}</bdi>’s room</>}</h1>
-            {of.me && !shelf && <button type="button" className="chip solid" onClick={() => setDeco(visit((v) => v.doc) ?? null)} onPointerEnter={() => void import('./Decorate')}>Decorate</button>}
+            {of.me && !shelf && <button type="button" className="chip solid" onClick={() => (visit((v) => v.newer) ? say('A newer Seedee furnished this room. Update this one to change it.') : setDeco(visit((v) => v.doc) ?? null))} onPointerEnter={() => void import('./Decorate')}>Decorate</button>}
           </header>
           <footer>
             {shelf ? front && <Front disc={front} mine={of.me} play={() => play(front)} />
