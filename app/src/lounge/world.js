@@ -25,6 +25,7 @@ const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t
 function boxOf(o) { o.updateMatrix(); const all = o.userData.size ??= o.children.reduce((b, m) => { m.geometry.boundingBox ?? m.geometry.computeBoundingBox(); return b.union(m.geometry.boundingBox); }, new THREE.Box3()); return o.userData.box = local.copy(all).applyMatrix4(o.matrix).clone(); }
 // Draw into this part of it and leave the rest as it is, or, without one, into all of it. `by` pixels more to each side.
 function only(rt, at, by) { rt.scissorTest = !!at; if (!at) return; const { width: w, height: h } = rt, on = (v, n, more) => Math.min(n, Math.max(0, Math.round(v * n) + more)), l = on(at[0], w, -by), b = on(at[1], h, -by); rt.scissor.set(l, b, on(at[2], w, by) - l, on(at[3], h, by) - b); }
+const OUT = new THREE.Matrix4().makeTranslation(0, H / 2, 0).scale(new THREE.Vector3(1 + 0.6 / W, 1 + 0.6 / H, 1 + 0.6 / D)).multiply(new THREE.Matrix4().makeTranslation(0, -H / 2, 0)), IN = OUT.clone().invert();
 const LIVES = { pane: 45, sun: 90 }; // milliseconds between two pictures of rain, and of leaves in the sun
 
 function rendererOf(canvas) {
@@ -120,7 +121,9 @@ export class World {
     for (const m of clearMaterials()) wear(m, 0.8); for (const g of [this.player.group, this.row.group]) g.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) wear(m); });
     if (this.wall) { const c = this.wall; air.value.copy(c); lampTint.value.copy(this.lamp); roomTint.value.copy(c).multiplyScalar(0.92 / Math.max(c.r, c.g, c.b, 0.35)).lerp(new THREE.Color(1, 1, 1), 0.12); }
     sm.needsUpdate = false; info.autoReset = false; r.autoClear = false;
-    try { return lamplit(job); } finally { for (const [m, [map, power]] of worn) { m.envMap = map; m.envMapIntensity = power; } sm.needsUpdate = was.due; info.autoReset = was.reset; r.autoClear = autoClear; r.setClearColor(was.colour, was.alpha); }
+    // three.js puts walls and floor into the shadow maps too, and the blur mixes one wall with the next, which drew a dotted line down every corner. In the maps they are a little further out.
+    const { render } = sm, shell = this.shell?.group.children ?? [], put = (by) => { for (const o of shell) o.matrixWorld.premultiply(by); }; sm.render = (...a) => { put(OUT); render.apply(sm, a); put(IN); };
+    try { return lamplit(job); } finally { sm.render = render; for (const [m, [map, power]] of worn) { m.envMap = map; m.envMapIntensity = power; } sm.needsUpdate = was.due; info.autoReset = was.reset; r.autoClear = autoClear; r.setClearColor(was.colour, was.alpha); }
   }
 
   // Put everything where the document says. What was there already is only moved.
