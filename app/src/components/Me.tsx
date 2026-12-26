@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from
 import { signOut } from '~/lib/api';
 import { useDiscsHere } from '~/lib/keeping';
 import { settle } from '~/lib/listening';
+import { usePopup } from '~/lib/popup';
 import { say, useUser } from '~/lib/use';
 import { Avatar } from './Avatar';
 import { count } from './discs';
@@ -17,37 +18,24 @@ export function useGoodbye() {
 }
 
 export function Me() {
-  const user = useUser(), here = useDiscsHere(), { goodbye } = useGoodbye(), [open, setOpen] = useState(false), [asked, setAsked] = useState(false), [busy, setBusy] = useState(false);
-  const box = useRef<HTMLDivElement>(null), button = useRef<HTMLButtonElement>(null), menu = useRef<HTMLDivElement>(null), items = () => [...menu.current!.querySelectorAll<HTMLElement>('[role=menuitem]')];
+  const user = useUser(), here = useDiscsHere(), { goodbye } = useGoodbye(), { open, setOpen, shut, button, around } = usePopup(), [asked, setAsked] = useState(false), [busy, setBusy] = useState(false);
+  const menu = useRef<HTMLDivElement>(null), items = () => [...menu.current!.querySelectorAll<HTMLElement>('[role=menuitem]')];
   useLayoutEffect(() => { if (open) items()[0]?.focus({ preventScroll: true }); }, [open, asked]);
-  useEffect(() => {
-    if (!open) return setAsked(false);
-    // a touch beside it only shuts it, and doesn't also do what is there: neither turn the shelf nor open a record
-    const drop = (e: Event) => { e.preventDefault(); e.stopPropagation(); };
-    const leave = (e: PointerEvent) => {
-      if (box.current?.contains(e.target as Node)) return;
-      setOpen(false); e.stopPropagation();
-      addEventListener('click', drop, { capture: true, once: true });
-      addEventListener('pointerdown', () => removeEventListener('click', drop, true), { capture: true, once: true }); // it may have become no click at all
-    };
-    addEventListener('pointerdown', leave, true);
-    return () => removeEventListener('pointerdown', leave, true);
-  }, [open]);
+  useEffect(() => { if (!open) setAsked(false); }, [open]);
   if (!user) return null;
 
-  const { handle, name, picture } = user, shut = () => { setOpen(false); button.current?.focus({ preventScroll: true }); }, gone = () => setOpen(false);
+  const { handle, name, picture } = user, gone = () => setOpen(false);
   const out = () => { if (here && !asked) return setAsked(true); setBusy(true); goodbye().catch((e: Error) => { setBusy(false); shut(); say(e.message); }); };
-  // The keys that move the shelf and work the player have their own meaning in here.
   const keys = (e: KeyboardEvent) => {
     if (!open) { if (e.key === 'ArrowDown') { e.preventDefault(); e.stopPropagation(); setOpen(true); } return; }
-    e.stopPropagation();
+    around.onKeyDown(e);
     const all = items(), at = all.indexOf(document.activeElement as HTMLElement), to = { ArrowDown: at + 1, ArrowUp: at < 0 ? -1 : at - 1, Home: 0, End: -1 }[e.key];
-    if (e.key === 'Escape') { e.preventDefault(); shut(); } else if (to !== undefined) { e.preventDefault(); all.at(to % all.length)!.focus(); }
+    if (to !== undefined) { e.preventDefault(); all.at(to % all.length)!.focus(); }
     else if (e.key === ' ' && document.activeElement?.matches('a')) { e.preventDefault(); (document.activeElement as HTMLElement).click(); } // a link by itself only knows Enter
   };
   const item = { role: 'menuitem', tabIndex: -1, onClick: gone } as const;
   return (
-    <div className="own" ref={box} onKeyDown={keys} onWheel={(e) => { if (open) e.stopPropagation(); }} onBlur={(e) => { if (e.relatedTarget && !box.current?.contains(e.relatedTarget)) setOpen(false); }}>
+    <div className="own" {...around} onKeyDown={keys}>
       <button className="me" ref={button} type="button" aria-haspopup="menu" aria-expanded={open} aria-label={`Your account, ${name}`} title={name} onClick={() => setOpen(!open)}><Avatar name={name} picture={picture} /></button>
       {open && (
         <div className="menu mine" data-end ref={menu} role="menu" aria-label="Your account" tabIndex={-1} aria-busy={busy || undefined}>

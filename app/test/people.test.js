@@ -71,7 +71,7 @@ suite('somebody’s page', (it) => [
   it('its picture is a file, one of the covers, or the letter, and the menu has it at once', async ({ s, on }) => {
     const ada = await s.member('Ada'), a = await on({ as: ada, at: '/people/ada' }), { page } = a, shown = () => page.locator('.person .avatar > img.here'), menu = () => me(a).locator('img.here'), card = page.getByRole('dialog', { name: 'Your picture' });
     const now = async () => (await s.call.as(ada)('/api/home')).data.user.picture;
-    await page.getByRole('button', { name: 'Add a picture' }).click(); assert.equal(await card.getByRole('button', { name: 'Just the letter' }).count(), 0);
+    const none = page.getByRole('button', { name: 'Add a picture' }); assert.deepEqual([await none.getAttribute('title'), await none.innerText()], ['Add a picture', 'A']); await none.click(); assert.equal(await card.getByRole('button', { name: 'Just the letter' }).count(), 0);
     await card.getByLabel('Choose a file').setInputFiles({ name: 'me.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('<script>alert(1)</script>') }); await card.getByRole('alert').getByText('That picture can’t be read.').waitFor(); assert.equal(await now(), null);
     const sent = page.waitForRequest((r) => r.method() === 'PUT'); await card.getByLabel('Choose a file').setInputFiles(PICTURE); assert.equal((await sent).postDataBuffer().subarray(0, 2).toString('hex'), 'ffd8');
     await card.waitFor({ state: 'detached' }); await shown().waitFor(); await menu().waitFor(); const first = await now(); assert.match(first, /^\/api\/portrait\/[0-9a-f]{32}$/);
@@ -80,13 +80,18 @@ suite('somebody’s page', (it) => [
   }),
   it('says who sees it, and shows what they see', async ({ s, on }) => {
     const ada = await s.member('Ada'), nora = await s.member('Nora Lind'), disc = await burn(s, ada, 'Night drive'); await burn(s, ada, 'Only mine');
-    const a = await on({ as: ada, at: '/people/ada' }), { page } = a, find = page.getByRole('switch', { name: 'People on this server can find me' }), hers = () => s.call.as(nora)('/api/people/ada');
-    assert.equal(await find.isChecked(), false); await page.getByText('Off. Only you can open this page.').waitFor(); assert.equal((await hers()).status, 404);
+    const a = await on({ as: ada, at: '/people/ada' }), { page } = a, find = page.getByRole('switch', { name: 'People on this server can find me' }), hers = () => s.call.as(nora)('/api/people/ada'), who = (says) => page.getByRole('button', { name: `Who can see your profile: ${says}` }), panel = page.getByRole('dialog', { name: 'Who can see your profile' });
+    // a word on a button, and the rest behind it
+    assert.equal(await who('only you').innerText(), 'Only you'); assert.equal(await find.count(), 0); await who('only you').focus(); await page.keyboard.press('Enter'); await until(() => find.evaluate((e) => e === document.activeElement)); assert.equal(await who('only you').getAttribute('aria-expanded'), 'true');
+    assert.equal(await find.isChecked(), false); assert.match(await find.evaluate((e) => document.getElementById(e.getAttribute('aria-describedby')).textContent), /They see your name.*Never your e-mail/); assert.equal((await hers()).status, 404);
+    await page.keyboard.press('Escape'); await panel.waitFor({ state: 'detached' }); assert.equal(await focused(a), 'Only you'); await a.at('/people/ada'); // the sheet stays
+    await who('only you').click(); await page.locator('.person h1').click(); await panel.waitFor({ state: 'detached' }); await who('only you').click();
     await page.getByRole('button', { name: 'See it as others do' }).click(); await page.getByText('For now nobody can find you.').waitFor(); assert.equal(await heading(a, 'Burned discs').count(), 0); assert.equal(await find.count(), 0); assert.equal(await page.getByRole('button', { name: 'Edit', exact: true }).count(), 0);
-    await until(async () => await focused(a) === 'Back to editing'); await page.keyboard.press('Enter'); await until(async () => await focused(a) === 'Edit');
-    await find.click(); await page.getByText('They find you in the search').waitFor(); assert.equal((await hers()).status, 200);
+    await until(async () => await focused(a) === 'Back to editing'); await page.keyboard.press('Enter'); await until(async () => await focused(a) === 'Only you');
+    await page.keyboard.press('Enter'); await find.waitFor(); await page.keyboard.press('Space'); await who('anyone on this server').waitFor(); assert.ok(await find.isChecked(), 'the panel stays, and the switch in it'); assert.equal(await who('anyone on this server').innerText(), 'On this server'); assert.equal((await hers()).status, 200);
+    assert.equal(await panel.getByRole('button', { name: 'Copy link' }).count(), 0, 'this server has no address for others'); await page.keyboard.press('Escape');
     const show = page.getByRole('button', { name: 'Show Night drive on your profile' }); await show.click(); await page.locator('[aria-label="Show Night drive on your profile"][aria-pressed=true]').waitFor(); assert.deepEqual((await hers()).data.burned.map((d) => d.id), [disc.id]);
-    await page.getByRole('button', { name: 'See it as others do' }).click(); await page.getByText('This is what others see.').waitFor(); assert.deepEqual(await titles(a, 'Burned discs'), ['Night drive']);
+    await who('anyone on this server').click(); await page.getByRole('button', { name: 'See it as others do' }).click(); await page.getByText('This is what others see.').waitFor(); assert.deepEqual(await titles(a, 'Burned discs'), ['Night drive']);
     await page.getByRole('button', { name: 'Back to editing' }).click(); await show.click(); await until(async () => !(await hers()).data.burned.length);
   }),
   it('somebody else’s has their discs, and what both have is worked out here', async ({ s, on }) => {

@@ -1,8 +1,9 @@
 // Somebody's page: who they are, their room, and their discs. One's own is changed where one sees it.
 import { Link, useNavigate, useRouter } from '@tanstack/react-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { changeProfile, putPicture, removePicture, rename } from '~/lib/api';
 import { idOf, text, who } from '~/lib/collection';
+import { usePopup } from '~/lib/popup';
 import { smaller } from '~/lib/portrait';
 import { HERE, server, source } from '~/lib/server';
 import type { Disc, Profile, Somebody } from '~/lib/types';
@@ -10,7 +11,7 @@ import { say, useCollection } from '~/lib/use';
 import { isBurned } from '../../../server/app/services/cd.js';
 import { Avatar } from './Avatar';
 import { Grid, Job, PlayButton, Section, Some, Sorter, Tile, artistAndYear, count } from './discs';
-import { Camera, Check, Plus } from './icons';
+import { Camera, Check, Eye, Lock, Plus } from './icons';
 import { RoomCube } from './RoomCube';
 import { Form, Switch } from './settings';
 import './people.css';
@@ -32,8 +33,8 @@ const since = (at: number) => new Date(at).toLocaleDateString('en', { month: 'lo
 
 export function PersonPage({ of: p }: { of: Profile }) {
   const [plain, setPlain] = useState(false), [editing, setEditing] = useState(false), own = p.me && !plain; // `plain`: one's own as others see it
-  const back = useRef<HTMLButtonElement>(null), edit = useRef<HTMLButtonElement>(null), was = useRef(plain);
-  useEffect(() => { if (was.current !== plain) (plain ? back : edit).current?.focus(); was.current = plain; }, [plain]); // what was pressed is gone
+  const back = useRef<HTMLButtonElement>(null), edit = useRef<HTMLButtonElement>(null), seen = useRef<HTMLButtonElement>(null), was = useRef(plain);
+  useEffect(() => { if (was.current !== plain) (plain ? back : seen).current?.focus(); was.current = plain; }, [plain]); // what was pressed is gone
   return (
     <>
       <title>{`${p.name} · Seedee`}</title>
@@ -47,14 +48,13 @@ export function PersonPage({ of: p }: { of: Profile }) {
             <p className="facts">{count(p.discs, 'disc')}, since {since(p.since)}</p>
             {own && <div className="buttons">
               <button className="cta quiet" type="button" ref={edit} onClick={() => setEditing(true)}>Edit</button>
-              <button className="cta quiet" type="button" onClick={() => setPlain(true)}>See it as others do</button>
+              <Seen of={p} at={seen} look={() => setPlain(true)} />
             </div>}
             {!own && p.seen && <CopyLink to={linkTo(p.handle)} />}
           </div>
         )}
         <div className="cube"><RoomCube of={plain ? { ...p, me: false } : p} /></div>
       </header>
-      {own && <Seen of={p} />}
       {own ? <OwnBurned of={p} /> : p.burned.length > 0 && <Section title="Burned discs"><Grid discs={p.burned} sub={(d) => [d.artist]} each={(d) => <><Tile disc={d} sub={() => [d.artist]} /><PlayButton disc={d} /></>} /></Section>}
       <Shelf of={p} />
     </>
@@ -105,17 +105,20 @@ function OwnBurned({ of: p }: { of: Profile }) {
 }
 
 // ---------- one's own ----------
-function Seen({ of: p }: { of: Profile }) {
-  const router = useRouter(), to = p.seen ? linkTo(p.handle) : null;
+// Who can find it: a word on a button, and behind it the switch, with what they get and never get beside it before it is pressed.
+function Seen({ of: p, at, look }: { of: Profile; at: RefObject<HTMLButtonElement | null>; look(): void }) {
+  const router = useRouter(), { open, setOpen, button, around } = usePopup(), panel = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (!open) return; panel.current!.querySelector('input')!.focus({ preventScroll: true }); panel.current!.scrollIntoView({ block: 'nearest' }); }, [open]);
   return (
-    <section className="seen" aria-label="Who sees this">
-      <Switch on={p.seen} change={async (seen) => { await changeProfile({ seen }); await router.invalidate({ sync: true }); }} note={p.seen ? 'They find you in the search, by your name or handle.' : 'Off. Only you can open this page.'}>People on this server can find me</Switch>
-      <dl>
-        <div><dt>{p.seen ? 'They see' : 'They would see'}</dt><dd>Your name, picture and line, your room, the discs you have, and the burned discs you choose.</dd></div>
-        <div><dt>They never see</dt><dd>Your e-mail address, what you play and when, your hearts, your mixes and loved songs, and your other burned discs.</dd></div>
-      </dl>
-      <CopyLink to={to} />
-    </section>
+    <div className="seen" {...around}>
+      <button className="cta quiet" type="button" ref={(b) => { button.current = at.current = b; }} aria-haspopup="dialog" aria-expanded={open} aria-label={`Who can see your profile: ${p.seen ? 'anyone on this server' : 'only you'}`} onClick={() => setOpen(!open)}>{p.seen ? <><Eye />On this server</> : <><Lock />Only you</>}</button>
+      {open && (
+        <div className="menu" ref={panel} role="dialog" aria-label="Who can see your profile" tabIndex={-1}>
+          <Switch on={p.seen} change={async (seen) => { await changeProfile({ seen }); await router.invalidate({ sync: true }); }} note={<><span>They see your name and handle, picture, line, room and discs, when you joined, and the burned discs you tick.</span><span>Never your e-mail, what you play, your hearts or your mixes.</span></>}>People on this server can find me</Switch>
+          <div><button type="button" onClick={look}>See it as others do</button>{p.seen && <CopyLink to={linkTo(p.handle)} />}</div>
+        </div>
+      )}
+    </div>
   );
 }
 

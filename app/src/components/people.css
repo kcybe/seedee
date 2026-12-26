@@ -4,10 +4,11 @@
 .persons .avatar { width: 60px; height: 60px; font-size: 25px; } @media (hover: hover) { .persons a:hover .avatar { scale: 1.05; } }
 .persons a > span:last-child > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .persons strong { font-weight: 600; } .persons a > span:last-child > span { margin-top: 2px; color: var(--soft); font-size: 14px; }
 
-.person { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 300px); align-items: center; gap: 24px clamp(20px, 3.4vw, 44px); }
+.person { display: grid; grid-template-columns: auto minmax(0, 1fr) clamp(200px, 25vw, 300px); align-items: center; gap: 24px clamp(20px, 3.4vw, 44px); }
 .person .avatar { width: clamp(96px, 15vw, 184px); height: clamp(96px, 15vw, 184px); font-size: clamp(40px, 6.4vw, 78px); }
 .person p { overflow-wrap: anywhere; } .person .handle { margin-top: 8px; font-size: 17px; color: var(--soft); } .person .motto { margin-top: 14px; font-size: 17px; line-height: 1.4; max-width: 46ch; text-wrap: pretty; } .person .facts { margin-top: 14px; }
 .person .buttons { margin: 22px 0 0; } .person .buttons .cta { height: 40px; padding: 0 18px; font-size: 15px; }
+.person + section { margin-top: clamp(32px, 3.4vw, 44px); }
 .cube { width: 100%; aspect-ratio: 1; } .cube > * { width: 100%; height: 100%; }
 .person form { max-width: 420px; } .person form ~ .text-btn { margin-top: 8px; min-height: 44px; }
 
@@ -21,31 +22,35 @@
   @media (hover: hover) { .face-key:hover .over svg { scale: 1; } .face-key:hover .badge { scale: 1.08; } }
 }
 
-.as-others { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; margin-bottom: 32px; padding: 12px 14px 12px 20px; border-radius: 16px; background: var(--fill); font-weight: 600; } .as-others .cta { height: 40px; padding: 0 18px; background: var(--raised); font-size: 15px; }
+.as-others { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; margin-bottom: 24px; padding: 8px 8px 8px 18px; border-radius: 16px; background: var(--fill); font-weight: 600; } .as-others .cta { height: 40px; padding: 0 18px; background: var(--raised); font-size: 15px; }
 
-.page .seen { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px 0; padding: 10px 24px 18px; border-radius: 20px; background: var(--fill); } .seen .switch p { color: var(--soft); }
-.page .seen .switch input:not(:checked) { background: color-mix(in srgb, var(--ink) 13%, transparent); }
-.seen dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 14px clamp(24px, 4vw, 56px); margin: 0; padding-top: 14px; border-top: 1px solid var(--hair); font-size: 15px; } .seen dt { font-weight: 600; } .seen dd { margin: 2px 0 0; color: var(--soft); }
-.copy .text-btn { min-height: 44px; text-decoration: underline; text-underline-offset: 3px; } .copy label { max-width: 420px; } .seen .copy label input { background: var(--raised); }
+/* Who can see it, behind a button. The panel is a .menu that holds a switch. */
+.seen { position: relative; } .seen > .cta { display: inline-flex; align-items: center; gap: 8px; } .seen > .cta svg { width: 17px; margin-left: -3px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.seen .menu { width: 336px; scroll-margin: 70px 0 calc(20px + var(--b)); } .seen .menu .switch { min-height: 0; padding: 8px 12px 6px; gap: 8px 12px; } .page .seen .switch label { font-size: 15px; } .page .seen .switch input { grid-row: 1; margin: 0; } .seen .switch label > span { align-self: center; }
+.page .seen .switch input:not(:checked) { background: color-mix(in srgb, var(--ink) 24%, transparent); }
+.seen .menu .switch p { grid-column: 1 / -1; padding: 0; font-size: 13px; line-height: 1.4; color: var(--soft); } .seen .switch p span { display: block; } .seen .switch p span + span { margin-top: 6px; }
+.seen .menu button { display: flex; } .seen .copy .text-btn { text-decoration: none; } .seen .copy label { padding: 6px 12px 8px; } @media (pointer: coarse) { .seen .menu button { min-height: 46px; } }
+.copy .text-btn { min-height: 44px; text-decoration: underline; text-underline-offset: 3px; } .copy label { max-width: 420px; }
 
 .page .head h2 { margin: 0; } .page .head:has(> h2) { align-items: center; margin-bottom: 24px; }
 .both { display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 16px; border-radius: 18px; background: var(--fill); font-weight: 600; font-size: 14px; } .both svg { display: none; width: 16px; margin-left: -4px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .both:hover { background: var(--pressed); } .both[aria-pressed=true] { background: var(--ink); color: var(--on-ink); } .both[aria-pressed=true] svg { display: block; }
-.why { margin: -12px 0 20px; } :is(.why, .none) { color: var(--soft); }
+.why { margin: -14px 0 18px; font-size: 14px; } :is(.why, .none) { color: var(--soft); }
 
 .pictures { width: min(100%, 440px); } .pictures h3 { font-size: 15px; font-weight: 600; } .pictures .buttons { margin: 0; } .pictures[aria-busy] { cursor: progress; } .pictures[aria-busy] :is(ul, .buttons) { opacity: .5; }
 .picker .pictures ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 10px; min-height: 90px; margin: 0 -6px; padding: 6px; }
 .picker .pictures li button { display: block; min-height: 0; padding: 0; aspect-ratio: 1; border-radius: 50%; overflow: hidden; background: var(--blank); transition: scale .2s var(--ease); } .pictures li img { display: block; width: 100%; height: 100%; object-fit: cover; } @media (hover: hover) { .pictures li button:hover { scale: 1.06; } }
 .picker .file { position: relative; display: inline-grid; font-size: 16px; } .picker .file input { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; opacity: 0; cursor: pointer; } .file:focus-within { outline: 2px solid var(--ink); outline-offset: 3px; }
 
-@media (max-width: 860px) {
-  .person { grid-template-columns: auto minmax(0, 1fr); } .cube { grid-column: 1 / -1; justify-self: center; max-width: 420px; }
+@media (max-width: 720px) {
+  .person { grid-template-columns: auto minmax(0, 1fr); } .cube { grid-column: 1 / -1; justify-self: center; max-width: 260px; }
+  .person .buttons { position: relative; } .seen { position: static; } .seen .menu { width: min(336px, 100%); } /* it has no room to the right of its button, so it begins with the row */
 }
 @media (max-width: 560px) {
   /* the picture beside the name, and the rest below both */
   .person { gap: 0 18px; } .page .person h1 { font-size: 32px; } .person .avatar { width: 92px; height: 92px; font-size: 40px; } .person .handle { margin-top: 4px; font-size: 16px; }
-  .person .about:not(:has(form)) { display: contents; } .about > :not(.names) { grid-column: 1 / -1; } .person .motto { margin-top: 24px; } .person .motto + .facts { margin-top: 6px; } .person .names + .facts { margin-top: 20px; } .person .cube { margin-top: 28px; }
+  .person .about:not(:has(form)) { display: contents; } .about > :not(.names) { grid-column: 1 / -1; } .person .motto { margin-top: 24px; } .person .motto + .facts { margin-top: 6px; } .person .names + .facts { margin-top: 20px; } .person .cube { margin-top: 20px; }
   .person .facts { text-align: left; } .person .buttons { justify-content: start; } .person .about:has(form) { margin-top: 28px; }
   .person:has(form) { grid-template-columns: minmax(0, 1fr); }
-  .page .seen { padding: 8px 18px 14px; margin-inline: -8px; } .head .tools { width: 100%; } .head .sorter { width: 100%; } .head .sorter button { flex: 1; padding: 6px 4px; }
+  .head .tools { width: 100%; } .head .sorter { width: 100%; } .head .sorter button { flex: 1; padding: 6px 4px; }
 }
