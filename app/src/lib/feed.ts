@@ -50,6 +50,8 @@ class Voice {
   }
   // Somebody went back to it before it made way for another song, and its half minute may be over.
   again() { if (this.el.currentTime > this.from) this.el.currentTime = this.from; }
+  /** Silent, and to be played: if it was still on its way out, the end of that would pause it before it has begun. */
+  quiet() { clearInterval(this.#fade); this.el.volume = 0; }
   to(volume: number) {
     clearInterval(this.#fade);
     const { el } = this, was = el.volume, began = performance.now();
@@ -80,7 +82,7 @@ async function play() {
   feed.set({ sound: 'loading' });
   await voice.ready(d);
   if (voice !== now || voice.song !== d || !wanted) return;
-  voice.el.volume = 0;
+  voice.quiet();
   const trouble = await voice.el.play().then(() => '', (e: Error) => e.name);
   if (voice !== now || !wanted) return; // it is on its way out again
   if (trouble === 'NotAllowedError') feed.set({ sound: 'blocked' });

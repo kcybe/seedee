@@ -102,6 +102,17 @@ suite('discovery', (it) => [
     const phone = await on({ as: ada });
     assert.deepEqual(await phone.shelf(), ['Kid A'], 'it was only lent');
   }),
+  it('a song that is chosen again while it fades out plays, also if it was still loading', async ({ s, on }) => {
+    const a = await on({ as: await s.member('Ada') }), { page } = a; s.yt.lasting(200);
+    let first, next = false, go; const held = new Promise((ok) => { go = ok; }); // the connection is slow after the first song
+    await page.route('**/api/stream/**', async (r) => { const { pathname } = new URL(r.request().url()); first ??= pathname; if (pathname !== first) { next = true; await held; } return r.fallback(); });
+    await page.evaluate(() => { const { play } = HTMLMediaElement.prototype; HTMLMediaElement.prototype.play = function () { if (this !== __cd.deck.el) window.sample = this; return play.call(this); }; });
+    const playing = () => until(() => page.evaluate(async () => (await import('/src/lib/feed.ts')).feed.now.sound === 'playing' && !sample.paused && sample.currentTime > 55)), name = () => page.textContent('.feed h1');
+    await page.getByRole('link', { name: 'Store', exact: true }).click(); await page.getByRole('link', { name: 'Discover new songs' }).click(); await playing(); const was = await name();
+    await until(() => next); // it is asked for before it is its turn
+    await page.evaluate(() => { for (const key of ['ArrowDown', 'ArrowUp', 'ArrowDown']) dispatchEvent(new KeyboardEvent('keydown', { key })); });
+    await page.waitForTimeout(600); go(); await playing(); assert.notEqual(await name(), was);
+  }),
   it('while songs are tried, the lock screen and the media keys are theirs, and then the disc’s again', async ({ s, on }) => {
     s.yt.lasting(200);
     const a = await on({ as: await s.member('Ada') }), { page } = a, name = () => page.textContent('.feed h1'), feed = () => page.getByRole('link', { name: 'Discover new songs' }).click();
