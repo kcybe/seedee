@@ -43,7 +43,7 @@ export class World {
     paintTiles(r); whenScanned(() => this.stir(true));
     const s = this.scene = new THREE.Scene(); s.matrixWorldAutoUpdate = true;
     this.camera = new THREE.PerspectiveCamera(24, 1, 1, 160); this.camera.layers.enable(1);
-    this.view = { x: 0, y: 7.2, z: -3, az: 0, el: 9, h: 20 }; this.look = { az: 0, el: 0, x: 0, near: 0, deco: 0 }; this.aim = { ...this.look }; this.close = 0;
+    this.view = { x: 0, y: 7.2, z: -3, az: 0, el: 9, h: 20 }; this.look = { az: 0, el: 0, x: 0, near: 0, deco: 0, sway: 0, rise: 0 }; this.aim = { ...this.look }; this.close = 0;
     this.lights(); this.occlusion(); this.cube = new Cube(); s.add(this.cube.group);
     this.furniture = new Map(); this.stuffed = new THREE.Group(); s.add(this.stuffed);
     this.board = new THREE.Group(); s.add(this.board); this.top = new THREE.Group(); this.board.add(this.top);
@@ -214,7 +214,7 @@ export class World {
     const near = (1 - 0.42 * l.near) * (1 + (tall ? 0 : 0.12) * l.deco), focus = { west: -2.2, east: 2.2 }[this.doc.board.place] ?? 0;
     const x = clamp(l.x, -loose - 7 * l.near, loose + 7 * l.near) + focus * (tall ? 1.4 : 1), y = (tall ? 8.8 : 8.3) + up - 1.2 * l.near, dist = (h * near) / TAN, most = (room) => Math.asin(clamp(room / dist, 0, 1)) / DEG;
     // the eye stays between the walls and under the ceiling
-    return { x, y, z: -3, az: clamp(S.az * (tall ? 0.5 : 1) + l.az, -most(-L - 0.8 + x), most(-L - 0.8 - x)), el: Math.min(S.el + l.el, most(H - 0.6 - y)), h: h * near };
+    return { x, y, z: -3, az: clamp(S.az * (tall ? 0.5 : 1) + l.az + l.sway, -most(-L - 0.8 + x), most(-L - 0.8 - x)), el: Math.min(S.el + l.el + l.rise, most(H - 0.6 - y)), h: h * near };
   }
   // Look round by so much of the picture, and come nearer.
   turn(dx, dy) {
@@ -224,7 +224,7 @@ export class World {
   nearer(by) { this.aim.near = clamp(this.aim.near + by, 0, 1); this.turn(0, 0); }
   shelfView() {
     const tall = this.w < this.h * 0.95, b = boardAt(this.doc), v = tall ? { y: 0.62, z: -0.9, el: 16, h: 4.3, w: 2.15 } : { y: 0.40, z: -0.9, el: 15.5, h: 3.3, w: 3.7 }, c = Math.cos(b.ry), s = Math.sin(b.ry), px = SPOT.player[0], pz = SPOT.player[1] + v.z;
-    return { x: b.x + px * c + pz * s, y: PIECES.sideboard.top + v.y, z: b.z - px * s + pz * c, az: b.ry / DEG + this.look.az * 0.12, el: v.el + this.look.el * 0.1, h: Math.max(v.h, v.w / (this.w / this.h)) };
+    return { x: b.x + px * c + pz * s, y: PIECES.sideboard.top + v.y, z: b.z - px * s + pz * c, az: b.ry / DEG + this.look.az * 0.12 + this.look.sway, el: v.el + this.look.el * 0.1 + this.look.rise * 0.6, h: Math.max(v.h, v.w / (this.w / this.h)) };
   }
   // How it is looked at as a box on the page. That it stands somewhere beside the middle of the window only moves the picture, so it looks the same wherever it is.
   boxView() {
@@ -256,7 +256,7 @@ export class World {
 
   tick(now) {
     const dt = Math.min(0.2, (now - this.last) / 1000 || 0.016); this.last = now; let moved = false;
-    for (const k of ['az', 'el', 'x', 'near', 'deco']) { const to = this.aim[k], v = this.look[k], n = this.calm ? to : Math.abs(to - v) < 0.002 ? to : v + (to - v) * (1 - 0.0009 ** dt); if (n !== v) { this.look[k] = n; moved = true; } }
+    for (const k of ['az', 'el', 'x', 'near', 'deco', 'sway', 'rise']) { const to = this.aim[k], v = this.look[k], n = this.calm ? to : Math.abs(to - v) < 0.002 ? to : v + (to - v) * (1 - 0.0009 ** dt); if (n !== v) { this.look[k] = n; moved = true; } }
     if (this.row.out > 0 || this.row.group.children.length || this.row.cursor !== this.row.aim) if (this.row.update(dt, this.calm)) { moved = true; this.shadeNear = true; }
     if (this.player.display.update(now, 0, [])) moved = moved || this.close > 0.1;
     if (this.way) { const w = this.way, t = w.t = Math.min(1, w.t + (dt * 1000) / w.ms), k = t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2; this.close = w.from + (w.to - w.from) * k; this.row.out = w.to ? Math.max(0.002, clamp((k - 0.35) / 0.65, 0, 1) * (1 - w.from) + w.from) : w.from * clamp(1 - k * 1.7, 0, 1); moved = true; if (t === 1) { this.way = null; w.then?.(); } }
@@ -287,7 +287,7 @@ export class World {
     r.shadowMap.needsUpdate = true; // of all lights, only those that are due are drawn
     r.setClearColor(open < 1 ? this.ground : tint.set(shell.S.room), 1); r.clear(); r.render(s, this.camera); if (shell.pane.children.length) r.render(shell.pane, this.camera);
     if (part) { r.setScissorTest(false); r.setViewport(0, 0, this.w, this.h); }
-    if (box) this.touched.makeEmpty(); else if (all) this.touched.makeEmpty();
+    if (box) this.touched.makeEmpty(); else if (all) this.touched.makeEmpty(); if (this.kept) this.kept.now = false;
     this.count = { shaded: due, calls: r.info.render.calls, triangles: r.info.render.triangles, ms: performance.now() - t0 }; this.drawn = (this.drawn ?? 0) + 1;
   }
   // The shadows of one lamp, all of them or those of what stands in the `box`. What throws a shadow is in the same place of its map as the shadow is.
@@ -296,7 +296,23 @@ export class World {
     let at = null; if (box) { const { min, max } = local.copy(box).applyMatrix4(shadow.matrix); at = [min.x, min.y, max.x, max.y]; }
     for (const rt of [shadow.map, shadow.mapPass]) only(rt, at, Math.ceil(shadow.radius) + 3);
   }
-  drawPane() { const r = this.renderer; this.lived = this.shell.time.value; this.shell.live(); r.setRenderTarget(null); r.render(this.shell.pane, this.camera); }
+  // Only what is behind the window is another picture now. A browser throws away what is on the canvas once it has shown it, so the room is kept as it was, with
+  // where the window can be seen in it, and the two are put together again.
+  drawPane() {
+    const r = this.renderer, { pane, time } = this.shell, size = r.getDrawingBufferSize(new THREE.Vector2()); let k = this.kept;
+    if (k?.x !== size.x || k?.y !== size.y || k?.of !== pane) {
+      this.letKept(); const [glass] = pane.children, m = glass.material, room = new THREE.FramebufferTexture(size.x, size.y), mask = { value: new THREE.FramebufferTexture(size.x, size.y) };
+      k = this.kept = { x: size.x, y: size.y, of: pane, room, mask, white: new THREE.MeshBasicMaterial({ toneMapped: false }), whole: new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, uniforms: { t: { value: room } }, vertexShader: FLAT, fragmentShader: 'varying vec2 u; uniform sampler2D t; void main() { gl_FragColor = vec4(texture2D(t, u).rgb, 1.0); }' }), scene: new THREE.Scene() };
+      k.glass = new THREE.ShaderMaterial({ uniforms: { ...m.uniforms, uSeen: mask }, vertexShader: m.vertexShader, fragmentShader: `uniform sampler2D uSeen; ${m.fragmentShader.replace(/\}\s*$/, 'gl_FragColor.a = texelFetch(uSeen, ivec2(gl_FragCoord.xy), 0).r; }')}`, transparent: true, depthTest: false, depthWrite: false, toneMapped: false });
+      const o = new THREE.Mesh(glass.geometry, k.glass); o.frustumCulled = false; k.scene.add(o);
+    }
+    if (!k.now) {
+      this.paint(false); r.copyFramebufferToTexture(k.room); r.setClearColor(0, 1); r.clear(true, false, false);
+      pane.overrideMaterial = k.white; r.render(pane, this.camera); pane.overrideMaterial = null; r.copyFramebufferToTexture(k.mask.value); k.now = true;
+    }
+    this.lived = time.value; this.shell.live(); paintInto(r, null, k.whole); r.render(k.scene, this.camera);
+  }
+  letKept() { const k = this.kept; if (!k) return; for (const o of [k.room, k.mask.value, k.white, k.whole, k.glass]) o.dispose(); this.kept = null; }
 
   // Everything it needs of the graphics card, before anybody sees any of it.
   async ready() {
@@ -310,7 +326,7 @@ export class World {
     const r = this.renderer, prints = new Set(); this.gone = true;
     this.stuffed.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) { const u = r.properties.get(m).uniforms; for (const k of ['uPrint']) if (u?.[k]?.value?.isTexture) prints.add(u[k].value); } });
     for (const t of [...prints, ...Object.values(this.prints ?? {})]) t.dispose(); for (const [t, o] of [...this.furniture]) this.drop(t, o);
-    for (const o of [this.body, this.ledge, this.rack]) o?.userData.dispose?.(); this.row.dispose(); this.shell?.dispose(); this.cube.dispose(); this.mirror?.dispose(); this.around?.dispose(); this.studio?.dispose();
+    for (const o of [this.body, this.ledge, this.rack]) o?.userData.dispose?.(); this.row.dispose(); this.letKept(); this.shell?.dispose(); this.cube.dispose(); this.mirror?.dispose(); this.around?.dispose(); this.studio?.dispose();
     this.player.undress?.(); this.player.group.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); for (const m of [].concat(o.material)) { m.map?.dispose(); m.dispose(); } } }); this.player.display.tex.dispose();
     for (const l of [this.key, this.main, this.near]) l.dispose(); for (const { a, b, c } of this.shades) for (const rt of [a, b, c]) rt.dispose(); this.depth.dispose(); this.blur.dispose(); this.ring.geometry.dispose(); this.ring.material.dispose();
     letKitGo(); letShapesGo(); letTilesGo(); whenScanned(() => {}); if (this.own) r.dispose();

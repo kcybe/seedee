@@ -1,0 +1,203 @@
+// A visit to somebody's lounge, from the small cube on their profile to the room and back. All of it is one scene looked at by one camera, drawn on the canvas of the
+// shelf by the renderer of the shelf, which lends both while a page covers it (cd/engine.js, lend). The pages only hear of it through lib/lounge.ts, which fetches this
+// file when somebody opens a profile.
+import { burnedCover } from '../cd/burned.js';
+import { loadPicture, taken } from '../cd/pictures.js';
+import { byProcessor } from '../cd/pace.js';
+import { readRoom } from './doc.js';
+import { shapeOf, shaped } from './pieces.js';
+import { stock } from './records.js';
+import { begin } from './rooms.js';
+import { World } from './world.js';
+
+const blind = () => import.meta.env.DEV && window.__noDraw; // as in cd/stage.js: tests run the clock without drawing
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+// A moment in which nothing else goes on. What is made for a room is made in small pieces, or the page that is just opening would stand still.
+const idle = () => new Promise((ok) => (window.requestIdleCallback ? requestIdleCallback(ok, { timeout: 200 }) : setTimeout(ok, 12)));
+const QUICK = 8;      // how hard the flight is pulled to where it goes: it is off at once, and there after about 1.1 seconds
+const FADE = 240;     // milliseconds, for who wants no movement, or has a computer that couldn't draw it
+const MOST = 12.5;    // milliseconds a picture of the room may take. With more, it gets fewer pixels.
+const WIDE = 256, FINE = 640; // of a cover on the wall, and of one that somebody holds
+const STILLS = 6;
+const calm = matchMedia('(prefers-reduced-motion: reduce)'), stills = new Map();
+
+// ---------- covers ----------
+const covers = new Map(), asked = new Set(); // by address
+const addressOf = (d, fine) => (fine ? d.art ?? d.thumb : d.thumb ?? d.art) ?? (d.slug ? `/art/${d.slug}.jpg` : null);
+async function fetched(url, size) {
+  const { data, width, height } = await loadPicture(url, true); // from the bottom up
+  try { return await createImageBitmap(new ImageData(new Uint8ClampedArray(data.buffer, data.byteOffset, data.length), width, height), { imageOrientation: 'flipY', resizeWidth: Math.min(size, width), resizeHeight: Math.min(size, height), resizeQuality: 'high' }); } finally { taken(); }
+}
+
+export class Visit {
+  // `engine` lends the canvas, `on` hears what happens: `tell` a few words about how things are (lib/lounge.ts)
+  constructor(engine, tell) {
+    this.engine = engine; this.tell = tell; this.frame = (now) => this.tick(now); this.open = this.v = this.goal = 0; this.el = null; this.last = 0; this.over = false; this.lean = { az: 0, el: 0, up: 0 }; this.to = { az: 0, el: 0 };
+    this.dpr = undefined; this.fresh = new Set(); this.landing = []; this.between = [];
+    this.lost = () => { this.key = null; stills.clear(); const w = this.world; this.world = null; try { w?.dispose(); } catch { /* it is gone with all there was */ } if (this.of) void this.prepare(this.of); };
+  }
+
+  // ---------- the room ----------
+  // Makes the room of a profile, a little at a time, and draws the cube.
+  prepare(of) {
+    if (this.open > 0 || this.flying) { if (of.handle === this.of.handle) { this.later = of; return this.made; } this.quit(); }
+    const discs = [...of.shelf, ...of.burned.filter((b) => !of.shelf.some((d) => d.id === b.id))].map((d) => ({ ...d, id: d.id ?? d.slug })), ids = discs.slice(0, of.shelf.length).map((d) => d.id);
+    stock(discs, (g, a, x, y, size) => this.#paint(g, a, x, y, size));
+    const doc = readRoom(structuredClone(of.room)) ?? begin('empty', ids), key = JSON.stringify([of.handle, doc, ids]);
+    this.of = of; this.discs = new Map([...of.shelf, ...of.burned].map((d) => [d.id ?? d.slug, d])); if (key === this.key) return this.made;
+    Object.assign(this, { key, doc, ids, ready: false }); return this.made = this.#make(key).catch((e) => { console.error(e); if (this.key === key) { this.key = null; this.tell({ trouble: true }); } return false; });
+  }
+  async #make(key) {
+    const { doc, ids } = this, other = () => this.key !== key, stage = this.stage = this.engine.lend(this.frame, this.dpr), first = !this.world;
+    if (first) stage.renderer.domElement.addEventListener('webglcontextrestored', this.lost);
+    for (const is of new Set(['sideboard', ...[...doc.things, ...doc.wall].map((t) => t.is)])) if (!shaped(is)) { await idle(); if (other()) return false; shapeOf(is); }
+    await idle(); if (other()) return false;
+    const w = this.world ??= new World(stage.renderer, { calm: calm.matches }); if (first) { await idle(); if (other()) return false; }
+    w.open = this.open; w.dpr = stage.lent; w.resize(stage.w, stage.h); w.show(doc, ids); this.tell({ front: null });
+    if (blind()) { this.ready = true; this.tell({ ready: true, trouble: false }); return true; }
+    await idle(); if (other()) return false;
+    await w.ready(); if (other()) return false;
+    if (!this.#cube()) w.rect = { x: 0, y: 0, w: 300, h: 300 }; w.draw(true); await Promise.race([Promise.all(this.between), wait(2500)]); this.between = []; if (other()) return false; // that asked for the covers
+    this.#printed(); this.#judge(); this.ready = true;
+    this.still(); this.tell({ ready: true, trouble: false }); return true;
+  }
+  #paint(g, a, x, y, size) {
+    if (a.kind === 'Mix') return g.drawImage(burnedCover(a, size), x, y, size, size);
+    const fine = size > WIDE, url = addressOf(a, fine), small = addressOf(a, false), have = covers.get(`${url} ${fine}`) ?? covers.get(`${small} false`) ?? covers.get(`${url} true`);
+    if (have) { g.imageSmoothingQuality = 'high'; g.drawImage(have, x, y, size, size); } else { g.fillStyle = a.room; g.fillRect(x, y, size, size); }
+    const name = `${url} ${fine}`; if (!url || covers.has(name) || asked.has(name)) return;
+    asked.add(name); this.between.push(fetched(url, fine ? FINE : WIDE).then((image) => {
+      covers.set(name, image); asked.delete(name); this.fresh.add(a.id);
+      const held = [...covers.keys()].filter((k) => k.endsWith('true')); if (held.length > 24) covers.delete(held[0]);
+    }, () => {})); // it stays a plain one, and isn't asked for again
+  }
+  // What came meanwhile is put on, but not while the room flies: that would take longer than a picture may.
+  #printed() { if (!this.fresh.size || this.flying) return; for (const id of this.fresh) this.world.printed(id); this.fresh.clear(); }
+  // How long a picture takes here, all the way to the last pixel. With too many of them it gets fewer, and where even that is too slow nothing flies.
+  #judge() {
+    const { world: w, stage } = this, gl = stage.renderer.getContext(), px = new Uint8Array(4), end = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px), cost = (job, n) => { let best = Infinity; for (let i = 0; i < n; i++) { end(); const t = performance.now(); job(); end(); best = Math.min(best, performance.now() - t); } return best; };
+    if (this.slow || (this.slow = byProcessor(gl) || cost(() => w.draw(true), 2) > 70)) { w.calm = true; return; }
+    const at = w.open; w.open = 1;
+    for (let n = 0; n < 3; n++) { const ms = cost(() => w.draw(), 3), now = stage.lent; if (ms <= MOST || now <= 0.75) { this.slow = ms > 45; break; } this.dpr = Math.max(0.75, Math.floor(now * Math.max(0.6, Math.sqrt(MOST / ms)) * 20) / 20); this.engine.lend(this.frame, this.dpr); w.dpr = stage.lent; }
+    w.calm = calm.matches || this.slow; if (w.shell.alive === 'pane' && !w.calm) { w.drawPane(); w.due = true; } // so that nothing has to be made for it later
+    w.open = at;
+  }
+
+  // ---------- the cube ----------
+  // Where it stands on the page is this element, or none for now. Its picture is laid on whole pixels of the screen, as the one of the canvas is.
+  stand(el) {
+    this.el = el; this.over = false; if (!el) return;
+    if (this.inside) { this.inside = false; this.#pose(this.open); void this.go(0); } // the page they came back to isn't to be seen before the room has shrunk to it
+    else if (!this.open) { const s = stills.get(this.#name()); if (s) this.#show(s); }
+  }
+  #name() { const b = this.el.getBoundingClientRect(), { innerHeight: h, devicePixelRatio: r } = window; return [this.key, Math.round(b.width), Math.round(b.height), h, r, this.#colour()].join(); }
+  #colour() { return getComputedStyle(this.el.closest('dialog') ?? document.body).getPropertyValue('--room').trim() || '#f6f6f8'; }
+  #cube() {
+    const { el, world: w } = this; if (!el) return false;
+    const page = this.#page(), was = page.style.transform; page.style.transform = ''; const b = el.getBoundingClientRect(); page.style.transform = was;
+    const r = window.devicePixelRatio || 1, on = (v) => Math.round(v * r) / r, x = on(b.left), y = on(b.top); w.rect = { x, y, w: on(b.width), h: on(b.height) }; w.page.set(this.#colour()); w.due = true;
+    const c = el.querySelector('canvas'); if (c) Object.assign(c.style, { left: `${x - b.left}px`, top: `${y - b.top}px`, width: `${w.rect.w}px`, height: `${w.rect.h}px` });
+    return true;
+  }
+  // Draws the cube into a corner of the canvas, which nobody can see behind the page, and from there onto the page.
+  still(again = false) {
+    const { el, world: w, stage } = this; if (!el || !this.ready || blind()) return; if (!again) this.#cube();
+    const at = w.open; w.open = 0; Object.assign(w.lean, this.lean); w.draw(true); w.open = at;
+    const { canvas } = w, k = stage.lent, W = Math.round(w.rect.w * k), H = Math.round(w.rect.h * k), to = el.querySelector('canvas');
+    if (to.width !== W || to.height !== H) { to.width = W; to.height = H; } to.getContext('2d').drawImage(canvas, 0, canvas.height - H, W, H, 0, 0, W, H); el.dataset.drawn = '';
+    if (this.lean.up || this.lean.az || this.lean.el) return;
+    const kept = document.createElement('canvas'); kept.width = W; kept.height = H; kept.getContext('2d').drawImage(to, 0, 0); const name = this.#name(); stills.delete(name); stills.set(name, kept); if (stills.size > STILLS) stills.delete(stills.keys().next().value);
+  }
+  #show(s) { const to = this.el.querySelector('canvas'); to.width = s.width; to.height = s.height; to.getContext('2d').drawImage(s, 0, 0); this.el.dataset.drawn = ''; }
+  // A pointer is on it, at this place between -1 and 1 each way, or it has the focus.
+  touch(x, y) { this.over = true; this.#page().style.willChange = 'transform, opacity'; this.to.az = x * 7; this.to.el = -y * 3.5; }
+  let() { this.over = false; this.to.az = this.to.el = 0; if (!this.flying) this.#page().style.willChange = ''; }
+
+  // ---------- the way in and out ----------
+  // Into the room (1) or back to the page (0), from wherever it is by now. Done when it is there; false if it was called back on the way.
+  go(goal) {
+    for (const f of this.landing.splice(0)) if (this.goal !== goal) f(false); else this.landing.push(f);
+    this.goal = goal; if (this.open === goal && !this.flying) return Promise.resolve(true);
+    const done = new Promise((ok) => this.landing.push(ok)); if (this.flying || (goal === 0 && !this.el)) return done;
+    this.flying = true; this.starts = true; this.fading = this.slow || calm.matches || blind(); return done;
+  }
+  // There at once: whoever opens the address of a room comes from nowhere.
+  appear() { this.open = this.goal = 1; this.v = 0; this.flying = false; this.world.open = 1; this.world.stir(); this.#pose(1); this.tell({ at: 'room' }); this.#in(); }
+  #page() { return document.getElementById('page') ?? document.body; }
+  // The page goes back and away while the cube comes. Nothing of it is laid out again for that.
+  #pose(p) {
+    const page = this.#page(), bar = page.previousElementSibling, sheet = page.parentElement;
+    if (this.fading) { page.style.opacity = bar.style.opacity = 1 - p; sheet.style.backgroundColor = p ? `color-mix(in srgb, var(--room) ${Math.round((1 - p) * 100)}%, transparent)` : ''; return; }
+    page.style.opacity = clamp(1 - p * 2.4); bar.style.opacity = clamp(1 - p * 3.6); if (p < 1) page.style.transformOrigin = `50% ${sheet.scrollTop + sheet.clientHeight / 2 - page.offsetTop}px`; page.style.transform = `scale(${1 - 0.12 * Math.min(1, p * 1.6)})`;
+  }
+  // The page is as it was. The sheet is no longer clear, and may not take its time over that, or what lies on the canvas would shine through.
+  #unpose() { const page = this.#page(), bar = page.previousElementSibling; for (const s of [page.style, bar.style]) s.opacity = s.transform = s.transformOrigin = s.willChange = ''; page.parentElement.style.backgroundColor = ''; document.body.dataset.lounge = 'page'; requestAnimationFrame(() => requestAnimationFrame(() => { if (document.body.dataset.lounge === 'page') delete document.body.dataset.lounge; })); }
+
+  // Once for each picture of the screen, from the engine.
+  tick(now) {
+    const dt = Math.min(0.05, (now - this.last) / 1000), { world: w, stage } = this; if (this.flying) this.times?.push(now - this.last); this.last = now;
+    if (!w || !this.ready) return;
+    if (stage.w !== w.w || stage.h !== w.h) { w.resize(stage.w, stage.h); if (this.open < 1) { if (this.flying) this.#cube(); else this.still(); } }
+    if (this.flying) this.#fly(dt, now);
+    else if (this.open === 1) { this.#printed(); if (blind()) w.due = false; w.tick(now); this.#said(); }
+    else {
+      if (this.fresh.size) { this.#printed(); if (!this.over) this.still(); }
+      this.#sway(dt);
+    }
+  }
+  #fly(dt, now) {
+    const { world: w } = this;
+    if (this.starts) { // where it stands is measured once, and then only the camera moves
+      this.starts = false; this.over = false; if (this.el) this.#cube(); w.stir(); document.body.dataset.lounge = this.fading ? 'fade' : 'going'; this.tell({ at: 'going' }); dt = Math.min(dt, 0.017);
+      const page = this.#page(); page.style.willChange = 'transform, opacity';
+    }
+    if (this.fading) { this.open = clamp(this.open + Math.sign(this.goal - 0.5) * dt * 1000 / FADE); w.open = 1; if (!blind()) w.tick(now); }
+    else {
+      const off = this.open - this.goal, push = this.v + QUICK * off, gone = Math.exp(-QUICK * dt); this.open = clamp(this.goal + (off + push * dt) * gone); this.v = (this.v - QUICK * push * dt) * gone;
+      if (Math.abs(this.open - this.goal) < 5e-4 && Math.abs(this.v) < 0.02) this.open = this.goal;
+      w.open = this.open; w.stir(); w.tick(now);
+    }
+    this.#pose(this.open); if (this.open !== this.goal) return;
+    this.flying = false; this.v = 0; for (const k of ['az', 'el', 'up']) this.lean[k] = 0; Object.assign(w.lean, this.lean); this.let();
+    if (this.goal) this.#in(); else { w.open = 0; for (const k in w.aim) w.aim[k] = w.look[k] = 0; this.still(); this.#unpose(); }
+    this.tell({ at: this.goal ? 'room' : 'page' }); for (const f of this.landing.splice(0)) f(true); if (!this.goal && this.later) { const of = this.later; this.later = null; void this.prepare(of); }
+  }
+  #in() { document.body.dataset.lounge = 'room'; this.#page().parentElement.style.backgroundColor = ''; }
+  // The cube turns a little to who points at it, and lifts.
+  #sway(dt) {
+    if (calm.matches || this.slow || blind() || !this.el) return; const l = this.lean, by = 1 - 0.0004 ** dt; let moved = false;
+    for (const [k, to] of [['az', this.to.az], ['el', this.to.el], ['up', this.over ? 1 : 0]]) { const n = Math.abs(to - l[k]) < 0.004 ? to : l[k] + (to - l[k]) * by; if (n !== l[k]) { l[k] = n; moved = true; } }
+    if (moved || (this.over && this.world.shell.alive === 'pane')) { if (this.over) this.world.shell.time.value += dt; this.still(this.over && this.held); this.held = this.over; }
+  }
+
+  // ---------- in the room ----------
+  #said() { const w = this.world, shelf = !!(w.way ? w.way.to : w.close > 0.5), front = shelf ? w.row.front?.id ?? null : null; if (shelf !== this.told?.shelf || front !== this.told?.front) { this.told = { shelf, front }; this.tell({ shelf, front: front && this.discs.get(front) }); } }
+  // To the shelf, with this disc in front, or back into the room.
+  reach(to, id) {
+    const w = this.world, at = id ? w.order.indexOf(id) : -1; if (at >= 0) { w.row.go(at); if (w.close < 0.02) w.row.cursor = at; }
+    if (to && !w.order.length) return false; Object.assign(w.aim, { sway: 0, rise: 0 }); w.reach(to, to ? 1050 : 850); this.#said(); return true;
+  }
+  look(dx, dy) { const w = this.world; w.aim.sway = w.aim.rise = 0; w.turn(dx, dy); }
+  nearer(by) { this.world.nearer(by); }
+  leaf(by) { const { row } = this.world; row.go(Math.round(row.aim) + by); this.#said(); }
+  // What is there: 'shelf', the disc in front, another one, or nothing to press.
+  at(x, y) {
+    const w = this.world; if (w.way) return null;
+    if (w.close > 0.5) { const i = w.pickCase(x, y); return i < 0 ? null : i === Math.round(w.row.aim) ? { front: true } : { case: i }; }
+    const on = w.pick(x, y); return on?.thing?.is === 'sideboard' || on?.part ? { shelf: true, disc: on.disc } : null;
+  }
+  press(x, y) { const on = this.at(x, y); if (!on) return null; if (on.shelf) this.reach(1, on.disc); else if (on.case !== undefined) { this.world.row.go(on.case); this.#said(); } return on; }
+  // The document was changed by whoever decorates; the world shows it already.
+  changed(room) { this.doc = room; this.key = JSON.stringify([this.of.handle, readRoom(structuredClone(room)), this.ids]); }
+  // Look about a little: where a pointer is, between -1 and 1 each way.
+  glance(x, y) { const { aim, close } = this.world; if (calm.matches || this.slow) return; const k = close > 0.5 ? 0.5 : 1; aim.sway = -x * 2.6 * k; aim.rise = y * 1.3 * k; }
+
+  // ---------- the end ----------
+  // Nobody looks at it now, and the shelf has its canvas back. What was made stays a little, for who comes right back.
+  quit() {
+    this.let(); this.el = null; this.open = this.goal = this.v = 0; this.flying = false; for (const f of this.landing.splice(0)) f(false); if (!this.ready) this.key = null;
+    const w = this.world; if (w) { w.open = w.close = w.row.out = 0; w.way = null; w.choose(null); for (const k in w.aim) w.aim[k] = w.look[k] = 0; } this.told = this.later = null; this.inside = false;
+    this.#unpose(); delete document.body.dataset.lounge; this.engine.lend(null); this.tell({ at: 'page', shelf: false, front: null });
+  }
+  dispose() { this.stage?.renderer.domElement.removeEventListener('webglcontextrestored', this.lost); this.world?.dispose(); this.world = null; this.key = null; covers.clear(); asked.clear(); }
+}

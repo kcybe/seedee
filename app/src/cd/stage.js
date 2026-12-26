@@ -212,15 +212,18 @@ export class Stage {
   resize(w, h) {
     this.w = w; this.h = h;
     const { style } = this.renderer.domElement;
-    if (this.art) {
+    if (this.art && !this.lent) {
       const { x, y, w, h } = this.#grid();
       this.renderer.setPixelRatio(1); this.renderer.setSize(x, y, false); this.art.resize(x, y);
       Object.assign(style, { width: `${w}px`, height: `${h}px`, imageRendering: 'pixelated' });
-    } else { this.renderer.setPixelRatio(this.dpr); this.renderer.setSize(w, h, false); Object.assign(style, { width: '', height: '', imageRendering: '' }); }
+    } else { this.renderer.setPixelRatio(this.lent || this.dpr); this.renderer.setSize(w, h, false); Object.assign(style, { width: '', height: '', imageRendering: '' }); }
     this.camera.aspect = w / h;
     this.bg.uAspect.value = w / h;
     this.stir();
   }
+
+  // Somebody else draws on the canvas for a while, with so many pixels for each of the page's, and never in large ones. With 0 it is the shelf's again.
+  lend(dpr) { const size = () => (this.lent ? this.lent : this.art ? 0 : this.dpr), was = size(); this.lent = dpr; if (size() !== was && this.w) this.resize(this.w, this.h); this.stir(); }
 
   // Draw in pixels of this size, or as ever with 1. The canvas is then a small one, which the browser shows larger. Each of its pixels has to be a whole number of
   // the screen's own, so it may reach a little beyond the window at the right and below.
