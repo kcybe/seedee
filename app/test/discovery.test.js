@@ -113,6 +113,28 @@ suite('discovery', (it) => [
     await page.evaluate(() => { for (const key of ['ArrowDown', 'ArrowUp', 'ArrowDown']) dispatchEvent(new KeyboardEvent('keydown', { key })); });
     await page.waitForTimeout(600); go(); await playing(); assert.notEqual(await name(), was);
   }),
+  it('nothing begins once somebody is past the last song or has paused, also if it comes while it fades out', async ({ s, on }) => {
+    s.yt.lasting(200); const a = await on({ as: await s.member('Ada') }), { page } = a, samples = await (await s.call.as(await s.member('Bob'))('/api/store/samples', { method: 'POST', body: {} })).data;
+    const [one, two] = samples.map((d) => d.pick.id), press = (key) => page.evaluate((key) => { const t = performance.now(); performance.now = () => t; /* it goes on fading for as long as that takes here */ dispatchEvent(new KeyboardEvent('keydown', { key })); }, key);
+    let given, held, go, asked;
+    await page.route('**/api/store/samples', (r) => { const json = given ? [] : samples.slice(0, 2); given = true; return r.fulfill({ json }); });
+    await page.route((u) => u.pathname === `/api/store/best/${two}` || u.pathname === `/api/stream/${two}`, async (r) => { const what = r.request().url().includes('/best/') ? 'best' : 'stream'; asked.push(what); if (what === held) await new Promise((ok) => { go = ok; }); return r.fallback(); });
+    await page.addInitScript(() => { window.els = new Set(); window.begun = []; const { play } = HTMLMediaElement.prototype; HTMLMediaElement.prototype.play = function () { if (this !== __cd.deck.el && !els.has(this)) { els.add(this); this.addEventListener('playing', () => begun.push(this.src)); } return play.call(this); }; });
+    const now = () => page.evaluate(async () => { const { feed } = await import('/src/lib/feed.ts'); return { sound: feed.now.sound, on: [...els].filter((e) => !e.paused).map((e) => new URL(e.src).pathname.split('/').at(-1)) }; });
+    // what the second song waits for, and what is pressed meanwhile
+    for (const [what, key] of [['best', 'ArrowDown'], ['stream', 'ArrowDown'], ['stream', ' ']]) {
+      const why = `“${key}” while the ${what} is on its way`; given = false; go = null; held = what; asked = [];
+      await page.goto(`${home}/store`); await a.view('browse'); await page.getByRole('link', { name: 'Discover new songs' }).click();
+      await until(async () => { const { sound, on } = await now(); return sound === 'playing' && on.includes(one); }); await until(() => go);
+      await press('ArrowDown'); if (what === 'stream') await until(async () => (await now()).on.includes(two)); // told to play, and nothing there yet
+      await press(key); await page.waitForTimeout(100); held = ''; go(); // and what it asks for next
+      if (what === 'stream') await until(() => page.evaluate((id) => begun.some((src) => src.includes(`/${id}?`)), two)); // it has come, and isn’t heard
+      else { await until(() => asked.includes('stream')); await page.waitForTimeout(1000); } // it has come by now, and would play
+      if (key === ' ') await page.evaluate(() => els.forEach((e) => e.dispatchEvent(new Event('waiting')))); // as when it runs dry just then
+      await page.evaluate(() => { delete performance.now; }); await page.waitForTimeout(600); const { sound, on } = await now(); assert.deepEqual(on, [], why);
+      if (key === ' ') assert.equal(sound, 'paused', why); else await page.getByRole('heading', { name: 'That’s all for now' }).waitFor();
+    }
+  }),
   it('while songs are tried, the lock screen and the media keys are theirs, and then the disc’s again', async ({ s, on }) => {
     s.yt.lasting(200);
     const a = await on({ as: await s.member('Ada') }), { page } = a, name = () => page.textContent('.feed h1'), feed = () => page.getByRole('link', { name: 'Discover new songs' }).click();

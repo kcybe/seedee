@@ -32,8 +32,8 @@ class Voice {
     this.el.ontimeupdate = () => { if (this.#counts) progress(this); };
     this.el.onended = () => { if (this.#counts) step(1); };
     this.el.onerror = () => { if (this.#counts) missed(); };
-    this.el.onplaying = () => { if (this.#counts) { misses = 0; feed.set({ sound: 'playing' }); } };
-    this.el.onwaiting = () => { if (this.#counts) feed.set({ sound: 'loading' }); };
+    this.el.onplaying = () => { if (this.#counts && wanted) { misses = 0; feed.set({ sound: 'playing' }); } };
+    this.el.onwaiting = () => { if (this.#counts && wanted) feed.set({ sound: 'loading' }); };
     // what is known about a song can be of a longer recording than this one
     this.el.onloadedmetadata = () => { const { duration } = this.el; if (this.from < Infinity && this.from > duration - CLIP / 2) this.el.currentTime = this.from = Math.max(0, duration * 0.3 - 1); };
   }
@@ -78,13 +78,13 @@ async function play() {
   if (!wanted) return;
   if (!d) return now.to(0);
   if (now.song !== d) { now.to(0); [now, next] = [next, now]; if (now.song === d) now.again(); heard.set({ part: 0 }); }
-  const voice = now;
+  const voice = now, over = () => voice !== now || feed.now.songs[feed.now.at] !== d || !wanted; // it is on its way out: another one has its place, or none has, past the last one
   feed.set({ sound: 'loading' });
   await voice.ready(d);
-  if (voice !== now || voice.song !== d || !wanted) return;
+  if (over() || voice.song !== d) return;
   voice.quiet();
   const trouble = await voice.el.play().then(() => '', (e: Error) => e.name);
-  if (voice !== now || !wanted) return; // it is on its way out again
+  if (over()) return;
   if (trouble === 'NotAllowedError') feed.set({ sound: 'blocked' });
   if (trouble) return; // `onerror` covers the rest
   feed.set({ sound: 'playing' }); voice.to(cd.now.volume ** 2);
