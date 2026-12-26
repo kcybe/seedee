@@ -85,7 +85,7 @@ export function trouble(doc, t) {
 }
 // Whether the whole room is all right, for when the sideboard moves.
 export function firstTrouble(doc) { for (const t of [...doc.things, ...doc.wall]) { const why = trouble(doc, t); if (why) return [t, why]; } return null; }
-export const lampsIn = (doc) => doc.things.filter((t) => PIECES[t.is].lamp).length;
+export const lampsIn = (doc) => [...doc.things, ...doc.wall].filter((t) => PIECES[t.is].lamp).length;
 // The nearest place to where one would like it, going round in rings.
 export function findPlace(doc, t) {
   const def = PIECES[t.is], [cx, cy] = t.at, tries = [];
