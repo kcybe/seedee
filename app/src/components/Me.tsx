@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from
 import { signOut } from '~/lib/api';
 import { useDiscsHere } from '~/lib/keeping';
 import { settle } from '~/lib/listening';
+import { save } from '~/lib/lounge';
 import { usePopup } from '~/lib/popup';
 import { say, useUser } from '~/lib/use';
 import { NAMELESS } from '../../../server/app/services/ids.js';
@@ -15,7 +16,7 @@ import './me.css';
 export function useGoodbye() {
   const router = useRouter(), navigate = useNavigate();
   const leave = async () => { await navigate({ to: '/' }); router.clearCache(); await router.invalidate({ sync: true }); };
-  return { leave, goodbye: async () => { await settle(); await signOut(); await leave(); } };
+  return { leave, goodbye: async () => { await Promise.all([settle(), save()]); await signOut(); await leave(); } };
 }
 
 export function Me() {

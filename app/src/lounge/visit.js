@@ -46,7 +46,7 @@ export class Visit {
   // ---------- the room ----------
   // Makes the room of a profile, a little at a time, and draws the cube.
   prepare(of) {
-    if (this.open > 0 || this.flying) { if (of.handle === this.of.handle) { this.later = of; return this.made; } this.quit(); }
+    if (this.open > 0 || this.flying) { if (of.handle === this.of.handle) { this.later = of; return this.made; } const { el } = this; this.quit(); this.el = el; }
     const discs = [...of.shelf, ...of.burned.filter((b) => !of.shelf.some((d) => d.id === b.id))].map((d) => ({ ...d, id: d.id ?? d.slug })), ids = discs.slice(0, of.shelf.length).map((d) => d.id);
     stock(discs, (g, a, x, y, size) => this.#paint(g, a, x, y, size));
     const doc = readRoom(structuredClone(of.room)) ?? begin('empty', ids), key = JSON.stringify([doc, ids]);

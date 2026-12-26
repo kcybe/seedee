@@ -132,7 +132,7 @@ function addressed(o: any) {
 }
 const answerHere = async (path: string) => { const file = await fileOf(path); return file && open(await file.text()); };
 
-interface Question { method?: string; body?: unknown; file?: Blob; signal?: AbortSignal }
+interface Question { method?: string; body?: unknown; file?: Blob; signal?: AbortSignal; keepalive?: boolean } // `keepalive`: it gets there also if the window is closed meanwhile
 /** Ask the server something. An answer counts for whoever asked: if this page shows somebody else by the time it comes,
  * it is asked again for them, and what was to be changed is no business of theirs. */
 export async function ask<T>(path: string, how: Question = {}): Promise<T> {
@@ -143,7 +143,7 @@ export async function ask<T>(path: string, how: Question = {}): Promise<T> {
   return answer;
 }
 // While the server is away, an answer that is kept on this device will do.
-async function reach<T>(path: string, { method = 'GET', body, file, signal }: Question): Promise<T> {
+async function reach<T>(path: string, { method = 'GET', body, file, signal, keepalive }: Question): Promise<T> {
   const here = async () => (method === 'GET' && await answerHere(path)) || null;
   if (!link.now.up) {
     const answer = await here();
@@ -152,7 +152,7 @@ async function reach<T>(path: string, { method = 'GET', body, file, signal }: Qu
   }
   const slow = file ? undefined : setTimeout(look, SLOW);
   try {
-    const r = await send(path, { method, signal, headers: { ...(body !== undefined && { 'content-type': 'application/json' }), ...(file && { 'content-type': 'application/octet-stream' }) }, body: file ?? (body === undefined ? undefined : JSON.stringify(body)) });
+    const r = await send(path, { method, signal, keepalive, headers: { ...(body !== undefined && { 'content-type': 'application/json' }), ...(file && { 'content-type': 'application/octet-stream' }) }, body: file ?? (body === undefined ? undefined : JSON.stringify(body)) });
     const answer = await r.text().then(open).catch(() => null);
     if (answer === null) { void look(); throw new Refused(NO_ANSWER, 0); } // somebody else, such as the sign-in page of a hotel
     if (!r.ok) throw new Refused(answer.error ?? NO_ANSWER, r.status);

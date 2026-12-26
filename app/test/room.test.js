@@ -1,12 +1,14 @@
 // Somebody's room as a page: who gets in and how, their discs, and one's own room, which is furnished and saved.
 import assert from 'node:assert/strict';
 import { suite } from './device.js';
-import { until } from './steps.js';
+import { change, own, until } from './steps.js';
 
 const post = (body, method = 'POST') => ({ method, body }), seen = async (s, name, more) => { const p = await s.member(name), r = await s.call.as(p)('/api/profile', post({ seen: true, ...more }, 'PATCH')); assert.equal(r.status, 200, r.data.error); return p; };
 const inside = (a) => a.page.waitForFunction(() => document.body.dataset.lounge === 'room'), button = (a, name) => a.page.getByRole('button', { name, exact: true }), saved = (s, who, handle) => s.call.as(who)(`/api/people/${handle}`).then((r) => r.data.room);
 const ROOM = { v: 1, look: 'studio', shell: 'studio', board: { place: 'left', tint: 'walnut' }, things: [{ is: 'armchair', at: [9, 6], turn: 1, tint: 'cognac' }], wall: [], ledge: [] };
 const puts = async (a) => { const got = []; await a.page.route('**/api/profile/room', (route) => { got.push(JSON.parse(route.request().postData())); return a.refuse ? route.fulfill({ status: 500, json: { error: 'The disk is full.' } }) : route.fallback(); }); return got; };
+const go = (a, to) => a.page.evaluate((to) => { history.pushState({}, '', to); dispatchEvent(new PopStateEvent('popstate')); }, to), tile = (a, n) => a.page.locator('.deco-tiles button').nth(n).click(), here = (a) => a.page.evaluate(() => window.__visit.world.doc.things.map((t) => t.is)), many = async (s, who, handle) => (await saved(s, who, handle)).things.length;
+const furnish = async (s, who, room = ROOM) => { const r = await s.call.as(who)('/api/profile/room', post(room, 'PUT')); assert.ok(r.status < 300, r.data?.error); }, decorate = async (a) => { await button(a, 'Decorate').click(); await a.page.locator('.deco-tiles button').first().waitFor(); };
 
 suite('a room', (it) => [
   it('has an address of its own, and the way back from there is to whose it is', async ({ s, on }) => {
@@ -46,6 +48,29 @@ suite('a room', (it) => [
     const ada = await seen(s, 'Ada'), wall = [{ is: 'frame', at: [20, 15], tint: 'oak', disc: 'MPREb_gone' }]; const r = await s.call.as(ada)('/api/profile/room', post({ ...ROOM, wall, ledge: ['MPREb_away', 'kid-a'] }, 'PUT')); assert.ok(r.status < 300, JSON.stringify(r.data));
     const before = await saved(s, ada, 'ada'), a = await on({ as: ada, at: '/people/ada/room' }), { page } = a, sent = await puts(a); await inside(a); await button(a, 'Decorate').click(); await page.locator('.deco-tiles button').nth(3).click(); await until(() => sent.length);
     assert.deepEqual([sent[0].ledge, sent[0].wall.map((t) => t.disc)], [before.ledge, before.wall.map((t) => t.disc)]); assert.equal(sent[0].things.length, 2);
+  }),
+  it('is one’s own when that is chosen in somebody else’s, and theirs isn’t saved as it', async ({ s, on }) => {
+    const bea = await seen(s, 'Bea'), ada = await seen(s, 'Ada'); await furnish(s, bea, { ...ROOM, things: [{ is: 'sofa', at: [7, 6], turn: 0 }, { is: 'sidetable', at: [2, 8], turn: 0 }] }); await furnish(s, ada);
+    const a = await on({ as: ada, at: '/people/bea/room' }); await inside(a); assert.deepEqual(await here(a), ['sofa', 'sidetable']); await own(a, 'Your room'); await a.at('/people/ada/room'); await button(a, 'Decorate').waitFor(); await a.page.waitForTimeout(500);
+    await decorate(a); await tile(a, 3); await until(async () => (await saved(s, ada, 'ada')).things.length !== 1); assert.deepEqual((await saved(s, ada, 'ada')).things.map((t) => t.is), ['armchair', 'cushion']);
+  }),
+  it('is never saved as it was before, however late', async ({ s, on }) => {
+    const ada = await seen(s, 'Ada'); await furnish(s, ada); const a = await on({ as: ada, at: '/people/ada/room' }), { page } = a, sent = await puts(a); await inside(a); a.refuse = true;
+    await decorate(a); await tile(a, 3); await until(() => sent.length); await page.locator('.deco-done').click(); await button(a, 'Decorate').waitFor(); await page.keyboard.press('Escape'); await a.at('/people/ada'); // that one is to be tried again
+    await page.locator('.room-cube:not([aria-busy])').click(); await inside(a); a.refuse = false; await decorate(a); assert.equal((await here(a)).length, 2, 'what isn’t saved yet is there'); await tile(a, 5); await until(async () => await many(s, ada, 'ada') === 3);
+    await page.waitForTimeout(5500); assert.equal(await many(s, ada, 'ada'), 3);
+  }),
+  it('is shown as it was left, also when the server knows only half of it', async ({ s, on }) => {
+    const ada = await seen(s, 'Ada'); await furnish(s, ada); const a = await on({ as: ada, at: '/people/ada/room' }), { page } = a, sent = await puts(a); await inside(a); await decorate(a); await tile(a, 3); await until(async () => await many(s, ada, 'ada') === 2);
+    a.refuse = true; await page.keyboard.press('Escape'); await tile(a, 5); await until(() => sent.length > 1); await page.locator('.deco-done').click(); await button(a, 'Decorate').waitFor(); await go(a, '/'); await a.closed(); await go(a, '/people/ada/room'); await inside(a); assert.equal((await here(a)).length, 3);
+  }),
+  it('that isn’t saved yet is never saved as that of who signs in next', async ({ s, on }) => {
+    const ada = await seen(s, 'Ada'), bob = await seen(s, 'Bob'); await furnish(s, ada); const a = await on({ as: ada, at: '/people/ada/room' }), sent = await puts(a); await inside(a); a.refuse = true; await decorate(a); await tile(a, 3); await until(() => sent.length); await a.page.locator('.deco-done').click();
+    await change(a, { person: bob }); a.refuse = false; await a.page.waitForTimeout(5500); assert.equal(await saved(s, bob, 'bob'), null); assert.equal(await many(s, bob, 'ada'), 1);
+  }),
+  it('is saved when the window is closed right after a change', async ({ s, on }) => {
+    const ada = await seen(s, 'Ada'); await furnish(s, ada); const a = await on({ as: ada, apart: true, first: () => { window.__TAURI_INTERNALS__ = { invoke: async () => null, transformCallback: () => 0 }; } });
+    await go(a, '/people/ada/room'); await inside(a); await decorate(a); await tile(a, 3); await a.page.close(); await until(async () => await many(s, ada, 'ada') === 2, 5000);
   }),
   it('can’t be shown without WebGL, and says so on both pages', async ({ s, on }) => {
     await seen(s, 'Bea'); const a = await on({ as: await s.member('Ada'), at: '/people/bea' }), { page } = a; // the app itself needs WebGL to be told apart from one that is still loading
