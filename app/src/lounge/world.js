@@ -2,7 +2,6 @@
 // In the app it is drawn by the renderer of the shelf (stage.js), which is there already with all it has on the graphics card. So whatever a room needs otherwise is
 // put back after each of its pictures (borrow).
 import * as THREE from 'three';
-import { clock } from './clock.js';
 import { lamplit } from './lamps.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { surroundings } from '../cd/stage.js';
@@ -10,7 +9,7 @@ import { Player } from '../cd/player.js';
 import { air, lamp as lampTint, roomTint } from '../cd/materials.js';
 import { readLook } from '../lib/looks.ts';
 import { FLAT, letTilesGo, paintInto, paintTiles, target } from './tiles.js';
-import { ROOM, under, whenScanned } from './stuff.js';
+import { ROOM, clock, flicker, under, whenScanned } from './stuff.js';
 import { PIECES, build, letShapesGo } from './pieces.js';
 import { L, R, BACK, SHELLS, buildShell, wallShade } from './shells.js';
 import { PLACES, SPOT, STEP, boardAt, standing } from './doc.js';
@@ -173,7 +172,7 @@ export class World {
       const box = boxOf(o); if (!had?.equals(box)) { if (had) this.touched.union(had); this.touched.union(box); if (PIECES[t.is].lamp) this.moved = true; }
     }
     for (const [t, o] of this.furniture) if (!seen.has(t)) this.drop(t, o);
-    this.burns = [...this.furniture.values()].some((o) => PIECES[o.userData.is].lamp?.flickers || o.children.some((m) => m.material.userData.lives));
+    this.burns = [...this.furniture.values()].some((o) => PIECES[o.userData.is].burns);
     this.setLamps(); this.stir();
   }
   // What hangs from the ceiling ends there. As a small box the room has none, and a cord would go on into the page.
@@ -196,14 +195,14 @@ export class World {
     this.flames = [];
     this.lamps.forEach((l, i) => {
       const t = all[i]; if (!t) { l.intensity = 0; if (!i) this.main.intensity = 0; return; }
-      const { at, power, up, down, warm: own, flickers } = PIECES[t.is].lamp, p = standing(this.doc, t); v.set(...at).applyAxisAngle(new THREE.Vector3(0, 1, 0), p.ry).add(p);
+      const { at, power, up, down, warm: own } = PIECES[t.is].lamp, p = standing(this.doc, t); v.set(...at).applyAxisAngle(new THREE.Vector3(0, 1, 0), p.ry).add(p);
       const warm = (typeof own === 'function' ? own(t.tint) : own) ?? { rust: '#ffbf94', honey: '#ffd09c', olive: '#f2d8a0' }[t.tint] ?? (S.window?.side === 'back' ? '#ffcb98' : '#ffdcb6'); l.color.set(warm); l.position.copy(v); l.intensity = power * lit * (up < 0 ? 0.62 : 1); l.distance = up; l.decay = up < 0 ? 2 : down;
       if (!i) { const m = this.main; m.color.set(warm); m.position.copy(v); m.target.position.set(v.x, 0, v.z); const cone = up < 0 ? 0.36 : down; m.angle = Math.acos(cone) + 0.05; m.intensity = power * lit * (up < 0 ? 0.62 : 1.05); m.penumbra = up < 0 ? 0.35 : 0.2; l.decay = up < 0 ? cone : 2; m.shadow.camera.near = up < 0 ? 3.4 : 2.2; }
-      if (flickers) for (const on of i ? [l] : [l, this.main]) this.flames.push({ on, i, flickers, power: on.intensity });
+      if (PIECES[t.is].burns) for (const on of i ? [l] : [l, this.main]) this.flames.push([on, on.intensity]);
     });
     this.flicker();
   }
-  flicker() { const t = clock.value; for (const { on, i, flickers, power } of this.flames) on.intensity = power * (1 + flickers * (Math.sin(t * 7.3 + i) * 0.5 + Math.sin(t * 12.7 + i * 2) * 0.3 + Math.sin(t * 3.1) * 0.2)); }
+  flicker() { for (const [on, power] of this.flames) on.intensity = power * flicker(clock.value); }
 
   makeMirror() {
     const refl = new Reflector(new THREE.PlaneGeometry(200, 200), { textureWidth: 640, textureHeight: 400, multisample: 0, clipBias: 0.003 }), rt = refl.getRenderTarget(), matrix = { value: new THREE.Matrix4() };
@@ -328,6 +327,7 @@ export class World {
   draw(part = false) { this.borrow(() => this.paint(part)); }
   paint(part) {
     const r = this.renderer, s = this.scene, t0 = performance.now(), { shell, close: c, sun: look } = this; this.due = false; r.info.reset();
+    if (clock.value > this.open && this.open < 1) { clock.value = this.open; this.flicker(); } // as a small box it is a still picture, and on the way there what burns comes to rest
     this.see(part); this.far();
     this.near.intensity = look ? look.power * 0.85 * (shell.S.close ?? 1) * c * c : 0; this.key.intensity = this.keyPower * (1 - 0.55 * c);
     if (look) { const b = this.board, at = new THREE.Vector3(SPOT.player[0], PIECES.sideboard.top, SPOT.player[1]); b.updateMatrixWorld(); this.near.target.position.copy(b.localToWorld(at.clone())); this.near.position.copy(b.localToWorld(at.add(new THREE.Vector3(...look.from)))); }

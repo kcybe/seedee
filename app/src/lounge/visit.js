@@ -49,7 +49,7 @@ export class Visit {
     if (this.open > 0 || this.flying) { if (of.handle === this.of.handle) { this.later = of; return this.made; } this.quit(); }
     const discs = [...of.shelf, ...of.burned.filter((b) => !of.shelf.some((d) => d.id === b.id))].map((d) => ({ ...d, id: d.id ?? d.slug })), ids = discs.slice(0, of.shelf.length).map((d) => d.id);
     stock(discs, (g, a, x, y, size) => this.#paint(g, a, x, y, size));
-    const doc = readRoom(structuredClone(of.room)) ?? begin('empty', ids), key = JSON.stringify([of.handle, doc, ids]);
+    const doc = readRoom(structuredClone(of.room)) ?? begin('empty', ids), key = JSON.stringify([doc, ids]);
     this.of = of; this.discs = new Map([...of.shelf, ...of.burned].map((d) => [d.id ?? d.slug, d])); if (key === this.key) { if (this.away) this.#back(); return this.made; }
     Object.assign(this, { key, doc, ids, ready: false, away: false }); return this.made = this.#make(key).catch((e) => { console.error(e); if (this.key === key) { this.key = null; this.tell({ trouble: true }); } return false; });
   }
@@ -215,7 +215,7 @@ export class Visit {
   // The document was changed by whoever decorates; the world shows it already. Gives what is to be saved: a disc that isn't on the profile any more, or not yet, can't
   // be shown, but it hasn't left the room for that.
   changed(room) {
-    this.doc = room; this.key = JSON.stringify([this.of.handle, readRoom(structuredClone(room)), this.ids]);
+    this.doc = room; this.key = JSON.stringify([readRoom(structuredClone(room)), this.ids]);
     const was = this.of.room, out = structuredClone(room), known = (id) => typeof id !== 'string' || this.ids.includes(id) || this.discs.has(id); if (!was) return out;
     was.ledge.forEach((id, i) => { if (!known(id) && out.ledge.length < LEDGE) out.ledge.splice(i, 0, id); });
     const bare = out.wall.filter((t) => t.disc === null), lost = was.wall.filter((t) => t.disc && !known(t.disc)), give = (same) => { for (const t of [...lost]) { const i = bare.findIndex((o) => o.is === t.is && same(o, t)); if (i >= 0) { bare.splice(i, 1)[0].disc = t.disc; lost.splice(lost.indexOf(t), 1); } } };
