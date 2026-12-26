@@ -39,7 +39,8 @@ test('people on a server', { concurrency: 5 }, async (t) => {
       const mine = await page(nora, 'nora.lind');
       assert.equal(mine.status, 200);
       const { since, ...rest } = mine.data;
-      assert.deepEqual([since, rest], [(await nora('/api/home')).data.user.since, { handle: 'nora.lind', name: 'Nora Lind', line: '', picture: null, discs: 1, me: true, seen: false, room: null, shelf: rest.shelf, burned: [] }]);
+      const joined = new Date((await nora('/api/home')).data.user.since);
+      assert.deepEqual([since, rest], [Date.UTC(joined.getUTCFullYear(), joined.getUTCMonth()), { handle: 'nora.lind', name: 'Nora Lind', line: '', picture: null, discs: 1, me: true, seen: false, room: null, shelf: rest.shelf, burned: [] }]);
       assert.deepEqual(rest.shelf.map((d) => [d.slug, d.title, d.tracks]), [['kid-a', 'Kid A', undefined]]);
       assert.deepEqual([answer(await page(ada, 'nora.lind')), answer(await page(ada, 'nobody.here'))], [GONE, GONE]);
       assert.deepEqual(await find(ada, 'nora'), { people: [], burned: [] });
@@ -101,6 +102,17 @@ test('people on a server', { concurrency: 5 }, async (t) => {
       assert.deepEqual((await find(ada, 'secret')).burned, []);
     }),
 
+    it('a room tells others of no disc that isn’t on the page', async ({ people }) => {
+      const [ada, nora] = await people('Ada', 'Nora'), burn = async (name, from) => (await nora('/api/discs', post({ name, from, day: day() }))).data.id;
+      const shown = await burn('Road songs', AIRBAG), secret = await burn('Secret', HUMBLE), frame = (disc, x) => ({ is: 'frame', at: [x, 12], disc });
+      const room = { ...ROOM, wall: [frame(secret, 5), frame(shown, 10), frame('loved:1', 15), frame('MPREb_okcomp', 20), { is: 'poster', at: [25, 12] }], ledge: [secret, 'kid-a', shown, `mix:${day()}:${'a'.repeat(12)}`] };
+      await seen(nora, { burned: [shown] }); assert.equal((await nora('/api/profile/room', put(room))).status, 200);
+      const theirs = (await page(ada, 'nora')).data.room;
+      assert.deepEqual([theirs.ledge, theirs.wall.map((t) => t.disc), theirs.wall.map((t) => t.at[0])], [['kid-a', shown], [null, shown, null, null, undefined], [5, 10, 15, 20, 25]], 'the frames stay, and are empty');
+      assert.deepEqual((await page(nora, 'nora')).data.room, room, 'one’s own is as it was');
+      await change(nora, { burned: [] }); assert.deepEqual((await page(ada, 'nora')).data.room.ledge, ['kid-a']);
+    }),
+
     it('burned discs are shown one by one, and can be played, found and taken songs from', async ({ people }) => {
       const [ada, nora] = await people('Ada', 'Nora'), burn = async (who, name, from) => (await who('/api/discs', post({ name, from, day: day() }))).data.id;
       const one = await burn(nora, 'Road songs', AIRBAG), two = await burn(nora, 'Rain', HUMBLE), secret = await burn(nora, 'Road secrets', HUMBLE), theirs = await burn(ada, 'Road of Ada', AIRBAG);
@@ -132,6 +144,7 @@ test('people on a server', { concurrency: 5 }, async (t) => {
       await seen(nora);
       const newer = { ...ROOM, v: 2, finish: { wall: ['brick', '#aabbcc'] }, weather: 'rain', things: [...ROOM.things, { is: 'something.from.tomorrow', at: [1, 1], glow: true }] };
       assert.deepEqual(answer(await furnish(newer)), [200, { ok: true }]);
+      await nora('/api/shelf', post({ id: 'MPREb_okcomp' }));
       assert.deepEqual((await page(ada, 'nora')).data.room, newer);
       let deep = {}; for (let i = 0; i < 1000; i++) deep = { deep };
       for (const bad of [{}, [], { ...ROOM, v: 'x' }, { ...ROOM, things: {} }, { ...ROOM, things: [{ is: 'x' }] }, { ...ROOM, things: [null] }, { ...ROOM, wall: [{ is: 'x', at: [1, 1e9] }] }, { ...ROOM, ledge: [7] }, { ...ROOM, board: null }, { ...ROOM, look: 'x'.repeat(401) }, { ...ROOM, more: deep }]) assert.equal((await furnish(bad)).status, 422, JSON.stringify(bad).slice(0, 80));

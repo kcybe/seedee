@@ -139,7 +139,7 @@ export interface Whose { handle: string; name: string }
 // Somebody with an account here, as others find them. `picture` is at our address in the app; without one it is the first letter of the name.
 // `discs`: how many are on their profile.
 export interface Somebody extends Whose { line: string; picture: string | null; discs: number }
-// Their page. `seen`: others here can find it; until then only they can open it. The `shelf` is in the order they added the discs, without what is
+// Their page. `seen`: others here can find it; until then only they can open it. `since` is the month they joined in. The `shelf` is in the order they added the discs, without what is
 // theirs alone: their mixes, loved songs and the discs they burned. `burned` are those of the last that they chose to show.
 export interface Profile extends Somebody { me: boolean; seen: boolean; since: number; room: Room | null; shelf: Disc[]; burned: Album[] }
 // What a search finds of the others: people, and discs that they burned and show.

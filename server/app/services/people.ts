@@ -74,14 +74,18 @@ interface Kept { disc: string; body: string; handle: string; name: string }
 const theirs = ({ body, handle, name }: Kept): Album => ({ ...cased(JSON.parse(body) as Album), of: { handle, name } })
 const shownDiscs = () => db.from('collection').join('records', 'records.id', 'collection.disc').join('profiles', 'profiles.user_id', 'collection.user_id').join('users', 'users.id', 'collection.user_id').whereNotNull('collection.shown').orderBy('collection.shown')
 
+// A room as others get it: a disc that isn't on the page isn't in the room either, or its number would say that there is one.
+const open = (room: Room, shown: Set<string>): Room => ({ ...room, ledge: room.ledge.filter((d) => shown.has(d)), wall: room.wall.map((t) => (t.disc && !shown.has(t.disc) ? { ...t, disc: null } : t)) })
+
 /** Somebody's page, for whoever is looking. One question to the database says whether they may, so that who hides answers like who isn't there. */
 export async function profileOf(viewer: number, handle: string): Promise<Profile> {
   const row = await everybody().where('profiles.handle', plain(handle)).where((q) => { void q.where('profiles.seen', true).orWhere('profiles.user_id', viewer) }).select('profiles.room', 'users.created_at').first() as Row & { room: string | null; created_at: string } | null
   if (!row) throw NOBODY()
   const me = row.id === viewer, [shelf, burned] = await Promise.all([discsOf(row.id), shownDiscs().where('collection.user_id', row.id).select('collection.disc', 'records.body', 'profiles.handle', 'users.name') as Promise<Kept[]>])
+  const own = shelf.filter((a) => !isPrivate(a)), room = row.room ? JSON.parse(row.room) as Room : null, joined = new Date(row.created_at)
   return {
-    ...brief(row), me, seen: !!row.seen, since: +new Date(row.created_at), room: row.room ? JSON.parse(row.room) as Room : null,
-    shelf: shelf.filter((a) => !isPrivate(a)).map(({ id, slug, title, artist, lead, year, kind, art, room }) => tile({ id, slug, title, artist, lead, year, kind, art, room })),
+    ...brief(row), me, seen: !!row.seen, since: Date.UTC(joined.getUTCFullYear(), joined.getUTCMonth()), room: room && !me ? open(room, new Set([...own.map(idOf), ...burned.map((r) => r.disc)])) : room,
+    shelf: own.map(({ id, slug, title, artist, lead, year, kind, art, room }) => tile({ id, slug, title, artist, lead, year, kind, art, room })),
     burned: burned.map((r) => { const d = theirs(r); if (me) delete d.of; return d }),
   }
 }
