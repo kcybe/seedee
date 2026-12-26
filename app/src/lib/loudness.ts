@@ -36,9 +36,10 @@ function levelOf(id: string): Level | undefined {
   return lufs === undefined ? undefined : { lufs, peak: told?.peak ?? (heard?.file === told?.file ? heard?.peak : undefined) };
 }
 
+// The commas are encoded, because a server up to 0.6 makes something else of a list of more than 20 with plain ones, and answers nothing.
 async function learn(ids: string[], now = false) {
   for (let i = 0; i < ids.length && link.now.up; i += 100) {
-    const told = await ask<Record<string, Loudness>>(`/api/loudness?ids=${ids.slice(i, i + 100).join(',')}${now ? '&now' : ''}`).catch(() => null);
+    const told = await ask<Record<string, Loudness>>(`/api/loudness?ids=${ids.slice(i, i + 100).join('%2C')}${now ? '&now' : ''}`).catch(() => null);
     if (told) keep(Object.entries(told).map(([id, t]) => [id, { told: t }]));
   }
 }

@@ -91,6 +91,28 @@ suite('even loudness', (it) => [
     near([await sounds(a, 1)], [-18]);
   }),
 
+  // 12 seconds of a loud song and 65 of quiet ones are -12.8 LUFS together, so all go down by 1.2 dB. Whoever
+  // is told about the loud one only turns the record down by 8.
+  // An older server makes no list of more than 20 songs with plain commas, and an older app sends it one.
+  ...['server', 'app'].map((older) => it(`a disc of more than 20 songs has one gain that goes by all of them, from its first song on, also with an older ${older}`, async ({ s, on }) => {
+    const ada = await somebody(s), quiet = { db: -18, long: 3, replayGainTrackGain: '0.00 dB', replayGainTrackPeak: '0.126' };
+    const id = await record(s, ada.person, 'Long', [{ db: -6, long: 12, replayGainTrackGain: '-12.00 dB', replayGainTrackPeak: '0.501' }, { ...quiet, long: 5 }, ...Array(20).fill(quiet)]);
+    const a = await on({ as: ada.person, at: `/album/${id}` }), asked = [];
+    await a.page.route('**/api/loudness?**', async (route) => {
+      const url = route.request().url();
+      asked.push(new URL(url).searchParams.get('ids').split(',').length);
+      if (older === 'app') await route.fallback({ url: url.replaceAll('%2C', ',') });
+      else if (url.split(',').length > 20) await route.fulfill({ json: {} });
+      else await route.fallback();
+    });
+    await begin(a);
+    const first = await sounds(a, 0);
+    await a.page.waitForFunction(() => __cd.deck.place > 4); // longer than a song waits to be told
+    const later = await sounds(a, 0);
+    near([first, later, await sounds(a, 1)], [-7.2, -7.2, -19.2]);
+    assert.deepEqual(asked.filter((n) => n > 1), [22]);
+  })),
+
   it('on the disc of loved songs each one goes by itself, and turning up stops short of clipping', async ({ s, on }) => {
     const ada = await somebody(s), me = s.call.as(ada.person);
     const id = await record(s, ada.person, 'Mixed', [

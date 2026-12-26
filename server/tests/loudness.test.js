@@ -1,6 +1,7 @@
 // How loud songs are: what a file's tags say, what YouTube says of an upload, and who may ask.
 import './empty_home.js';
 import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
@@ -92,6 +93,35 @@ test('how loud songs are', { concurrency: 4 }, async (t) => {
       assert.equal((await call('/api/loudness?ids=NUnXxh5U25Y&now')).status, 200);
       assert.equal((await call('/api/loudness?ids=NUnXxh5U25Y,airbag00000')).status, 401);
       assert.equal((await call('/api/loudness')).status, 401);
+    }),
+
+    it('a long disc is answered as a short one is, up to a hundred songs', async ({ call, member, yt }) => {
+      const me = call.as(await member('Ada')), ids = Array.from({ length: 101 }, (_, n) => `longdisc${String(n).padStart(3, '0')}`);
+      yt.loud[ids[0]] = { perceptualLoudnessDb: -8 };
+      await me(`/api/loudness?ids=${ids[0]}&now`);
+      for (const n of [20, 21, 100, 101]) for (const comma of [',', '%2C']) { // older apps send plain ones
+        const { status, data } = await me(`/api/loudness?ids=${[...ids.slice(1, n), ids[0]].join(comma)}`);
+        assert.equal(status, 200);
+        assert.deepEqual(data, Object.fromEntries([...ids.slice(1, n), ids[0]].slice(0, 100).map((id) => [id, id === ids[0] ? { lufs: -8 } : {}])), `${n} songs, ${comma}`);
+      }
+    }),
+
+    it('however the list is written, somebody without an account gets in with starter songs only', async ({ call, member }) => {
+      await member('Ada');
+      const [{ tracks }] = JSON.parse(await fs.readFile(new URL('../resources/starter.json', import.meta.url), 'utf8')), free = tracks.flatMap((x) => x.yt), other = 'airbag00000';
+      const many = (n) => Array.from({ length: n }, (_, i) => free[i % free.length]), as = (name, ids) => ids.map((id, i) => `${name(i)}=${id}`).join('&');
+      for (const n of [20, 21, 100]) {
+        for (const comma of [',', '%2C']) {
+          const { status, data } = await call(`/api/loudness?ids=${many(n).join(comma)}`);
+          assert.deepEqual([status, Object.keys(data).sort()], [200, [...new Set(many(n))].sort()], `${n} starter songs, ${comma}`);
+        }
+        for (const ids of [[...many(n - 1), other], [other, ...many(n - 1)]]) for (const [how, q] of Object.entries({
+          commas: `ids=${ids.join(',')}`, 'commas that are encoded': `ids=${ids.join('%2C')}`, 'one by one': as(() => 'ids', ids), 'two lists': `ids=${ids.slice(0, 5)}&ids=${ids.slice(5)}`,
+          'ids[]': as(() => 'ids[]', ids), 'ids[] of lists': `ids[]=${ids.slice(0, 5)}&ids[]=${ids.slice(5)}`, 'ids[0]': as((i) => `ids[${i}]`, ids), 'an object': as((i) => `ids[a${i}]`, ids), 'an object as well': `ids=${free[0]}&${as((i) => `ids[a${i}]`, ids)}`,
+        })) assert.equal((await call(`/api/loudness?${q}`)).status, 401, `${how}, ${n}`);
+      }
+      for (const n of [100, 1000]) for (const comma of [',', '%2C']) assert.equal((await call(`/api/loudness?ids=${[...many(n), other].join(comma)}`)).status, 401, `nor behind ${n}, ${comma}`);
+      assert.equal((await call(`/api/loudness?${as(() => 'ids', many(1000))}&ids=${other}`)).status, 401);
     }),
 
     it('switching it off goes with the person', async ({ call, member }) => {
