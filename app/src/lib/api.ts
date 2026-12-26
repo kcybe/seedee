@@ -1,6 +1,6 @@
 // What the pages ask the server.
 import { ask, getHome as home, letGo, setPass } from './server.ts';
-import type { Album, Artist, Disc, DownloadState, Found, Front, Home, Lead, Lyrics, Play, Preferences, Replay, Rewind, Scrobbling, Span } from './types.ts';
+import type { Album, Around, Artist, Disc, DownloadState, Found, Front, Home, Lead, Lyrics, Play, Preferences, Profile, ProfileChange, Replay, Rewind, Room, Scrobbling, Somebody, Span } from './types.ts';
 
 const query = (q: Record<string, string | undefined>) => new URLSearchParams(Object.entries(q).filter((e): e is [string, string] => !!e[1])).toString();
 const post = <T = { ok: true }>(path: string, body?: unknown, method = 'POST') => ask<T>(path, { method, body: body ?? {} });
@@ -48,6 +48,17 @@ export function lyricsAt(a: Album, n: number, { to = '', say = false } = {}) {
   return `/api/lyrics?${query({ id: t.yt[0], title: t.title, artist: t.by ?? a.artist, album: a.kind === 'Mix' ? t.on?.title : a.title, s: String(Math.round(t.ms / 1000)), to, say: say ? '1' : '' })}`;
 }
 export const getLyrics = (...which: Parameters<typeof lyricsAt>) => ask<Lyrics>(lyricsAt(...which));
+
+// ---------- people ----------
+/** The others on this server that fit what was typed, and the discs they burned and show. */
+export const getPeople = (q: string, signal?: AbortSignal) => ask<Around>(`/api/people?${query({ q })}`, { signal });
+export const getProfile = (handle: string) => ask<Profile>(`/api/people/${encodeURIComponent(handle)}`);
+// What is changed of one's own. Each answers with the profile as others now see it.
+type Mine = Somebody & { seen: boolean };
+export const changeProfile = (change: ProfileChange) => post<Mine>('/api/profile', change, 'PATCH');
+export const putRoom = (doc: Room) => post('/api/profile/room', doc, 'PUT');
+export const putPicture = (file: Blob) => ask<Mine>('/api/profile/picture', { method: 'PUT', file });
+export const removePicture = () => post<Mine>('/api/profile/picture', undefined, 'DELETE');
 
 // ---------- scrobbling ----------
 // Each answers with how things stand. A token goes to the server and never comes back.

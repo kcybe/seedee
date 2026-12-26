@@ -3,6 +3,7 @@ import os from 'node:os'
 import type { HttpContext } from '@adonisjs/core/http'
 import app from '@adonisjs/core/services/app'
 import { isFresh, letsOthersIn } from '#services/owner'
+import { cardOf, hasOthers } from '#services/people'
 import { cased } from '#services/pictures'
 import { heardOn } from '#services/replay'
 import { starter } from '#services/starter'
@@ -23,7 +24,8 @@ export default class HomeController {
     if (!(await auth.check())) return { user: null, own: null, closed: !about.fresh, server: about } satisfies Home
     const u = auth.getUserOrFail(), { starters, added, favourites } = await shelfOf(u.id)
     const played = await heardOn(u.id, [...starter.filter((a) => starters.includes(a.slug!)), ...added])
-    const home: Home = { user: { id: String(u.id), name: u.name, email: u.email, since: u.createdAt.toMillis(), owner: u.owner, preferences: u.preferences }, own: { starters, added: added.map(cased), favourites, played }, songHearts: true, closed: false, server: about }
+    const [card, others] = await Promise.all([cardOf(u).catch(() => null), hasOthers(u.id)]) // an older account gets its handle now, but not from a full disk
+    const home: Home = { user: { id: String(u.id), name: u.name, email: u.email, since: u.createdAt.toMillis(), owner: u.owner, preferences: u.preferences, ...(card && { handle: card.handle, picture: card.picture }) }, own: { starters, added: added.map(cased), favourites, played }, songHearts: true, others, closed: false, server: about }
     // It is nearly a megabyte for a full shelf, and the framework writes JSON three times as slowly: it looks for circles and big numbers.
     response.header('content-type', 'application/json; charset=utf-8').send(JSON.stringify(home))
   }

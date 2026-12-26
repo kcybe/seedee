@@ -19,6 +19,7 @@ export interface Disc {
   thumb?: string | null;
   room?: string;
   pick?: { id: string; title: string };
+  of?: Whose;    // a disc that somebody else on this server burned
 }
 
 // A record with its tracks: something that can be on a shelf and played.
@@ -37,7 +38,8 @@ export interface Sample extends Disc { pick: { id: string; title: string }; ms: 
 export interface Found { artists: Person[]; discs: Disc[] }
 // `own`: what is in the server's music folder and not on this shelf yet; `fresh`: what the artists on the shelf made lately
 export interface Front extends Found { yours: boolean; own: Disc[]; fresh: Disc[] }
-export interface User { id: string; name: string; email: string; since: number; owner: boolean; preferences: Preferences }
+// `handle` and `picture` are those of their profile. A server that is older than profiles has neither.
+export interface User { id: string; name: string; email: string; since: number; owner: boolean; preferences: Preferences; handle?: string; picture?: string | null }
 
 // What somebody has chosen in their account. It goes with them to every device; what isn't there is as it comes.
 export interface Preferences {
@@ -126,13 +128,21 @@ export interface ServerInfo { seedee: string; name: string; fresh: boolean; sign
 // Who is looking and what they own: starter discs by slug, everything else in full. A guest has no `own`
 // and gets the starter disc. `favourites` are the discs they love, by id or slug, and `played` says how many milliseconds
 // they listened to each disc on their shelf. `closed`: this server has an owner, so a guest can play that and nothing more.
-// `songHearts`: this server keeps hearts on songs too, on a disc in `added`.
-export interface Home { user: User | null; own: { starters: string[]; added: Album[]; favourites: string[]; played: Record<string, number> } | null; songHearts?: boolean; closed: boolean; server: ServerInfo }
+// `songHearts`: this server keeps hearts on songs too, on a disc in `added`. `others`: somebody else has an account here too, so there may be people to find.
+export interface Home { user: User | null; own: { starters: string[]; added: Album[]; favourites: string[]; played: Record<string, number> } | null; songHearts?: boolean; others?: boolean; closed: boolean; server: ServerInfo }
 
 // ---------- profiles ----------
 // A lounge, as app/src/lounge/doc.js reads it. The server only sees to its size and shape: what is in it is up to the app, which may be newer.
 export interface Room { v: 1; look: string; shell: string; board: { place: string; tint: string }; finish?: { wall?: [string, string]; floor?: [string, string] }; things: { is: string; at: [number, number]; turn?: number; tint?: string }[]; wall: { is: string; at: [number, number]; tint?: string; disc?: string | null }[]; ledge: string[] }
+// Whose a burned disc is that somebody else burned.
+export interface Whose { handle: string; name: string }
 // Somebody with an account here, as others find them. `picture` is at our address in the app; without one it is the first letter of the name.
-export interface Somebody { handle: string; name: string; line: string; picture: string | null; discs: number }
-// Their page. `seen`: others here can find it; until then only they can open it. `burned` are the discs they burned and chose to show.
+// `discs`: how many are on their profile.
+export interface Somebody extends Whose { line: string; picture: string | null; discs: number }
+// Their page. `seen`: others here can find it; until then only they can open it. The `shelf` is in the order they added the discs, without what is
+// theirs alone: their mixes, loved songs and the discs they burned. `burned` are those of the last that they chose to show.
 export interface Profile extends Somebody { me: boolean; seen: boolean; since: number; room: Room | null; shelf: Disc[]; burned: Album[] }
+// What a search finds of the others: people, and discs that they burned and show.
+export interface Around { people: Somebody[]; burned: Disc[] }
+// What somebody can change about their profile. `burned`: the discs to show, in that order.
+export interface ProfileChange { handle?: string; line?: string; seen?: boolean; burned?: string[] }
