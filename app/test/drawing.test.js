@@ -27,6 +27,69 @@ suite('drawing', (it) => [
     });
     assert.deepEqual(late, []); assert.equal(idle, 0);
   }),
+  // The camera always sways a little beside the player. What waits then is only that: anything else that moves or looks different is drawn in the same step.
+  it('while the camera only sways a picture waits until it would be an eighth of a pixel off, or 50 ms, and for nothing else', async (on) => {
+    const a = await settled(on), { page } = a;
+    await page.evaluate(async () => {
+      const { stage, scene, player, hold } = __cd, { camera, bg } = stage, render = stage.render, P = bg.uEye.value.clone(), Q = P.clone(), seen = [camera.matrixWorldInverse, camera.projectionMatrix].map((m) => m.clone());
+      const { tryOn } = await import('/src/lib/look.ts'), { readLook } = await import('/src/lib/looks.ts'); let drew = false, was = '', stood = null, fresh = 0, wait = 0;
+      stage.render = () => {
+        const now = hold.time(), at = `${stage.sway.x} ${stage.sway.y}`; if (at === stood) fresh = now; // until now the picture showed it as it is
+        if (!render.call(stage)) return false;
+        wait = wait === null ? 0 : Math.max(wait, now - fresh); fresh = now; stood = at; seen[0].copy(camera.matrixWorldInverse); seen[1].copy(camera.projectionMatrix); return drew = true;
+      };
+      const looks = () => { // all there is to see but where it is seen from
+        const { view, w, h, block, gone } = stage, out = [Object.values(view), w, h, block, gone.value, bg.uR.value, bg.uPulse.value, bg.uA.value.getHex(), bg.uB.value.getHex(), player.display.tex.version]; scene.updateMatrixWorld();
+        scene.traverseVisible((o) => { if (!o.isMesh) return; out.push(o.id, o.matrixWorld.elements.join()); for (const { color, opacity, map } of [o.material].flat()) out.push(color?.getHex(), opacity, map?.uuid, map?.version); });
+        return out.join();
+      };
+      // how far the farthest thing in sight is from where it was in the last picture
+      const off = () => {
+        const { h, w } = stage, wall = !['paper', 'acrylic', 'fizz'].includes(stage.look.scene); let most = 0; // a room is taken to have one until it is said here that it hasn't
+        const at = () => { Q.copy(P).project(camera); if (Math.abs(Q.x) > 1 || Math.abs(Q.y) > 1 || Q.z > 1) return; P.applyMatrix4(seen[0]).applyMatrix4(seen[1]); most = Math.max(most, Math.hypot((P.x - Q.x) * w, (P.y - Q.y) * h) * stage.dpr / 2); };
+        scene.traverseVisible((o) => { const p = o.isMesh && o.geometry.attributes.position; if (!p || o.geometry.type === 'PlaneGeometry') return; for (let i = 0; i < p.count; i += 1 + (p.count >> 5)) { P.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); at(); } });
+        if (wall) for (let x = -1; x <= 1; x += 0.25) for (let y = -1; y <= 1; y += 0.25) { // the floor and the wall behind each place on the screen
+          P.set(x, y, 0.5).unproject(camera).sub(camera.position); const f = P.y < 0 ? -camera.position.y / P.y : Infinity, b = P.z < 0 ? (-4.4 - camera.position.z) / P.z : Infinity; P.multiplyScalar(Math.min(f, b)).add(camera.position); at();
+        }
+        return most;
+      };
+      window.film = (what, seconds) => { // what is done between two of them counts for the first step. Never do seven steps in a row wait, so looking at each seventh sees all there are of a row
+        was ||= looks(); let steps = 0, pictures = 0, waits = 0, far = 0; const late = [];
+        hold.go(seconds, () => { const now = looks(); steps++; if (drew) pictures++; else if (now !== was) late.push(hold.time().toFixed(2)); else if (++waits % 7 === 0) far = Math.max(far, off()); drew = false; was = now; return false; });
+        return { what, steps, pictures, far, late };
+      };
+      // The longest that a picture was looked at while the camera went on, in ms by the clock the app is given, where a picture of the screen takes so many steps. Counted from the first one, for the one before fell in between them.
+      window.longest = (seconds, frames) => { wait = null; hold.unevenly(seconds, frames); return Math.round(wait * 1000); };
+      window.look = (code) => tryOn(readLook(code)); window.point = (x, y) => document.querySelector('#stage').dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y, bubbles: true }));
+    });
+    const film = (what, seconds) => page.evaluate(([what, seconds]) => film(what, seconds), [what, seconds]), films = [], see = async (...how) => { films.push(await film(...how)); return films.at(-1); }, does = (job, arg) => page.evaluate(job, arg);
+    await see('the shelf', 0.5);
+    await does(() => point(900, 300)); await see('a pointer comes', 4); await does(() => point(500, 500)); await see('and goes on', 4);
+    const short = await does(() => [510, 530, 560, 600, 650, 710].filter((x) => { point(x, 500); __cd.hold.go(3); const { late, drawn, sway } = __cd.stage; return late || drawn.x !== sway.x || drawn.y !== sway.y; }));
+    assert.deepEqual(short, [], 'where it comes to rest it is drawn'); // more than one, for the 50 ms can be over just there
+    assert.ok((await see('at rest', 1)).pictures < 5); // a print may still come
+    await does(async () => { __cd.load(3); await __cd.hold.ready(); }); await see('a disc goes in', 9); const plays = await see('it turns', 1); assert.equal(plays.pictures, plays.steps, 'a disc that turns');
+    await a.playing(); await does(() => __cd.press('play')); await page.waitForFunction(() => !__cd.deck.playing); await see('it is paused', 3);
+    for (const look of ['studio', 'concrete', 'walnut', 'soda']) { // some with a wall, and some without
+      await does((look) => window.look(look), look); await see(`${look} comes`, 3); const { pictures, steps, far } = await see(`in ${look}`, 6);
+      assert.ok(pictures < steps * 0.7 && pictures > 40, `${look}: ${pictures} of ${steps}`); assert.ok(far > 0.03, `${look}: ${far}`);
+    }
+    // Soda is alive, and has pictures that nobody waited for. The floor is told to be drawn, but nothing is.
+    const floor = await does(() => {
+      const { stage, hold } = __cd, r = stage.renderer, { mirror, render } = stage, real = r.render, at = () => `${stage.sway.x} ${stage.sway.y}`; let shown = '', pictures = 0, between = 0, behind = 0;
+      r.render = () => {}; stage.mirror = () => { shown = at(); }; window.__noDraw = false; stage.stir();
+      stage.render = () => { const waits = stage.late && !stage.due; if (!render.call(stage)) return false; pictures++; if (waits) between++; if (shown !== at()) behind++; return true; };
+      hold.go(8); window.__noDraw = true; Object.assign(stage, { mirror, render }); r.render = real; return { pictures, between, behind };
+    });
+    assert.ok(floor.between > 20, `${floor.between} of ${floor.pictures}`); assert.equal(floor.behind, 0, 'what the floor shows sways too');
+    await does(() => __cd.stage.pixelate(4, __cd.player)); await see('in pixels', 3); await does(() => point(520, 500)); const art = await see('a pointer goes a little way', 1); assert.equal(art.pictures, art.steps, 'in pixels nothing waits'); await does(() => __cd.stage.pixelate(1));
+    await does(() => window.look('studio')); await see('studio again', 3); // where it waits longest, and once in 17 s the camera turns round
+    for (const [frames, most] of [[[2], 50], [[4], 67], [[3, 1, 7], 92]]) assert.equal(await page.evaluate(([frames]) => longest(17, frames), [frames]), most, `${frames} steps to a picture`);
+    await does(() => { __cd.player.display.flash('HELLO'); }); await see('it says something', 1); await does(() => { __cd.stage.dpr = 2; __cd.stage.resize(900, 700); }); await see('on a sharp screen', 3); await does(() => dispatchEvent(new Event('resize'))); await see('another size', 1);
+    await page.setViewportSize({ width: 1600, height: 400 }); await page.waitForFunction(() => __cd.stage.w === 1600); await does(() => { __cd.stage.dpr = 1; __cd.stage.resize(1600, 400); window.look('concrete'); }); await see('a very wide window', 3); const wide = await see('in it', 5); assert.ok(wide.pictures < 420 && wide.far > 0.03, `${wide.pictures} pictures, ${wide.far}`); // there the corners go much further
+    await does(() => __cd.openShelf()); await see('to the shelf', 3); await does(() => __cd.focus(1)); await see('along the shelf', 3); await does(() => { __cd.openPlayer(); }); await see('back', 3); await does(() => __cd.eject()); await see('out', 8);
+    for (const { what, late, far } of films) { assert.deepEqual(late, [], `${what}: something else waited`); assert.ok(far <= 0.1251, `${what}: ${far} of a pixel off`); }
+  }),
   // Here it really is drawn, by the processor, which at single pixels lets through a glint of what is right behind an edge.
   it('a picture looks as if everything in it had been drawn', async (on) => {
     const a = await room(on, 8, { viewport: SMALL });

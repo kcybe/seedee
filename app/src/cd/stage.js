@@ -7,7 +7,7 @@ import { Pixels, block } from './pixels.js';
 import { STEPS } from '../lib/pixels.ts';
 import { watch } from './watch.js';
 
-const DEG = Math.PI / 180;
+const DEG = Math.PI / 180, SOON = 48; // milliseconds: 50, but a clock that runs a hair fast mustn't cost another picture of the screen
 const blind = () => import.meta.env.DEV && window.__noDraw; // lets tests run the clock without a GPU
 const WHITE = new THREE.Color(1, 1, 1);
 
@@ -71,7 +71,9 @@ export class Stage {
     this.#floor();
     this.view = { x: 0, y: 0, z: 0, az: 0, el: 0, h: 3, w: 3, sx: 0, sy: 0 };
     this.sway = { x: 0, y: 0 };
-    this.moved = watch(); this.due = true; this.block = 1;
+    this.moved = watch(); this.swayed = watch(); this.due = true; this.block = 1;
+    this.late = false; this.drawn = { x: 0, y: 0 }; // the camera swayed since the last picture, too little to see, and how it stood in that one
+    this.now = this.at = 0; // the time, by the clock the frames come with, and when that picture was drawn
     this.wear(look);
   }
   // Something changed that isn't a number frame() looks at: a print, the size, a glyph.
@@ -243,12 +245,13 @@ export class Stage {
 
   // The view is described by what must fit (h by w world units around a point),
   // so the same shot works in landscape and portrait. Nothing to do while it stays the same; says whether it did.
-  frame() {
-    const v = this.view, c = this.camera, { uR, uPulse } = this.bg;
-    if (!this.moved(v.x, v.y, v.z, v.az, v.el, v.h, v.w, v.sx, v.sy, this.sway.x, this.sway.y, this.w, this.h, uR.value, uPulse.value, this.gone.value, this.block)) return false;
-    this.stir();
+  frame(now = this.now) {
+    const v = this.view, c = this.camera, { uR, uPulse } = this.bg, { sway } = this; this.now = now;
+    const moved = this.moved(v.x, v.y, v.z, v.az, v.el, v.h, v.w, v.sx, v.sy, this.w, this.h, uR.value, uPulse.value, this.gone.value, this.block), swayed = this.swayed(sway.x, sway.y);
+    if (!moved && !swayed) { if (this.late) this.stir(); return false; } // where it comes to rest it is always drawn
     const dist = this.#distance(v);
-    const az = (v.az + this.sway.x) * DEG, el = (v.el + this.sway.y) * DEG;
+    if (moved || this.art || this.#strayed(dist) > 0.125 || now - this.at >= SOON) this.stir(); else this.late = true;
+    const az = (v.az + sway.x) * DEG, el = (v.el + sway.y) * DEG;
     c.position.set(v.x + dist * Math.sin(az) * Math.cos(el), v.y + dist * Math.sin(el), v.z + dist * Math.cos(az) * Math.cos(el));
     c.lookAt(v.x, v.y, v.z);
     const shown = this.art ? this.#grid() : this;
@@ -257,6 +260,10 @@ export class Stage {
     this.bg.uEye.value.copy(c.position); this.bg.uBack.value.multiplyMatrices(c.matrixWorld, c.projectionMatrixInverse);
     return true;
   }
+  // While the camera only sways, slowly, the next picture can wait until something in it is an eighth of a pixel from where it was: an edge isn't drawn finer than in quarters. What is reflected is softer, and may slide a little further.
+  // But not for longer than SOON, or where it turns round all there is would be seen to take a step at once, now and then.
+  // This is how far that is by now, at most, next to what is infinitely far away. Where there is a wall and a floor, the corners go furthest, and the further the wider the window is. Elsewhere nothing goes further than something about 1.8 units before the middle, for which 2.5 / dist is enough.
+  #strayed(dist) { const { sway, drawn, w, h } = this; return Math.hypot(sway.x - drawn.x, sway.y - drawn.y) * DEG * (h * this.dpr) / (2 * Math.tan((this.camera.fov / 2) * DEG)) * (this.room.wall ? Math.max(0.65, 0.47 * w / h) : 2.5 / dist); }
   #distance({ h, w }) { const t = 2 * Math.tan((this.camera.fov / 2) * DEG); return Math.max(h / t, w / (t * this.w / this.h)); }
   // How many pixels something is tall in a view, if it stands `behind` what the view looks at.
   pixels(view, tall, behind) { return (tall * this.h * this.maxDpr) / (2 * Math.tan((this.camera.fov / 2) * DEG) * (this.#distance(view) + behind)); }
@@ -275,9 +282,9 @@ export class Stage {
 
   // Draw the picture, if it isn't the one that is there already. Says whether it did.
   render() {
-    const { due } = this;
-    if (!due && !this.airs) return false;
-    this.due = this.airs = false;
+    if (!this.due && !this.airs) return false;
+    const due = this.due || this.late; // what the floor shows sways too
+    this.due = this.airs = this.late = false; this.at = this.now; Object.assign(this.drawn, this.sway);
     this.scene.updateMatrixWorld();
     if (blind()) return true;
     const r = this.renderer, b = this.bg;

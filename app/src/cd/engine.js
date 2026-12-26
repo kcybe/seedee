@@ -1028,7 +1028,7 @@ export async function start(canvas, collection, ask) {
     }
     const moves = placeCases(dt) || cases[S.hero]?.disc?.group.parent === scene; if (moves) settling = 4;
     if (settling > 0) { settling--; stage.renderer.shadowMap.needsUpdate = true; stir(); }
-    const turns = stage.frame() || moves || S.busy || settling > 0;
+    const turns = stage.frame(now) || moves || S.busy || settling > 0;
     if (!drag.on && !asleep() && (stage.due || aimed)) { pick(); canvas.style.cursor = hover >= 0 || hoverKey ? 'pointer' : ''; }
     if (S.loaded !== null) clock.set({ now: deck.place, end: trackLength() });
     if (worn.now.look !== stage.look && (!hidden || now > chosen + 120)) dressUp(hidden);

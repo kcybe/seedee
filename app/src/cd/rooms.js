@@ -284,5 +284,5 @@ export function buildRoom(renderer, name, shared, stir) {
     made.push(rt, lights); material.uniforms.uLive = { value: rt.texture };
     refresh = (few) => { const [w, h] = few ? [128, 56] : [512, 224]; if (rt.width !== w) rt.setSize(w, h); less.value = few ? 2 : 0; paintInto(renderer, rt, lights, true); }; // big pixels show no more than a small one has
   }
-  return { material, refresh, alive: !!alive, dispose() { for (const m of made) m.dispose(); } };
+  return { material, refresh, alive: !!alive, wall: !!draw?.includes('meet('), dispose() { for (const m of made) m.dispose(); } };
 }
