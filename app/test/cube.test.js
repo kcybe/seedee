@@ -66,6 +66,10 @@ suite('the small room on a profile', (it) => [
     const same = () => until(() => page.evaluate(() => { const g = document.createElement('canvas').getContext('2d'); g.fillStyle = getComputedStyle(document.querySelector('#store')).getPropertyValue('--room'); g.fillRect(0, 0, 1, 1); return window.__visit.world.page.getHexString() === [...g.getImageData(0, 0, 1, 1).data].slice(0, 3).map((v) => v.toString(16).padStart(2, '0')).join(''); }));
     await same(); const light = await cut(); await wear('bubblegum-dark'); await same(); assert.notEqual(await cut(), light); await cube(a).click(); await inside(a); await wear('studio'); await same(); assert.equal(await cut(), light);
   }),
+  it('is tried again with the next profile when its code didn’t come', async ({ s, on }) => {
+    await seen(s, 'Bea'); await seen(s, 'Cat'); const a = await on({ as: await s.member('Ada') }), { page } = a, go = (to) => page.evaluate((to) => { history.pushState({}, '', to); dispatchEvent(new PopStateEvent('popstate')); }, to); let cut = true;
+    await page.route('**/lounge/visit.js*', (r) => (cut ? r.abort() : r.fallback())); await go('/people/bea'); await page.locator('.no-room').waitFor(); cut = false; await page.click('#store-close'); await a.closed(); await page.waitForTimeout(300); await go('/people/cat'); await ready(a);
+  }),
   it('lets the music play on', async ({ s, on }) => {
     await seen(s, 'Bea'); const a = await on({ as: await s.member('Ada'), at: '/album/MPREb_okcomp', calm: false }), { page } = a; await page.locator('.album').getByRole('button', { name: 'Play disc', exact: true }).click(); await a.playing();
     await page.evaluate(() => { history.pushState({}, '', '/people/bea'); dispatchEvent(new PopStateEvent('popstate')); }); await ready(a);

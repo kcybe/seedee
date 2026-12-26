@@ -40,7 +40,7 @@ function begin() {
 // A page is there for as long as it shows a cube or a room. Between two of them there is a moment with none.
 function stay() {
   guests++; clearTimeout(gone);
-  return () => { if (--guests) return; clearTimeout(gone); gone = setTimeout(() => { visit?.quit(); gone = setTimeout(() => { visit?.dispose(); visit = coming = null; lounge.set({ ready: false }); }, AWAY); }, 80); };
+  return () => { if (--guests) return; clearTimeout(gone); gone = setTimeout(() => { visit?.quit(); lounge.set({ trouble: false }); /* the next one may come */ gone = setTimeout(() => { visit?.dispose(); visit = coming = null; lounge.set({ ready: false }); }, AWAY); }, 80); };
 }
 
 // Of one's own room the newest is here. The server may answer with one it had before (`were`), if it was asked before it was told. While something is still to be saved (`due`), that counts.
