@@ -100,9 +100,11 @@ const DRAWN = {
 // Chips of stone: three sizes of cells that don't fill their place, the large ones on top.
 const CHIPS = `vec4 chip(vec2 p, float n, float share, float gap, float salt) { vec2 c = cells(warp(p, 24.0, 0.012) + salt, n, 1.0); float id = c.y, k = step(1.0 - share, fract(id * 7.31 + salt)) * smoothstep(gap, gap + 0.035, c.x), w = fract(id * 23.7); return vec4(w < 0.45 ? 1.0 : 0.0, w >= 0.45 && w < 0.68 ? 1.0 : 0.0, w >= 0.68 ? 1.0 : 0.0, k); }
   void main() { vec3 c = vec3(0.0); vec4 k = chip(u, 78.0, 0.5, 0.20, 0.13); c = mix(c, k.rgb, k.a); k = chip(u, 42.0, 0.36, 0.17, 0.41); c = mix(c, k.rgb, k.a); k = chip(u, 22.0, 0.34, 0.15, 0.73); c = mix(c, k.rgb, k.a); gl_FragColor = vec4(c, 1.0); }`;
-const drawn = {};
+const drawn = {}; let chips = null;
 export function drawing(name, renderer) {
   if (drawn[name]) return drawn[name];
   if (name !== 'chips') return (drawn[name] = { value: sheet(1024, DRAWN[name]) });
-  const rt = target(1024, 1024), m = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, vertexShader: FLAT, fragmentShader: `${COMMON}\n${CHIPS}` }); paintInto(renderer, rt, m); m.dispose(); return (drawn[name] = { value: rt.texture });
+  const rt = chips = target(1024, 1024), m = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, vertexShader: FLAT, fragmentShader: `${COMMON}\n${CHIPS}` }); paintInto(renderer, rt, m); m.dispose(); return (drawn[name] = { value: rt.texture });
 }
+// Nobody is in a lounge any more: the graphics card gets its memory back. All of it is painted anew for the next one.
+export function letTilesGo() { for (const rt of Object.values(kept)) rt.dispose(); for (const [name, { value }] of Object.entries(drawn)) { (chips && value === chips.texture ? chips : value).dispose(); delete drawn[name]; } chips = null; }

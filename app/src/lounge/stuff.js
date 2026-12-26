@@ -1,7 +1,7 @@
 // What the furniture is made of. Everything is laid on from three sides, as the app does with its scans, so nothing needs to be
 // unfolded. Each corner of a shape also says how much light gets to it, how creased it is there, and how worn.
 import * as THREE from 'three';
-import { SCANNED, surface } from '../cd/surfaces.js';
+import { SCANNED, letGo, surface } from '../cd/surfaces.js';
 import { tile } from './tiles.js';
 
 // How dark it is on the floor below and beside things: room.js draws it whenever something was moved. The floor is so wide and so deep.
@@ -16,10 +16,11 @@ const f = (v) => (Number.isInteger(v) ? `${v}.0` : `${v}`);
 // `wood`: how strong the drawing of the scan is, along the axis a part says.
 export function made(m, { grain, folds, worn, wood, woodSize = 0.2, dirt = 0.25, rough = 0, glow, print, deep = 0 } = {}) {
   const key = JSON.stringify([grain, folds, !!worn, wood, woodSize, dirt, rough, !!glow, !!print, print?.lies, deep, !!m.vertexColors]);
+  let scan = null; if (wood) m.addEventListener('dispose', () => { if (scan) letGo(scan); scan = null; });
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { uGrain: tile[grain?.[0] ?? 'clouds'], uFolds: tile[folds?.[0] ?? 'folds'], uClouds: tile.clouds });
     if (worn) s.uniforms.uWorn = { value: new THREE.Color(worn) };
-    if (wood) s.uniforms.uScan = surface('walnut', () => stir());
+    if (wood) s.uniforms.uScan = scan ??= surface('walnut', () => stir());
     if (glow) Object.assign(s.uniforms, glow.uniforms);
     if (print?.lies) s.uniforms.uUnder = under;
     if (print) Object.assign(s.uniforms, { uPrint: { get value() { return print.map; } }, uSheet: { value: new THREE.Vector2(...print.size) } });
