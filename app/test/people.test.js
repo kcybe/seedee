@@ -8,6 +8,7 @@ import { back, cable, collection, gone, me, own, press, line, there, until } fro
 const PICTURE = path.join(import.meta.dirname, '../public/art/kid-a.jpg'), day = '2026-01-05', [kidA] = JSON.parse(readFileSync(path.join(import.meta.dirname, '../../server/resources/starter.json'), 'utf8'));
 const post = (body, method = 'POST') => ({ method, body }), profile = (s, who, change) => s.call.as(who)('/api/profile', post(change, 'PATCH')).then((r) => { assert.equal(r.status, 200, r.data.error); return r.data; });
 const burn = async (s, who, name) => (await s.call.as(who)('/api/discs', post({ name, from: { disc: 'kid-a', song: kidA.tracks[1].yt[0] }, day }))).data;
+const handleOf = async (s, who) => (await s.call.as(who)('/api/home')).data.user.handle; // says nothing until others can find them
 const seen = async (s, name, more) => { const p = await s.member(name); await profile(s, p, { seen: true, ...more }); return p; };
 const focused = (a) => a.page.evaluate(() => document.activeElement.textContent), heading = (a, name) => a.page.getByRole('heading', { name, exact: true });
 const named = (a, name) => a.page.locator('section', { has: heading(a, name) }), titles = (a, name) => named(a, name).locator('.tile strong').allTextContents();
@@ -18,12 +19,12 @@ suite('the menu of one’s own picture', (it) => [
     const ada = await s.member('Ada'), a = await on({ as: ada }), { page } = a, { keyboard } = page, button = me(a, 'Ada');
     assert.equal(await button.getAttribute('aria-expanded'), 'false'); await button.focus(); await keyboard.press('Enter');
     const menu = page.getByRole('menu', { name: 'Your account' }); assert.deepEqual(await menu.getByRole('menuitem').allTextContents(), ['Profile', 'Your room', 'Replay', 'Account', 'Sign out']);
-    assert.equal(await menu.locator('.who').textContent(), 'AAda@ada'); assert.equal(await focused(a), 'Profile');
+    assert.equal(await menu.locator('.who').textContent(), 'AAda'); assert.equal(await focused(a), 'Profile');
     const front = await page.evaluate(() => __cd.S.focus);
     for (const [key, at] of [['ArrowDown', 'Your room'], ['End', 'Sign out'], ['ArrowDown', 'Profile'], ['ArrowUp', 'Sign out'], ['Home', 'Profile']]) { await keyboard.press(key); assert.equal(await focused(a), at, key); }
     assert.equal(await page.evaluate(() => __cd.S.focus), front, 'the shelf doesn’t move with it');
     await keyboard.press('Escape'); await menu.waitFor({ state: 'detached' }); assert.equal(await page.evaluate(() => document.activeElement.className), 'me'); assert.equal(await page.evaluate(() => document.querySelector('#store').open), false);
-    await keyboard.press('ArrowDown'); await menu.waitFor(); await keyboard.press('Space'); await a.at('/people/ada'); await heading(a, 'Ada').waitFor(); assert.equal(await menu.count(), 0);
+    await keyboard.press('ArrowDown'); await menu.waitFor(); await keyboard.press('Space'); await a.at(`/people/${await handleOf(s, ada)}`); await heading(a, 'Ada').waitFor(); assert.equal(await menu.count(), 0);
     await own(a, 'Replay'); await a.at('/replay'); await own(a, 'Account'); await a.at('/account');
   }),
   it('a touch beside it only shuts it', async ({ s, on }) => {
@@ -63,18 +64,19 @@ suite('the menu of one’s own picture', (it) => [
 
 suite('somebody’s page', (it) => [
   it('one’s own is changed where one sees it', async ({ s, on }) => {
-    const ada = await s.member('Ada'); await s.member('Nora Lind');
-    const a = await on({ as: ada, at: '/people/ada' }), { page } = a, edit = async (field, text) => { await page.getByRole('button', { name: 'Edit', exact: true }).click(); await page.getByLabel(field).first().fill(text); await page.getByRole('button', { name: 'Save' }).click(); };
-    await page.getByText('1 disc, since').waitFor(); assert.equal(await page.title(), 'Ada · Seedee');
-    await edit('One line about you', '  Mostly   winter records. '); await page.locator('.motto', { hasText: 'Mostly winter records.' }).waitFor(); await until(async () => await focused(a) === 'Edit');
+    const ada = await s.member('Ada'), before = await handleOf(s, ada); await seen(s, 'Nora Lind');
+    const a = await on({ as: ada, at: `/people/${before}` }), { page } = a, edit = async (field, text) => { await page.getByRole('button', { name: 'Edit', exact: true }).click(); await page.getByLabel(field).first().fill(text); await page.getByRole('button', { name: 'Save' }).click(); };
+    await page.getByText('1 disc, since').waitFor(); assert.equal(await page.title(), 'Ada · Seedee'); assert.equal(await page.locator('.person .handle').count(), 0, 'one that says nothing isn’t shown');
+    await edit('One line about you', '  Mostly   winter records. '); await page.locator('.motto', { hasText: 'Mostly winter records.' }).waitFor(); await until(async () => await focused(a) === 'Edit'); await a.at(`/people/${before}`);
+    await page.getByRole('button', { name: 'Edit', exact: true }).click(); assert.equal(await page.getByLabel('Handle').inputValue(), ''); await page.keyboard.press('Escape');
     // somebody else's, a reserved one, and one that is none
     await edit('Handle', 'nora.lind'); await page.getByText('@nora.lind can’t be had. Try another one.').waitFor(); await page.getByLabel('Handle').fill('a b'); await page.keyboard.press('Enter'); await page.getByText('A handle has 3 to 24 letters').waitFor();
     await page.getByLabel('Handle').fill('@Ada.W'); await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Ada Winter'); await page.keyboard.press('Enter'); await a.at('/people/ada.w'); await heading(a, 'Ada Winter').waitFor(); await page.getByText('@ada.w', { exact: true }).waitFor(); await me(a, 'Ada Winter').waitFor();
     await page.getByRole('button', { name: 'Edit', exact: true }).click(); await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Nobody'); await page.keyboard.press('Escape'); await heading(a, 'Ada Winter').waitFor(); await a.at('/people/ada.w'); // the page stays
-    await page.goBack(); await page.waitForURL((u) => u.pathname !== '/people/ada', { timeout: 5000 }).catch(() => assert.fail('the old address is no step back'));
+    await page.goBack(); await page.waitForURL((u) => ![`/people/${before}`, '/people/ada.w'].includes(u.pathname), { timeout: 5000 }).catch(() => assert.fail('the old address is no step back'));
   }),
   it('its picture is a file, one of the covers, or the letter, and the menu has it at once', async ({ s, on }) => {
-    const ada = await s.member('Ada'), a = await on({ as: ada, at: '/people/ada' }), { page } = a, shown = () => page.locator('.person .avatar > img.here'), menu = () => me(a).locator('img.here'), card = page.getByRole('dialog', { name: 'Your picture' });
+    const ada = await s.member('Ada'), a = await on({ as: ada, at: `/people/${await handleOf(s, ada)}` }), { page } = a, shown = () => page.locator('.person .avatar > img.here'), menu = () => me(a).locator('img.here'), card = page.getByRole('dialog', { name: 'Your picture' });
     const now = async () => (await s.call.as(ada)('/api/home')).data.user.picture;
     const none = page.getByRole('button', { name: 'Add a picture' }); assert.deepEqual([await none.getAttribute('title'), await none.innerText()], ['Add a picture', 'A']); await none.click(); assert.equal(await card.getByRole('button', { name: 'Just the letter' }).count(), 0);
     await card.getByLabel('Choose a file').setInputFiles({ name: 'me.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('<script>alert(1)</script>') }); await card.getByRole('alert').getByText('That picture can’t be read.').waitFor(); assert.equal(await now(), null);
@@ -84,24 +86,25 @@ suite('somebody’s page', (it) => [
     await page.getByRole('button', { name: 'Change your picture' }).click(); await card.getByRole('button', { name: 'Just the letter' }).click(); await card.waitFor({ state: 'detached' }); assert.equal(await now(), null); assert.equal(await page.locator('.avatar img').count(), 0);
   }),
   it('says who sees it, and shows what they see', async ({ s, on }) => {
-    const ada = await s.member('Ada'), nora = await s.member('Nora Lind'), disc = await burn(s, ada, 'Night drive'); await burn(s, ada, 'Only mine');
-    const a = await on({ as: ada, at: '/people/ada' }), { page } = a, find = page.getByRole('switch', { name: 'People on this server can find me' }), hers = () => s.call.as(nora)('/api/people/ada'), who = (says) => page.getByRole('button', { name: `Who can see your profile: ${says}` }), panel = page.getByRole('dialog', { name: 'Who can see your profile' });
+    const ada = await s.member('Ada'), nora = await s.member('Nora Lind'), disc = await burn(s, ada, 'Night drive'); await burn(s, ada, 'Only mine'); const before = await handleOf(s, ada);
+    const a = await on({ as: ada, at: `/people/${before}` }), { page } = a, find = page.getByRole('switch', { name: 'People on this server can find me' }), hers = () => s.call.as(nora)('/api/people/ada'), who = (says) => page.getByRole('button', { name: `Who can see your profile: ${says}` }), panel = page.getByRole('dialog', { name: 'Who can see your profile' });
     // a word on a button, and the rest behind it
     assert.equal(await who('only you').innerText(), 'Only you'); assert.equal(await find.count(), 0); await who('only you').focus(); await page.keyboard.press('Enter'); await until(() => find.evaluate((e) => e === document.activeElement)); assert.equal(await who('only you').getAttribute('aria-expanded'), 'true');
-    assert.equal(await find.isChecked(), false); assert.match(await find.evaluate((e) => document.getElementById(e.getAttribute('aria-describedby')).textContent), /They see your name.*Never your e-mail/); assert.equal((await hers()).status, 404);
-    await page.keyboard.press('Escape'); await panel.waitFor({ state: 'detached' }); assert.equal(await focused(a), 'Only you'); await a.at('/people/ada'); // the sheet stays
+    assert.equal(await find.isChecked(), false); assert.match(await find.evaluate((e) => document.getElementById(e.getAttribute('aria-describedby')).textContent), /They see your name.*Never your e-mail/); assert.equal((await hers()).status, 404); assert.equal((await s.call.as(nora)(`/api/people/${before}`)).status, 404);
+    await page.keyboard.press('Escape'); await panel.waitFor({ state: 'detached' }); assert.equal(await focused(a), 'Only you'); await a.at(`/people/${before}`); // the sheet stays
     await who('only you').click(); await page.locator('.person h1').click(); await panel.waitFor({ state: 'detached' }); await who('only you').click();
     await page.getByRole('button', { name: 'See it as others do' }).click(); await page.getByText('For now nobody can find you.').waitFor(); assert.equal(await heading(a, 'Burned discs').count(), 0); assert.equal(await find.count(), 0); assert.equal(await page.getByRole('button', { name: 'Edit', exact: true }).count(), 0);
     await until(async () => await focused(a) === 'Back to editing'); await page.keyboard.press('Enter'); await until(async () => await focused(a) === 'Only you');
-    await page.keyboard.press('Enter'); await find.waitFor(); await page.keyboard.press('Space'); await who('anyone on this server').waitFor(); assert.ok(await find.isChecked(), 'the panel stays, and the switch in it'); assert.equal(await who('anyone on this server').innerText(), 'On this server'); assert.equal((await hers()).status, 200);
-    assert.equal(await panel.getByRole('button', { name: 'Copy link' }).count(), 0, 'this server has no address for others'); await page.keyboard.press('Escape');
+    await page.keyboard.press('Enter'); await find.waitFor(); await page.keyboard.press('Space'); await who('anyone on this server').waitFor(); assert.ok(await find.isChecked(), 'the panel stays, and the switch in it'); await page.getByText('@ada', { exact: true }).waitFor(); await a.at(`/people/${before}`); assert.equal(await who('anyone on this server').innerText(), 'On this server'); assert.equal((await hers()).status, 200);
+    assert.equal(await panel.getByRole('button', { name: 'Copy link' }).count(), 0, 'this server has no address for others');
+    await page.keyboard.press('Space'); await who('only you').waitFor(); assert.equal((await hers()).status, 404); await page.keyboard.press('Space'); await who('anyone on this server').waitFor(); await page.keyboard.press('Escape'); await a.at('/people/ada'); assert.equal(await panel.count(), 0);
     const show = page.getByRole('button', { name: 'Show Night drive on your profile' }); await show.click(); await page.locator('[aria-label="Show Night drive on your profile"][aria-pressed=true]').waitFor(); assert.deepEqual((await hers()).data.burned.map((d) => d.id), [disc.id]);
     await who('anyone on this server').click(); await page.getByRole('button', { name: 'See it as others do' }).click(); await page.getByText('This is what others see.').waitFor(); assert.deepEqual(await titles(a, 'Burned discs'), ['Night drive']);
     await page.getByRole('button', { name: 'Back to editing' }).click(); await show.click(); await until(async () => !(await hers()).data.burned.length);
   }),
   it('discs that are ticked quickly one after the other are all shown', async ({ s, on }) => {
-    const ada = await s.member('Ada'); for (const n of ['One', 'Two', 'Three']) await burn(s, ada, n);
-    const a = await on({ as: ada, at: '/people/ada' }), { page } = a, tick = (n, on) => page.getByRole('button', { name: `Show ${n} on your profile`, pressed: on }), shown = async (...names) => assert.deepEqual((await s.call.as(ada)('/api/people/ada')).data.burned.map((d) => d.title), names);
+    const ada = await s.member('Ada'); for (const n of ['One', 'Two', 'Three']) await burn(s, ada, n); const at = `/people/${await handleOf(s, ada)}`;
+    const a = await on({ as: ada, at }), { page } = a, tick = (n, on) => page.getByRole('button', { name: `Show ${n} on your profile`, pressed: on }), shown = async (...names) => assert.deepEqual((await s.call.as(ada)(`/api${at}`)).data.burned.map((d) => d.title), names);
     await page.route('**/api/profile', async (r) => { await new Promise((ok) => setTimeout(ok, 200)); return r.fallback(); });
     for (const n of ['One', 'Two', 'Three']) await tick(n, false).click(); await tick('Three', true).waitFor(); await shown('One', 'Two', 'Three');
     await tick('One', true).click(); await tick('One', false).waitFor(); await shown('Two', 'Three');

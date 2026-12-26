@@ -9,6 +9,7 @@ import { HERE, server, source } from '~/lib/server';
 import type { Disc, Profile, Somebody } from '~/lib/types';
 import { say, useCollection, useUser } from '~/lib/use';
 import { isBurned } from '../../../server/app/services/cd.js';
+import { NAMELESS } from '../../../server/app/services/ids.js';
 import { Avatar } from './Avatar';
 import { Grid, Job, PlayButton, Section, Some, Sorter, Tile, artistAndYear, count } from './discs';
 import { Camera, Check, Eye, Lock, Plus } from './icons';
@@ -31,11 +32,14 @@ export function linkTo(handle: string) {
 }
 const since = (at: number) => new Date(at).toLocaleDateString('en', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 
-export function PersonPage({ of: p }: { of: Profile }) {
+type Moved = Pick<Somebody, 'handle'> & { seen: boolean };
+
+export function PersonPage({ of }: { of: Profile }) {
+  const [moved, setMoved] = useState<Moved | null>(null), p = useMemo(() => (moved ? { ...of, ...moved } : of), [of, moved]); // see Seen
   const [plain, setPlain] = useState(false), [editing, setEditing] = useState(false), own = p.me && !plain; // `plain`: one's own as others see it
   const back = useRef<HTMLButtonElement>(null), edit = useRef<HTMLButtonElement>(null), seen = useRef<HTMLButtonElement>(null), was = useRef(plain);
   const router = useRouter(), known = useUser()?.handle;
-  useEffect(() => { if (p.me && known && known !== p.handle) void router.invalidate(); }, [p]); // it was changed on another device, and the menu still has the one before
+  useEffect(() => { if (of.me && known && known !== of.handle) void router.invalidate(); }, [of]); // it was changed on another device, and the menu still has the one before
   useEffect(() => { if (was.current !== plain) (plain ? back : seen).current?.focus(); was.current = plain; }, [plain]); // what was pressed is gone
   return (
     <>
@@ -45,12 +49,12 @@ export function PersonPage({ of: p }: { of: Profile }) {
         <Portrait of={p} own={own} />
         {own && editing ? <Editing of={p} close={() => { setEditing(false); requestAnimationFrame(() => edit.current?.focus()); }} /> : (
           <div className="about">
-            <div className="names"><h1><bdi>{p.name}</bdi></h1><p className="handle">@{p.handle}</p></div>
+            <div className="names"><h1><bdi>{p.name}</bdi></h1>{!NAMELESS.test(p.handle) && <p className="handle">@{p.handle}</p>}</div>
             {p.line && <p className="motto"><bdi>{p.line}</bdi></p>}
             <p className="facts">{count(p.discs, 'disc')}, since {since(p.since)}</p>
             {own && <div className="buttons">
               <button className="cta quiet" type="button" ref={edit} onClick={() => setEditing(true)}>Edit</button>
-              <Seen of={p} at={seen} look={() => setPlain(true)} />
+              <Seen of={p} at={seen} look={() => setPlain(true)} moved={moved} move={setMoved} />
             </div>}
             {!own && p.seen && <CopyLink to={linkTo(p.handle)} />}
           </div>
@@ -119,16 +123,25 @@ function OwnBurned({ of: p }: { of: Profile }) {
 }
 
 // ---------- one's own ----------
+/** After a change: the page is at another address if the handle is another now. */
+function useChanged() {
+  const router = useRouter(), navigate = useNavigate();
+  return async ({ handle }: { handle: string }) => { await navigate({ to: '/people/$handle', params: { handle }, replace: true }); await router.invalidate({ sync: true }); };
+}
+
 // Who can find it: a word on a button, and behind it the switch, with what they get and never get beside it before it is pressed.
-function Seen({ of: p, at, look }: { of: Profile; at: RefObject<HTMLButtonElement | null>; look(): void }) {
-  const router = useRouter(), { open, setOpen, button, around } = usePopup(), panel = useRef<HTMLDivElement>(null);
+// The first time they get a handle by it, and so the page another address. It goes there when this is shut: a new page takes the focus, and would shut it.
+function Seen({ of: p, at, look, moved, move }: { of: Profile; at: RefObject<HTMLButtonElement | null>; look(): void; moved: Moved | null; move(to: Moved | null): void }) {
+  const router = useRouter(), changed = useChanged(), { open, setOpen, button, around } = usePopup(), panel = useRef<HTMLDivElement>(null);
   useEffect(() => { if (!open) return; panel.current!.querySelector('input')!.focus({ preventScroll: true }); panel.current!.scrollIntoView({ block: 'nearest' }); }, [open]);
+  useEffect(() => { if (!open && moved) void changed(moved).then(() => move(null)); }, [open, moved]);
+  const change = async (seen: boolean) => { const { handle } = await changeProfile({ seen }); if (handle !== p.handle || moved) move({ handle, seen }); else await router.invalidate({ sync: true }); };
   return (
     <div className="seen" {...around}>
       <button className="cta quiet" type="button" ref={(b) => { button.current = at.current = b; }} aria-haspopup="dialog" aria-expanded={open} aria-label={`Who can see your profile: ${p.seen ? 'anyone on this server' : 'only you'}`} onClick={() => setOpen(!open)}>{p.seen ? <><Eye />On this server</> : <><Lock />Only you</>}</button>
       {open && (
         <div className="menu" ref={panel} role="dialog" aria-label="Who can see your profile" tabIndex={-1}>
-          <Switch on={p.seen} change={async (seen) => { await changeProfile({ seen }); await router.invalidate({ sync: true }); }} note={<><span>They see your name and handle, picture, line, room and discs, when you joined, and the burned discs you tick.</span><span>Never your e-mail, what you play, your hearts or your mixes.</span></>}>People on this server can find me</Switch>
+          <Switch on={p.seen} change={change} note={<><span>They see your name and handle, picture, line, room, discs (newest first), when you joined, and the burned discs you tick.</span><span>Never your e-mail, what you play, your hearts or your mixes.</span></>}>People on this server can find me</Switch>
           <div><button type="button" onClick={look}>See it as others do</button>{p.seen && <CopyLink to={linkTo(p.handle)} />}</div>
         </div>
       )}
@@ -144,23 +157,22 @@ function CopyLink({ to }: { to: string | null }) {
 }
 
 function Editing({ of: p, close }: { of: Profile; close(): void }) {
-  const router = useRouter(), navigate = useNavigate(), box = useRef<HTMLDivElement>(null);
+  const changed = useChanged(), box = useRef<HTMLDivElement>(null), nameless = NAMELESS.test(p.handle);
   useEffect(() => { box.current!.querySelector('input')!.focus(); }, []);
   const save = async (f: FormData) => {
-    const said = (k: string) => String(f.get(k)).trim(), name = said('name'), handle = said('handle').replace(/^@/, '').toLowerCase(), line = said('line');
+    const said = (k: string) => String(f.get(k)).trim(), name = said('name'), handle = said('handle').replace(/^@/, '').toLowerCase() || (nameless ? p.handle : ''), line = said('line');
     if (!name) throw new Error('Your name needs at least one letter');
     // Only what is another now: the rest may have been changed on another device since. And first what can be refused: a handle may be somebody else’s.
     const now = await changeProfile({ ...(line !== p.line && { line }), ...(handle !== p.handle && { handle }) });
     if (name !== p.name) await rename(name);
-    if (now.handle !== p.handle) await navigate({ to: '/people/$handle', params: { handle: now.handle }, replace: true });
-    await router.invalidate({ sync: true });
+    await changed(now);
   };
   return (
     <div className="about" ref={box} onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } }}>
       <h1 className="sr">{p.name}</h1>
       <Form action="Save" done="Your profile is saved" close={close} job={save}>
         <label>Name<input name="name" autoComplete="name" defaultValue={p.name} required maxLength={80} /></label>
-        <label>Handle<input name="handle" autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false} defaultValue={p.handle} required maxLength={25} /><small>3 to 24 letters from a to z, digits, dots and underscores. Links to the old one stop working.</small></label>
+        <label>Handle<input name="handle" autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false} defaultValue={nameless ? '' : p.handle} required={!nameless} maxLength={25} /><small>3 to 24 letters from a to z, digits, dots and underscores. {nameless ? 'Leave it empty and you get one from your name when others can find you.' : 'Links to the old one stop working.'}</small></label>
         <label>One line about you<input name="line" autoComplete="off" defaultValue={p.line} maxLength={160} /></label>
       </Form>
       <button className="text-btn" type="button" onClick={close}>Cancel</button>

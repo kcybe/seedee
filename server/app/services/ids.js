@@ -11,5 +11,7 @@ export const FILE_ID = /^f-[0-9a-f]{16}$/;
 export const MIX_ID = /^mix:\d{4}-\d\d-\d\d:[0-9a-f]{12}$/;
 // a disc somebody burned themselves, with the day they did
 export const BURN_ID = /^burn:\d{4}-\d\d-\d\d:[0-9a-f]{12}$/;
+// the handle of an account that nobody could find so far
+export const NAMELESS = /^listener\.[0-9a-f]{8}$/;
 // the disc of the songs somebody loves; the number is their account's
 export const LOVED_ID = /^loved:\d+$/;

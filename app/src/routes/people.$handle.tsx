@@ -14,5 +14,5 @@ export const Route = createFileRoute('/people/$handle')({
     return of;
   },
   staleTime: 0, // a shelf changes, and so does who may be seen
-  component: lazyRouteComponent(async () => { const { PersonPage } = await page(); return { default: () => { const p = Route.useLoaderData(); return <PersonPage key={p.handle} of={p} />; } }; }),
+  component: lazyRouteComponent(async () => { const { PersonPage } = await page(); return { default: () => { const p = Route.useLoaderData(); return <PersonPage key={p.me ? 'me' : `@${p.handle}`} of={p} />; } }; }),
 });

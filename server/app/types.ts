@@ -128,7 +128,7 @@ export interface ServerInfo { seedee: string; name: string; fresh: boolean; sign
 // Who is looking and what they own: starter discs by slug, everything else in full. A guest has no `own`
 // and gets the starter disc. `favourites` are the discs they love, by id or slug, and `played` says how many milliseconds
 // they listened to each disc on their shelf. `closed`: this server has an owner, so a guest can play that and nothing more.
-// `songHearts`: this server keeps hearts on songs too, on a disc in `added`. `others`: somebody else has an account here too, so there may be people to find.
+// `songHearts`: this server keeps hearts on songs too, on a disc in `added`. `others`: somebody else here can be found.
 export interface Home { user: User | null; own: { starters: string[]; added: Album[]; favourites: string[]; played: Record<string, number> } | null; songHearts?: boolean; others?: boolean; closed: boolean; server: ServerInfo }
 
 // ---------- profiles ----------
