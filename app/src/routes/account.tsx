@@ -1,14 +1,15 @@
-import { Link, createFileRoute, redirect, useNavigate, useRouter } from '@tanstack/react-router';
+import { Link, createFileRoute, redirect, useRouter } from '@tanstack/react-router';
 import { Avatar } from '~/components/Avatar';
 import { AppSwitches } from '~/components/Desktop';
 import { KeepAll, Space } from '~/components/Device';
 import { useDiscsHere } from '~/lib/keeping';
 import { Job, count } from '~/components/discs';
 import { Looks } from '~/components/Looks';
+import { useGoodbye } from '~/components/Me';
 import { Scrobblers } from '~/components/Scrobbling';
 import { Form, Row, Rows, Switch } from '~/components/settings';
 import { Version } from '~/components/Update';
-import { changePassword, deleteAccount, getScrobbling, letOthersIn, rename, signOut } from '~/lib/api';
+import { changePassword, deleteAccount, getScrobbling, letOthersIn, rename } from '~/lib/api';
 import { openFolder } from '~/lib/here';
 import { clearHistory, forgetWaiting, settle } from '~/lib/listening';
 import { prefer, usePreferences } from '~/lib/preferences';
@@ -25,18 +26,16 @@ export const Route = createFileRoute('/account')({
 });
 
 function AccountPage() {
-  const here = useDiscsHere(), user = useUser(), info = useServerInfo(), { sounds, even, history, skipAi } = usePreferences(), discs = useCollection().discs.length, router = useRouter(), navigate = useNavigate(), scrobbling = Route.useLoaderData();
+  const here = useDiscsHere(), user = useUser(), info = useServerInfo(), { sounds, even, history, skipAi } = usePreferences(), discs = useCollection().discs.length, router = useRouter(), { leave, goodbye } = useGoodbye(), scrobbling = Route.useLoaderData();
   const scrobbles = !!(scrobbling?.listenbrainz || scrobbling?.lastfm);
   if (!user) return null; // on the way out
-  const leave = async () => { await navigate({ to: '/' }); router.clearCache(); await router.invalidate({ sync: true }); };
-  const goodbye = async () => { await settle(); await signOut(); await leave(); };
   const fresh = () => router.invalidate({ filter: (r) => r.routeId === '/store' }); // its mixes were made with what it was before
   return (
     <>
       <title>Account · Seedee</title>
       <header className="artist account">
-        <Avatar name={user.name} />
-        <div><h1>{user.name}</h1><p>{count(discs, 'disc')}, since {new Date(user.since).toLocaleDateString('en', { month: 'long', year: 'numeric', timeZone: 'UTC' })}</p></div>
+        <Avatar name={user.name} picture={user.picture} />
+        <div><h1><bdi>{user.name}</bdi></h1><p>{count(discs, 'disc')}, since {new Date(user.since).toLocaleDateString('en', { month: 'long', year: 'numeric', timeZone: 'UTC' })}</p></div>
         <Link className="cta" to="/replay">Replay</Link>
       </header>
       <Looks />

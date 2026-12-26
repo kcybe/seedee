@@ -127,7 +127,7 @@ async function sounding(what = 'the song to play', ms = 120_000) {
   await until(what, async () => { const a = await state(); if (!a.playing || a.time < 0.2) throw new Error(JSON.stringify(a)); await wait(700); return (await state()).time > a.time; }, ms);
 }
 const paused = () => until('it to pause', async () => !(await state()).playing, 20_000);
-const signedIn = () => page.getByRole('link', { name: 'Your account, Ada' }).waitFor();
+const signedIn = () => page.getByRole('button', { name: 'Your account, Ada' }).waitFor();
 async function onShelf() {
   await toShelf(); await collection();
   await page.locator('a.tile').first().waitFor();
@@ -150,7 +150,7 @@ async function playDisc(name = 'Sine waves') {
 }
 async function accountPage() {
   await toShelf();
-  await page.getByRole('link', { name: 'Your account, Ada' }).first().click();
+  await page.getByRole('button', { name: 'Your account, Ada' }).first().click(); await page.getByRole('menuitem', { name: 'Account' }).click();
   await page.getByRole('switch', { name: 'Keep playing when the window is closed' }).waitFor();
 }
 const switchTo = async (name, on) => {

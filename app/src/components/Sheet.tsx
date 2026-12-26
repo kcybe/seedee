@@ -7,6 +7,7 @@ import { canListen } from '~/lib/listen';
 import { link } from '~/lib/server';
 import { toast, useUser } from '~/lib/use';
 import { Glass, Left, Mic } from './icons';
+import { Me } from './Me';
 
 const index = (r: AnyRouter) => (r.history.location.state as { __TSR_index?: number }).__TSR_index ?? 0;
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -45,7 +46,7 @@ export function Sheet({ children }: { children: ReactNode }) {
         <button className="bar-btn" id="store-back" aria-label="Back" hidden={path === '/store' || path === '/collection'} onClick={back}><Left /></button>
         <nav className="tabs" aria-label="Pages"><Link to="/collection">Collection</Link><Link to="/store">Store</Link></nav>
         <Find />
-        <button className="text-btn" id="store-close" onClick={close}>Done</button>
+        <div className="bar-end">{open && <Me />}<button className="text-btn" id="store-close" onClick={close}>Done</button></div>
       </header>
       <main className="page" id="page" tabIndex={-1} ref={page}>{children}</main>
       <Note id="store-note" />

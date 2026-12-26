@@ -4,7 +4,7 @@ import { after } from 'node:test';
 import { lrclib, services } from '../../server/tests/lyrics.js';
 import { stack } from '../../server/tests/stack.js';
 import { home, suite } from './device.js';
-import { back, cable, change, collection, hear, line, pause, press, row, signIn, somebody, stored, there, until, waiting, wind } from './steps.js';
+import { back, cable, change, collection, hear, line, me, own, pause, press, row, signIn, somebody, stored, there, until, waiting, wind } from './steps.js';
 
 const all = await Promise.all(Array.from({ length: 2 }, services));
 after(() => all.forEach((x) => x.close()));
@@ -139,14 +139,14 @@ suite('without the server', (it) => [
       await a.page.route('**/api/**', (r) => { const u = new URL(r.request().url()); return r.continue({ url: other.url + u.pathname + u.search }); });
       // Even if this device had missed that Ada is gone: it is Bob's pass that it opens with.
       await a.context.addInitScript(([token, key]) => location.protocol !== 'about:' && localStorage.setItem('seedee.server', JSON.stringify({ place: '', passes: { '': { token, key } } })), [bob.person.token, bob.person.key]);
-      await a.page.goto(home); await there(a); await a.page.getByRole('link', { name: 'Your account, Bob' }).waitFor();
+      await a.page.goto(home); await there(a); await me(a, 'Bob').waitFor();
       for (const store of ['rows', 'files', 'parts']) await until(async () => !(await stored(a, store)).length);
       await wind(s, a); await a.page.click('#load'); await a.view('playing'); await hear(a, 40); await pause(a);
       await until(async () => (await bob.all()).plays); await until(async () => (await waiting(a)).length < 2); // the device hears a moment later that the server has it
       assert.deepEqual([(await bob.all()).ms, await waiting(a)], [40_000, ['Airbag']]);
       // with an account itself what waits for it goes too, also what is playing at that moment
       await a.page.route('**/api/plays', (r) => r.abort()); await a.page.click('#play'); await hear(a, 40); assert.equal((await waiting(a)).length, 2);
-      await a.page.click('#back'); await a.page.getByRole('link', { name: 'Your account, Bob' }).click();
+      await a.page.click('#back'); await own(a, 'Account', 'Bob');
       await row(a, 'Delete account'); await a.page.getByLabel('Password').fill(bob.person.password); await a.page.getByRole('button', { name: 'Delete account and collection' }).click();
       await a.page.getByRole('link', { name: 'Sign in' }).waitFor(); await hear(a, 1); assert.deepEqual(await waiting(a), ['Airbag']);
     } finally { await a.page.goto('about:blank'); await other.close(); }

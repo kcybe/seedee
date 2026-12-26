@@ -2,7 +2,7 @@
 // is tried on whole downloads by scripts/try-update.
 import assert from 'node:assert/strict';
 import { suite } from './device.js';
-import { until } from './steps.js';
+import { own, until } from './steps.js';
 
 const NOTES = 'Discs can be lent.\n<b>Faster</b> on old computers.';
 // `found`: what a look finds, `refuses`: what each command says instead of doing it. A minute and an hour pass at once if `soon`.
@@ -96,7 +96,7 @@ suite('new versions', (it) => [
     await until(async () => await count(a, 'look_for_update') === 1); await page.waitForTimeout(500);
     assert.equal(await page.locator('.slip-key').count(), 0);
     assert.equal(await count(a, 'look_for_update'), 1, 'and it isn’t asked again every hour');
-    await page.click('.me'); await key(a, 'Version 1.0.0').click(); await key(a, 'Look now').click();
+    await own(a, 'Account'); await key(a, 'Version 1.0.0').click(); await key(a, 'Look now').click();
     await page.getByText(why).waitFor();
     await page.evaluate(() => { __shell.refuses = {}; __shell.found = null; }); await key(a, 'Look now').click();
     await page.getByText('This is the newest version.').waitFor();
@@ -132,7 +132,7 @@ suite('new versions', (it) => [
     await key(a, 'Close').click(); await until(async () => await page.locator('.slip-key').count() === 0);
     await until(async () => await count(a, 'look_for_update') === 1); await page.waitForTimeout(300);
     assert.equal(await page.locator('.slip-key').count(), 0, 'not the one that didn’t go in');
-    await page.click('.me'); await key(a, 'Version 1.0.0, and 1.1.0 is out').click(); await key(a, 'Update now').waitFor(); // but whoever looks for it can try once more
+    await own(a, 'Account'); await key(a, 'Version 1.0.0, and 1.1.0 is out').click(); await key(a, 'Update now').waitFor(); // but whoever looks for it can try once more
   }),
   it('where Seedee can’t replace itself, it says how the new one goes in', async ({ s, on }) => {
     const ada = await s.member('Ada');

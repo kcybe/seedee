@@ -24,7 +24,7 @@ try {
   } else {
     await room();
     must(runs() === fresh, `${fresh} runs`);
-    await find('//a[starts-with(@aria-label, "Your account, Ada")]');
+    await find('//*[self::a or self::button][starts-with(@aria-label, "Your account, Ada")]');
     await click('//nav//a[normalize-space()="Collection"]');
     await find('//a[contains(@class, "tile")][.//*[contains(text(), "Test tones")]]');
     ok('the account and the disc are there');
