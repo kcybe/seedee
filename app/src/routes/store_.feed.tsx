@@ -47,10 +47,11 @@ function Song({ song: d, back }: { song: Sample; back: boolean }) {
   const { play, toggle } = useDiscs(), own = !!useCollection().find(d), { sound } = useLive(feed), on = sound === 'playing' || sound === 'loading';
   const [refused, refuse] = useState(() => no.has(d));
   const dislike = async () => {
+    const was = feed.now.sound; // a pause while the server answers lasts
     await judge(d, !refused);
     if (refused) no.delete(d); else no.add(d);
     refuse(!refused);
-    if (!refused) step(1);
+    if (!refused) step(1, was === 'paused' || feed.now.sound !== 'paused');
   };
   return (
     <article className={back ? 'earlier' : undefined}>

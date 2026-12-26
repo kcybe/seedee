@@ -349,4 +349,27 @@ suite('songs to try', (it) => [
     const f = await discover(t, 2); await f.open(); await f.plays(0); await f.key('ArrowDown'); await f.plays(1);
     await f.jump(30); await f.over(); await f.page.getByRole('button', { name: 'Previous song' }).click(); await f.is('it begins again', ({ at, sound, on, part }) => at === 1 && sound === 'playing' && `${on}` === '1' && part < 15);
   }),
+  it('going back before the next song to try is there loads the one before anew, and one that was only made ready is left as it is', async (t) => {
+    const f = await discover(t), { page, net } = f; let go; const held = new Promise((ok) => { go = ok; }); net.stream = (n) => n === 1 && held;
+    const count = () => page.evaluate(() => { window.loads = 0; for (const v of voices) v.onemptied = () => { loads++; }; }), loads = () => page.evaluate(() => loads);
+    await f.open(); await f.plays(0); await f.jump(15); await until(() => net.asked.includes(1)); await count();
+    await page.evaluate(() => { for (const key of ['ArrowDown', 'ArrowUp']) dispatchEvent(new KeyboardEvent('keydown', { key })); });
+    const { part } = await f.is('the first one begins again', ({ at, sound, on, part }) => !at && sound === 'playing' && `${on}` === '0' && part < 15); assert.ok(part > -1); assert.equal(await loads(), 1);
+    go(); await page.waitForFunction((id) => voices.some((v) => v.paused && v.readyState > 2 && v.src.includes(id)), f.songs[1].pick.id); await count();
+    await page.evaluate(() => { window.before = null; const v = voices.find((v) => v.paused); v.addEventListener('play', () => { before = loads; }); }); await f.key('ArrowDown'); await f.plays(1); assert.equal(await page.evaluate(() => before), 0);
+  }),
+  it('the answer to “Not for me” goes on to the next song, but plays nothing once somebody has left or paused', async (t) => {
+    const f = await discover(t), { page } = f; let go; await page.route('**/api/store/not-for-me', async (r) => { await new Promise((ok) => { go = ok; }); return r.fulfill({ json: {} }); });
+    const refuse = async () => { go = null; await page.getByRole('button', { name: 'Not for me' }).click(); await until(() => go); };
+    await f.open(); await f.plays(0); await refuse(); await page.click('#store-close'); await f.is('it is closed', ({ on }) => !on.length); go();
+    const { sound, on } = await f.is('the answer has come', ({ at }) => at === 1); assert.notEqual(sound, 'loading'); assert.deepEqual(on, []);
+    await page.getByRole('link', { name: 'Store', exact: true }).last().click(); await f.open(); await f.plays(1);
+    // paused before the answer: the line of the next one is at its beginning, and what still fades out leaves it there
+    const line = () => page.evaluate(async () => (await import('/src/lib/feed.ts')).heard.now.part); await f.jump(20); await until(async () => await line() > 0.6); await refuse();
+    await page.evaluate(() => { const t = performance.now(); performance.now = () => t; /* it goes on fading until then */ dispatchEvent(new KeyboardEvent('keydown', { key: ' ' })); }); go();
+    assert.equal((await f.is('the answer has come', ({ at }) => at === 2)).sound, 'paused'); assert.equal(await line(), 0);
+    await page.evaluate(() => new Promise((ok) => voices.find((v) => !v.paused && v.src.includes('/api/')).addEventListener('timeupdate', ok, { once: true }))); assert.equal(await line(), 0);
+    await page.evaluate(() => { delete performance.now; }); await f.is('it has faded out', ({ on }) => !on.length); assert.equal(await line(), 0); await f.listen(); await f.plays(2);
+    await f.key(' '); await refuse(); go(); await f.plays(3, 'paused before that, it goes on with the next one');
+  }),
 ]);

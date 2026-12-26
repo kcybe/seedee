@@ -42,7 +42,7 @@ class Voice {
     // what is known about a song can be of a longer recording than this one
     this.el.onloadedmetadata = () => { const { duration } = this.el; if (this.from < Infinity && this.from > duration - CLIP / 2) this.el.currentTime = this.from = Math.max(0, duration * 0.3 - 1); };
   }
-  get #counts() { return this === now && this.from < Infinity; } // what is left of the last song, or of silence, says nothing about this one
+  get #counts() { return this === now && this.from < Infinity && this.song === feed.now.songs[feed.now.at]; } // what is left of the last song, or of silence, says nothing about the one that is shown
   /** Safari lets an element play later only if it has played inside a tap. */
   touch() { this.stop(); this.el.src = SILENCE; this.el.play().catch(() => {}); }
   ready(d: Sample) { return this.song === d ? this.#found : this.#found = this.#find(d); }
@@ -53,8 +53,9 @@ class Voice {
     if (this.song !== d) return;
     this.from = s; this.el.src = address(`/api/stream/${d.pick.id}`); this.el.currentTime = s;
   }
-  // Somebody went back to it before it made way for another song, and its half minute may be over.
-  again() { if (this.el.currentTime > this.from) this.el.currentTime = this.from; }
+  // Somebody went back to it before it made way for another song, or it was heard to its end. If more than a moment of it was heard, it is
+  // loaded anew: sent back in a song, WebKit on Linux now and then never says that it plays. One that is only ready stays as it is.
+  again() { if (this.from < Infinity && (this.el.ended || this.el.currentTime > this.from + 0.5)) { this.el.src = this.el.src; this.el.currentTime = this.from; } }
   get over() { return this.from < Infinity && (this.el.ended || this.el.currentTime >= this.from + CLIP); }
   /** Silent, and to be played: if it was still on its way out, the end of that would pause it before it has begun. */
   quiet() { clearInterval(this.#fade); this.el.volume = 0; }
@@ -69,7 +70,7 @@ class Voice {
   }
   stop() { this.song = null; this.from = Infinity; clearInterval(this.#fade); this.el.pause(); this.el.removeAttribute('src'); this.el.load(); }
 }
-let now = new Voice(), next = new Voice(), misses = 0, wanted = false, away = false, release = () => {}, stopFollowing = () => {}; // `away`: it waits because nobody can see it
+let now = new Voice(), next = new Voice(), misses = 0, wanted = false, away = false, open = false, release = () => {}, stopFollowing = () => {}; // `away`: it waits because nobody can see it
 
 function progress({ el, from }: Voice) {
   const part = (el.currentTime - from) / CLIP;
@@ -83,11 +84,11 @@ function missed() { if (!wanted) return; if (++misses >= 3) { wanted = false; fe
 
 async function play() {
   const d = feed.now.songs[feed.now.at];
+  if (now.song !== d) heard.set({ part: 0 }); // also when it isn't to play: it is shown already
   if (!wanted) return;
   if (!d) return now.to(0);
-  if (now.song !== d) { now.to(0); [now, next] = [next, now]; if (now.song === d) now.again(); heard.set({ part: 0 }); }
-  // Paused at its very end, or the last one, and somebody wants it again. It is made ready anew: sent back in a song, WebKit on Linux now and then never says that it plays.
-  else if (now.over) { now.song = null; heard.set({ part: 0 }); }
+  if (now.song !== d) { now.to(0); [now, next] = [next, now]; if (now.song === d) now.again(); }
+  else if (now.over) { now.again(); heard.set({ part: 0 }); } // paused at its very end, or the last one, and somebody wants it again
   const voice = now, over = () => voice !== now || feed.now.songs[feed.now.at] !== d || !wanted; // it is on its way out: another one has its place, or none has, past the last one
   feed.set({ sound: 'loading' });
   await voice.ready(d);
@@ -102,12 +103,12 @@ async function play() {
   if (after) void next.ready(after);
 }
 
-/** To the next song, or back. After the last one it waits for more; 0 asks for those again. */
-export function step(by: 1 | -1 | 0) {
+/** To the next song, or back. After the last one it waits for more; 0 asks for those again. `sounds`: whether it is to play, too; once they have left, nothing does. */
+export function step(by: 1 | -1 | 0, sounds = true) {
   const at = feed.now.at + by;
   if (at < 0 || at > feed.now.songs.length) return;
   if (feed.now.sound === 'blocked') touchFeed();
-  wanted = true; feed.set({ at, back: by < 0, more: 'asked' }); void play();
+  wanted = open && sounds; feed.set({ at, back: by < 0, more: 'asked' }); void play();
   fillFeed().then(() => 'none' as const, () => 'failed' as const).then((more) => { feed.set({ more }); });
 }
 export function pauseFeed() { wanted = away = false; now.to(0); feed.set({ sound: 'paused' }); }
@@ -117,7 +118,7 @@ export function touchFeed() { now.touch(); next.touch(); }
 
 /** The disc in the player waits while this is open, and goes on when it closes. */
 export function openFeed() {
-  release = hush(); wanted = true; feed.set({ sound: 'loading' });
+  release = hush(); open = wanted = true; feed.set({ sound: 'loading' });
   // a disc that was still on its way into the player begins meanwhile, and waits as well
   let playing = cd.now.playing;
   const stop = cd.follow(() => { if (cd.now.playing && !playing && wanted) release = hush(); playing = cd.now.playing; });
@@ -134,7 +135,7 @@ export function openFeed() {
   void play();
 }
 export function closeFeed() {
-  wanted = false; stopFollowing(); now.stop(); next.stop(); heard.set({ part: 0 });
+  open = wanted = false; stopFollowing(); now.stop(); next.stop(); heard.set({ part: 0 });
   if (feed.now.sound !== 'paused') release(); // somebody who paused it wants it quiet
   release = () => {};
 }
