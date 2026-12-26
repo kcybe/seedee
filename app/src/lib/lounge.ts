@@ -28,7 +28,9 @@ const AWAY = 45_000;
 function begin() {
   return coming ??= Promise.all([import('~/lounge/visit.js'), started]).then(([{ Visit: Lounge }, engine]) => {
     if (!engine) { lounge.set({ undrawn: true }); return null; }
-    return visit = new Lounge(engine, (change: Partial<typeof lounge.now>) => lounge.set(change)) as unknown as Visit;
+    visit = new Lounge(engine, (change: Partial<typeof lounge.now>) => lounge.set(change)) as unknown as Visit;
+    if (import.meta.env.DEV) (window as unknown as { __visit: Visit }).__visit = visit; // for the tests
+    return visit;
   }).catch((e) => { console.error(e); coming = null; lounge.set({ trouble: true }); return null; });
 }
 // A page is there for as long as it shows a cube or a room. Between two of them there is a moment with none.

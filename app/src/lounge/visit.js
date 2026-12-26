@@ -23,6 +23,10 @@ const STILLS = 6;
 const LOWEST = 320, FOLDS = 300; // pixels: a room isn't made lower than that for what one decorates with. And in how many milliseconds it is.
 const calm = matchMedia('(prefers-reduced-motion: reduce)'), stills = new Map();
 
+// A colour of the page as it comes out on the screen. A look may say its own in ways three.js can't read.
+const dot = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true }), colours = new Map();
+const shown = (css) => { if (!colours.has(css)) { dot.fillStyle = css; dot.fillRect(0, 0, 1, 1); const [r, g, b] = dot.getImageData(0, 0, 1, 1).data; colours.set(css, `rgb(${r}, ${g}, ${b})`); } return colours.get(css); };
+
 // ---------- covers ----------
 const covers = new Map(), asked = new Set(); // by address
 const addressOf = (d, fine) => (fine ? d.art ?? d.thumb : d.thumb ?? d.art) ?? (d.slug ? `/art/${d.slug}.jpg` : null);
@@ -95,7 +99,7 @@ export class Visit {
     else if (!this.open) { const s = stills.get(this.#name()); if (s) this.#show(s); }
   }
   #name() { const b = this.el.getBoundingClientRect(), { innerHeight: h, devicePixelRatio: r } = window; return [this.key, Math.round(b.width), Math.round(b.height), h, r, this.#colour()].join(); }
-  #colour() { return getComputedStyle(this.el.closest('dialog') ?? document.body).getPropertyValue('--room').trim() || '#f6f6f8'; }
+  #colour() { return shown(getComputedStyle(document.getElementById('store')).getPropertyValue('--room').trim() || '#f6f6f8'); }
   #cube() {
     const { el, world: w } = this; if (!el) return false;
     const page = this.#page(), was = page.style.transform; page.style.transform = ''; const b = el.getBoundingClientRect(); page.style.transform = was;
@@ -106,8 +110,9 @@ export class Visit {
   // Draws the cube into a corner of the canvas, which nobody can see behind the page, and from there onto the page.
   still(again = false) {
     const { el, world: w, stage } = this; if (!el || !this.ready || blind()) return; if (!again) this.#cube();
-    const at = w.open; w.open = 0; Object.assign(w.lean, this.lean); w.draw(true); w.open = at;
-    const { canvas } = w, k = stage.lent, W = Math.round(w.rect.w * k), H = Math.round(w.rect.h * k), to = el.querySelector('canvas');
+    // It is as fine as the screen, also where the room is drawn with fewer pixels than that.
+    const fine = Math.min(window.devicePixelRatio || 1, 2), more = Math.min(fine / stage.lent, stage.w / w.rect.w, stage.h / w.rect.h), at = w.open; w.open = 0; Object.assign(w.lean, this.lean); w.draw(Math.max(1, more)); w.open = at;
+    const { canvas } = w, k = stage.lent * Math.max(1, more), W = Math.round(w.rect.w * k), H = Math.round(w.rect.h * k), to = el.querySelector('canvas');
     if (to.width !== W || to.height !== H) { to.width = W; to.height = H; } to.getContext('2d').drawImage(canvas, 0, canvas.height - H, W, H, 0, 0, W, H); el.dataset.drawn = '';
     if (this.lean.up || this.lean.az || this.lean.el) return;
     const kept = document.createElement('canvas'); kept.width = W; kept.height = H; kept.getContext('2d').drawImage(to, 0, 0); const name = this.#name(); stills.delete(name); stills.set(name, kept); if (stills.size > STILLS) stills.delete(stills.keys().next().value);
@@ -140,7 +145,7 @@ export class Visit {
   #unpose() { this.#clear(); document.body.dataset.lounge = 'page'; requestAnimationFrame(() => requestAnimationFrame(() => { if (document.body.dataset.lounge === 'page') delete document.body.dataset.lounge; })); }
 
   // ---------- its frame ----------
-  #measure() { this.f = frame(); this.world.under = this.f.under; this.#frame(); }
+  #measure() { this.f = frame(); this.world.under = this.f.under; this.world.page.set(this.#colour()); this.#frame(); }
   #frame() { const { x, y, w, h, round } = this.f, r = window.devicePixelRatio || 1, f = { x, y, w, h: Math.round((h - this.low.is) * r) / r, round }; this.world.frame(f, this.stage.w, this.stage.h); this.#lay(f); }
   #lay({ x, y, w, h }) { if (this.house) Object.assign(this.house.style, { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px` }); }
   // What lies over the room is in here, just as large.
@@ -165,9 +170,10 @@ export class Visit {
   #fly(dt, now) {
     const { world: w } = this;
     if (this.starts) { // where it stands is measured once, and then only the camera moves
-      this.starts = false; this.over = false; this.#measure(); if (this.el) this.#cube(); w.stir(); document.body.dataset.lounge = this.fading ? 'fade' : 'going'; this.tell({ at: 'going' }); dt = Math.min(dt, 0.017);
+      this.starts = false; this.over = false; this.#measure(); if (this.el) this.#cube(); w.stir(); document.body.dataset.lounge = this.fading ? 'fade' : 'going'; this.tell({ at: 'going' }); this.off = 3;
       const page = this.#page(), sheet = page.parentElement, { top } = page.getBoundingClientRect(), hid = this.f.under - top; Object.assign(page.style, { willChange: 'transform, opacity', transformOrigin: `50% ${innerHeight / 2 - top}px`, clipPath: hid > 0 && !this.fading ? `inset(${hid}px -100vw -100vh)` : '' }); sheet.querySelector('.find').style.willChange = 'opacity';
     }
+    if (this.off) { this.off--; dt = Math.min(dt, 0.017); } // the browser puts the page into a layer of its own now, which may take a picture longer. That is no step the camera has to make up for.
     if (this.fading) { this.open = clamp(this.open + Math.sign(this.goal - 0.5) * dt * 1000 / FADE); w.open = 1; if (!blind()) w.tick(now); }
     else {
       const off = this.open - this.goal, push = this.v + QUICK * off, gone = Math.exp(-QUICK * dt); this.open = clamp(this.goal + (off + push * dt) * gone); this.v = (this.v - QUICK * push * dt) * gone;

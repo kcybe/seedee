@@ -240,9 +240,11 @@ export class World {
   roomView() {
     const a = this.w / this.h, S = this.shell.S.view, tall = a < 0.95, h = Math.max(21.2, (tall ? 20 : 30) / a), l = this.look, loose = clamp((32 - h * a) / 2, 0, 9), up = (tall ? -3.4 : -2.5) * l.deco;
     const near = (1 - 0.42 * l.near) * (1 + (tall ? 0 : 0.12) * l.deco), focus = { west: -2.2, east: 2.2 }[this.doc.board.place] ?? 0;
-    const x = clamp(l.x, -loose - 7 * l.near, loose + 7 * l.near) + focus * (tall ? 1.4 : 1), y = (tall ? 8.8 : 8.3) + up - 1.2 * l.near, dist = (h * near) / TAN, most = (room) => Math.asin(clamp(room / dist, 0, 1)) / DEG;
+    const x = clamp(l.x, -loose - 7 * l.near, loose + 7 * l.near) + focus * (tall ? 1.4 : 1), y = (tall ? 8.8 : 8.3) + up - 1.2 * l.near, most = (room) => Math.asin(clamp(room / dist, 0, 1)) / DEG;
+    // In a tall picture the wall would end before the picture does, so the eye is wide open and closer, until there is ceiling all the way up.
+    let tan = TAN, dist = (h * near) / tan; const over = () => { const eye = y + Math.min(H - 0.6 - y, dist * Math.sin((S.el + 8) * DEG)); return dist > AWAY + 3 && eye + (y + h * near / 2 - eye) * (dist - AWAY - 3) / dist > H - 0.3; }; while (tan < 1.1 && over()) dist = (h * near) / (tan += 0.02);
     // the eye stays between the walls and under the ceiling
-    return { x, y, z: -3, az: clamp(S.az * (tall ? 0.5 : 1) + l.az + l.sway, -most(-L - 0.8 + x), most(-L - 0.8 - x)), el: Math.min(S.el + l.el + l.rise, most(H - 0.6 - y)), h: h * near };
+    return { x, y, z: -3, az: clamp(S.az * (tall ? 0.5 : 1) + l.az + l.sway, -most(-L - 0.8 + x), most(-L - 0.8 - x)), el: Math.min(S.el + l.el + l.rise, most(H - 0.6 - y)), h: h * near, tan };
   }
   // Look round by so much of the picture, and come nearer.
   turn(dx, dy) {
@@ -252,12 +254,12 @@ export class World {
   nearer(by) { this.aim.near = clamp(this.aim.near + by, 0, 1); this.turn(0, 0); }
   shelfView() {
     const tall = this.w < this.h * 0.95, b = boardAt(this.doc), v = tall ? { y: 0.62, z: -0.9, el: 16, h: 4.3, w: 2.15 } : { y: 0.40, z: -0.9, el: 15.5, h: 3.3, w: 3.7 }, c = Math.cos(b.ry), s = Math.sin(b.ry), px = SPOT.player[0], pz = SPOT.player[1] + v.z;
-    return { x: b.x + px * c + pz * s, y: PIECES.sideboard.top + v.y, z: b.z - px * s + pz * c, az: b.ry / DEG + this.look.az * 0.12 + this.look.sway, el: v.el + this.look.el * 0.1 + this.look.rise * 0.6, h: Math.max(v.h, v.w / (this.w / this.h)) };
+    return { x: b.x + px * c + pz * s, y: PIECES.sideboard.top + v.y, z: b.z - px * s + pz * c, az: b.ry / DEG + this.look.az * 0.12 + this.look.sway, el: v.el + this.look.el * 0.1 + this.look.rise * 0.6, h: Math.max(v.h, v.w / (this.w / this.h)), tan: TAN };
   }
   // How it is looked at as a box on the page. That it stands somewhere beside the middle of the window only moves the picture, so it looks the same wherever it is.
   boxView() {
     const { rect: q, lean, f } = this, side = this.side;
-    return { x: BOX.x * side, y: BOX.y, z: BOX.z, az: BOX.az * side + lean.az, el: BOX.el + lean.el, h: BOX.wide * (1 - 0.035 * lean.up) * this.h / q.w, sx: q.x - f.x + (q.w - this.w) / 2, sy: q.y - f.y + (q.h - this.h) / 2 - 0.012 * q.w * lean.up };
+    return { x: BOX.x * side, y: BOX.y, z: BOX.z, az: BOX.az * side + lean.az, el: BOX.el + lean.el, h: BOX.wide * (1 - 0.035 * lean.up) * this.h / q.w, tan: TAN, sx: q.x - f.x + (q.w - this.w) / 2, sy: q.y - f.y + (q.h - this.h) / 2 - 0.012 * q.w * lean.up };
   }
   // What is drawn on the way: the frame, and at first also where the cube stands, should that be beyond it, but never under the bar.
   get region() {
@@ -282,11 +284,11 @@ export class World {
   see(part) {
     const a = this.roomView(), b = this.shelfView(), k = this.close, c = this.camera, m = (p, q, s) => p + (q - p) * s;
     // What is looked at gets to its place as quickly as the distance shrinks, so it's a straight way in.
-    const between = (a, b, k, turn) => { const h = a.h * (b.h / a.h) ** k, t = clamp((a.h - h) / Math.max(0.001, a.h - b.h), 0, 1); return { x: m(a.x, b.x, t), y: m(a.y, b.y, t), z: m(a.z, b.z, t), az: m(a.az, b.az, turn), el: m(a.el, b.el, turn), h }; };
+    const between = (a, b, k, turn) => { const h = a.h * (b.h / a.h) ** k, t = clamp((a.h - h) / Math.max(0.001, a.h - b.h), 0, 1); return { x: m(a.x, b.x, t), y: m(a.y, b.y, t), z: m(a.z, b.z, t), az: m(a.az, b.az, turn), el: m(a.el, b.el, turn), h, tan: m(a.tan, b.tan, turn) }; };
     let v = between(a, b, k, k * k * (3 - 2 * k)), x = 0, y = 0; const p = this.open;
     if (p < 1) { const from = this.boxView(), room = v.h; v = between(from, v, p, p); const u = clamp((1 / v.h - 1 / from.h) / (1 / room - 1 / from.h), 0, 1); x = from.sx * (1 - u); y = from.sy * (1 - u); } // on the screen it grows evenly to all sides out of where it was
-    const { h } = v, dist = h / TAN, az = v.az * DEG, el = v.el * DEG;
-    c.position.set(v.x + dist * Math.sin(az) * Math.cos(el), v.y + dist * Math.sin(el), v.z + dist * Math.cos(az) * Math.cos(el)); c.lookAt(v.x, v.y, v.z); c.near = Math.max(0.3, dist * 0.12); c.far = dist + 60; this.dist = dist;
+    const { h } = v, dist = h / v.tan, az = v.az * DEG, el = v.el * DEG;
+    c.position.set(v.x + dist * Math.sin(az) * Math.cos(el), v.y + dist * Math.sin(el), v.z + dist * Math.cos(az) * Math.cos(el)); c.lookAt(v.x, v.y, v.z); c.near = Math.max(0.3, dist * 0.12); c.far = dist + 60; c.fov = 2 * Math.atan(v.tan / 2) / DEG; this.dist = dist;
     const of = part ? this.rect : this.region; if (part || p < 1) c.setViewOffset(this.w, this.h, of.x - this.f.x - x, of.y - this.f.y - y, of.w, of.h); else if (c.view?.enabled) c.clearViewOffset(); else c.updateProjectionMatrix();
     c.updateMatrixWorld();
     this.cube.cut(END + (AWAY - END) * smooth(0.5, 1, p), this.side, this.lean.up * (1 - p)); this.cube.look(c.position);
@@ -320,7 +322,7 @@ export class World {
   // To the shelf (1) or back into the room (0).
   reach(to, ms, then) { if (this.calm) { this.close = this.row.out = to; this.stir(); then?.(); } else { this.way = { from: this.close, to, t: 0, ms, then }; this.stir(); } }
 
-  // Draws it. A `part` of it is only what is there of it as a box on the page, and that goes into the lower left corner of the canvas.
+  // Draws it. A `part` of it is only what is there of it as a box on the page, and that goes into the lower left corner of the canvas, so many times as large.
   draw(part = false) { this.borrow(() => this.paint(part)); }
   paint(part) {
     const r = this.renderer, s = this.scene, t0 = performance.now(), { shell, close: c, sun: look } = this; this.due = false; r.info.reset();
@@ -339,7 +341,7 @@ export class World {
     if (shell.S.shine && c < 0.6) this.mirror.draw();
     if (this.lived !== shell.time.value) { this.lived = shell.time.value; shell.live(); }
     r.shadowMap.needsUpdate = true; // of all lights, only those that are due are drawn
-    const at = part ? { x: 0, y: this.H - this.rect.h, w: this.rect.w, h: this.rect.h } : this.region; r.setRenderTarget(null); r.setClearColor(this.page, 1); if (!part) r.clear();
+    const k = part || 1, at = part ? { x: 0, y: this.H - this.rect.h * k, w: this.rect.w * k, h: this.rect.h * k } : this.region; r.setRenderTarget(null); r.setClearColor(this.page, 1); if (!part) r.clear();
     this.within(at, () => { if (part) r.clear(); r.render(s, this.camera); if (shell.pane.children.length) r.render(shell.pane, this.camera); if (!part) this.corners(at); });
     if (this.kept) this.kept.now = false;
     this.count = { shaded: due, calls: r.info.render.calls, triangles: r.info.render.triangles, ms: performance.now() - t0 }; this.drawn = (this.drawn ?? 0) + 1;

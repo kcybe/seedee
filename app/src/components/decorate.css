@@ -1,5 +1,5 @@
 /* Decorating lies over the room, in the colours of the pages, and what one chooses from below it, on the page (lounge.css says where the edges are) */
-.deco { position: absolute; inset: 0; z-index: 4; pointer-events: none; font-size: 15px; --gap: clamp(12px, 2vw, 24px); }
+.deco { position: absolute; inset: 0; z-index: 4; pointer-events: none; font-size: 15px; --gap: 12px; }
 .deco > :not(.deco-foot, .deco-top), .deco-foot > *, .deco-top > * { pointer-events: auto; }
 .deco-card, .deco-say, .deco-done {
   --ink: var(--sheet-ink, #1d1d1f); --room: var(--sheet-room, #f6f6f8); --soft: var(--sheet-soft, #5c5c62); --hair: var(--sheet-hair, #dcdce1); --fill: var(--sheet-fill, #e9e9ed); --on-ink: var(--sheet-on-ink, #fff);
@@ -18,11 +18,11 @@
 
 .deco-foot { position: fixed; inset: auto var(--right) var(--below) var(--left); --off: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; animation: deco .35s var(--ease); }
 [data-holding] .deco-foot > * { pointer-events: none; }
-.deco-tray { flex: 1; align-content: start; width: min(100%, 1240px); padding: 10px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.deco-tray { flex: 1; align-content: start; width: 100%; padding: 10px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .deco-tabs { justify-self: center; } .deco .sorter button { min-height: 36px; padding: 6px 16px; }
 
 .deco-strip { display: flex; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; min-width: 0; } .deco-strip::-webkit-scrollbar { display: none; }
-.deco-find { display: flex; align-items: center; gap: 10px; min-width: 0; } .deco-find .find { flex: 0 1 200px; min-width: 128px; } .deco-find > .deco-strip { flex: 1; } .deco-find .sorter { flex: none; }
+.deco-find { display: flex; align-items: center; gap: 10px; min-width: 0; } .deco-find .find { display: flex; gap: 8px; flex: 0 1 200px; min-width: 128px; } .page .deco-find .find input { height: 100%; padding: 0; border-radius: 0; background: none; box-shadow: none; } .deco-find > .deco-strip { flex: 1; } .deco-find .sorter { flex: none; }
 .deco-find select { flex: none; height: 40px; padding: 0 14px; border: 0; border-radius: 20px; background: var(--fill); color: var(--ink); font: inherit; font-weight: 600; max-width: 150px; }
 .deco-chips { gap: 2px; } .deco-chips button { flex: none; min-height: 40px; padding: 0 13px; border-radius: 20px; font-weight: 600; color: var(--soft); white-space: nowrap; } .deco-chips [aria-pressed=true] { background: var(--ink); color: var(--on-ink); }
 
@@ -62,7 +62,7 @@
 .deco-say { position: absolute; left: 50%; top: calc(var(--gap) + env(safe-area-inset-top, 0px)); min-height: 44px; display: grid; place-items: center; max-width: calc(100% - 260px); padding: 6px 20px; border-radius: 22px; background: var(--ink); color: var(--on-ink); font-weight: 600; font-size: 14px; line-height: 1.25; text-align: center; text-wrap: balance; translate: -50% -8px; opacity: 0; pointer-events: none !important; transition: opacity .25s, translate .35s var(--ease); } .deco-say[data-on] { opacity: 1; translate: -50% 0; } .deco-say:empty { visibility: hidden; }
 
 @media (max-width: 700px) {
-  .deco-foot { --off: 8px; } .deco-tray { padding: 8px 8px 6px; }
+  .deco { --gap: 8px; } .deco-foot { --off: 8px; } .deco-tray { padding: 8px 8px 6px; }
   .deco .deco-tabs { justify-self: stretch; } .deco-tabs button { flex: 1; } .deco .deco-tabs button { padding: 6px 4px; } .deco-tabs span { display: none; }
   .deco-find { flex-wrap: wrap; gap: 6px 8px; } .deco-find .find { flex: 1; } .deco-find > .deco-chips { flex: 1 0 100%; } .deco-find:has(.deco-dots) { flex-wrap: nowrap; }
   .deco-tiles > button { width: 86px; } .deco-tiles :is(img, i) { width: 72px; height: 72px; } .deco-tiles { min-height: 112px; } .deco-wide > button { width: 122px; } .deco-wide :is(img, i) { width: 112px; } .deco-big > button { width: 172px; } .deco-big :is(img, i) { width: 160px; height: 100px; }

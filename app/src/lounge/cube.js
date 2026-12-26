@@ -27,7 +27,7 @@ export class Cube {
     // What it stands on is the page, so its shadow is all there is of a floor: dark and narrow where it stands, light and wide around that. It gets wider when it is lifted.
     this.shadow = new THREE.Mesh(new THREE.PlaneGeometry(120, 120).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, toneMapped: false, uniforms: { uDusk: this.dusk, uUp: this.up }, vertexShader: 'varying vec2 p; void main() { p = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: `uniform float uDusk, uUp; varying vec2 p; float box(vec2 q, vec2 h, float r) { vec2 d = abs(q) - h + r; return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - r; }
-        void main() { float near = box(p, vec2(16.9, 14.4), 1.0), wide = box(p - vec2(-1.5, 2.0), vec2(16.0, 13.6), 4.0), a = 0.62 * smoothstep(2.6 + uUp * 2.0, -1.2, near) + 0.42 * smoothstep(13.0 + uUp * 3.0, -7.0, wide) * smoothstep(13.0 + uUp * 3.0, -7.0, wide); a = min(a, 0.9) * uDusk * (1.0 - 0.3 * uUp); if (a < 0.002) discard; gl_FragColor = vec4(0.0, 0.0, 0.0, a); }` }));
+        void main() { float near = box(p, vec2(16.9, 14.4), 1.0), wide = box(p - vec2(-1.5, 2.0), vec2(16.0, 13.6), 4.0), a = 0.62 * smoothstep(2.6 + uUp * 2.0, -1.2, near) + 0.42 * pow(smoothstep(9.5 + uUp * 3.0, -8.0, wide), 2.0); a = min(a, 0.9) * uDusk * (1.0 - 0.3 * uUp); if (a < 0.0015) discard; gl_FragColor = vec4(0.0, 0.0, 0.0, a); }` }));
     this.shadow.renderOrder = -1; g.add(this.edges, this.shadow); for (const o of g.children) { o.frustumCulled = false; o.layers.set(1); } // the floor needn't show them
   }
   // Another room, or another colour of its walls. `page` is the colour of what it stands on.

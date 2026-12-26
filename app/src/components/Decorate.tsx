@@ -235,7 +235,7 @@ export function Decorate({ world, doc, mine, change, done, tray }: { world: Worl
   useLayoutEffect(() => {
     let wide = innerWidth; const el = foot.current!, look = () => { if (wide !== innerWidth) { wide = innerWidth; high.current = 0; el.style.minHeight = ''; } const n = Math.max(high.current, ...[...el.children].filter((o) => !o.matches('.deco-mixer')).map((o) => (o as HTMLElement).offsetHeight)); if (n === high.current) return; high.current = n; el.style.minHeight = `${n}px`; told.current?.(n + parseFloat(getComputedStyle(el).getPropertyValue('--off'))); };
     const seen = new ResizeObserver(look), kept = new MutationObserver(() => { seen.disconnect(); for (const o of el.children) seen.observe(o); }); kept.observe(el, { childList: true }); for (const o of el.children) seen.observe(o); look(); addEventListener('resize', look);
-    return () => { seen.disconnect(); kept.disconnect(); removeEventListener('resize', look); told.current?.(0); };
+    return () => { seen.disconnect(); kept.disconnect(); removeEventListener('resize', look); high.current = 0; told.current?.(0); };
   }, []);
 
   const focusThing = () => requestAnimationFrame(() => list.current?.querySelector<HTMLElement>('[aria-current=true]')?.focus({ preventScroll: true })), toTray = () => requestAnimationFrame(() => foot.current?.querySelector<HTMLElement>('.deco-tiles [tabindex="0"], .deco-tabs [aria-pressed=true]')?.focus({ preventScroll: true }));
