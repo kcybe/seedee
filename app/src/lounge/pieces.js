@@ -3,6 +3,7 @@
 //   floor or wall              where it goes. On the floor also: `lies` flat, `hangs` from the ceiling at a height, `tops`: small enough to stand on a table
 //   size, high, round          how wide and deep it is (on a wall: how wide and tall), and how high; `round` is measured as a circle
 //   top                        how high its own top is, if a small thing can stand on it
+//   over                       what of it hangs out over other things, so that only the wall is in its way: how far to the right and to the front, and how big
 //   lamp                       what light it gives, see World.setLamps
 //   tints, any                 its colours, as { key: [name, colour] }, and whether it takes any other as well
 //   make()                     its shape, one geometry to a material (Piece in shape.js)

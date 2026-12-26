@@ -82,6 +82,7 @@ export function trouble(doc, t) {
   const at = standing(doc, t), s = shapeOf(doc, t);
   if (at.of) { for (const o of doc.things) if (o !== t && PIECES[o.is].tops && standing(doc, o).of === at.of) return `There’s something on the ${PIECES[at.of.is].name.toLowerCase()} already`; return null; }
   if (!inside(s)) return 'The wall is in the way';
+  if (def.over) { const [x, z] = turned(def.over, at.ry); if (!inside({ x: s.x + x, z: s.z + z, w: def.over[2], round: true })) return 'The wall is in the way'; }
   for (const o of doc.things) {
     if (o === t) continue; const d = PIECES[o.is];
     if (!!d.lies !== !!def.lies || !!d.hangs !== !!def.hangs || standing(doc, o).of) continue;
