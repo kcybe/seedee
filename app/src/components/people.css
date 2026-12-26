@@ -11,8 +11,15 @@
 .cube { width: 100%; aspect-ratio: 1; } .cube > * { width: 100%; height: 100%; }
 .person form { max-width: 420px; } .person form ~ .text-btn { margin-top: 8px; min-height: 44px; }
 
-.face-key { position: relative; display: block; justify-self: start; border-radius: 50%; } .face-key > span:last-child { position: absolute; left: 50%; bottom: -8px; translate: -50% 0; padding: 6px 13px; border-radius: 999px; background: var(--raised); color: var(--ink); box-shadow: 0 0 0 1px var(--hair), 0 4px 12px -4px var(--dusk); font-size: 13px; font-weight: 600; white-space: nowrap; }
-@media (hover: hover) { .face-key:hover .avatar { filter: brightness(.94); } }
+/* One's own picture is a button as a whole. Without one there is a badge in the middle of the circle's edge, at 45°: half the width, and half of that times the root of two, from the left and the top. */
+.person .face-key { position: relative; display: block; justify-self: start; border-radius: 50%; } .face-key svg { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+.badge { position: absolute; left: 85.36%; top: 85.36%; translate: -50% -50%; display: grid; place-items: center; width: clamp(26px, 21%, 36px); aspect-ratio: 1; border-radius: 50%; background: var(--ink); color: var(--on-ink); box-shadow: 0 0 0 3px var(--room); } .badge svg { width: 58%; stroke-width: 2.4; }
+.over { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 50%; background: rgb(0 0 0 / .42); color: #fff; opacity: 0; transition: opacity .15s; } .over svg { width: max(26px, 20%); stroke-width: 1.7; }
+.face-key:focus-visible .over { opacity: 1; } @media (hover: hover) { .face-key:hover .over { opacity: 1; } }
+@media (prefers-reduced-motion: no-preference) {
+  .badge { transition: scale .15s; } .over svg { scale: .86; transition: scale .15s; } .face-key:focus-visible .over svg { scale: 1; }
+  @media (hover: hover) { .face-key:hover .over svg { scale: 1; } .face-key:hover .badge { scale: 1.08; } }
+}
 
 .as-others { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; margin-bottom: 32px; padding: 12px 14px 12px 20px; border-radius: 16px; background: var(--fill); font-weight: 600; } .as-others .cta { height: 40px; padding: 0 18px; background: var(--raised); font-size: 15px; }
 
@@ -36,7 +43,7 @@
 }
 @media (max-width: 560px) {
   /* the picture beside the name, and the rest below both */
-  .person { gap: 0 18px; } .page .person h1 { font-size: 32px; } .person .avatar { width: 92px; height: 92px; font-size: 40px; } .person .handle { margin-top: 4px; font-size: 16px; } .face-key > span:last-child { bottom: -10px; padding: 5px 10px; font-size: 12px; }
+  .person { gap: 0 18px; } .page .person h1 { font-size: 32px; } .person .avatar { width: 92px; height: 92px; font-size: 40px; } .person .handle { margin-top: 4px; font-size: 16px; }
   .person .about:not(:has(form)) { display: contents; } .about > :not(.names) { grid-column: 1 / -1; } .person .motto { margin-top: 24px; } .person .motto + .facts { margin-top: 6px; } .person .names + .facts { margin-top: 20px; } .person .cube { margin-top: 28px; }
   .person .facts { text-align: left; } .person .buttons { justify-content: start; } .person .about:has(form) { margin-top: 28px; }
   .person:has(form) { grid-template-columns: minmax(0, 1fr); }

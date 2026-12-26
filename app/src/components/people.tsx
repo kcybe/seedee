@@ -10,7 +10,7 @@ import { say, useCollection } from '~/lib/use';
 import { isBurned } from '../../../server/app/services/cd.js';
 import { Avatar } from './Avatar';
 import { Grid, Job, PlayButton, Section, Some, Sorter, Tile, artistAndYear, count } from './discs';
-import { Check, Plus } from './icons';
+import { Camera, Check, Plus } from './icons';
 import { RoomCube } from './RoomCube';
 import { Form, Switch } from './settings';
 import './people.css';
@@ -152,7 +152,8 @@ function Editing({ of: p, close }: { of: Profile; close(): void }) {
 function Portrait({ of: p, own }: { of: Profile; own: boolean }) {
   const [open, setOpen] = useState(false), face = <Avatar name={p.name} picture={p.picture} />;
   if (!own) return face;
-  return <><button className="face-key" type="button" aria-haspopup="dialog" aria-label={p.picture ? 'Change your picture' : 'Add a picture'} onClick={() => setOpen(true)}>{face}<span aria-hidden="true">{p.picture ? 'Change' : 'Add a picture'}</span></button>{open && <Pictures of={p} close={() => setOpen(false)} />}</>;
+  const does = p.picture ? 'Change your picture' : 'Add a picture';
+  return <><button className="face-key" type="button" aria-haspopup="dialog" aria-label={does} title={does} onClick={() => setOpen(true)}>{face}{p.picture ? <span className="over"><Camera /></span> : <span className="badge"><Plus /></span>}</button>{open && <Pictures of={p} close={() => setOpen(false)} />}</>;
 }
 
 // A file, one of one's covers, or the letter.
