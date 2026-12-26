@@ -1,6 +1,6 @@
 // Seats of the old kind: buttoned leather, wings, a sheepskin, a shell of velvet.
 import * as THREE from 'three';
-import { Piece, V, cord, lathe, leg, noise, pad, piping, slab, sparing } from '../shape.js';
+import { Piece, V, cord, lathe, leg, noise, pad, piping, slab, smooth, sparing } from '../shape.js';
 const { PI, sin, cos, abs, max, min, exp, hypot, round, sign } = Math;
 const bump = (x, w) => exp(-(x * x) / (w * w)), clamp = (v, a = 0, b = 1) => min(b, max(a, v)), mix = (a, b, t) => a + (b - a) * t, soft = (t) => { t = clamp(t); return t * t * (3 - 2 * t); };
 const FLAT = [-PI / 2, 0, 0], FRONT = V(0, 0, 1);
@@ -35,7 +35,7 @@ function buttoned(units, rows, at, { deep = 0.34, last = 3, from = 0, plain = [0
   // seen from the side the profile looks to
   const p = (i) => V(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]), r0 = rows[1], out = V(...at(0.5, r0.d + r0.nd, r0.y + r0.ny)).sub(V(...at(0.5, r0.d, r0.y))), m = w + round(cols / 2);
   if (p(m + 1).sub(p(m)).cross(p(m + w).sub(p(m))).dot(out) < 0) for (let i = 0; i < idx.length; i += 3) flip.push(idx[i], idx[i + 2], idx[i + 1]);
-  if (flip.length) g.setIndex(flip); g.computeVertexNormals(); g.userData.dim = dim; return g;
+  if (flip.length) g.setIndex(flip); smooth(g); g.userData.dim = dim; return g;
 }
 function buttons(c, slot, units, rows, at, first, last, r = 0.13) {
   for (const row of rows) if (row.v != null && Number.isInteger(row.v) && row.v >= first && row.v <= last) for (let u = 1; u < units; u++) if ((u + row.v) % 2 === 0) { const s = 0.72 * 0.34 + 0.12, p = V(...at(u / units, row.d - row.nd * s, row.y - row.ny * s)), q = V(...at(u / units, row.d + row.nd, row.y + row.ny)); c.add(slot, dome(r, r * 0.62, 7, 2), { at: p.toArray(), turn: facing(q.sub(p)), mark: () => [0, 0.35] }); }
@@ -104,7 +104,7 @@ export function wingchair() {
   for (const s of [-1, 1]) {
     const cols = 7, pos = [], idx = [], mark = [];
     prof.forEach((r, j) => { for (let i = 0; i <= cols; i++) { const u = min(1, i / (cols - 1)), up = clamp((r.y - 3) / 2); if (i === cols) pos.push(s * (X + 0.5), 4.6, B - 1.16); else pos.push(s * (X + r.d + 0.10 * up * sin(u * PI)), r.y + up * (0.12 * sin(u * PI) - 0.10 * bump(u - 0.4, 0.2)), mix(F, B - 1.15, u)); mark.push(0.15 + 0.4 * up * bump(u - 0.8, 0.2), up * max(0, r.ny) * 0.8 * bump(u - 0.25, 0.4)); if (i && j) { const w = cols + 1, a = (j - 1) * w + i - 1, b = a + 1, e = a + w, f = e + 1; s > 0 ? idx.push(a, e, b, b, e, f) : idx.push(a, b, e, b, f, e); } } });
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('mark', new THREE.Float32BufferAttribute(mark, 2)); g.setIndex(idx); g.computeVertexNormals(); c.add('leather', g);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('mark', new THREE.Float32BufferAttribute(mark, 2)); g.setIndex(idx); smooth(g); c.add('leather', g);
     scroll(c, prof, s, s * X, F + 0.1, 1.7, 0.42, 0.26);
     // a wing: forward at the height of a head, and swept back down to the arm
     const wing = new THREE.CatmullRomCurve3([[-2.1, -3.2], [0.1, -3.2], [0.75, -2.3], [1.2, -0.8], [1.7, 0.5], [1.68, 1.6], [1.05, 2.3], [-0.2, 2.62], [-2.4, 2.62], [-2.72, 1.9], [-2.45, 0], [-2.2, -1.8]].map(([x, y]) => V(x, y, 0)), true, 'catmullrom', 0.5).getSpacedPoints(36).slice(0, -1).map((p) => [-s * p.x, p.y]);
@@ -134,7 +134,7 @@ export function footstool() {
     if (i && j) { const q = cols + 1, A = (j - 1) * q + i - 1, B = A + 1, C = A + q, E = C + 1, uc = u - 0.5 / N, vc = v - 0.5 / N; off((uc + vc) / 2) < off((uc - vc) / 2) ? idx.push(A, C, B, B, C, E) : idx.push(A, C, E, A, E, B); }
     if (pit === 1) c.pits = [...(c.pits ?? []), [X, pos.at(-2) - 0.02, Z]];
   }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('mark', new THREE.Float32BufferAttribute(mark, 2)); g.setIndex(idx); g.computeVertexNormals(); c.add('leather', g);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('mark', new THREE.Float32BufferAttribute(mark, 2)); g.setIndex(idx); smooth(g); c.add('leather', g);
   c.add('cord', cord(sparing(W + 0.05, D + 0.05, [r, r, r, r], { c: 5, x: 2, y: 2 }).map(([x, z]) => [x, 2.52, z]), 0.075, 5, 56, true));
   for (const p of c.pits) c.add('leather', dome(0.13, 0.08, 7, 2), { at: p, turn: FLAT, mark: () => [0, 0.3] });
   c.add('leather', pad(sparing(W, D, [r, r, r, r], { c: 5, x: 3, y: 2 }), 1.1, { r: 0.05, faces: 1, mids: 3, arc: 1, open: true, belly: 0.04, mark: () => [0.15, 0.05] }), { at: [0, 1.95, 0], turn: FLAT });
@@ -168,7 +168,7 @@ export function fleecechair() {
     pos.push(a + 0.05 * noise(k * 40, u * 3, 9), p.y + t.z * up, p.z - t.y * up); mark.push(0, 0);
     if (i && j) { const w = m + 1, A = (j - 1) * w + i - 1, B = A + 1, C = A + w, D = C + 1; idx.push(A, C, B, B, C, D); }
   }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('mark', new THREE.Float32BufferAttribute(mark, 2)); g.setIndex(idx); g.computeVertexNormals(); c.add('fleece', g);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('mark', new THREE.Float32BufferAttribute(mark, 2)); g.setIndex(idx); smooth(g); c.add('fleece', g);
   return c.done();
 }
 
@@ -189,7 +189,7 @@ export function shellchair() {
       if (over > 0) { const o = at(u, 1, 1 - out), t = over === 1 ? 0.2 : 0.5; x = mix(x, o[0], t); z = mix(z, o[2], t); y += over === 1 ? 0.16 : 0.24; }
       pos.push(x, y, z); mark.push(0.25 + 0.5 * (1 - s), 0.3 * s); dim.push(clamp(0.35 + 0.75 * s)); if (i && j > low) { const A = (j - low - 1) * w + i - 1, B = A + 1, C = A + w, D = C + 1; out ? idx.push(A, C, B, B, C, D) : idx.push(A, B, C, B, D, C); }
     }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('mark', new THREE.Float32BufferAttribute(mark, 2)); g.setIndex(idx); g.computeVertexNormals(); c.add('cloth', g); (c.dims ??= []).push(dim);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('mark', new THREE.Float32BufferAttribute(mark, 2)); g.setIndex(idx); smooth(g); c.add('cloth', g); (c.dims ??= []).push(dim);
   }
   // the two ends of the shell, in front
   for (const s of [-1, 1]) { const pts = []; for (let j = 0; j <= up; j++) { const a = at(s * 0.9999, j / up, 0), b = at(s * 0.9999, j / up, 1); pts.push([(a[0] + b[0]) / 2, a[1], (a[2] + b[2]) / 2 + 0.02]); } pts.push([pts.at(-1)[0], pts.at(-1)[1] + 0.12, pts.at(-1)[2]]); c.add('cloth', cord(pts, 0.27, 8, 12), { mark: () => [0.2, 0.2] }); c.add('cloth', dome(0.27, 0.22, 8, 2), { at: pts.at(-1), turn: FLAT, mark: () => [0.2, 0.3] }); }

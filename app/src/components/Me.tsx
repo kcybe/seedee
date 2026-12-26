@@ -6,6 +6,7 @@ import { useDiscsHere } from '~/lib/keeping';
 import { settle } from '~/lib/listening';
 import { usePopup } from '~/lib/popup';
 import { say, useUser } from '~/lib/use';
+import { NAMELESS } from '../../../server/app/services/ids.js';
 import { Avatar } from './Avatar';
 import { count } from './discs';
 import './me.css';
@@ -39,7 +40,7 @@ export function Me() {
       <button className="me" ref={button} type="button" aria-haspopup="menu" aria-expanded={open} aria-label={`Your account, ${name}`} title={name} onClick={() => setOpen(!open)}><Avatar name={name} picture={picture} /></button>
       {open && (
         <div className="menu mine" data-end ref={menu} role="menu" aria-label="Your account" tabIndex={-1} aria-busy={busy || undefined}>
-          <div className="who" role="presentation"><Avatar name={name} picture={picture} /><span><bdi>{name}</bdi>{handle && <small>@{handle}</small>}</span></div>
+          <div className="who" role="presentation"><Avatar name={name} picture={picture} /><span><bdi>{name}</bdi>{handle && !NAMELESS.test(handle) && <small>@{handle}</small>}</span></div>
           {asked ? (
             <div role="group" aria-label={`${count(here, 'disc')} on this device`}>
               <p aria-hidden="true">{count(here, 'disc')} on this device</p>

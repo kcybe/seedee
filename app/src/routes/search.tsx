@@ -74,7 +74,7 @@ function SearchPage() {
     const cut = !only && all.length > most;
     return all.length > 0 && (!only || only === k) && <Section key={k} title={KINDS[k]}>{show(cut ? all.slice(0, most) : all)}{cut && <Link className="more" to="/search" search={{ q, only: k }} replace>All {n[k]} {many(k)}</Link>}</Section>;
   };
-  const whose = (d: Disc) => [d.of ? `by ${d.of.name}` : 'Yours', d.artist];
+  const whose = (d: Disc) => [d.of ? `by \u2068${d.of.name}\u2069` : 'Yours', d.artist]; // a <bdi> in letters: a name in the other direction leaves the rest where it is
   const music = [
     few('artists', artists, only ? 99 : 20, (some) => <div className={only ? 'crowd' : undefined}><Faces people={some} /></div>),
     few('albums', albums, rows(), (some) => <Grid key={q} discs={some} sub={artistAndYear} />),

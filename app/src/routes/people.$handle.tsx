@@ -1,13 +1,18 @@
 import { createFileRoute, lazyRouteComponent, redirect } from '@tanstack/react-router';
-import { getProfile } from '~/lib/api';
+import { getHome, getProfile } from '~/lib/api';
 
 const page = () => import('~/components/people'); // most who open the app don't come here, so it is fetched when somebody does
 
 export const Route = createFileRoute('/people/$handle')({
   loader: async ({ params: { handle }, parentMatchPromise, location }) => {
-    if (!(await parentMatchPromise).loaderData?.user) throw redirect({ to: '/sign-in', search: { next: location.href } });
-    return (await Promise.all([getProfile(handle), page()]))[0];
+    const user = (await parentMatchPromise).loaderData?.user;
+    if (!user) throw redirect({ to: '/sign-in', search: { next: location.href } });
+    const [of] = await Promise.all([getProfile(handle).catch((e: Error) => e), page()]);
+    // One's own from before it was changed on another device, which nobody has now, or somebody else.
+    if (handle === user.handle && !('me' in of && of.me)) { const now = (await getHome()).user?.handle; if (now && now !== handle) throw redirect({ to: '/people/$handle', params: { handle: now }, replace: true }); }
+    if (of instanceof Error) throw of;
+    return of;
   },
   staleTime: 0, // a shelf changes, and so does who may be seen
-  component: lazyRouteComponent(async () => { const { PersonPage } = await page(); return { default: () => { const p = Route.useLoaderData(); return <PersonPage key={p.handle} of={p} />; } }; }),
+  component: lazyRouteComponent(async () => { const { PersonPage } = await page(); return { default: () => { const p = Route.useLoaderData(); return <PersonPage key={p.me ? 'me' : `@${p.handle}`} of={p} />; } }; }),
 });

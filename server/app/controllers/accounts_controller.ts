@@ -54,7 +54,7 @@ export default class AccountsController {
     const user = await db.transaction(async (t) => {
       const owner = !(await t.from('users').select('id').first()) // asked again in here, so there is only ever one
       const user = await User.create({ ...d, password, owner }, { client: t })
-      await introduce(user.id, user.name, t)
+      await introduce(user.id, t)
       return user
     })
     await stockShelf(user.id)

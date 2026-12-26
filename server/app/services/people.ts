@@ -7,7 +7,7 @@ import type User from '#models/user'
 import type { Album, Around, Disc, Profile, ProfileChange, Room, Somebody } from '../types.ts'
 import { isWritten } from './cd.js'
 import { fail } from './errors.ts'
-import { MIX_ID, idOf } from './ids.js'
+import { ALBUM_ID, BURN_ID, LOVED_ID, MIX_ID, NAMELESS, OWN_ID, idOf } from './ids.js'
 import { bare } from './names.js'
 import { cased, tile } from './pictures.ts'
 import { discsOf } from './shelf.ts'
@@ -26,12 +26,16 @@ const loose = (s: string) => bare(s.toLowerCase().replace(/[øłđðþßæœı]/
 const plain = (handle: string) => handle.trim().replace(/^@/, '').toLowerCase()
 
 type Asks = Pick<typeof db, 'from' | 'knexQuery'>
-/** Gives a new account a handle made from its name. Another with that name gets a number to it, and so does one whose name is reserved. */
-export async function introduce(userId: number, name: string, q: Asks = db) {
+/** Gives a new account a handle that says nothing. One made from the name would tell whoever tries it that somebody of that name is here. */
+export async function introduce(userId: number, q: Asks = db) {
+  while (!(await q.from('profiles').where('user_id', userId).first())) await q.knexQuery().table('profiles').insert({ user_id: userId, handle: `listener.${randomBytes(4).toString('hex')}` }).onConflict().ignore()
+}
+/** The handle they get once others can find them, made from the name. Another with that name gets a number to it, and so does one whose name is reserved. */
+async function named(name: string, q: Asks) {
   const own = loose(name).replace(/[^a-z0-9 ]/g, '').trim().replace(/ +/g, '.').slice(0, 24).replace(/\.$/, ''), first = own.length < 3 ? [own, 'listener'].filter(Boolean).join('.') : own
-  for (let n = 1; !(await q.from('profiles').where('user_id', userId).first()); n++) {
+  for (let n = 1; ; n++) {
     const handle = n > 1 ? `${first.slice(0, 24 - String(n).length)}${n}` : first
-    if (!RESERVED.has(handle)) await q.knexQuery().table('profiles').insert({ user_id: userId, handle }).onConflict().ignore()
+    if (!RESERVED.has(handle) && !(await q.from('profiles').where('handle', handle).first())) return handle
   }
 }
 
@@ -47,10 +51,10 @@ const brief = ({ handle, name, line, picture, discs }: Row): Somebody => ({ hand
 /** The handle and the picture of an account, which an older one gets here. */
 export async function cardOf(user: User) {
   const mine = () => everybody().where('users.id', user.id).first() as Promise<Row | null>
-  const row = await mine() ?? (await introduce(user.id, user.name), await mine())
+  const row = await mine() ?? (await introduce(user.id), await mine())
   return { ...brief(row!), seen: !!row!.seen }
 }
-export const hasOthers = async (userId: number) => !!(await db.from('users').whereNot('id', userId).select('id').first())
+export const hasOthers = async (userId: number) => !!(await db.from('profiles').where('seen', true).whereNot('user_id', userId).select('user_id').first())
 
 // Each word begins one in the name, in any order. Where nobody puts blanks between words, one can begin anywhere.
 const SPACELESS = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u
@@ -74,8 +78,13 @@ interface Kept { disc: string; body: string; handle: string; name: string }
 const theirs = ({ body, handle, name }: Kept): Album => ({ ...cased(JSON.parse(body) as Album), of: { handle, name } })
 const shownDiscs = () => db.from('collection').join('records', 'records.id', 'collection.disc').join('profiles', 'profiles.user_id', 'collection.user_id').join('users', 'users.id', 'collection.user_id').whereNotNull('collection.shown').orderBy('collection.shown')
 
-// A room as others get it: a disc that isn't on the page isn't in the room either, or its number would say that there is one.
-const open = (room: Room, shown: Set<string>): Room => ({ ...room, ledge: room.ledge.filter((d) => shown.has(d)), wall: room.wall.map((t) => (t.disc && !shown.has(t.disc) ? { ...t, disc: null } : t)) })
+// A room as others get it: a disc that isn't on the page isn't in the room either, or its number would say that there is one. That goes for
+// all of the document, because an app that is newer than this server can write discs where this one knows of none.
+const DISC = [ALBUM_ID, OWN_ID, MIX_ID, BURN_ID, LOVED_ID, /^yt:[\w-]{11}$/]
+function open(room: Room, shown: Set<string>): Room {
+  const kept = JSON.parse(JSON.stringify({ ...room, ledge: room.ledge.filter((d) => shown.has(d)) }), (_, v) => (typeof v === 'string' && !shown.has(v) && DISC.some((id) => id.test(v)) ? null : v)) as Room
+  return { ...kept, wall: kept.wall.map((t) => (t.disc && !shown.has(t.disc) ? { ...t, disc: null } : t)) }
+}
 
 /** Somebody's page, for whoever is looking. One question to the database says whether they may, so that who hides answers like who isn't there. */
 export async function profileOf(viewer: number, handle: string): Promise<Profile> {
@@ -96,9 +105,10 @@ export async function changeProfile(user: User, { handle, line, seen, burned }: 
   await db.transaction(async (t) => {
     if (handle !== undefined) {
       const theirs = await t.from('profiles').where('handle', handle).first()
-      // one answer for both, or it would tell that somebody hides there
-      if (theirs ? theirs.user_id !== user.id : RESERVED.has(handle)) throw fail(409, `@${handle} can’t be had. Try another one.`)
+      // One answer, whoever has it. It still tells that it isn't free, so somebody who chose theirs and hides can be guessed at by it, but nobody who never did.
+      if (theirs ? theirs.user_id !== user.id : RESERVED.has(handle) || NAMELESS.test(handle)) throw fail(409, `@${handle} can’t be had. Try another one.`)
     }
+    else if (seen && NAMELESS.test((await t.from('profiles').where('user_id', user.id).first()).handle)) handle = await named(user.name, t)
     const change = Object.fromEntries(Object.entries({ handle, line, seen }).filter(([, v]) => v !== undefined))
     if (Object.keys(change).length) await t.from('profiles').where('user_id', user.id).update(change)
     if (!burned) return

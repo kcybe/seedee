@@ -10,7 +10,7 @@ const changes = vine.create({
   handle: vine.string().trim().maxLength(60).optional(), // what is wrong with one is said below
   line: vine.string().maxLength(400).optional(),
   seen: vine.boolean({ strict: true }).optional(),
-  burned: vine.array(vine.string().regex(BURN_ID)).maxLength(SHOWN).distinct().optional(),
+  burned: vine.array(vine.string().regex(BURN_ID)).distinct().optional(),
 })
 const LINE = 160
 // One line, whatever was sent.
@@ -26,6 +26,7 @@ export default class PeopleController {
 
   async change({ request, auth }: HttpContext) {
     const { handle, line, ...rest } = await request.validateUsing(changes)
+    if (rest.burned && rest.burned.length > SHOWN) throw fail(422, `A profile has room for ${SHOWN} burned discs. Take one off first.`)
     return changeProfile(auth.getUserOrFail(), { ...rest, ...(handle !== undefined && { handle: proper(handle) }), ...(line !== undefined && { line: tidy(line) }) } satisfies ProfileChange)
   }
   async furnish({ request, auth }: HttpContext) {

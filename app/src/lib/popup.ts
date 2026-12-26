@@ -12,7 +12,7 @@ export function usePopup() {
       if (box.current?.contains(e.target as Node)) return;
       setOpen(false); e.stopPropagation();
       addEventListener('click', drop, { capture: true, once: true });
-      addEventListener('pointerdown', () => removeEventListener('click', drop, true), { capture: true, once: true }); // it may have become no click at all
+      for (const next of ['pointerdown', 'keydown']) addEventListener(next, () => removeEventListener('click', drop, true), { capture: true, once: true }); // it may have become no click at all, and a key makes one of its own
     };
     addEventListener('pointerdown', leave, true);
     return () => removeEventListener('pointerdown', leave, true);

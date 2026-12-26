@@ -5,6 +5,7 @@ import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { crc32, deflateSync } from 'node:zlib';
 import sharp from 'sharp';
+import { NAMELESS } from '../app/services/ids.js';
 import { stack } from './stack.js';
 
 const post = (body) => ({ method: 'POST', body }), patch = (body) => ({ method: 'PATCH', body }), put = (body) => ({ method: 'PUT', body }), del = { method: 'DELETE' };
@@ -24,25 +25,28 @@ test('people on a server', { concurrency: 5 }, async (t) => {
     try { await job({ ...s, people, send }); } finally { await s.close(); }
   });
   await Promise.all([
-    it('everybody has a handle, made from their name', async ({ call, member, home }) => {
-      const handle = async (name) => (await call.as(await member(name))('/api/home')).data.user.handle;
+    it('a handle says nothing until others can find them, and then it is made from the name', async ({ call, member, home }) => {
+      const handle = async (name) => { const who = call.as(await member(name)), { handle: before } = (await who('/api/home')).data.user; assert.match(before, NAMELESS); return (await seen(who)).data.handle; };
       const all = []; for (const n of ['Nora Lind', 'nora  LÍND', 'Søren Åberg', 'Bo', 'Admin', 'מיכל', '宇多田', 'A very long name that goes on. and on']) all.push(await handle(n));
       assert.deepEqual(all, ['nora.lind', 'nora.lind2', 'soren.aberg', 'bo.listener', 'admin2', 'listener2', 'listener3', 'a.very.long.name.that.go']);
       // an account that is older than all this gets one when it is first asked for
-      const old = await member('Older'); db(home, (d) => d.exec("DELETE FROM profiles WHERE handle = 'older'"));
+      const old = await member('Older'); db(home, (d) => d.exec('DELETE FROM profiles WHERE seen = 0'));
       const me = call.as(old), homes = await Promise.all([me('/api/home'), me('/api/home')]);
-      assert.deepEqual(homes.map((h) => [h.data.user.handle, h.data.user.picture]), Array(2).fill(['older', null]));
+      assert.deepEqual(homes.map((h) => [NAMELESS.test(h.data.user.handle), h.data.user.picture]), Array(2).fill([true, null])); assert.equal(homes[0].data.user.handle, homes[1].data.user.handle);
+      // it stays when they hide again, and one they chose isn't taken from them
+      assert.deepEqual([(await seen(me)).data.handle, (await change(me, { seen: false })).data.handle, (await change(me, { handle: 'elder' })).data.handle, (await seen(me)).data.handle], ['older', 'older', 'elder', 'elder']);
+      const both = call.as(await member('Both')); assert.equal((await seen(both, { handle: 'at.once' })).data.handle, 'at.once');
     }),
 
     it('nobody is found before they say so, and until then they answer like nobody', async ({ call, people }) => {
       const [ada, nora] = await people('Ada', 'Nora Lind');
-      const mine = await page(nora, 'nora.lind');
+      const { handle } = (await nora('/api/home')).data.user, mine = await page(nora, handle);
       assert.equal(mine.status, 200);
       const { since, ...rest } = mine.data;
       const joined = new Date((await nora('/api/home')).data.user.since);
-      assert.deepEqual([since, rest], [Date.UTC(joined.getUTCFullYear(), joined.getUTCMonth()), { handle: 'nora.lind', name: 'Nora Lind', line: '', picture: null, discs: 1, me: true, seen: false, room: null, shelf: rest.shelf, burned: [] }]);
+      assert.deepEqual([since, rest], [Date.UTC(joined.getUTCFullYear(), joined.getUTCMonth()), { handle, name: 'Nora Lind', line: '', picture: null, discs: 1, me: true, seen: false, room: null, shelf: rest.shelf, burned: [] }]);
       assert.deepEqual(rest.shelf.map((d) => [d.slug, d.title, d.tracks]), [['kid-a', 'Kid A', undefined]]);
-      assert.deepEqual([answer(await page(ada, 'nora.lind')), answer(await page(ada, 'nobody.here'))], [GONE, GONE]);
+      assert.deepEqual([answer(await page(ada, handle)), answer(await page(ada, 'nobody.here')), (await ada('/api/home')).data.others], [GONE, GONE, false]);
       assert.deepEqual(await find(ada, 'nora'), { people: [], burned: [] });
       const shown = (await seen(nora, { line: ' Mostly\n quiet   records ' })).data;
       assert.deepEqual(shown, { handle: 'nora.lind', name: 'Nora Lind', line: 'Mostly quiet records', picture: null, discs: 1, seen: true });
@@ -71,8 +75,10 @@ test('people on a server', { concurrency: 5 }, async (t) => {
       assert.equal((await find(ada, 'many')).people.length, 20);
     }),
 
-    it('a handle is one of a kind, and says nothing about who hides', async ({ people }) => {
-      const [ada, nora] = await people('Ada', 'Nora');
+    it('a handle is one of a kind, and trying them finds nobody who hides and never chose one', async ({ people }) => {
+      const [ada, nora, eve] = await people('Ada', 'Nora', 'Eve'); await seen(nora); await seen(ada);
+      assert.equal((await change(ada, { handle: 'eve' })).status, 200); assert.equal((await seen(eve)).data.handle, 'eve2'); await change(ada, { handle: 'ada' });
+      const unnamed = await change(ada, { handle: 'listener.0123abcd' }); assert.equal(unnamed.status, 409, 'that would be taken for nobody’s');
       const taken = await change(ada, { handle: 'NORA' }), kept = await change(ada, { handle: 'admin' });
       assert.deepEqual([answer(taken), answer(kept)], [[409, { error: '@nora can’t be had. Try another one.' }], [409, { error: '@admin can’t be had. Try another one.' }]]);
       for (const handle of ['ab', 'x'.repeat(25), 'a b c', 'nöra', '.ada', 'ada.', 'a..da', '___', 'a/b/c', '']) assert.equal((await change(ada, { handle })).status, 422, handle);
@@ -84,6 +90,8 @@ test('people on a server', { concurrency: 5 }, async (t) => {
       assert.equal((await change(ada, { line: 'x'.repeat(160) })).status, 200);
       for (const body of [{ line: 'x'.repeat(161) }, { line: 7 }, { seen: 'yes' }, { burned: ['kid-a'] }, { burned: 'x' }]) assert.equal((await change(ada, body)).status, 422, JSON.stringify(body));
       assert.equal((await ada('/api/home')).data.user.name, 'Ada');
+      const many = Array.from({ length: 51 }, (_, i) => `burn:${day()}:${String(i).padStart(12, '0')}`);
+      assert.deepEqual([(await change(ada, { burned: many.slice(1) })).status, answer(await change(ada, { burned: many }))], [200, [422, { error: 'A profile has room for 50 burned discs. Take one off first.' }]]);
     }),
 
     it('a profile has the records somebody has, and never what tells what they listen to', async ({ people, home }) => {
@@ -111,6 +119,9 @@ test('people on a server', { concurrency: 5 }, async (t) => {
       assert.deepEqual([theirs.ledge, theirs.wall.map((t) => t.disc), theirs.wall.map((t) => t.at[0])], [['kid-a', shown], [null, shown, null, null, undefined], [5, 10, 15, 20, 25]], 'the frames stay, and are empty');
       assert.deepEqual((await page(nora, 'nora')).data.room, room, 'one’s own is as it was');
       await change(nora, { burned: [] }); assert.deepEqual((await page(ada, 'nora')).data.room.ledge, ['kid-a']);
+      // nor where only a newer app would write one
+      await nora('/api/profile/room', put({ ...ROOM, wall: [], things: [{ is: 'stand', at: [1, 1], disc: 'MPREb_okcomp', holds: [secret, 'kid-a'] }], more: { discs: ['loved:1', 'yt:airbag00000', 'rain'] } }));
+      const newer = (await page(ada, 'nora')).data.room; assert.deepEqual([newer.things, newer.more], [[{ is: 'stand', at: [1, 1], disc: null, holds: [null, 'kid-a'] }], { discs: [null, null, 'rain'] }]);
     }),
 
     it('burned discs are shown one by one, and can be played, found and taken songs from', async ({ people }) => {

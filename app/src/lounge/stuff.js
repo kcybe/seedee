@@ -7,6 +7,9 @@ import { tile } from './tiles.js';
 // How dark it is on the floor below and beside things: room.js draws it whenever something was moved. The floor is so wide and so deep.
 export const ROOM = { w: 32.5, d: 27.5, h: 25 };
 export const under = { value: null };
+// Seconds, for whatever burns (a piece says so itself with `burns`). At nought it stands still, and so it does for who wants no movement. A lamp that burns is as bright as `flicker` says.
+export const clock = { value: 0 };
+export const flicker = (t) => 1 + Math.min(1, t) * (0.07 * Math.sin(t * 6.1) + 0.05 * Math.sin(t * 10.7 + 1.3) + 0.03 * Math.sin(t * 17.9 + 0.7));
 export const FLOOR_SHADE = `uniform sampler2D uUnder; float floorShade(vec2 p) { vec2 at = p / vec2(${ROOM.w.toFixed(1)}, ${ROOM.d.toFixed(1)}) + 0.5; vec2 k = texture2D(uUnder, clamp(at, 0.002, 0.998)).rg; return (1.0 - 0.80 * k.r) * (1.0 - 0.62 * k.g); }`;
 let stir = () => {};
 export const whenScanned = (f) => { stir = f; };
