@@ -171,6 +171,7 @@ suite('people in the search', (it) => [
   it('one whose name or handle was typed comes first', async ({ s, on }) => {
     const ada = await s.member('Ada'); await seen(s, 'Radiohead', { handle: 'fan.club' }); const a = await on({ as: ada }), { page } = a, first = async () => { await heading(a, 'People').waitFor(); return page.locator('.finds h2').first().textContent(); };
     await type(a, 'radioh'); await heading(a, 'Artists').waitFor(); assert.equal(await first(), 'Artists'); await type(a, 'Radiohead'); await until(async () => await first() === 'People'); await type(a, '@fan.club'); await until(async () => await first() === 'People');
+    await seen(s, 'Kid Lind'); await type(a, 'ki'); await until(async () => await first() !== 'People'); await type(a, 'kid'); await until(async () => await first() === 'People'); // one of the names is enough, but all of it
   }),
   it('asks for nobody where there is nobody else, and does without them when they don’t answer', async ({ s, on }) => {
     const ada = await s.member('Ada'), a = await on({ as: ada }), { page } = a, asked = []; page.on('request', (r) => { if (r.url().includes('/api/people')) asked.push(r.url()); });

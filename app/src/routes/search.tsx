@@ -81,7 +81,7 @@ function SearchPage() {
     few('songs', songs, 6, (some) => <Songs discs={some} />),
   ];
   if (discs[0]?.pick) music.reverse();
-  const persons = Persons && few('people', people, 6, (some) => <Persons people={some} />), typed = loose(q.replace(/^@/, '')), first = people.some((p) => p.handle === q.toLowerCase().replace(/^@/, '') || loose(p.name) === typed);
+  const persons = Persons && few('people', people, 6, (some) => <Persons people={some} />), typed = loose(q.replace(/^@/, '')), first = people.some((p) => p.handle === q.toLowerCase().replace(/^@/, '') || `${loose(p.name)} `.includes(`${typed} `)); // they come first for all of a name of theirs, such as the first one
   const parts = [first && persons, ...music, few('burned', only ? [...burned.map((f): Disc => f.disc), ...theirs] : theirs, 6, (some) => <Grid discs={some} sub={whose} each={(d) => <><Tile disc={d} sub={whose} /><PlayButton disc={d} /></>} />), !first && persons];
   const some = parts.some(Boolean);
   return (
