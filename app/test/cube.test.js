@@ -45,4 +45,18 @@ suite('the small room on a profile', (it) => [
     assert.deepEqual(await page.evaluate(() => [document.body.dataset.lounge, document.querySelector('#page').getAttribute('style') || null, getComputedStyle(document.querySelector('#store')).backgroundColor === 'rgba(0, 0, 0, 0)']), [undefined, null, false]);
     await page.click('#store-close'); await a.closed(); await a.view('browse');
   }),
+  it('shows only discs that are on the profile, also in one’s own as others see it', async ({ s, on }) => {
+    const bea = await seen(s, 'Bea'), ada = await seen(s, 'Ada'); await s.call.as(bea)('/api/shelf', { method: 'POST', body: { id: 'MPREb_okcomp' } });
+    const frame = (disc, x) => ({ is: 'frame', at: [x, 15], tint: 'oak', disc }), own = (await s.call.as(ada)('/api/people/ada')).data.shelf[0], here = own.id ?? own.slug;
+    const r = await s.call.as(ada)('/api/profile/room', { method: 'PUT', body: { v: 1, look: 'studio', shell: 'studio', board: { place: 'left', tint: 'walnut' }, things: [], wall: [frame('MPREb_okcomp', 20), frame(here, 12)], ledge: ['MPREb_okcomp', here] } }); assert.ok(r.status < 300, JSON.stringify(r.data));
+    const a = await on({ as: ada, at: '/people/bea' }), { page } = a, shown = () => page.evaluate(() => { const { doc } = window.__visit; return [doc.wall.map((t) => t.disc ?? null), doc.ledge]; }); await ready(a); // here it is known
+    await page.evaluate(() => { history.pushState({}, '', '/people/ada'); dispatchEvent(new PopStateEvent('popstate')); }); await until(async () => await cube(a).getAttribute('aria-label') === 'Your room'); await ready(a);
+    assert.deepEqual(await shown(), [[null, here], [here]]); await page.getByRole('button', { name: 'Who can see your profile: anyone on this server' }).click(); await page.getByRole('button', { name: 'See it as others do' }).click(); await until(async () => await cube(a).getAttribute('aria-label') === 'Ada’s room'); await ready(a); assert.deepEqual(await shown(), [[null, here], [here]]);
+  }),
+  it('lets the music play on', async ({ s, on }) => {
+    await seen(s, 'Bea'); const a = await on({ as: await s.member('Ada'), at: '/album/MPREb_okcomp', calm: false }), { page } = a; await page.locator('.album').getByRole('button', { name: 'Play disc', exact: true }).click(); await a.playing();
+    await page.evaluate(() => { history.pushState({}, '', '/people/bea'); dispatchEvent(new PopStateEvent('popstate')); }); await ready(a);
+    await page.evaluate(() => { const el = __cd.deck.el; window.stops = []; for (const e of ['pause', 'seeking', 'emptied', 'waiting']) el.addEventListener(e, () => stops.push(e)); window.from = el.currentTime; });
+    await cube(a).click(); await inside(a); await page.keyboard.press('Escape'); await a.at('/people/bea'); await outside(a); assert.deepEqual(await page.evaluate(() => [stops, __cd.deck.playing, __cd.deck.el.currentTime > from]), [[], true, true]);
+  }),
 ]);

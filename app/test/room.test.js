@@ -52,4 +52,12 @@ suite('a room', (it) => [
     await page.evaluate(async () => { const { lounge } = await import('/src/lib/lounge.ts'); lounge.set({ undrawn: true }); }); await page.getByText('This browser can’t draw rooms.').waitFor();
     await page.evaluate(() => { history.pushState({}, '', '/people/bea/room'); dispatchEvent(new PopStateEvent('popstate')); }); await page.getByRole('heading', { name: 'This browser can’t draw rooms' }).waitFor(); await button(a, 'Back to their profile').click(); await a.at('/people/bea');
   }),
+  it('of one’s own is found by the address it had before, and is no longer somebody’s', async ({ s, on }) => {
+    const ada = await seen(s, 'Ada'), a = await on({ as: ada }), { page } = a; await s.call.as(ada)('/api/profile', post({ handle: 'ada.two' }, 'PATCH')); // on another device
+    await page.getByRole('button', { name: 'Your account, Ada' }).click(); await page.getByRole('menuitem', { name: 'Your room' }).click(); await a.at('/people/ada.two/room'); await inside(a); await button(a, 'Decorate').waitFor();
+  }),
+  it('never shows the address of who has not chosen one', async ({ s, on }) => {
+    const hal = await s.member('Hal'), a = await on({ as: hal }), { page } = a; await page.getByRole('button', { name: 'Your account, Hal' }).click(); await page.getByRole('menuitem', { name: 'Your room' }).click(); await inside(a); await button(a, 'Decorate').waitFor();
+    assert.match(new URL(page.url()).pathname, /^\/people\/listener\.[0-9a-f]{8}\/room$/); assert.doesNotMatch(await page.evaluate(() => document.title + document.body.innerText + [...document.querySelectorAll('[aria-label]')].map((e) => e.getAttribute('aria-label')).join()), /listener\./);
+  }),
 ]);
