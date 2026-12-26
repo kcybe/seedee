@@ -1,0 +1,50 @@
+// What is drawn for the loud pieces. All of it the first time somebody wants it.
+import * as THREE from 'three';
+const { PI, sin, cos, abs, max, min, hypot, floor } = Math;
+const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)), hash = (x, y) => { const n = sin(x * 127.1 + y * 311.7) * 43758.5453; return n - floor(n); };
+export const sheet = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); draw(g, w, h); return Object.assign(new THREE.CanvasTexture(c), { colorSpace: THREE.SRGBColorSpace, anisotropy: 8 }); };
+// Knot by knot, as in prints.js: no two of a colour are quite alike.
+export function woven(w, h, at, uneven = 0.10, size = 4) {
+  const c = document.createElement('canvas'); c.width = w * size; c.height = h * size; const g = c.getContext('2d'), d = g.createImageData(c.width, c.height), known = {};
+  for (let y = 0; y < h; y++) { const row = 1 + 0.08 * (hash(floor(y / 7), 3) - 0.5); for (let x = 0; x < w; x++) { const n = at(x, y), k = (known[n] ??= rgb(n)), v = row * (1 + uneven * (hash(x, y) - 0.5) * 2); for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) { const e = (i === size - 1 ? 0.88 : 1) * (j === size - 1 ? 0.83 : 1) * v, o = ((y * size + j) * c.width + x * size + i) * 4; d.data[o] = k[0] * e; d.data[o + 1] = k[1] * e; d.data[o + 2] = k[2] * e; d.data[o + 3] = 255; } } }
+  g.putImageData(d, 0, 0); return c;
+}
+const cloth = (c) => Object.assign(new THREE.CanvasTexture(c), { colorSpace: THREE.SRGBColorSpace, anisotropy: 8 });
+
+// Checks that have started to swim, with a border.
+export const checks = ([a, b, edge]) => cloth(woven(192, 132, (x, y) => {
+  const e = min(x, y, 191 - x, 131 - y); if (e < 5) return edge;
+  const u = x + 3.2 * sin(y / 17 + 0.6) + 1.2 * sin(y / 7), v = y + 3.2 * sin(x / 19 + 1.9) + 1.0 * sin(x / 8 + 2); return (floor(u / 20 + 0.2) + floor(v / 20 + 0.15)) % 2 ? a : b;
+}, 0.12, 4));
+
+// ---------- what is lit ----------
+// A picture out of the machine's own game, and above it its name.
+export const game = lazyOnce(() => sheet(416, 992, (g) => {
+  const at = (y) => (17.4 - y) * 80, X = (x) => 208 + x * 80; // from the units of the piece
+  g.fillStyle = '#05040c'; g.fillRect(0, 0, 416, 992);
+  // the sign
+  let k = g.createLinearGradient(0, at(16.9), 0, at(14.6)); k.addColorStop(0, '#2a1466'); k.addColorStop(0.55, '#b02a86'); k.addColorStop(1, '#ff8a4a'); g.fillStyle = k; g.fillRect(0, at(16.95), 416, 200);
+  g.fillStyle = '#ffd24a'; g.beginPath(); g.arc(208, at(15.6), 66, 0, 7); g.fill(); g.fillStyle = '#b02a86'; for (let i = 0; i < 5; i++) g.fillRect(130, at(15.62) + i * 13, 156, 2 + i * 1.6);
+  g.textAlign = 'center'; g.font = 'italic 800 62px "Instrument Sans Variable", sans-serif'; g.letterSpacing = '-2px'; g.lineWidth = 12; g.strokeStyle = '#1a0b3e'; g.lineJoin = 'round'; g.strokeText('LAST TRACK', 208, at(15.5)); g.fillStyle = '#fff4d8'; g.fillText('LAST TRACK', 208, at(15.5));
+  // the screen: a road that is a record's groove, a low sun, and somebody ahead
+  const top = at(13.2), low = at(9.1), mid = at(11.35); g.save(); g.beginPath(); g.rect(0, top, 416, low - top); g.clip();
+  k = g.createLinearGradient(0, top, 0, mid); k.addColorStop(0, '#0d0830'); k.addColorStop(0.6, '#5a1a7c'); k.addColorStop(1, '#ff5f7a'); g.fillStyle = k; g.fillRect(0, top, 416, mid - top);
+  g.fillStyle = '#ffe9b0'; for (let i = 0; i < 40; i++) g.fillRect(hash(i, 2) * 416, top + hash(i, 5) * 80, 2, 2);
+  g.fillStyle = '#ffc94d'; g.beginPath(); g.arc(208, mid - 14, 52, 0, 7); g.fill(); g.fillStyle = '#c03c80'; for (let i = 0; i < 4; i++) g.fillRect(150, mid - 40 + i * 11, 120, 2 + i);
+  g.fillStyle = '#250e4e'; g.beginPath(); g.moveTo(0, mid); for (let x = 0; x <= 416; x += 26) g.lineTo(x, mid - 8 - 34 * hash(x, 9) * (abs(x - 208) / 208)); g.lineTo(416, mid); g.fill();
+  g.fillStyle = '#12082c'; g.fillRect(0, mid, 416, low - mid); g.strokeStyle = '#28d0d8'; g.lineWidth = 2; for (let i = -14; i <= 14; i++) { g.beginPath(); g.moveTo(208 + i * 9, mid); g.lineTo(208 + i * 84, low); g.stroke(); } for (let i = 0; i < 9; i++) { const y = mid + (low - mid) * (i / 9) ** 2.1; g.beginPath(); g.moveTo(0, y); g.lineTo(416, y); g.stroke(); }
+  g.fillStyle = '#1c0f3a'; g.beginPath(); g.moveTo(196, mid); g.lineTo(220, mid); g.lineTo(330, low); g.lineTo(86, low); g.fill(); g.fillStyle = '#ffe37a'; for (let i = 0; i < 6; i++) { const a = (i / 6) ** 1.8, b = ((i + 0.5) / 6) ** 1.8, y = (t) => mid + (low - mid) * t; g.beginPath(); g.moveTo(208 - 1 - 7 * a, y(a)); g.lineTo(208 + 1 + 7 * a, y(a)); g.lineTo(208 + 1 + 7 * b, y(b)); g.lineTo(208 - 1 - 7 * b, y(b)); g.fill(); }
+  g.fillStyle = '#ff3d6e'; g.beginPath(); g.roundRect(172, low - 92, 72, 26, 8); g.fill(); g.fillStyle = '#ff8aa4'; g.beginPath(); g.roundRect(184, low - 108, 48, 22, 7); g.fill(); g.fillStyle = '#fff2c0'; g.fillRect(177, low - 84, 13, 6); g.fillRect(226, low - 84, 13, 6); g.fillStyle = '#0a0614'; g.fillRect(176, low - 68, 15, 9); g.fillRect(225, low - 68, 15, 9);
+  g.font = '700 21px "Instrument Sans Variable", monospace'; g.letterSpacing = '1px'; g.textAlign = 'left'; g.fillStyle = '#7ff5f0'; g.fillText('SIDE B', X(-2.0), at(12.72)); g.textAlign = 'right'; g.fillText('074 210', X(2.0), at(12.72)); g.fillStyle = '#ffe37a'; g.textAlign = 'center'; g.fillText('03:33', 208, at(12.72));
+  g.fillStyle = 'rgba(0,0,0,0.20)'; for (let y = top; y < low; y += 4) g.fillRect(0, y, 416, 1.6); k = g.createRadialGradient(208, (top + low) / 2, 110, 208, (top + low) / 2, 260); k.addColorStop(0, 'rgba(0,0,0,0)'); k.addColorStop(1, 'rgba(0,0,0,0.6)'); g.fillStyle = k; g.fillRect(0, top, 416, low - top); g.restore();
+}));
+export const scope = lazyOnce(() => sheet(256, 92, (g) => { g.fillStyle = '#06201f'; g.fillRect(0, 0, 256, 92); g.fillStyle = '#7ff0d8'; g.font = '600 22px "Instrument Sans Variable", sans-serif'; g.fillText('04 Slow tide', 12, 28); g.strokeStyle = '#7ff0d8'; g.lineWidth = 3; g.beginPath(); for (let x = 10; x <= 246; x += 3) g.lineTo(x, 60 + 18 * sin(x / 13) * cos(x / 60)); g.stroke(); }));
+// The glow of a sign: its own lines, over and over, each time wider and fainter.
+export function glowOf({ one, two, size: [w, h] }) {
+  const px = 256, H = Math.round((px * h) / w), k = px / (w * 2.2); return sheet(px, H, (g) => {
+    g.fillStyle = '#000'; g.fillRect(0, 0, px, H); g.globalCompositeOperation = 'lighter'; g.lineCap = g.lineJoin = 'round';
+    for (const line of [...one, ...two]) for (let i = 0; i < 26; i++) { const r = 0.12 + 3.2 * (i / 25) ** 1.6; g.strokeStyle = `rgba(255,255,255,${0.017 * (1 - i / 27)})`; g.lineWidth = r * k * 2; g.beginPath(); for (const [x, y] of line) g.lineTo(px / 2 + x * k, H / 2 - y * k); g.stroke(); }
+  });
+}
+export const fade = ([a, b, c]) => sheet(4, 256, (g) => { const k = g.createLinearGradient(0, 0, 0, 256); k.addColorStop(0, a); k.addColorStop(0.5, b); k.addColorStop(1, c); g.fillStyle = k; g.fillRect(0, 0, 4, 256); });
+function lazyOnce(f) { let kept; return () => (kept ??= f()); }
