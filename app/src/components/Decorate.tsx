@@ -214,7 +214,8 @@ type Tab = 'pieces' | 'walls' | 'light' | 'rooms';
 const TABS: Record<Tab, string> = { pieces: 'Pieces', walls: 'Walls and floor', light: 'Light', rooms: 'Rooms' };
 
 /** `doc` is how the room is, `mine` the discs of whoever lives there, those shown first in front. `change` gives the room after each step, `done` is for leaving. */
-export function Decorate({ world, doc, mine, change, done }: { world: World; doc: Room; mine: string[]; change(doc: Room): void; done(): void }) {
+// `tray` hears how much of the panel's height what one chooses from needs, and the room gets out of its way.
+export function Decorate({ world, doc, mine, change, done, tray }: { world: World; doc: Room; mine: string[]; change(doc: Room): void; done(): void; tray?(high: number): void }) {
   const [, again] = useReducer((n: number) => n + 1, 0), [said, setSaid] = useState({ text: '', on: false }), [tab, setTab] = useState<Tab>('pieces'), [mixing, setMixing] = useState(false), [side, setSide] = useState<'wall' | 'floor'>('wall');
   const [kind, setKind] = useState(''), [style, setStyle] = useState(''), [words, setWords] = useState('');
   const floor = useRef<HTMLDivElement>(null), list = useRef<HTMLDivElement>(null), foot = useRef<HTMLDivElement>(null), hush = useRef(0), out = useRef({ change, done }); out.current = { change, done };
@@ -229,6 +230,13 @@ export function Decorate({ world, doc, mine, change, done }: { world: World; doc
   // It was changed somewhere else, on another device perhaps.
   useEffect(() => { const next = read(JSON.parse(JSON.stringify(doc))); if (next && JSON.stringify(next) !== w.given && !w.grip) { w.past = []; w.future = []; w.take(next); w.given = w.text; } }, [doc]);
   useEffect(() => { setMixing(false); w.mixed(); }, [sel, tab, side]);
+  // As high as the highest of what was there so far, or the room would move with everything that is pressed.
+  const high = useRef(0), told = useRef(tray); told.current = tray;
+  useLayoutEffect(() => {
+    let wide = innerWidth; const el = foot.current!, look = () => { if (wide !== innerWidth) { wide = innerWidth; high.current = 0; el.style.minHeight = ''; } const n = Math.max(high.current, ...[...el.children].filter((o) => !o.matches('.deco-mixer')).map((o) => (o as HTMLElement).offsetHeight)); if (n === high.current) return; high.current = n; el.style.minHeight = `${n}px`; told.current?.(n + parseFloat(getComputedStyle(el).getPropertyValue('--off'))); };
+    const seen = new ResizeObserver(look), kept = new MutationObserver(() => { seen.disconnect(); for (const o of el.children) seen.observe(o); }); kept.observe(el, { childList: true }); for (const o of el.children) seen.observe(o); look(); addEventListener('resize', look);
+    return () => { seen.disconnect(); kept.disconnect(); removeEventListener('resize', look); told.current?.(0); };
+  }, []);
 
   const focusThing = () => requestAnimationFrame(() => list.current?.querySelector<HTMLElement>('[aria-current=true]')?.focus({ preventScroll: true })), toTray = () => requestAnimationFrame(() => foot.current?.querySelector<HTMLElement>('.deco-tiles [tabindex="0"], .deco-tabs [aria-pressed=true]')?.focus({ preventScroll: true }));
   const leave = () => { const inside = list.current?.contains(document.activeElement) || foot.current?.contains(document.activeElement); w.choose(null); if (inside) toTray(); };

@@ -15,9 +15,9 @@ export const lounge = new Live({
 
 /** What the pages use of it (lounge/visit.js). */
 interface Visit {
-  world: unknown; doc: Room; ids: string[]; inside: boolean; slow?: boolean;
+  world: unknown; doc: Room; ids: string[]; slow?: boolean;
   prepare(of: Profile): Promise<boolean>; stand(el: HTMLElement | null): void; still(): void; touch(x: number, y: number): void; let(): void;
-  go(goal: 0 | 1): Promise<boolean>; appear(): void; reach(to: 0 | 1, id?: string): boolean; leaf(by: number): void;
+  go(goal: 0 | 1): Promise<boolean>; appear(): void; arrive(): void; lodge(house: HTMLElement | null): void; tray(high: number): void; reach(to: 0 | 1, id?: string): boolean; leaf(by: number): void;
   at(x: number, y: number): Spot | null; press(x: number, y: number): Spot | null; glance(x: number, y: number): void; look(dx: number, dy: number): void; nearer(by: number): void;
   changed(room: Room): void; quit(): void; dispose(): void;
 }
@@ -28,7 +28,7 @@ const AWAY = 45_000;
 function begin() {
   return coming ??= Promise.all([import('~/lounge/visit.js'), started]).then(([{ Visit: Lounge }, engine]) => {
     if (!engine) { lounge.set({ undrawn: true }); return null; }
-    return visit = new Lounge(engine, (change: Partial<typeof lounge.now>) => lounge.set(change)) as Visit;
+    return visit = new Lounge(engine, (change: Partial<typeof lounge.now>) => lounge.set(change)) as unknown as Visit;
   }).catch((e) => { console.error(e); coming = null; lounge.set({ trouble: true }); return null; });
 }
 // A page is there for as long as it shows a cube or a room. Between two of them there is a moment with none.
@@ -62,9 +62,9 @@ export async function fly(handle: string, signal: AbortSignal): Promise<Profile 
   try { return await v.prepare(newest(of)) && !signal.aborted && await v.go(1) ? newest(of) : null; } finally { signal.removeEventListener('abort', back); }
 }
 /** The room is there, whichever way somebody came. Gives what ends that. */
-export function enter(of: Profile) {
-  const leave = stay(); let on = true;
-  void begin().then(async (v) => { if (!v || !on) return; if (lounge.now.at !== 'room') { if (!await v.prepare(newest(of)) || !on) return; v.appear(); } v.inside = true; });
-  return () => { on = false; leave(); };
+export function enter(of: Profile, house: HTMLElement) {
+  const leave = stay(); let on = true; if (visit && lounge.now.at === 'room') { visit.lodge(house); visit.arrive(); }
+  void begin().then(async (v) => { if (!v || !on || lounge.now.at === 'room') return; if (!await v.prepare(newest(of)) || !on) return; v.lodge(house); v.appear(); v.arrive(); });
+  return () => { on = false; visit?.lodge(null); leave(); };
 }
 export function keep(handle: string, before: Room | null, room: Room) { mine = { handle, room, before: mine?.handle === handle ? mine.before : JSON.stringify(before) }; visit?.changed(room); }
