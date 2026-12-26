@@ -48,9 +48,9 @@ test('things keep out of walls and of each other', () => {
   assert.deepEqual(indoors(chair, [7, 6]), [7, 6]); assert.deepEqual(cellAt(-99, 99), [0, 11]); assert.deepEqual(hookAt(99, -9), [32, 0]);
 });
 
-// Triangles and materials a piece may have: big soft ones, other big ones, small ones. The first pieces are older than these limits; they may not get heavier, and whoever makes one lighter takes it off the list.
+// Triangles and materials a piece may have: big soft ones, other big ones, small ones (that stand on tables). The first pieces are older than these limits; they may not get heavier, and whoever makes one lighter takes it off the list.
 const OVER = { armchair: [36804, 5], sofa: [48660, 5], floorlamp: [6000, 6], tablelamp: [6378, 5], hanginglamp: [6312, 5], monstera: [17456, 5], crate: [9876, 5], sideboard: [17160, 9] };
-const limits = (is, d) => OVER[is] ?? [Math.max(...d.size) < 5 && !(d.high > 9) ? 3000 : d.kind === 'seat' ? 14000 : 6000, 5];
+const limits = (is, d) => OVER[is] ?? [d.tops ? 3000 : d.kind === 'seat' ? 14000 : 6000, 5];
 for (const [is, d] of Object.entries(PIECES)) test(`the piece ${is}`, (c) => {
   assert.match(is, /^[a-z][a-z0-9]*$/); assert.ok(d.name && d.name.length < 28, 'a name'); assert.ok(d.kind in KINDS || d.fixed, 'its kind'); assert.ok(!!d.floor !== !!d.wall, 'on the floor or on a wall'); assert.ok(d.size?.length === 2 && d.size.every((v) => v > 0 && v < 33), 'its size');
   assert.ok(Object.keys(d.tints).length, 'tints'); for (const [k, [name, c]] of Object.entries(d.tints)) { assert.match(k, /^[a-z][a-z0-9]*$/i); assert.ok(name && isColour(c), `the tint ${k}`); }
