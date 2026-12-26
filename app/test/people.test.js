@@ -1,0 +1,147 @@
+// The menu of one's own picture, somebody's page, and people in the search.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { home, suite } from './device.js';
+import { back, cable, collection, gone, me, own, press, line, there, until } from './steps.js';
+
+const PICTURE = path.join(import.meta.dirname, '../public/art/kid-a.jpg'), day = '2026-01-05', [kidA] = JSON.parse(readFileSync(path.join(import.meta.dirname, '../../server/resources/starter.json'), 'utf8'));
+const post = (body, method = 'POST') => ({ method, body }), profile = (s, who, change) => s.call.as(who)('/api/profile', post(change, 'PATCH')).then((r) => { assert.equal(r.status, 200, r.data.error); return r.data; });
+const burn = async (s, who, name) => (await s.call.as(who)('/api/discs', post({ name, from: { disc: 'kid-a', song: kidA.tracks[1].yt[0] }, day }))).data;
+const seen = async (s, name, more) => { const p = await s.member(name); await profile(s, p, { seen: true, ...more }); return p; };
+const focused = (a) => a.page.evaluate(() => document.activeElement.textContent), heading = (a, name) => a.page.getByRole('heading', { name, exact: true });
+const named = (a, name) => a.page.locator('section', { has: heading(a, name) }), titles = (a, name) => named(a, name).locator('.tile strong').allTextContents();
+const type = async (a, q) => { await a.page.keyboard.press('/'); await a.page.fill('#find', q); await a.page.waitForURL((u) => u.searchParams.get('q') === q); }, kinds = (a) => a.page.locator('.kinds button').allTextContents();
+
+suite('the menu of one’s own picture', (it) => [
+  it('has the ways to what is theirs, for a keyboard too', async ({ s, on }) => {
+    const ada = await s.member('Ada'), a = await on({ as: ada }), { page } = a, { keyboard } = page, button = me(a, 'Ada');
+    assert.equal(await button.getAttribute('aria-expanded'), 'false'); await button.focus(); await keyboard.press('Enter');
+    const menu = page.getByRole('menu', { name: 'Your account' }); assert.deepEqual(await menu.getByRole('menuitem').allTextContents(), ['Profile', 'Your room', 'Replay', 'Account', 'Sign out']);
+    assert.equal(await menu.locator('.who').textContent(), 'AAda@ada'); assert.equal(await focused(a), 'Profile');
+    const front = await page.evaluate(() => __cd.S.focus);
+    for (const [key, at] of [['ArrowDown', 'Your room'], ['End', 'Sign out'], ['ArrowDown', 'Profile'], ['ArrowUp', 'Sign out'], ['Home', 'Profile']]) { await keyboard.press(key); assert.equal(await focused(a), at, key); }
+    assert.equal(await page.evaluate(() => __cd.S.focus), front, 'the shelf doesn’t move with it');
+    await keyboard.press('Escape'); await menu.waitFor({ state: 'detached' }); assert.equal(await page.evaluate(() => document.activeElement.className), 'me'); assert.equal(await page.evaluate(() => document.querySelector('#store').open), false);
+    await keyboard.press('ArrowDown'); await menu.waitFor(); await keyboard.press('Space'); await a.at('/people/ada'); await heading(a, 'Ada').waitFor(); assert.equal(await menu.count(), 0);
+    await own(a, 'Replay'); await a.at('/replay'); await own(a, 'Account'); await a.at('/account');
+  }),
+  it('a touch beside it only shuts it', async ({ s, on }) => {
+    const ada = await s.member('Ada'), a = await on({ as: ada, at: '/collection' }), { page } = a, menu = page.getByRole('menu');
+    const tile = await page.locator('.tile').first().boundingBox(), at = [tile.x + 20, tile.y + 40];
+    await me(a).click(); await menu.waitFor(); await page.mouse.click(...at); await menu.waitFor({ state: 'detached' }); await page.waitForTimeout(150); await a.at('/collection');
+    await page.mouse.click(...at); await a.at('/album/kid-a');
+    await page.click('#store-close'); await a.closed(); await me(a).click(); await menu.waitFor(); await page.mouse.click(450, 300); await menu.waitFor({ state: 'detached' });
+    await page.waitForTimeout(150); assert.equal(await page.evaluate(() => document.body.dataset.view), 'browse', 'the disc behind it doesn’t play');
+  }),
+  it('signs out, and asks first when that takes discs off this device', async ({ s, on }) => {
+    const ada = await s.member('Ada'); await collection(s, ada, 'MPREb_okcomp');
+    const a = await on({ as: ada, at: '/album/MPREb_okcomp' }), { page } = a; await press(a, 'Keep on this device'); await line(a, 'On this device');
+    await own(a, 'Sign out'); await until(async () => await focused(a) === 'Sign out and remove it'); assert.deepEqual(await page.getByRole('menuitem').allTextContents(), ['Sign out and remove it', 'Stay']);
+    await page.getByRole('menuitem', { name: 'Stay' }).click(); assert.equal((await s.call.as(ada)('/api/home')).data.user.name, 'Ada');
+    await own(a, 'Sign out'); await page.getByRole('menuitem', { name: 'Sign out and remove it' }).click(); await page.getByRole('link', { name: 'Sign in' }).waitFor(); await a.at('/');
+    assert.equal((await s.call.as(ada)('/api/home')).data.user, null);
+  }),
+  it('without profiles on the server there is still the rest, and nothing asks for people', async ({ s, on }) => {
+    const ada = await s.member('Ada'); await seen(s, 'Nora Lind');
+    const old = (page) => page.route('**/api/home', async (r) => { const got = await r.fetch({ url: s.url + '/api/home' }), { others, user: { handle, picture, ...user }, ...rest } = await got.json(); await r.fulfill({ response: got, json: { ...rest, user } }); });
+    const a = await on({ as: ada }), { page } = a, asked = []; await old(page); page.on('request', (r) => { if (r.url().includes('/api/people')) asked.push(r.url()); });
+    await page.reload(); await there(a); await me(a).click(); assert.deepEqual(await page.getByRole('menuitem').allTextContents(), ['Replay', 'Account', 'Sign out']); await page.keyboard.press('Escape');
+    await type(a, 'radiohead'); await heading(a, 'Artists').waitFor(); await type(a, 'nora'); await page.getByText('Nothing for “nora”').waitFor(); assert.deepEqual(asked, []);
+  }),
+  it('costs nothing as the app opens', async ({ s, on }) => {
+    const ada = await s.member('Ada'); await seen(s, 'Nora Lind');
+    const a = await on({ as: ada }), { page } = a, asked = []; page.on('request', (r) => asked.push(new URL(r.url()).pathname));
+    await page.reload(); await there(a); await page.waitForTimeout(500); assert.deepEqual(asked.filter((u) => /^\/(api|src\/components)\/(people|portrait|profile)/.test(u)), []); assert.equal(asked.filter((u) => u === '/api/home').length, 1);
+  }),
+]);
+
+suite('somebody’s page', (it) => [
+  it('one’s own is changed where one sees it', async ({ s, on }) => {
+    const ada = await s.member('Ada'); await s.member('Nora Lind');
+    const a = await on({ as: ada, at: '/people/ada' }), { page } = a, edit = async (field, text) => { await page.getByRole('button', { name: 'Edit', exact: true }).click(); await page.getByLabel(field).first().fill(text); await page.getByRole('button', { name: 'Save' }).click(); };
+    await page.getByText('1 disc, since').waitFor(); assert.equal(await page.title(), 'Ada · Seedee');
+    await edit('One line about you', '  Mostly   winter records. '); await page.locator('.motto', { hasText: 'Mostly winter records.' }).waitFor(); await until(async () => await focused(a) === 'Edit');
+    // somebody else's, a reserved one, and one that is none
+    await edit('Handle', 'nora.lind'); await page.getByText('@nora.lind can’t be had. Try another one.').waitFor(); await page.getByLabel('Handle').fill('a b'); await page.keyboard.press('Enter'); await page.getByText('A handle has 3 to 24 letters').waitFor();
+    await page.getByLabel('Handle').fill('@Ada.W'); await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Ada Winter'); await page.keyboard.press('Enter'); await a.at('/people/ada.w'); await heading(a, 'Ada Winter').waitFor(); await page.getByText('@ada.w', { exact: true }).waitFor(); await me(a, 'Ada Winter').waitFor();
+    await page.getByRole('button', { name: 'Edit', exact: true }).click(); await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Nobody'); await page.keyboard.press('Escape'); await heading(a, 'Ada Winter').waitFor(); await a.at('/people/ada.w'); // the page stays
+    await page.goBack(); await page.waitForURL((u) => u.pathname !== '/people/ada', { timeout: 5000 }).catch(() => assert.fail('the old address is no step back'));
+  }),
+  it('its picture is a file, one of the covers, or the letter, and the menu has it at once', async ({ s, on }) => {
+    const ada = await s.member('Ada'), a = await on({ as: ada, at: '/people/ada' }), { page } = a, shown = () => page.locator('.person .avatar > img.here'), menu = () => me(a).locator('img.here'), card = page.getByRole('dialog', { name: 'Your picture' });
+    const now = async () => (await s.call.as(ada)('/api/home')).data.user.picture;
+    await page.getByRole('button', { name: 'Add a picture' }).click(); assert.equal(await card.getByRole('button', { name: 'Just the letter' }).count(), 0);
+    await card.getByLabel('Choose a file').setInputFiles({ name: 'me.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('<script>alert(1)</script>') }); await card.getByRole('alert').getByText('That picture can’t be read.').waitFor(); assert.equal(await now(), null);
+    const sent = page.waitForRequest((r) => r.method() === 'PUT'); await card.getByLabel('Choose a file').setInputFiles(PICTURE); assert.equal((await sent).postDataBuffer().subarray(0, 2).toString('hex'), 'ffd8');
+    await card.waitFor({ state: 'detached' }); await shown().waitFor(); await menu().waitFor(); const first = await now(); assert.match(first, /^\/api\/portrait\/[0-9a-f]{32}$/);
+    await page.getByRole('button', { name: 'Change your picture' }).click(); await card.getByRole('button', { name: 'Kid A, Radiohead' }).click(); await card.waitFor({ state: 'detached' }); await until(async () => await now() !== first); await shown().waitFor();
+    await page.getByRole('button', { name: 'Change your picture' }).click(); await card.getByRole('button', { name: 'Just the letter' }).click(); await card.waitFor({ state: 'detached' }); assert.equal(await now(), null); assert.equal(await page.locator('.avatar img').count(), 0);
+  }),
+  it('says who sees it, and shows what they see', async ({ s, on }) => {
+    const ada = await s.member('Ada'), nora = await s.member('Nora Lind'), disc = await burn(s, ada, 'Night drive'); await burn(s, ada, 'Only mine');
+    const a = await on({ as: ada, at: '/people/ada' }), { page } = a, find = page.getByRole('switch', { name: 'People on this server can find me' }), hers = () => s.call.as(nora)('/api/people/ada');
+    assert.equal(await find.isChecked(), false); await page.getByText('Off. Only you can open this page.').waitFor(); assert.equal((await hers()).status, 404);
+    await page.getByRole('button', { name: 'See it as others do' }).click(); await page.getByText('For now nobody can find you.').waitFor(); assert.equal(await heading(a, 'Burned discs').count(), 0); assert.equal(await find.count(), 0); assert.equal(await page.getByRole('button', { name: 'Edit', exact: true }).count(), 0);
+    await until(async () => await focused(a) === 'Back to editing'); await page.keyboard.press('Enter'); await until(async () => await focused(a) === 'Edit');
+    await find.click(); await page.getByText('They find you in the search').waitFor(); assert.equal((await hers()).status, 200);
+    const show = page.getByRole('button', { name: 'Show Night drive on your profile' }); await show.click(); await page.locator('[aria-label="Show Night drive on your profile"][aria-pressed=true]').waitFor(); assert.deepEqual((await hers()).data.burned.map((d) => d.id), [disc.id]);
+    await page.getByRole('button', { name: 'See it as others do' }).click(); await page.getByText('This is what others see.').waitFor(); assert.deepEqual(await titles(a, 'Burned discs'), ['Night drive']);
+    await page.getByRole('button', { name: 'Back to editing' }).click(); await show.click(); await until(async () => !(await hers()).data.burned.length);
+  }),
+  it('somebody else’s has their discs, and what both have is worked out here', async ({ s, on }) => {
+    const ada = await s.member('Ada'), nora = await seen(s, 'Nora Lind', { line: 'Mostly winter records.' }); for (const id of ['MPREb_okcomp', 'MPREb_damnce']) await collection(s, nora, id); await collection(s, ada, 'MPREb_okcomp');
+    const night = await burn(s, nora, 'Night drive'), secret = await burn(s, nora, 'Secret'); await profile(s, nora, { burned: [night.id] });
+    const a = await on({ as: ada, at: '/people/nora.lind' }), { page } = a; await heading(a, 'Nora Lind').waitFor(); await page.getByText('Mostly winter records.').waitFor(); await page.getByText('3 discs, since').waitFor();
+    assert.equal(await page.getByRole('button', { name: /^(Edit|Change your picture|Add a picture)$/ }).count() + await page.locator('.page .heart, .page .love').count(), 0); assert.equal(await page.getByText(secret.title).count(), 0);
+    assert.deepEqual(await titles(a, 'Discs'), ['DAMN. COLLECTORS EDITION.', 'OK Computer', 'Kid A']); await page.getByRole('button', { name: 'Title', exact: true }).click(); assert.deepEqual(await titles(a, 'Discs'), ['DAMN. COLLECTORS EDITION.', 'Kid A', 'OK Computer']);
+    const both = page.getByRole('button', { name: 'You both have 2 discs' }); await both.click(); assert.deepEqual(await titles(a, 'Discs'), ['Kid A', 'OK Computer']); await both.click();
+    await page.getByRole('button', { name: 'Add DAMN. COLLECTORS EDITION. to your collection' }).click(); await page.getByRole('button', { name: 'You both have 3 discs' }).waitFor(); assert.ok((await a.shelf()).includes('DAMN. COLLECTORS EDITION.'));
+    // the disc she burned has a page, which leads back to her, and plays
+    await named(a, 'Burned discs').locator('.tile').click(); await page.getByText('Burned by Nora Lind').waitFor(); assert.equal(await page.getByRole('button', { name: /^(Change disc|Add to collection)$/ }).count(), 0); await page.locator('.by a').click(); await a.at('/people/nora.lind');
+    await page.getByRole('button', { name: 'Play Night drive' }).click(); await a.view('playing'); await a.playing(); assert.equal(await a.title(), 'Kid A'); assert.ok(!(await s.call.as(ada)('/api/home')).data.own.added.some((d) => d.id === night.id), 'it only visits');
+  }),
+  it('one who hides is as good as not there, and a page needs an account', async ({ s, on }) => {
+    const ada = await s.member('Ada'); await s.member('Nora Lind');
+    const a = await on({ as: ada }), says = async (handle) => { await a.page.goto(`${home}/people/${handle}`); await there(a); await heading(a, 'That didn’t load').waitFor(); return a.page.locator('.page').textContent(); };
+    const hidden = await says('nora.lind'); assert.match(hidden, /There is nobody here by that name/); assert.equal(await says('no.such.one'), hidden);
+    const guest = await on({ at: '/people/nora.lind' }); await guest.page.waitForURL((u) => u.pathname === '/sign-in' && u.searchParams.get('next') === '/people/nora.lind');
+  }),
+  it('without the server it says so, and comes back with it', async ({ s, on }) => {
+    const ada = await s.member('Ada'); await seen(s, 'Nora Lind'); const a = await on({ as: ada }), c = await cable(a);
+    await gone(a, c); await own(a, 'Profile'); await heading(a, 'No connection').waitFor(); c.cut = false; await back(a); await heading(a, 'Ada').waitFor();
+  }),
+  it('what somebody wrote stays what it is, and a link is only given where it leads somewhere', async ({ s, on }) => {
+    const ada = await s.member('Ada'); await seen(s, 'Nora Lind', { line: '/api/portrait/<b>x</b>' }); await seen(s, 'نورا'); // a name in the other direction, and without a letter a handle could have
+    const a = await on({ as: ada, at: '/people/nora.lind' }), { page } = a; await page.locator('.motto').waitFor(); assert.equal(await page.locator('.motto').textContent(), '/api/portrait/<b>x</b>', 'no key is put to it, and no markup is read');
+    assert.equal(await page.getByRole('button', { name: 'Copy link' }).count(), 0, 'this is only an address on this computer');
+    const links = await page.evaluate(async () => { const { linkTo } = await import('/src/components/people.tsx'), { server } = await import('/src/lib/server.ts'), was = { ...server }; const at = (place, address) => { Object.assign(server, { place, address }); return linkTo('ada'); }; const all = [at('here', 'http://127.0.0.1:4000'), at('x', 'http://localhost:4000'), at('x', 'http://[::1]:4000'), at('x', 'https://music.example.com'), at('x', 'http://192.168.1.4:4000')]; Object.assign(server, was); return all; });
+    assert.deepEqual(links, [null, null, null, 'https://music.example.com/people/ada', 'http://192.168.1.4:4000/people/ada']);
+  }),
+]);
+
+suite('people in the search', (it) => [
+  it('are found beside the music, and each kind can be looked at by itself', async ({ s, on }) => {
+    const ada = await s.member('Ada'), nora = await seen(s, 'Radia Lind'), night = await burn(s, nora, 'Radio nights'); await profile(s, nora, { burned: [night.id] }); await burn(s, ada, 'Radio days'); await s.member('Radek Hidden');
+    const a = await on({ as: ada }), { page } = a, only = (k) => page.locator('.kinds').getByRole('button', { name: k, exact: true }).click(), heads = () => page.locator('.page h2').allTextContents();
+    assert.equal(await page.getAttribute('#find', 'placeholder'), 'Music and people'); await type(a, 'radi'); await heading(a, 'People').waitFor();
+    assert.deepEqual(await kinds(a), ['All', 'Albums', 'Artists', 'Burned discs', 'People'].filter((k) => k !== 'Albums')); assert.deepEqual(await heads(), ['On your shelf', 'Artists', 'Burned discs', 'People']); assert.equal(await page.getByText('Radek').count(), 0);
+    assert.equal(await page.locator('.persons li').innerText(), 'R\nRadia Lind\n@radia.lind · 1 disc'); assert.match(await named(a, 'Burned discs').locator('.tile').innerText(), /by Radia Lind/);
+    const steps = await page.evaluate(() => history.length);
+    await only('Burned discs'); await a.at('/search?q=radi&only=burned'); await page.waitForFunction(() => document.querySelectorAll('.page .tile').length === 2); assert.deepEqual(await titles(a, 'Burned discs'), ['Radio days', 'Radio nights']); assert.match(await named(a, 'Burned discs').locator('.tile').first().innerText(), /Yours/); assert.deepEqual(await heads(), ['Burned discs']);
+    // the kind stays while somebody goes on typing, also when there is nothing of it
+    await page.fill('#find', 'kendrick'); await a.at('/search?q=kendrick&only=burned'); await page.getByText('No burned discs for “kendrick”').waitFor(); await only('All'); await a.at('/search?q=kendrick'); await heading(a, 'Artists').waitFor(); assert.equal(await page.evaluate(() => history.length), steps, 'all of it is one step back');
+    await page.fill('#find', 'radi'); await heading(a, 'People').waitFor(); await page.locator('.persons a').click(); await a.at('/people/radia.lind'); await heading(a, 'Radia Lind').waitFor();
+  }),
+  it('one whose name or handle was typed comes first', async ({ s, on }) => {
+    const ada = await s.member('Ada'); await seen(s, 'Radiohead', { handle: 'fan.club' }); const a = await on({ as: ada }), { page } = a, first = async () => { await heading(a, 'People').waitFor(); return page.locator('.finds h2').first().textContent(); };
+    await type(a, 'radioh'); await heading(a, 'Artists').waitFor(); assert.equal(await first(), 'Artists'); await type(a, 'Radiohead'); await until(async () => await first() === 'People'); await type(a, '@fan.club'); await until(async () => await first() === 'People');
+  }),
+  it('asks for nobody where there is nobody else, and does without them when they don’t answer', async ({ s, on }) => {
+    const ada = await s.member('Ada'), a = await on({ as: ada }), { page } = a, asked = []; page.on('request', (r) => { if (r.url().includes('/api/people')) asked.push(r.url()); });
+    assert.equal(await page.getAttribute('#find', 'placeholder'), 'Artists, albums, songs'); await type(a, 'radiohead'); await heading(a, 'Artists').waitFor(); await page.waitForTimeout(300); assert.deepEqual(asked, []);
+    await seen(s, 'Radia Lind'); await page.route('**/api/people?*', (r) => r.fulfill({ status: 500, json: { error: 'No' } })); await page.reload(); await there(a); await heading(a, 'Artists').waitFor(); await until(() => asked.length); await page.waitForTimeout(200); assert.equal(await page.getByText('No', { exact: true }).count(), 0);
+    // and the people when the store doesn't
+    await page.unroute('**/api/people?*'); await page.route('**/api/store/search?*', (r) => r.fulfill({ status: 502, json: { error: 'YouTube didn’t answer' } })); await type(a, 'radia'); await heading(a, 'People').waitFor(); await page.getByText('YouTube didn’t answer').waitFor();
+  }),
+]);

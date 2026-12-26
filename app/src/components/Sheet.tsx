@@ -3,9 +3,10 @@
 import { Link, useNavigate, useRouter, useRouterState, type AnyRouter } from '@tanstack/react-router';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useLive } from '~/lib/live';
+import type { Only } from '~/routes/search';
 import { canListen } from '~/lib/listen';
 import { link } from '~/lib/server';
-import { toast, useUser } from '~/lib/use';
+import { toast, useOthers, useUser } from '~/lib/use';
 import { Glass, Left, Mic } from './icons';
 import { Me } from './Me';
 
@@ -60,21 +61,21 @@ export function Note({ id, className = '' }: { id: string; className?: string })
 }
 
 function Find() {
-  const router = useRouter(), navigate = useNavigate(), user = useUser(), { up } = useLive(link);
+  const router = useRouter(), navigate = useNavigate(), user = useUser(), others = useOthers(), { up } = useLive(link);
   const asked = useRouterState({ select: (s) => (s.location.pathname === '/search' ? String((s.location.search as { q?: string }).q ?? '') : '') });
   const [text, setText] = useState(asked), timer = useRef<ReturnType<typeof setTimeout>>(undefined), field = useRef<HTMLInputElement>(null);
   useEffect(() => { if (document.activeElement !== field.current || !asked) setText(asked); }, [asked]);
   const go = (q: string) => {
     clearTimeout(timer.current);
     const { pathname } = router.state.location, on = pathname === '/search';
-    if (q) navigate({ to: '/search', search: { q }, replace: on }); // one entry in the history for a search, not one for every letter
+    if (q) navigate({ to: '/search', search: (s: { only?: Only }) => ({ q, ...(on && s.only && { only: s.only }) }), replace: on }); // one entry in the history for a search, not one for every letter
     else if (on) navigate({ to: '/store', replace: true });
   };
   return (
     <form className="find" id="find-form" role="search" onSubmit={(e) => { e.preventDefault(); go(text.trim()); field.current!.blur(); }}>
       <Glass />
       <input
-        id="find" ref={field} type="search" enterKeyHint="search" placeholder="Artists, albums, songs" autoComplete="off" autoCapitalize="off" spellCheck={false} maxLength={80} aria-label="Search artists, albums and songs"
+        id="find" ref={field} type="search" enterKeyHint="search" placeholder={others ? 'Music and people' : 'Artists, albums, songs'} autoComplete="off" autoCapitalize="off" spellCheck={false} maxLength={80} aria-label={others ? 'Search artists, albums, songs and people' : 'Search artists, albums and songs'}
         value={text}
         onChange={(e) => { const v = e.target.value; setText(v); clearTimeout(timer.current); timer.current = setTimeout(() => go(v.trim()), 60); /* what is on the shelf is there at once, and the store waits for a pause (routes/search.tsx) */ }}
         onKeyDown={(e) => { if (e.key === 'ArrowDown') { e.preventDefault(); document.querySelector<HTMLElement>('#page :is(a[href], button)')?.focus(); } }}

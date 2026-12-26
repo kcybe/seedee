@@ -14,6 +14,8 @@ import type { Album, Disc, Home, ServerInfo, User } from './types';
 
 const userIn = (s: AnyRouter['state']) => (s.matches[0]?.loaderData as Home | undefined)?.user ?? null;
 export const useUser = (): User | null => useRouterState({ select: userIn });
+/** Whether somebody else has an account on this server. An older one doesn't say, and knows no profiles. */
+export const useOthers = () => useRouterState({ select: (s) => !!(s.matches[0]?.loaderData as Home | undefined)?.others });
 export const useServerInfo = (): ServerInfo | undefined => useRouterState({ select: (s) => (s.matches[0]?.loaderData as Home | undefined)?.server });
 const useShelf = () => useRouter().options.context.collection; // always the same one
 /** Something about the collection that is a word, a number, or yes or no. Whoever asks is drawn again only once that is another, and there can be hundreds who do. */

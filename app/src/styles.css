@@ -200,6 +200,11 @@ dialog[open] { display: flex; }
 /* What the store finds, under what is on the shelf. It stays, dimmed, while the next letters are looked up. */
 .finds { transition: opacity .2s; } .finds[aria-busy] { opacity: .45; } .finds > section:first-child { margin-top: 0; }
 section + .finds { margin-top: clamp(32px, 4vw, 48px); padding-top: clamp(32px, 4vw, 48px); border-top: 1px solid var(--hair); } .finds > p { color: var(--soft); }
+/* The kinds of what was found, one of which can be looked at by itself */
+.kinds { min-height: 38px; margin: 0 calc(var(--r) * -1) 28px calc(var(--l) * -1); padding: 0 var(--r) 0 var(--l); overflow-x: auto; scroll-padding: 0 var(--r) 0 var(--l); scrollbar-width: none; } .kinds::-webkit-scrollbar { display: none; } .kinds .sorter { width: max-content; }
+.kinds + section, .kinds + .finds { margin-top: 0; padding-top: 0; border-top: 0; } .page a.more { width: max-content; line-height: 44px; text-decoration: none; }
+.crowd .faces { flex-wrap: wrap; overflow: visible; }
+
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(178px, 1fr)); gap: 34px 26px; }
 .grid li { position: relative; min-width: 0; }
 .tile { display: block; text-decoration: none; border-radius: 4px; }
