@@ -238,9 +238,12 @@ export function Decorate({ world, doc, mine, change, done, tray }: { world: Worl
     return () => { seen.disconnect(); kept.disconnect(); removeEventListener('resize', look); high.current = 0; told.current?.(0); };
   }, []);
 
+  useEffect(() => { if (document.activeElement === document.body) floor.current?.focus({ preventScroll: true }); }); // what had the focus is gone
   const focusThing = () => requestAnimationFrame(() => list.current?.querySelector<HTMLElement>('[aria-current=true]')?.focus({ preventScroll: true })), toTray = () => requestAnimationFrame(() => foot.current?.querySelector<HTMLElement>('.deco-tiles [tabindex="0"], .deco-tabs [aria-pressed=true]')?.focus({ preventScroll: true }));
   const leave = () => { const inside = list.current?.contains(document.activeElement) || foot.current?.contains(document.activeElement); w.choose(null); if (inside) toTray(); };
   const bin = () => { const inList = list.current?.contains(document.activeElement), i = w.all.indexOf(sel!); w.remove(); if (w.sel) return; if (inList) requestAnimationFrame(() => list.current?.querySelectorAll('button')[Math.min(i, w.all.length - 1)]?.focus()); else toTray(); };
+
+  const settled = () => { setMixing(false); w.mixed(); requestAnimationFrame(() => foot.current?.querySelector<HTMLElement>('.deco-any')?.focus({ preventScroll: true })); };
 
   // The keys, before anything else gets them: the arrows would move the shelf, and Escape would leave the room.
   useEffect(() => {
@@ -248,7 +251,7 @@ export function Decorate({ world, doc, mine, change, done, tray }: { world: Worl
     const key = (e: globalThis.KeyboardEvent) => {
       const k = e.key, a = ARROWS[k], mod = e.ctrlKey || e.metaKey, el = e.target as HTMLElement, own = () => { e.preventDefault(); e.stopPropagation(); }; if (!el.closest) return;
       const bar = el.closest('.bar'); if (bar && (k !== 'Escape' || bar.querySelector('[aria-expanded=true]'))) return; // what is over the room has keys of its own
-      if (k === 'Escape') { own(); if (w.grip?.up) { w.grip.why = 'Left as it was'; w.letGo(); } else if (el.closest('.deco-mixer')) { setMixing(false); w.mixed(); requestAnimationFrame(() => foot.current?.querySelector<HTMLElement>('.deco-any')?.focus()); } else if (w.sel) leave(); else if (list.current?.contains(el)) toTray(); else out.current.done(); return; }
+      if (k === 'Escape') { own(); if (w.grip?.up) { w.grip.why = 'Left as it was'; w.letGo(); } else if (el.closest('.deco-mixer')) settled(); else if (w.sel) leave(); else if (list.current?.contains(el)) toTray(); else out.current.done(); return; }
       if (el.matches('input[type=text], input[type=search], select')) return;
       if (mod && k.toLowerCase() === 'z') { own(); if (e.shiftKey) w.redo(); else w.undo(); return; }
       if (mod && k.toLowerCase() === 'y') { own(); w.redo(); return; }
@@ -333,8 +336,8 @@ export function Decorate({ world, doc, mine, change, done, tray }: { world: Worl
       <p className="deco-say" role="status" data-on={said.on || undefined}>{said.text}</p>
 
       <div className="deco-foot" ref={foot}>
-        {mixing && sel && def!.any && <Mixer key="tint" colour={tintNow!} near={near()} aside={aside} pick={(c, trying) => w.alter(() => { sel.tint = c; }, trying)} shut={() => { setMixing(false); w.mixed(); }} />}
-        {mixing && !sel && tab === 'walls' && <Mixer key={side} colour={paintNow} near={near()} aside={aside} pick={paint} shut={() => { setMixing(false); w.mixed(); }} />}
+        {mixing && sel && def!.any && <Mixer key="tint" colour={tintNow!} near={near()} aside={aside} pick={(c, trying) => w.alter(() => { sel.tint = c; }, trying)} shut={settled} />}
+        {mixing && !sel && tab === 'walls' && <Mixer key={side} colour={paintNow} near={near()} aside={aside} pick={paint} shut={settled} />}
         {sel && def ? (
           <div className="deco-chosen deco-card" role="group" aria-label={def.name}>
             <b>{def.name}</b>

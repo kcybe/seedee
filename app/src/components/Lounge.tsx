@@ -44,6 +44,10 @@ export function Lounge({ of }: { of: Profile }) {
     return () => { removeEventListener('keydown', keys, true); sheet.removeEventListener('cancel', stay); };
   }, []);
 
+  // What was pressed is gone by now, and the keyboard goes on with what came instead.
+  const from = useRef('');
+  useEffect(() => { if (deco) from.current = 'header .solid'; else if (shelf) from.current = 'footer .wide'; if (here && !deco && document.activeElement === document.body) house.current!.querySelector<HTMLElement>(shelf ? '.front .cta' : from.current || 'footer .wide')?.focus({ preventScroll: true }); }, [here, shelf, !front, !deco]);
+
   if (undrawn || trouble) return <div className="lounge" ref={house} data-bare=""><div className="none"><h1>{undrawn ? 'This browser can’t draw rooms' : 'The room can’t be shown just now'}</h1><button type="button" className="cta" onClick={home}>Back to {whose} profile</button></div></div>;
   const world = here ? visit((v) => v.world) as World : null;
   return (
@@ -74,13 +78,14 @@ export function Lounge({ of }: { of: Profile }) {
 
 // The disc in front on their shelf.
 function Front({ disc: d, mine, play }: { disc: Disc; mine: boolean; play(): Promise<void> }) {
-  const { toggle } = useDiscs(), own = useOwn((own) => !!own.find(d));
+  const { toggle } = useDiscs(), own = useOwn((own) => !!own.find(d)), key = useRef<HTMLButtonElement>(null);
+  useEffect(() => { if (own && document.activeElement === document.body) key.current?.focus({ preventScroll: true }); }, [own]);
   return (
     <div className="card front">
       <button type="button" className="round" aria-label="Previous disc" onClick={() => visit((v) => v.leaf(-1))}><Left /></button>
       <div>
         <p role="status"><strong>{d.title}</strong><span>{[d.artist, d.year].filter(Boolean).join(' · ')}</span></p>
-        <Job className="cta" job={play}>Play disc</Job>
+        <Job className="cta" ref={key} job={play}>Play disc</Job>
         {!mine && (own ? <span className="on">On your shelf</span> : <Job className="cta quiet" job={() => toggle(d)}>Add to your shelf</Job>)}
       </div>
       <button type="button" className="round" aria-label="Next disc" onClick={() => visit((v) => v.leaf(1))}><Right /></button>

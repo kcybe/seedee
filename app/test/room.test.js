@@ -9,6 +9,7 @@ const ROOM = { v: 1, look: 'studio', shell: 'studio', board: { place: 'left', ti
 const puts = async (a) => { const got = []; await a.page.route('**/api/profile/room', (route) => { got.push(JSON.parse(route.request().postData())); return a.refuse ? route.fulfill({ status: 500, json: { error: 'The disk is full.' } }) : route.fallback(); }); return got; };
 const go = (a, to) => a.page.evaluate((to) => { history.pushState({}, '', to); dispatchEvent(new PopStateEvent('popstate')); }, to), tile = (a, n) => a.page.locator('.deco-tiles button').nth(n).click(), here = (a) => a.page.evaluate(() => window.__visit.world.doc.things.map((t) => t.is)), many = async (s, who, handle) => (await saved(s, who, handle)).things.length;
 const furnish = async (s, who, room = ROOM) => { const r = await s.call.as(who)('/api/profile/room', post(room, 'PUT')); assert.ok(r.status < 300, r.data?.error); }, decorate = async (a) => { await button(a, 'Decorate').click(); await a.page.locator('.deco-tiles button').first().waitFor(); };
+const stands = (a, on) => until(() => a.page.evaluate((on) => document.activeElement.matches(on), on), on);
 
 suite('a room', (it) => [
   it('has an address of its own, and the way back from there is to whose it is', async ({ s, on }) => {
@@ -77,6 +78,12 @@ suite('a room', (it) => [
     await page.locator('#find').click(); await keyboard.type('a b'); assert.equal(await page.locator('#find').inputValue(), 'a b'); assert.equal(await page.locator('.front').count(), 0); await page.locator('#find').fill('');
     await account.click(); await menu.waitFor(); const one = await page.evaluate(() => document.activeElement.textContent); await keyboard.press('ArrowDown'); assert.notEqual(await page.evaluate(() => document.activeElement.textContent), one); await keyboard.press('Escape'); await menu.waitFor({ state: 'detached' }); assert.equal(new URL(page.url()).pathname, '/people/ada/room');
     await decorate(a); await account.click(); await menu.waitFor(); await keyboard.press('Escape'); await menu.waitFor({ state: 'detached' }); assert.equal(await page.locator('.deco').count(), 1, 'only the menu shuts');
+  }),
+  it('keeps the keyboard where one is, whatever comes and goes', async ({ s, on }) => {
+    const ada = await seen(s, 'Ada'); await furnish(s, ada); const a = await on({ as: ada, at: '/people/ada/room' }), { page } = a, { keyboard } = page, press = async (name) => { await page.getByRole('button', { name, exact: true }).focus(); await keyboard.press('Enter'); }; await inside(a);
+    await press('Look through your discs'); await stands(a, '.front .cta'); await keyboard.press('Escape'); await stands(a, 'footer .wide'); await press('Decorate'); await page.locator('.deco-tiles button').first().waitFor(); await stands(a, '.deco *');
+    await press('Walls and floor'); await press('Any colour'); await press('Done with this colour'); await stands(a, '.deco-any'); await keyboard.press('Enter'); await page.locator('.deco-mixer').waitFor(); await page.getByRole('button', { name: 'Done with this colour' }).focus(); await keyboard.press('Escape'); await stands(a, '.deco-any');
+    await page.locator('.deco-done').focus(); await keyboard.press('Enter'); await stands(a, 'header .solid');
   }),
   it('can’t be shown without WebGL, and says so on both pages', async ({ s, on }) => {
     await seen(s, 'Bea'); const a = await on({ as: await s.member('Ada'), at: '/people/bea' }), { page } = a; // the app itself needs WebGL to be told apart from one that is still loading
