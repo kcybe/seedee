@@ -1,20 +1,20 @@
 // Neon: for whoever lives at night, plays, and makes noise of their own.
 import * as THREE from 'three';
 import { Piece, V, cord, ellipse, lathe, leg, noise, pad, piping, rounded } from '../shape.js';
-import { FLAT, board, bow, brick, bump, clamp, drawn, limb, panel, sawn, spread, tipped } from './loud_kit.js';
+import { FLAT, board, bow, brick, bump, clamp, drawn, inked, limb, panel, sawn, spread, tipped } from './loud_kit.js';
 const { PI, sin, cos, abs, max, min, exp, hypot, atan2 } = Math;
 const plain = (w, h, d) => new THREE.BoxGeometry(w, h, d);
 
 // ---------- the machine ----------
 export const GAME = { w: 5.2, h: 12.4, y: 11.2 }; // the sheet that screen and sign are cut from, and where its middle is
 export function arcade() {
-  const c = new Piece(), W = 6.3, w = W - 0.7;
+  const c = inked(new Piece(), 'body', { dark: '#131317', metal: '#8f9095' }), W = 6.3, w = W - 0.7;
   const side = [[-3.3, 0.25, 0.1], [2.7, 0.25, 0.1], [2.95, 6.3, 0.5], [3.95, 7.0, 0.35], [3.75, 8.15, 0.3], [1.75, 8.85, 0.4], [0.55, 13.5, 0.5], [2.35, 14.5, 0.35], [2.2, 17.0, 0.5], [-2.6, 17.2, 0.7], [-3.3, 14.6, 1.0]];
   c.solid(w, 6.4, 5.6, [0, 3.4, -0.3]).solid(w, 1.3, 3.4, [0, 7.3, 1.6]).solid(w, 9, 3.2, [0, 12, -1.7]).solid(w, 2.6, 4.6, [0, 15.8, -0.4]);
   for (const s of [-1, 1]) {
     c.solid(0.35, 17, 5, [s * (W / 2 - 0.17), 8.6, -0.4]);
-    const shape = sawn(side); c.add('side', board(shape, 0.36, { edge: 0.03, curve: 4 }), { at: [s * (W / 2 - 0.18), 0, 0], turn: [0, -PI / 2, 0] });
-    const line = shape.getPoints(4).slice(0, -1).map((p) => [p.x, p.y]); c.add('trim', bow(line.filter((p, i) => !i || hypot(p[0] - line[i - 1][0], p[1] - line[i - 1][1]) > 0.02), 0.13, { closed: true }), { at: [s * (W / 2 - 0.18), 0, 0], turn: [0, -PI / 2, 0] });
+    const shape = sawn(side); c.add('side', board(shape, 0.36, { edge: 0.03, curve: 3 }), { at: [s * (W / 2 - 0.18), 0, 0], turn: [0, -PI / 2, 0] });
+    const line = shape.getPoints(3).slice(0, -1).map((p) => [p.x, p.y]); c.add('trim', bow(line.filter((p, i) => !i || hypot(p[0] - line[i - 1][0], p[1] - line[i - 1][1]) > 0.02), 0.13, { closed: true, m: 5 }), { at: [s * (W / 2 - 0.18), 0, 0], turn: [0, -PI / 2, 0] });
     // stripes that go up the side
     for (const [k, slot] of [[0, 'trim'], [1, 'two'], [2, 'trim']]) c.add(slot, new THREE.ShapeGeometry(sawn([[-3.2, 1.6 + k * 1.05, 0.02], [-0.6 + k * 0.1, 5.2 + k * 0.85, 0.7], [2.6, 5.2 + k * 0.85, 0.02], [2.63, 4.72 + k * 0.85, 0.02], [-0.42 + k * 0.1, 4.72 + k * 0.85, 0.7], [-3.2, 0.95 + k * 1.05, 0.02]].map(([z, y, r]) => [z * -s, y, r]), 0), 4), { at: [s * (W / 2 + 0.012), 0, 0], turn: [0, s * PI / 2, 0] });
   }
@@ -26,18 +26,18 @@ export function arcade() {
   const slope = atan2(8.75 - 8.05, 2.0), on = (x, z, up = 0) => [x, 8.38 + up * cos(slope) - z * sin(slope), 2.75 + z * cos(slope) + up * sin(slope)], put = (x, z, up) => ({ at: on(x, z, up), turn: [slope, 0, 0] });
   c.add('dark', brick(w, 0.2, 2.25, 0.05), put(0, 0, -0.1)).add('dark', brick(w, 1.6, 0.25, 0.05), { at: [0, 7.35, 3.62], turn: [-0.16, 0, 0] }).add('dark', brick(w, 0.25, 1.1, 0.05), { at: [0, 6.6, 3.2], turn: [0.62, 0, 0] });
   for (const x of [-1.95, 0.75]) {
-    c.add('metal', lathe([[0, 0], [0.42, 0], [0.42, 0.03], [0.3, 0.05], [0, 0.05]], 24), put(x, 0.1, 0.01)).add('metal', cord([on(x, 0.1, 0), on(x + 0.05, 0.02, 0.85)], 0.075, 8, 1)).add('trim', new THREE.SphereGeometry(0.27, 12, 8), { at: on(x + 0.055, 0.0, 0.98) });
-    for (let i = 0; i < 6; i++) { const bx = x + 0.75 + (i % 3) * 0.5, bz = (i < 3 ? -0.2 : 0.32) - (i % 3 === 1 ? 0.1 : 0) + 0.02; c.add('metal', lathe([[0.21, 0], [0.21, 0.04], [0.16, 0.06]], 12), put(bx, bz, 0)).add(i < 3 ? 'trim' : 'two', lathe([[0.155, 0], [0.155, 0.1], [0, 0.125]], 12), put(bx, bz, 0.02)); }
+    c.add('metal', lathe([[0, 0], [0.42, 0], [0.42, 0.03], [0.3, 0.05], [0, 0.05]], 16), put(x, 0.1, 0.01)).add('metal', cord([on(x, 0.1, 0), on(x + 0.05, 0.02, 0.85)], 0.075, 6, 1)).add('trim', new THREE.SphereGeometry(0.27, 10, 6), { at: on(x + 0.055, 0.0, 0.98) });
+    for (let i = 0; i < 6; i++) { const bx = x + 0.75 + (i % 3) * 0.5, bz = (i < 3 ? -0.2 : 0.32) - (i % 3 === 1 ? 0.1 : 0) + 0.02; c.add('metal', lathe([[0.21, 0], [0.21, 0.04], [0.16, 0.06]], 9), put(bx, bz, 0)).add(i < 3 ? 'trim' : 'two', lathe([[0.155, 0], [0.155, 0.1], [0, 0.125]], 9), put(bx, bz, 0.02)); }
   }
-  for (const x of [-0.45, 0.45]) c.add('two', lathe([[0, 0], [0.13, 0], [0.13, 0.06], [0, 0.07]].slice(1), 14), put(x - 0.1, -0.72, 0));
+  for (const x of [-0.45, 0.45]) c.add('two', lathe([[0, 0], [0.13, 0], [0.13, 0.06], [0, 0.07]].slice(1), 9), put(x - 0.1, -0.72, 0));
   // the screen, deep in its frame; then the speaker, and the sign with its light
   const tilt = -atan2(1.2, 4.65), sy = 11.15, sz = 0.72;
   c.add('dark', brick(w, 5.0, 0.2, 0.02), { at: [0, sy, sz - 0.62], turn: [tilt, 0, 0] });
   for (const s of [-1, 1]) c.add('dark', brick(0.72, 4.75, 0.5, 0.1), { at: [s * (w / 2 - 0.34), sy, sz - 0.28], turn: [tilt, s * -0.35, 0] });
   for (const s of [-1, 1]) c.add('dark', brick(w, 0.6, 0.5, 0.1), { at: [0, sy + s * 2.15 * cos(tilt), sz - 0.28 + s * 2.15 * sin(tilt)], turn: [tilt + s * 0.4, 0, 0] });
-  c.add('screen', pad(rounded(4.5, 3.9, [0.35, 0.35, 0.35, 0.35], 48), 0.1, { r: 0.04, crown: 0.16, faces: 5, mids: 1, arc: 1, open: true }), { at: [0, sy, sz - 0.46], turn: [tilt, 0, 0] });
+  c.add('screen', pad(rounded(4.5, 3.9, [0.35, 0.35, 0.35, 0.35], 40), 0.1, { r: 0.04, crown: 0.16, faces: 5, mids: 1, arc: 1, open: true }), { at: [0, sy, sz - 0.46], turn: [tilt, 0, 0] });
   c.add('dark', brick(w, 0.2, 2.2, 0.03), { at: [0, 13.95, 1.25], turn: [-0.5, 0, 0] });
-  for (const x of [-1.5, 1.5]) for (let i = 0; i < 5; i++) c.add('metal', brick(1.5, 0.05, 0.05, 0.02), { at: [x, 13.72 + i * 0.1, 0.92 + i * 0.19], turn: [-0.5, 0, 0] });
+  for (const x of [-1.5, 1.5]) for (let i = 0; i < 4; i++) c.add('metal', brick(1.5, 0.05, 0.05, 0.02), { at: [x, 13.72 + i * 0.1, 0.92 + i * 0.19], turn: [-0.5, 0, 0] });
   c.add('screen', plain(w, 2.05, 0.1), { at: [0, 15.75, 2.12], turn: [-0.06, 0, 0] });
   for (const y of [14.65, 16.85]) c.add('metal', brick(w, 0.14, 0.2, 0.03), { at: [0, y, 2.18 - (y - 15.75) * 0.06] });
   c.add('dark', brick(w, 0.2, 4.7, 0.03), { at: [0, 17.0, -0.25], turn: [0.04, 0, 0] }).add('dark', brick(w, 14.4, 0.2, 0.03), { at: [0, 7.6, -3.1] }).add('dark', brick(w, 2.7, 0.2, 0.03), { at: [0, 15.7, -2.85], turn: [0.26, 0, 0] });
@@ -97,7 +97,7 @@ export function gamingchair() {
   }
   c.add('dark', brick(2.6, 0.35, 3.0, 0.1), { at: [0, 4.15, 0.1] });
   // the seat: a middle to sit on, and walls beside it
-  c.add('one', pad(rounded(6.0, 6.0, [1.0, 1.0, 1.1, 1.1], 84, 2.4), 1.3, { r: 0.5, crown: 0, back: 0, open: true, faces: 9, mids: 1, arc: 4, bend(p, k) { const e = clamp((abs(p.x) - 1.7) / 1.2); p.z += (k.side > 0 ? 1 : 0) * (0.62 * e * e * (3 - 2 * e) + drawn(k, 34, 0.03, 2)); p.z -= (k.side > 0 ? 1 : 0) * 0.25 * clamp((-p.y - 1.9) / 1.1); }, mark: (p, k) => [clamp(0.1 + 0.6 * exp(-(1 - min(1, k.s)) * 5)), clamp(0.5 * bump(k.s - 1.1, 0.4) + 0.4 * clamp((abs(p.x) - 2.2) * 2))] }), { at: [0, 4.92, 0.45], turn: FLAT });
+  c.add('one', pad(rounded(6.0, 6.0, [1.0, 1.0, 1.1, 1.1], 80, 2.4), 1.3, { r: 0.5, crown: 0, back: 0, open: true, faces: 9, mids: 1, arc: 4, bend(p, k) { const e = clamp((abs(p.x) - 1.7) / 1.2); p.z += (k.side > 0 ? 1 : 0) * (0.62 * e * e * (3 - 2 * e) + drawn(k, 34, 0.03, 2)); p.z -= (k.side > 0 ? 1 : 0) * 0.25 * clamp((-p.y - 1.9) / 1.1); }, mark: (p, k) => [clamp(0.1 + 0.6 * exp(-(1 - min(1, k.s)) * 5)), clamp(0.5 * bump(k.s - 1.1, 0.4) + 0.4 * clamp((abs(p.x) - 2.2) * 2))] }), { at: [0, 4.92, 0.45], turn: FLAT });
   const press = (y, by) => { const q = abs(((y / by) % 1 + 1.5) % 1 - 0.5) * by; return 0.11 * bump(q, 0.09); };
   c.add('two', panel(5.3, () => 1.62, (x, y, e) => 0.12 + e * (0.10 * (1 - (x / 1.7) ** 2) - press(y + 0.1, 0.9)), { ny: 42, nx: 8 }), { at: [0, 5.6, 0.5], turn: FLAT });
   // the back, cut like a shield: wide where the shoulders are, narrow at the neck
@@ -141,7 +141,7 @@ export function glowcube() {
 
 // ---------- to play ----------
 export function synth() {
-  const c = new Piece(), W = 10.6, D = 3.5, y = 8.2, low = [-3.6, 3.6];
+  const c = inked(new Piece(), 'discs', { dark: '#121214' }), W = 10.6, D = 3.5, y = 8.2, low = [-3.6, 3.6];
   c.solid(W, 0.8, D, [0, y + 0.35, 0], 0.1);
   // the stand: two crosses, joined
   for (const z of [-1.15, 1.15]) { c.add('metal', cord([[low[0], 0.15, z], [3.0, y - 0.15, z]], 0.17, 10, 1)).add('metal', cord([[low[1], 0.15, z + 0.34 * Math.sign(z) * -1], [-3.0, y - 0.15, z - 0.34 * Math.sign(z)]], 0.17, 10, 1)); }

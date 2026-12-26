@@ -22,7 +22,12 @@ export const toEgg = (x, y, z, c, r) => { const X = (x - c[0]) / r[0], Y = (y - 
 export function skin(far, [x0, y0, z0], [x1, y1, z1], step) {
   const nx = Math.ceil((x1 - x0) / step) + 1, ny = Math.ceil((y1 - y0) / step) + 1, nz = Math.ceil((z1 - z0) / step) + 1, at = (i, j, k) => i + nx * (j + ny * k);
   const v = new Float32Array(nx * ny * nz), own = new Int32Array(nx * ny * nz).fill(-1), pos = [], nor = [], idx = [], E = 0.02;
-  for (let k = 0, n = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) v[n++] = far(x0 + i * step, y0 + j * step, z0 + k * step);
+  // block by block: where the skin is far off, one look is enough for all of a block
+  const B = 4, half = (B - 1) / 2, clear = half * step * sqrt(3) * 1.5;
+  for (let k = 0; k < nz; k += B) for (let j = 0; j < ny; j += B) for (let i = 0; i < nx; i += B) {
+    const d = far(x0 + (i + half) * step, y0 + (j + half) * step, z0 + (k + half) * step), near = abs(d) < clear;
+    for (let c = k; c < min(nz, k + B); c++) for (let b = j; b < min(ny, j + B); b++) for (let a = i; a < min(nx, i + B); a++) v[at(a, b, c)] = near ? far(x0 + a * step, y0 + b * step, z0 + c * step) : d;
+  }
   for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
     let sx = 0, sy = 0, sz = 0, n = 0; const o = at(i, j, k), first = v[o] < 0; let same = true;
     for (let c = 1; c < 8 && same; c++) same = v[o + (c & 1) + nx * ((c >> 1) & 1) + nx * ny * (c >> 2)] < 0 === first;
@@ -169,6 +174,9 @@ export const lacquer = (color, roughness = 0.3) => made(physical({ color, roughn
 export const boucle = (color) => made(physical({ color, roughness: 1, specularIntensity: 0.15, sheen: 0.7, sheenRoughness: 0.7, sheenColor: lighter(color, 0.2) }), { grain: ['wool', 0.95, 0.75], dirt: 0.36 });
 // Split cane, woven close.
 export const rattan = (color) => made(physical({ color, roughness: 0.62, clearcoat: 0.12, clearcoatRoughness: 0.5, side: THREE.DoubleSide }), { grain: ['weave', 0.17, 1.2], dirt: 0.6 });
-export const mirror = () => made(physical({ color: '#e6ecee', metalness: 1, roughness: 0.1 }), { rough: 0.08, dirt: 0 });
+// A mirror shows no room of ours, only its light; so that it isn't grey, some of what mirrors do is drawn on it.
+export const mirror = (map) => made(physical({ color: '#eef3f4', metalness: 1, roughness: 0.1, emissive: '#ffffff', emissiveIntensity: 0.55, emissiveMap: map }), { rough: 0.08, dirt: 0 });
+// Parts of several colours that share one material: the slots named in `inks` are drawn into `slot`, each in its own.
+export const inked = (c, slot, inks) => { const add = c.add; c.add = (s, g, o = {}) => add.call(c, inks[s] ? slot : s, g, inks[s] ? { ...o, ink: inks[s] } : o); return c; };
 // How something that points up has to be turned to point along `n`.
 export const facing = (n, up = V(0, 1, 0)) => new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(up, n.clone().normalize())).toArray().slice(0, 3);

@@ -1,7 +1,7 @@
 // Pop: few forms, all of them round, in colours that don't ask first.
 import * as THREE from 'three';
 import { Piece, V, box, cord, ellipse, lathe, noise, pad, piping, rounded } from '../shape.js';
-import { FLAT, bump, chance, clamp, drawn, facing, full, limb, mat, melted, pot, shaded, skin, tipped, toCapsule, toEgg } from './loud_kit.js';
+import { FLAT, bump, chance, clamp, drawn, facing, full, limb, mat, melted, pot, shaded, skin, spread, tipped, toCapsule, toEgg } from './loud_kit.js';
 const { PI, sin, cos, abs, max, min, exp, hypot, atan2 } = Math;
 
 // All of one piece, as if it had been poured: a wall that goes round the back and comes down to be the arms, a seat, four feet.
@@ -15,7 +15,7 @@ export function blobchair() {
     const u = abs(x), foot = toCapsule(u, y, z, [2.45, 1.4, 2.0], [2.5, 0.5, 2.1], 1.05), heel = toCapsule(u, y, z, [2.3, 1.4, -2.2], [2.35, 0.5, -2.3], 1.05);
     return -melted(-melted(d, min(foot, heel), 0.7), y - 0.02, 0.35);
   };
-  const g = skin(far, [-4.9, -0.1, -5.1], [4.9, 8.1, 4.8], 0.255);
+  const g = skin(far, [-4.9, -0.1, -5.1], [4.9, 8.1, 4.8], 0.28);
   c.add('cloth', g, { mark: () => [0, 0] });
   // where the two halves of the cover are sewn together: over the wall, all the way round, and down in front of the arms
   const seam = [], find = (x, y, z, dx, dy, dz) => { for (let k = 0; k < 16; k++) { const d = far(x, y, z) * 0.9; x += dx * d; y += dy * d; z += dz * d; } return [x - dx * 0.005, y - dy * 0.005, z - dz * 0.005]; };
@@ -27,14 +27,14 @@ export function blobchair() {
 
 // A tube of lacquer that couldn't keep straight, around a mirror.
 export function wavymirror() {
-  const c = new Piece({ ground: false }), base = rounded(4.5, 7.3, [2.0, 2.0, 2.0, 2.0], 330), N = base.length, waves = 15, loop = base.map(([x, y], i) => {
+  const c = new Piece({ ground: false }), base = rounded(4.5, 7.3, [2.0, 2.0, 2.0, 2.0], 450), N = base.length, waves = 15, loop = base.map(([x, y], i) => {
     const a = base[(i + N - 1) % N], b = base[(i + 1) % N], l = hypot(b[0] - a[0], b[1] - a[1]), d = 0.30 * sin((i / N) * waves * 2 * PI); return [x + ((b[1] - a[1]) / l) * d, y - ((b[0] - a[0]) / l) * d, 0];
   });
-  const every = loop.filter((_, i) => i % 2 === 0), g = limb(every, () => 0.43, { n: 180, m: 12, closed: true });
+  const every = loop.filter((_, i) => i % 2 === 0), g = limb(every, () => 0.43, { n: 225, m: 10, closed: true });
   c.solid(5, 0.9, 0.7, [0, 3.7, 0.3], 0.4).solid(5, 0.9, 0.7, [0, -3.7, 0.3], 0.4).solid(0.9, 7, 0.7, [2.3, 0, 0.3], 0.4).solid(0.9, 7, 0.7, [-2.3, 0, 0.3], 0.4);
   c.add('frame', g, { at: [0, 0, 0.34], scale: [1, 1, 0.8] });
   const s = new THREE.Shape(loop.filter((_, i) => i % 3 === 0).map(([x, y]) => new THREE.Vector2(x, y))); c.add('mirror', new THREE.ShapeGeometry(s), { at: [0, 0, 0.24], mark: () => [0, 0] });
-  return c.done();
+  const out = c.done(); spread(out.mirror, 5.2, 8.0); return out;
 }
 
 // Three shells for the back, one long seat, and two rolls for arms. Each part has a colour of its own.
@@ -44,7 +44,7 @@ export function popsofa() {
   for (const s of [-1, 1]) c.solid(3.4, 3.4, 7.8, [s * 5.75, 3.05, 0.1], 1.6);
   c.add('three', pad(rounded(W, 6.6, [0.5, 0.5, 0.5, 0.5], 56), 1.35, { open: true, r: 0.25, faces: 2, mids: 1, arc: 3, mark: () => [0, 0] }), { at: [0, 0.98, -0.05], turn: FLAT });
   // the seat
-  { const g = pad(rounded(W - 0.35, 7.0, [0.9, 0.9, 0.9, 0.9], 136, 2.6), 2.1, { r: 0.85, rb: 0.5, crown: 0.26, back: 0, open: true, faces: 12, mids: 1, arc: 4, belly: 0.06, bend(p, k) {
+  { const g = pad(rounded(W - 0.35, 7.0, [0.9, 0.9, 0.9, 0.9], 108, 2.6), 2.1, { r: 0.85, rb: 0.5, crown: 0.26, back: 0, open: true, faces: 12, mids: 1, arc: 4, belly: 0.06, bend(p, k) {
     const f = k.side > 0 ? 1 : 0, e = 1 - min(1, k.s); for (const x of [-1.62, 1.62]) p.z -= clamp(f + (k.s > 1 ? 0.7 : 0)) * 0.13 * bump(p.x - x, 0.16); p.z += f * (0.07 * noise(p.x * 0.5, p.y * 0.5, 2) * min(1, e * 4) - 0.14 * bump(p.y - 0.2, 1.7) * (bump(p.x + 3.1, 1.4) + 0.6 * bump(p.x - 0.3, 1.3))) + f * drawn(k, 40, 0.045, 4);
   }, mark: (p, k) => [clamp(0.06 + 0.5 * exp(-(1 - min(1, k.s)) * 6)), 0] });
     const put = { at: [0, 2.72, 0.55], turn: FLAT }; c.add('one', g, put); }
@@ -90,7 +90,7 @@ export function mushroomlamp() {
   for (let i = 0; i <= 7; i++) { const t = i / 7; cap.push([0.85 + (R - 1.05) * t, y + 0.85 - 0.95 * t ** 1.7]); }
   for (let i = 1; i <= 5; i++) { const a = -PI / 2 + (i / 5) * PI / 2; cap.push([R - 0.2 + 0.2 * cos(a), y + 0.1 + 0.2 * sin(a)]); }
   for (let i = 1; i <= 16; i++) { const a = (i / 16) * PI / 2; cap.push([R * cos(a) ** 0.86, y + 0.1 + 2.65 * sin(a) ** 0.94]); }
-  const g = lathe(cap, 56), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), r = hypot(x, z) / R, a = atan2(z, x); p.setY(i, p.getY(i) + 0.13 * r * r * sin(a * 2 + 0.7) + 0.07 * r * noise(x * 0.5, z * 0.5, 3)); } g.computeVertexNormals();
+  const g = lathe(cap, 50), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), r = hypot(x, z) / R, a = atan2(z, x); p.setY(i, p.getY(i) + 0.13 * r * r * sin(a * 2 + 0.7) + 0.07 * r * noise(x * 0.5, z * 0.5, 3)); } g.computeVertexNormals();
   c.add('shade', g);
   // the spots, each lying on the hat like a drop
   const r = chance(12); for (const [a, up, size] of [[0.3, 1.22, 0.62], [1.35, 0.78, 0.7], [2.2, 0.42, 0.46], [2.75, 0.98, 0.5], [3.7, 0.62, 0.74], [4.5, 1.1, 0.44], [4.95, 0.45, 0.6], [5.75, 0.7, 0.52], [0.55, 0.38, 0.5], [1.7, 0.2, 0.34], [3.05, 0.25, 0.42], [4.3, 0.18, 0.36], [6.05, 0.2, 0.4]]) {
@@ -126,8 +126,8 @@ export function cactus() {
     return curve.getPointAt(1);
   };
   const top = arm([[0, 2.0, 0], [0.05, 6, 0.03], [-0.05, 10, 0], [0, 13.2, 0]], 1.22, 20, 0.6, 0.11);
-  arm([[0.7, 6.1, 0], [2.0, 6.25, 0.05], [2.66, 7.1, 0.05], [2.7, 8.8, 0.02], [2.66, 10.7, 0]], 0.74, 16, 1.0);
-  arm([[-0.7, 7.8, 0.1], [-1.75, 7.95, 0.2], [-2.35, 8.7, 0.2], [-2.38, 10.0, 0.2], [-2.34, 11.5, 0.2]], 0.66, 15, 0.9);
+  arm([[0.3, 6.08, 0], [2.0, 6.25, 0.05], [2.66, 7.1, 0.05], [2.7, 8.8, 0.02], [2.66, 10.7, 0]], 0.74, 16, 1.0);
+  arm([[-0.3, 7.78, 0.08], [-1.75, 7.95, 0.2], [-2.35, 8.7, 0.2], [-2.38, 10.0, 0.2], [-2.34, 11.5, 0.2]], 0.66, 15, 0.9);
   // the flowers
   for (const [p, size] of [[top, 1], [new THREE.Vector3(2.66, 10.68, 0), 0.62]]) for (const [n, out, tilt] of [[9, 0.95, 0.35], [7, 0.62, 0.95]]) for (let i = 0; i < n; i++) { const a = (i / n) * 2 * PI + tilt + r() * 0.1; c.add('flower', new THREE.SphereGeometry(1, 7, 4), { at: [p.x + cos(a) * out * 0.52 * size, p.y + (0.02 + 0.35 * tilt) * size, p.z + sin(a) * out * 0.52 * size], scale: [out * 0.62 * size, 0.07 * size, 0.25 * size], turn: [0, -a, tilt * 0.8] }); }
   return c.done();

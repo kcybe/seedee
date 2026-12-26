@@ -9,7 +9,7 @@ export function cordsofa() {
   const c = new Piece(), w = 5.0; c.solid(14.6, 2.6, 7.6, [0, 1.35, 0], 0.7).solid(9.6, 3.2, 1.6, [-2.5, 4.3, -2.95], 0.7, [-0.1, 0, 0]).solid(1.5, 1.7, 5.4, [-6.5, 3.6, 0.7], 0.7);
   for (let i = 0; i < 3; i++) {
     const x = (i - 1) * w, back = i < 2;
-    c.add('cloth', pad(rounded(w, 8.5, [1.4, 1.4, 1.4, 1.4], 84, 2.4), 2.95, { r: 0.85, rb: 0.6, crown: 0.22, open: true, faces: 9, mids: 2, arc: 4, belly: 0.1, bend(p, k) {
+    c.add('cloth', pad(rounded(w, 8.5, [1.4, 1.4, 1.4, 1.4], 80, 2.4), 2.95, { r: 0.85, rb: 0.6, crown: 0.22, open: true, faces: 9, mids: 2, arc: 4, belly: 0.1, bend(p, k) {
       const f = k.side > 0 ? 1 : 0, e = 1 - min(1, k.s); p.z += f * (0.08 * noise(p.x * 0.5 + i * 7, p.y * 0.5, 2) * min(1, e * 4) - 0.2 * bump(p.y + 0.6 - i * 0.4, 1.6) * bump(p.x - 0.4 + i * 0.5, 1.5) + drawn(k, 26, 0.05, i + 2)); p.x += 0.05 * noise(p.y * 0.5, p.z, i * 5);
     }, mark: (p, k) => [clamp(0.05 + 0.6 * exp(-(1 - min(1, k.s)) * 6)), 0] }), { at: [x, 1.5, 0], turn: FLAT });
     if (!back) continue;
@@ -61,21 +61,21 @@ export function shagrug() {
 
 export function lavalamp() {
   const c = new Piece(); c.solid(1.4, 1.2, 1.4, [0, 0.6, 0], 0.5);
-  c.add('metal', lathe([[0, 0], [0.88, 0], [0.94, 0.05], [0.93, 0.14], [0.62, 1.0], [0.6, 1.12], [0.66, 1.28], [0.76, 1.62], [0.79, 1.74], [0.74, 1.76], [0.7, 1.7], [0, 1.62]], 40));
-  c.add('metal', lathe([[0.44, 4.18], [0.47, 4.22], [0.45, 4.36], [0.33, 4.98], [0.29, 5.04], [0, 5.05]], 32));
-  c.add('shade', lathe([[0.68, 1.68], [0.74, 1.9], [0.72, 2.3], [0.42, 4.24]], 36));
+  c.add('metal', lathe([[0, 0], [0.88, 0], [0.94, 0.05], [0.93, 0.14], [0.62, 1.0], [0.6, 1.12], [0.66, 1.28], [0.76, 1.62], [0.79, 1.74], [0.74, 1.76], [0.7, 1.7], [0, 1.62]], 30));
+  c.add('metal', lathe([[0.44, 4.18], [0.47, 4.22], [0.45, 4.36], [0.33, 4.98], [0.29, 5.04], [0, 5.05]], 26));
+  c.add('shade', lathe([[0.68, 1.68], [0.74, 1.9], [0.72, 2.3], [0.42, 4.24]], 28));
   // what rises, and what has just let go
   const r = (seed, x, y, z) => 1 + 0.12 * noise(x * 2.4 + seed, y * 2, z * 2.4);
-  for (const [x, y, z, a, b, s] of [[0, 1.86, 0, 0.62, 0.34, 1], [0.08, 2.42, 0.02, 0.36, 0.52, 2], [-0.12, 3.18, 0.05, 0.27, 0.32, 3], [0.14, 3.62, -0.05, 0.17, 0.2, 4], [-0.03, 4.05, 0, 0.32, 0.17, 5], [-0.28, 2.5, 0.18, 0.13, 0.15, 6]]) { const g = new THREE.SphereGeometry(1, 16, 12), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const k = r(s, p.getX(i), p.getY(i), p.getZ(i)); p.setXYZ(i, p.getX(i) * a * k, p.getY(i) * b * k, p.getZ(i) * a * k); } g.computeVertexNormals(); c.add('lava', g, { at: [x, y, z] }); }
+  for (const [x, y, z, a, b, s] of [[0, 1.86, 0, 0.62, 0.34, 1], [0.08, 2.42, 0.02, 0.36, 0.52, 2], [-0.12, 3.18, 0.05, 0.27, 0.32, 3], [0.14, 3.62, -0.05, 0.17, 0.2, 4], [-0.03, 4.05, 0, 0.32, 0.17, 5], [-0.28, 2.5, 0.18, 0.13, 0.15, 6]]) { const g = new THREE.SphereGeometry(1, 14, 9), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const k = r(s, p.getX(i), p.getY(i), p.getZ(i)); p.setXYZ(i, p.getX(i) * a * k, p.getY(i) * b * k, p.getZ(i) * a * k); } g.computeVertexNormals(); c.add('lava', g, { at: [x, y, z] }); }
   c.add('dark', cord([[-0.7, 0.05, -0.6], [-1.1, 0.04, -0.9], [-1.0, 0.04, -1.3]], 0.035, 4, 8)); return c.done();
 }
 // Two bells of plastic, one looking down on the other.
 export function domelamp() {
   const c = new Piece(); c.solid(1.9, 0.6, 1.9, [0, 0.4, 0], 0.3);
-  c.add('body', lathe(new THREE.SplineCurve([[1.62, 0.05], [1.62, 0.32], [1.46, 0.62], [1.05, 0.9], [0.74, 1.25], [0.68, 1.75], [0.76, 2.1]].map((p) => new THREE.Vector2(...p))).getPoints(20).reduce((a, p) => [...a, [p.x, p.y]], [[0, 0], [1.56, 0]]), 48));
-  const hood = [[0.74, 2.05]]; for (let i = 0; i <= 5; i++) { const t = i / 5; hood.push([0.8 + 1.25 * t, 2.5 - 0.38 * t ** 2.4]); } for (let i = 1; i <= 4; i++) { const a = -PI / 2 + (i / 4) * PI; hood.push([2.05 + 0.1 * cos(a), 2.22 + 0.1 * sin(a)]); } for (let i = 1; i <= 9; i++) { const a = (i / 9) * PI / 2; hood.push([2.1 * cos(a) ** 0.62, 2.32 + 1.12 * sin(a)]); }
-  c.add('shade', lathe(hood, 48)).add('body', lathe([[0.3, 0], [0.28, 0.1], [0.12, 0.17], [0, 0.18]], 20), { at: [0, 3.42, 0] });
-  for (let i = 0; i < 4; i++) { const a = (i / 4) * 2 * PI + 0.4; c.add('bulb', new THREE.SphereGeometry(0.2, 10, 8), { at: [cos(a) * 1.35, 2.16, sin(a) * 1.35] }); }
+  c.add('body', lathe(new THREE.SplineCurve([[1.62, 0.05], [1.62, 0.32], [1.46, 0.62], [1.05, 0.9], [0.74, 1.25], [0.68, 1.75], [0.76, 2.1]].map((p) => new THREE.Vector2(...p))).getPoints(11).reduce((a, p) => [...a, [p.x, p.y]], [[0, 0], [1.56, 0]]), 40));
+  const hood = [[0.74, 2.05]]; for (let i = 0; i <= 5; i++) { const t = i / 5; hood.push([0.8 + 1.25 * t, 2.5 - 0.38 * t ** 2.4]); } for (let i = 1; i <= 3; i++) { const a = -PI / 2 + (i / 3) * PI; hood.push([2.05 + 0.1 * cos(a), 2.22 + 0.1 * sin(a)]); } for (let i = 1; i <= 7; i++) { const a = (i / 7) * PI / 2; hood.push([2.1 * cos(a) ** 0.62, 2.32 + 1.12 * sin(a)]); }
+  c.add('shade', lathe(hood, 40)).add('body', lathe([[0.3, 0], [0.28, 0.1], [0.12, 0.17], [0, 0.18]], 20), { at: [0, 3.42, 0] });
+  for (let i = 0; i < 4; i++) { const a = (i / 4) * 2 * PI + 0.4; c.add('bulb', new THREE.SphereGeometry(0.2, 8, 5), { at: [cos(a) * 1.35, 2.16, sin(a) * 1.35] }); }
   c.add('dark', cord([[-1.2, 0.06, -1.0], [-1.7, 0.04, -1.3], [-1.6, 0.04, -1.8]], 0.04, 4, 8)); return c.done();
 }
 

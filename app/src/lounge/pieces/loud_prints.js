@@ -48,6 +48,10 @@ export function glowOf({ one, two, size: [w, h] }) {
 }
 export const fade = ([a, b, c]) => sheet(4, 256, (g) => { const k = g.createLinearGradient(0, 0, 0, 256); k.addColorStop(0, a); k.addColorStop(0.5, b); k.addColorStop(1, c); g.fillStyle = k; g.fillRect(0, 0, 4, 256); });
 function lazyOnce(f) { let kept; return () => (kept ??= f()); }
+export const shine = lazyOnce(() => sheet(256, 384, (g, w, h) => {
+  const k = g.createLinearGradient(0, 0, w * 0.4, h); k.addColorStop(0, '#7f97a6'); k.addColorStop(0.5, '#566773'); k.addColorStop(1, '#8a7f86'); g.fillStyle = k; g.fillRect(0, 0, w, h);
+  g.filter = 'blur(5px)'; g.fillStyle = 'rgba(255,255,255,0.30)'; for (const [x, b] of [[60, 74], [164, 20]]) { g.beginPath(); g.moveTo(x + 150, -10); g.lineTo(x + 150 + b, -10); g.lineTo(x - 110 + b, h + 10); g.lineTo(x - 110, h + 10); g.fill(); }
+}));
 // Nothing on at this hour.
 export const testcard = lazyOnce(() => sheet(344, 264, (g, w, h) => {
   g.fillStyle = '#5b6a6a'; g.fillRect(0, 0, w, h); g.strokeStyle = '#d9dccf'; g.lineWidth = 2; for (let x = 4; x < w; x += 28) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); } for (let y = 6; y < h; y += 28) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }

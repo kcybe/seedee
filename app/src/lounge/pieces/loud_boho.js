@@ -93,18 +93,18 @@ export function figtree() {
 export function pots() {
   const c = new Piece(), r = chance(733);
   { // round leaves, each on a long stalk of its own
-    const x = -1.75, z = -0.55; pot(c, [[0.95, 0], [1.2, 0.5], [1.28, 1.3], [1.2, 1.9], [1.22, 2.05]], { at: [x, 0, z], n: 32 });
-    for (let i = 0; i < 24; i++) { const a = i * 2.4, k = sqrt((i + 0.5) / 24), out = 1.75 * k * (0.85 + 0.3 * r()), y = 2.1 + 2.7 * (1 - k * k * 0.75) * (0.8 + 0.35 * r()), size = 0.95 * (0.72 + 0.45 * r()), tip = V(x + cos(a) * out, y, z + sin(a) * out); twig(c, [[x + cos(a) * 0.15, 1.7, z + sin(a) * 0.15], [x + cos(a) * out * 0.4, 1.8 + (y - 1.8) * 0.7, z + sin(a) * out * 0.4], tip], 0.032, '#8a9a58', 4); put(c, leaf({ long: size, wide: (t) => 0.52 * sqrt(clamp(1 - (2 * t - 1) ** 2)), up: -0.15 - 0.55 * k + 0.2 * r(), droop: 0.5, cup: -0.12, curl: 0.1, n: 6, across: 2, seed: i }), V(tip.x - cos(a) * size * 0.4, tip.y + 0.05, tip.z - sin(a) * size * 0.4), [0, -a, 0], between('#4d7f3c', '#7ba653', r())); }
+    const x = -1.75, z = -0.55; pot(c, [[0.95, 0], [1.2, 0.5], [1.28, 1.3], [1.2, 1.9], [1.22, 2.05]], { at: [x, 0, z], n: 26 });
+    for (let i = 0; i < 21; i++) { const a = i * 2.4, k = sqrt((i + 0.5) / 21), out = 1.75 * k * (0.85 + 0.3 * r()), y = 2.1 + 2.7 * (1 - k * k * 0.75) * (0.8 + 0.35 * r()), size = 0.95 * (0.72 + 0.45 * r()), tip = V(x + cos(a) * out, y, z + sin(a) * out); twig(c, [[x + cos(a) * 0.15, 1.7, z + sin(a) * 0.15], [x + cos(a) * out * 0.4, 1.8 + (y - 1.8) * 0.7, z + sin(a) * out * 0.4], tip], 0.032, '#8a9a58', 4); put(c, leaf({ long: size, wide: (t) => 0.52 * sqrt(clamp(1 - (2 * t - 1) ** 2)), up: -0.15 - 0.55 * k + 0.2 * r(), droop: 0.5, cup: -0.12, curl: 0.1, n: 5, across: 2, seed: i }), V(tip.x - cos(a) * size * 0.4, tip.y + 0.05, tip.z - sin(a) * size * 0.4), [0, -a, 0], between('#4d7f3c', '#7ba653', r())); }
   }
   { // a fern
-    const x = 1.55, z = -0.75; pot(c, [[0.8, 0], [1.15, 0.6], [1.3, 1.6], [1.05, 2.6], [1.12, 2.8]], { at: [x, 0, z], slot: 'two', n: 32 });
-    for (let i = 0; i < 17; i++) { const a = i * 2.4 + r() * 0.3, long = 2.7 + 1.1 * r(), up = 1.35 - 0.75 * (i / 17), n = 15, w = 0.46, pos = [], mark = [], idx = []; let X = 0, Y = 0, b = up; const ink = between(GREENS[1], '#7fa04a', r());
+    const x = 1.55, z = -0.75; pot(c, [[0.8, 0], [1.15, 0.6], [1.3, 1.6], [1.05, 2.6], [1.12, 2.8]], { at: [x, 0, z], slot: 'two', n: 26 });
+    for (let i = 0; i < 15; i++) { const a = i * 2.4 + r() * 0.3, long = 2.7 + 1.1 * r(), up = 1.35 - 0.75 * (i / 15), n = 13, w = 0.46, pos = [], mark = [], idx = []; let X = 0, Y = 0, b = up; const ink = between(GREENS[1], '#7fa04a', r());
       for (let k = 0; k <= n; k++) { const t = k / n, w1 = w * sin(PI * (0.12 + 0.86 * t)) ** 0.8; if (k) { X += cos(b) * long / n; Y += sin(b) * long / n; b -= 2.3 / n * (0.5 + t); } if (k < 1) continue; for (const s of [-1, 1]) { const q = pos.length / 3, nx = -sin(b), ny = cos(b), h = long / n * 0.40; for (const [d, v, l] of [[-h, 0, 0], [h, 0, 0], [h * 0.9, s * w1 * 0.6, 0.03], [h * 0.3 + 0.08, s * w1, -0.05 - 0.06 * t]]) { pos.push(X + cos(b) * d + nx * l, Y + sin(b) * d + ny * l, v); mark.push(0.5 + s * abs(v) / w * 0.5, -1); } if (s > 0) idx.push(q, q + 2, q + 1, q, q + 3, q + 2); else idx.push(q, q + 1, q + 2, q, q + 2, q + 3); } }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('mark', new THREE.Float32BufferAttribute(mark, 2)); g.setIndex(idx); g.computeVertexNormals(); put(c, g, [x + cos(a) * 0.2, 2.45, z + sin(a) * 0.2], [0, -a, 0], ink); }
   }
   { // an aloe
-    const x = 0.1, z = 1.35; pot(c, [[0.7, 0], [0.92, 0.35], [1.02, 1.0], [1.05, 1.25]], { at: [x, 0, z], slot: 'three', n: 30 });
-    for (let i = 0; i < 15; i++) { const a = i * 2.4, k = i / 15, long = 2.1 - 0.7 * k + 0.3 * r(), out = 0.28 + 1.25 * (1 - k) ** 0.8, R = 0.2 - 0.05 * k; c.add('green', limb([[x + cos(a) * 0.14, 1.0, z + sin(a) * 0.14], [x + cos(a) * out * 0.55, 1.0 + long * 0.45, z + sin(a) * out * 0.55], [x + cos(a) * out, 1.0 + long * (0.72 + 0.3 * k), z + sin(a) * out]], (t) => max(0.004, R * (1 - t) ** 0.75), { n: 6, m: 5 }), { ink: between('#5f8a68', '#8fae7c', r()), mark: STEM }); }
+    const x = 0.1, z = 1.35; pot(c, [[0.7, 0], [0.92, 0.35], [1.02, 1.0], [1.05, 1.25]], { at: [x, 0, z], slot: 'three', n: 22 });
+    for (let i = 0; i < 15; i++) { const a = i * 2.4, k = i / 15, long = 2.1 - 0.7 * k + 0.3 * r(), out = 0.28 + 1.25 * (1 - k) ** 0.8, R = 0.2 - 0.05 * k; c.add('green', limb([[x + cos(a) * 0.14, 1.0, z + sin(a) * 0.14], [x + cos(a) * out * 0.55, 1.0 + long * 0.45, z + sin(a) * out * 0.55], [x + cos(a) * out, 1.0 + long * (0.72 + 0.3 * k), z + sin(a) * out]], (t) => max(0.004, R * (1 - t) ** 0.75), { n: 5, m: 5 }), { ink: between('#5f8a68', '#8fae7c', r()), mark: STEM }); }
   }
   return c.done();
 }
@@ -112,7 +112,7 @@ export function pots() {
 // It lives near the ceiling and lets itself down. What it hangs in stands at nought.
 export function trailing() {
   const c = new Piece({ ground: false }), r = chance(402), knot = 5.2; c.solid(2.2, 1.5, 2.2, [0, 0, 0], 0.7);
-  c.add('body', lathe(new THREE.SplineCurve([[0.05, -1.0], [0.9, -0.85], [1.4, -0.2], [1.42, 0.45], [1.3, 0.75]].map((p) => new THREE.Vector2(...p))).getPoints(14).map((p) => [p.x, p.y]).concat([[1.2, 0.78], [1.15, 0.6], [1.1, 0.4]]), 40)).add('soil', lathe([[1.14, 0.42], [0.6, 0.5], [0, 0.52]], 18));
+  c.add('body', lathe(new THREE.SplineCurve([[0.05, -1.0], [0.9, -0.85], [1.4, -0.2], [1.42, 0.45], [1.3, 0.75]].map((p) => new THREE.Vector2(...p))).getPoints(11).map((p) => [p.x, p.y]).concat([[1.2, 0.78], [1.15, 0.6], [1.1, 0.4]]), 34)).add('soil', lathe([[1.14, 0.42], [0.6, 0.5], [0, 0.52]], 18));
   for (let i = 0; i < 4; i++) { const a = (i / 4) * 2 * PI + 0.4, X = cos(a), Z = sin(a); c.add('cord', cord([[0, -1.35, 0], [X * 0.95, -0.95, Z * 0.95], [X * 1.5, 0.1, Z * 1.5], [X * 1.36, 0.85, Z * 1.36], [X * 0.5, 3.6, Z * 0.5], [0, knot, 0]], 0.055, 5, 18)).add('cord', new THREE.SphereGeometry(0.13, 7, 5), { at: [X * 1.36, 0.95, Z * 1.36] }); }
   c.add('cord', cord([[0, knot, 0], [0, 9.4, 0]], 0.08, 6, 1)).add('cord', new THREE.SphereGeometry(0.2, 8, 6), { at: [0, knot, 0] }).add('cord', new THREE.SphereGeometry(0.22, 8, 6), { at: [0, -1.35, 0] }); for (let i = 0; i < 12; i++) { const a = i * 2.4; c.add('cord', cord([[0, -1.4, 0], [cos(a) * 0.14, -1.9, sin(a) * 0.14], [cos(a) * 0.2, -2.5 - 0.2 * r(), sin(a) * 0.2]], 0.04, 3, 3)); }
   const heart = (t) => 0.46 * sin(PI * t ** 0.55) ** 0.8;
