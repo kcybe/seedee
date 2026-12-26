@@ -16,6 +16,9 @@ const moulding = (w, d, line) => { const pos = [], idx = [], ring = (o) => [[-w 
 // Colours that go with a place, for what one colour to a part isn't enough for.
 const tinted = (g, f) => { const p = g.attributes.position, col = new Float32Array(p.count * 3), v = V(); for (let i = 0; i < p.count; i++) col.set(f(v.fromBufferAttribute(p, i), i), i * 3); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); };
 
+// What stands against a wall reaches back to it from the nearest place on the grid.
+const toWall = (out, by) => { for (const g of Object.values(out)) { g.translate(0, 0, by); g.computeBoundingBox(); g.computeBoundingSphere(); } return out; };
+
 // ---------- the library ----------
 const SPINES = ['#5b1f1a', '#23372b', '#1f2a3f', '#7a5a2e', '#3b2418', '#8a3a28', '#c9b48c', '#41504a', '#6d2f3a', '#a8803e', '#2a2523', '#d8caa8', '#4d5d74', '#7b2620'];
 // A book with a round back, its foot at nought.
@@ -59,7 +62,7 @@ export function bookcase() {
   c.add('wood', slab(W, 0.6, D, 0.04), { at: [0, H - 0.4, 0] }).add('wood', moulding(W, D, [[0, -0.9], [0.05, -0.8], [0.05, -0.55], [0.14, -0.4], [0.32, -0.22], [0.4, -0.12], [0.4, 0]]), { at: [0, H + 0.1, 0] }).add('wood', slab(W + 0.8, 0.12, D + 0.4, 0.04), { at: [0, H + 0.12, 0.2] });
   const x = W / 2 - t - 0.08; S.forEach((y, i) => { const tall = (S[i + 1] ?? H - 0.75) - y - 0.3; if (i === 1) { shelfOf(c, r, -x, 0.9, y, 0, tall, D); shelfOf(c, r, 3.0, x, y, 0, tall, D); } else if (i === 3) { shelfOf(c, r, -x + 1.9, x, y, 0, tall, D); } else shelfOf(c, r, -x, x, y, 0, tall, D); });
   c.add('clay', lathe([[0, 0], [0.4, 0], [0.42, 0.08], [0.3, 0.3], [0.62, 0.9], [0.58, 1.35], [0.24, 1.75], [0.22, 1.95], [0.34, 2.05]], 20), { at: [1.95, S[1], 0.15] }).add('brass', new THREE.SphereGeometry(0.62, 16, 10), { at: [-x + 0.95, S[3] + 0.98, 0.2] }).add('brass', lathe([[0, 0], [0.45, 0], [0.45, 0.08], [0.12, 0.16], [0.12, 0.4]], 14), { at: [-x + 0.95, S[3], 0.2] });
-  return c.done();
+  return toWall(c.done(), -1.05);
 }
 const vessel = (c, slot, pts, at, n = 14, more) => c.add(slot, lathe(pts, n), { at, ...more });
 export const decanter = (c, x, y, z) => { vessel(c, 'glass', [[0, 0], [0.46, 0], [0.5, 0.06], [0.52, 0.5], [0.46, 0.75], [0.17, 1.0], [0.13, 1.2], [0.2, 1.32]], [x, y, z], 12); vessel(c, 'discs', [[0, 0.05], [0.45, 0.05], [0.465, 0.46], [0, 0.46]], [x, y, z], 12, { ink: '#a8541a' }); vessel(c, 'glass', [[0, 1.2], [0.09, 1.22], [0.09, 1.34], [0.2, 1.48], [0.16, 1.66], [0, 1.72]], [x, y, z], 6); };
@@ -90,12 +93,12 @@ export function barcart() {
 export function gramophone() {
   const c = new Piece(); c.solid(2.5, 1.1, 2.5, [0, 0.55, 0.1], 0.05).solid(2.2, 0.2, 2.2, [0, 1.25, 0.1], 0.1);
   c.add('wood', slab(2.7, 0.2, 2.7, 0.05), { at: [0, 0.1, 0.1] }).add('wood', slab(2.4, 0.72, 2.4, 0.04), { at: [0, 0.52, 0.1] }).add('wood', slab(2.6, 0.2, 2.6, 0.07), { at: [0, 0.95, 0.1] });
-  c.add('brass', lathe([[0, 1.12], [0.98, 1.12], [1.0, 1.09], [1.0, 1.05]].reverse(), 28), { at: [0, 0, 0.2] }).add('dark', lathe([[0, 1.16], [0.92, 1.16], [0.94, 1.14], [0.92, 1.12]].reverse(), 32), { at: [0, 0, 0.2] }).add('horn', lathe([[0, 1.18], [0.3, 1.18], [0.31, 1.165]].reverse(), 18), { at: [0, 0, 0.2] }).add('brass', lathe([[0, 1.3], [0.04, 1.28], [0.05, 1.17]].reverse(), 8), { at: [0, 0, 0.2] });
+  c.add('brass', lathe([[0, 1.12], [0.98, 1.12], [1.0, 1.09], [1.0, 1.05]].reverse(), 28), { at: [0, 0, 0.2] }).add('dark', lathe([[0, 1.16], [0.92, 1.16], [0.94, 1.14], [0.92, 1.12]].reverse(), 28), { at: [0, 0, 0.2] }).add('horn', lathe([[0, 1.18], [0.3, 1.18], [0.31, 1.165]].reverse(), 18), { at: [0, 0, 0.2] }).add('brass', lathe([[0, 1.3], [0.04, 1.28], [0.05, 1.17]].reverse(), 8), { at: [0, 0, 0.2] });
   // the crank
   c.add('brass', cord([[1.2, 0.5, 0.2], [1.62, 0.5, 0.2]], 0.05, 6, 1)).add('brass', cord([[1.6, 0.5, 0.2], [1.6, 0.98, 0.42]], 0.05, 6, 1)).add('wood', lathe([[0, 0], [0.09, 0.02], [0.12, 0.2], [0.08, 0.4], [0, 0.42]], 10), { at: [1.62, 0.98, 0.42], turn: [0, 0, -PI / 2] });
   const line = new THREE.CatmullRomCurve3([[0.62, 1.28, 0.05], [0.62, 1.5, -0.7], [0.4, 1.75, -1.15], [0.05, 2.3, -1.3], [0, 2.95, -0.85], [0, 3.3, -0.1], [0, 3.52, 0.65]].map((p) => V(...p))), n = 13, m = 32, side = V(1, 0, 0), t = V(), u = V(), p = V();
   const at = (inn) => (a, k) => { const s = 0.16 + 0.84 * k ** 0.8; line.getPointAt(s, p); line.getTangentAt(s, t); u.crossVectors(t, side).normalize().negate(); const ang = a * 2 * PI, open = clamp((s - 0.45) / 0.55), petal = abs(sin(ang * 4)) ** 0.6, R = mix(0.09, 0.2, s) + 1.45 * open ** 2.6 * (1 + 0.10 * petal * open) - inn, x = V().crossVectors(u, t), back = -0.10 * open ** 6 * (1 - petal); return [p.x + x.x * cos(ang) * R + u.x * sin(ang) * R + t.x * back, p.y + u.y * sin(ang) * R + x.y * cos(ang) * R + t.y * back, p.z + u.z * sin(ang) * R + x.z * cos(ang) * R + t.z * back]; };
-  c.add('horn', net(n, m, at(0), { closed: true, turned: true })).add('horn', net(n, m, at(0.03), { closed: true })).add('brass', cord(Array.from({ length: 64 }, (_, i) => at(0.01)(i / 64, 1)), 0.035, 3, 64, true));
+  c.add('horn', net(n, m, at(0), { closed: true, turned: true })).add('horn', net(n, m, at(0.03), { closed: true })).add('brass', cord(Array.from({ length: 48 }, (_, i) => at(0.01)(i / 48, 1)), 0.035, 3, 48, true));
   c.add('brass', cord([[0.62, 1.2, 0.05], [0.62, 1.32, 0.03], [0.62, 1.36, -0.3], [0.62, 1.5, -0.7], [0.4, 1.75, -1.15]], 0.095, 7, 14)).add('brass', lathe([[0, 0.16], [0.24, 0.14], [0.26, 0], [0.24, -0.1]].reverse(), 16), { at: [0.62, 1.32, 0.05] }).add('brass', cord([[0, 1.0, -1.12], [0, 1.9, -1.3], [0, 2.3, -1.28]], 0.07, 6, 6));
   return c.done();
 }
@@ -148,7 +151,7 @@ export function fireplace() {
   for (const f of [[-1.15, 0.05, 2.0, 0.42, 0.2, 0.25], [-0.55, 0.3, 2.9, 0.5, -0.25, -0.3], [0.1, -0.1, 3.4, 0.6, 0.2, 0.15], [0.65, 0.25, 2.6, 0.48, 0.3, 0.4], [1.2, -0.05, 1.9, 0.4, -0.2, -0.2], [-0.2, 0.45, 1.9, 0.42, 0.15, 0.6], [0.4, 0.5, 1.6, 0.36, -0.2, -0.5], [-0.85, -0.2, 2.5, 0.45, 0.25, 1.1], [0.9, -0.3, 2.3, 0.42, -0.2, -1.0]]) flame(...f);
   parts.push([net(8, 18, (u, v) => { const x = mix(-1.9, 1.9, u), z = mix(1.0, -0.8, v); return [x, base + 0.42 + 0.22 * noise(x * 3, z * 3, 1) + 0.18 * cos(x * 0.8), z]; }), (i) => { const u = (i % 19) / 18, v = floor(i / 19) / 8, k = clamp(noise(u * 13, v * 6, 3) * 1.6 + 0.35) * (1 - (2 * u - 1) ** 6); return [1.7 * k, 0.42 * k * k, 0.05 * k]; }]);
   for (const [g, f] of parts) { for (let i = 0; i < g.attributes.position.count; i++) glow.push(...f(i)); c.add('bulb', g); }
-  const out = c.done(); out.bulb.setAttribute('color', new THREE.Float32BufferAttribute(glow, 3)); return out;
+  const out = c.done(); out.bulb.setAttribute('color', new THREE.Float32BufferAttribute(glow, 3)); return toWall(out, -0.62);
 }
 export function logbasket() {
   const c = new Piece(), pts = [], r = chance(83); c.solid(4.3, 2.4, 4.3, [0, 1.2, 0], 1); for (let i = 0; i <= 9; i++) { const y = 0.12 + i * 0.27, R = 1.86 + 0.26 * sin(i / 9 * 2.2); for (const [d, k] of [[-0.02, 0], [0.09, 0.07], [0.09, 0.19]]) pts.push([R + d, y + k]); } const top = pts.at(-1)[1] + 0.05;
@@ -205,11 +208,11 @@ export function woodround() {
 // ---------- the hotel bar ----------
 export function marbletable() {
   const c = new Piece(), top = 4.75; c.solid(4.8, 0.3, 4.8, [0, top - 0.15, 0], 0.15).solid(2.8, 0.3, 2.8, [0, 0.15, 0], 0.15);
-  c.add('marble', lathe([[0, top - 0.34], [2.2, top - 0.34], [2.36, top - 0.28], [2.4, top - 0.18], [2.38, top - 0.06], [2.3, top - 0.01], [2.2, top], [0, top]], 64)).add('brass', lathe([[2.0, top - 0.44], [2.24, top - 0.44], [2.26, top - 0.38], [2.2, top - 0.33]], 48));
-  c.add('brass', lathe([[0, 0], [1.42, 0], [1.46, 0.05], [1.44, 0.12], [1.3, 0.17], [1.28, 0.24], [0.95, 0.32], [0.55, 0.52], [0.34, 0.85], [0.26, 1.3], [0.24, 1.8]], 44));
+  c.add('marble', lathe([[0, top - 0.34], [2.2, top - 0.34], [2.36, top - 0.28], [2.4, top - 0.18], [2.38, top - 0.06], [2.3, top - 0.01], [2.2, top], [0, top]], 56)).add('brass', lathe([[2.0, top - 0.44], [2.24, top - 0.44], [2.26, top - 0.38], [2.2, top - 0.33]], 40));
+  c.add('brass', lathe([[0, 0], [1.42, 0], [1.46, 0.05], [1.44, 0.12], [1.3, 0.17], [1.28, 0.24], [0.95, 0.32], [0.55, 0.52], [0.34, 0.85], [0.26, 1.3], [0.24, 1.8]], 36));
   // a stem with flutes, between two rings, opening again towards the top
-  const F = 12; c.add('brass', net(8, F * 5, (u, v) => { const a = -u * 2 * PI, y = mix(1.75, top - 0.4, v), r = 0.25 + 0.05 * v + 1.35 * clamp((v - 0.45) / 0.55) ** 3; const f = (u * F) % 1, k = r * (1 - 0.13 * sqrt(max(0, 1 - (2 * f - 1) ** 2))); return [cos(a) * k, y, sin(a) * k]; }, { closed: true }));
-  for (const y of [1.72, 1.9]) c.add('brass', new THREE.TorusGeometry(0.29, 0.06, 6, 24).rotateX(PI / 2), { at: [0, y, 0] });
+  const F = 12; c.add('brass', net(6, F * 4, (u, v) => { const a = -u * 2 * PI, y = mix(1.75, top - 0.4, v), r = 0.25 + 0.05 * v + 1.35 * clamp((v - 0.45) / 0.55) ** 3; const f = (u * F) % 1, k = r * (1 - 0.13 * sqrt(max(0, 1 - (2 * f - 1) ** 2))); return [cos(a) * k, y, sin(a) * k]; }, { closed: true }));
+  for (const y of [1.72, 1.9]) c.add('brass', new THREE.TorusGeometry(0.29, 0.06, 5, 20).rotateX(PI / 2), { at: [0, y, 0] });
   return c.done();
 }
 export const COLUMN = { bulb: 12.1 };
@@ -229,7 +232,7 @@ export function sunburst() {
   const c = new Piece({ ground: false }), n = 40; c.solid(3.4, 3.4, 0.4, [0, 0, 0.3], 0.2);
   for (let i = 0; i < n; i++) { const a = (i / n) * 2 * PI, long = i % 4 === 0 ? 3.7 : i % 2 ? 2.65 : 3.15, w = i % 4 === 0 ? 0.2 : 0.15, pos = [], p = (r, x, z) => pos.push(cos(a) * r - sin(a) * x, sin(a) * r + cos(a) * x, z); p(1.5, -w * 0.55, 0.16); p(1.5, 0, 0.27); p(1.5, w * 0.55, 0.16); p(long * 0.86, -w, 0.14); p(long * 0.86, 0, 0.26); p(long * 0.86, w, 0.14); p(long, 0, 0.13); const g = mesh(pos, [0, 3, 1, 3, 4, 1, 3, 6, 4, 1, 4, 2, 4, 5, 2, 4, 6, 5]).toNonIndexed(); g.computeVertexNormals(); g.setIndex([...Array(18).keys()]); c.add('brass', g); }
   c.add('brass', lathe([[1.42, 0.52], [1.5, 0.56], [1.62, 0.5], [1.72, 0.36], [1.74, 0.16], [1.6, 0.05]].reverse(), 60), { turn: [PI / 2, 0, 0] }).add('brass', new THREE.TorusGeometry(1.86, 0.06, 6, 60), { at: [0, 0, 0.3] });
-  c.add('mirror', lathe([[0, 0.56], [0.5, 0.55], [1.0, 0.52], [1.44, 0.47]].reverse(), 48), { turn: [PI / 2, 0, 0] });
+  c.add('mirror', lathe([[0, 1.02], [0.4, 0.98], [0.8, 0.85], [1.15, 0.67], [1.44, 0.45]].reverse(), 48), { turn: [PI / 2, 0, 0] });
   return c.done();
 }
 // A tall palm: long bows, each with leaves that hang from it on both sides.

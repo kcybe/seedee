@@ -80,10 +80,10 @@ export function chesterfield() {
   for (const [n, at] of [[16, back], [6, arm(-1)], [6, arm(1)]]) buttons(c, 'leather', n, rows, at, 1, 3);
   for (const s of [-1, 1]) scroll(c, rows, s, s * X, F + 0.12, 1.2, 0.5, 0.34);
   for (const i of [-1, 0, 1]) sat(c, 5.2, 6.4, 1.5, [i * 5.23, 3.32, 0.95], { seed: i + 2, points: { c: 3, x: 5, y: 6 }, faces: 6 });
-  c.add('leather', pad(sparing(15.8, 1.6, [0.1, 0.1, 0.1, 0.1], { c: 1, x: 20, y: 2 }), 0.7, { r: 0.18, crown: 0.06, faces: 3, mids: 1, arc: 2, open: true, mark: (p, k) => [0.2 + 0.3 * exp(-abs(1 - min(1, k.s)) * 4), 0.1] }), { at: [0, 2.0, F - 0.3] });
+  c.add('leather', pad(sparing(15.8, 1.6, [0.1, 0.1, 0.1, 0.1], { c: 1, x: 12, y: 2 }), 0.7, { r: 0.18, crown: 0.06, faces: 3, mids: 1, arc: 2, open: true, mark: (p, k) => [0.2 + 0.3 * exp(-abs(1 - min(1, k.s)) * 4), 0.1] }), { at: [0, 2.0, F - 0.3] });
   nails(c, [[-7.8, 1.36, F + 0.09], [7.8, 1.36, F + 0.09]], 0.34);
   c.add('dark', slab(18.2, 0.2, 7.4, 0.05), { at: [0, 1.16, 0] });
-  for (const x of [-1, 1]) for (const z of [-1, 1]) c.add('wood', lathe(FOOT, 12), { at: [x * 8.7, 0, z > 0 ? F - 0.45 : B - 0.75], axis: 1 });
+  for (const x of [-1, 1]) for (const z of [-1, 1]) c.add('wood', lathe(FOOT, 10), { at: [x * 8.7, 0, z > 0 ? F - 0.45 : B - 0.75], axis: 1 });
   return deepen(c.done(), 'leather', dims);
 }
 

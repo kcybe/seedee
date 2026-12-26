@@ -12,14 +12,16 @@ export function glass(color = '#dfeae6', alpha = 0.12) {
     { vec3 sh = reflectedLight.directSpecular + reflectedLight.indirectSpecular; float edge = pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 2.5); gl_FragColor.a = saturate(opacity + 1.6 * max(sh.r, max(sh.g, sh.b)) + 0.5 * edge); }`); };
   m.customProgramCacheKey = () => 'glass'; return m;
 }
-// Clouds, and through them a few veins, wherever two noises meet.
+// Clouds, and through them veins that all run one way, but never straight, with finer ones across.
 export function marble(color, vein) {
   const m = made(new THREE.MeshPhysicalMaterial({ color, roughness: 0.16, clearcoat: 0.6, clearcoatRoughness: 0.08 }), { dirt: 0 }), was = m.onBeforeCompile;
   m.onBeforeCompile = (s) => {
     was(s); s.uniforms.uVein = { value: new THREE.Color(vein) };
     s.fragmentShader = s.fragmentShader.replace('uniform mat3 normalMatrix;', 'uniform mat3 normalMatrix; uniform vec3 uVein;')
-      .replace('diffuseColor.rgb *= 0.86 + 0.28 * gCloud;', `{ vec3 q = vAt + 1.6 * (gCloud - 0.5); float a = relief(uClouds, q * vec3(0.055, 0.030, 0.085) + 0.13, sd).w, b = relief(uClouds, q.zyx * vec3(0.05, 0.04, 0.09) + 0.57, sd).w;
-        float v = (1.0 - smoothstep(0.0, 0.022, abs(a - 0.5))) * smoothstep(0.38, 0.58, b) + 0.45 * (1.0 - smoothstep(0.0, 0.010, abs(b - 0.5))) * smoothstep(0.60, 0.42, a); diffuseColor.rgb = mix(diffuseColor.rgb * (0.90 + 0.18 * gCloud), uVein, saturate(v * 0.8 + 0.25 * smoothstep(0.52, 0.75, a))); }`);
+      .replace('diffuseColor.rgb *= 0.86 + 0.28 * gCloud;', `{ vec3 q = vAt; float a = relief(uClouds, q * 0.045 + 0.13, sd).w - 0.5, b = relief(uClouds, q.zyx * 0.13 + 0.57, sd).w - 0.5;
+        float one = abs(sin(dot(q, vec3(1.15, 0.60, 0.80)) + 6.0 * a + 2.5 * b)), two = abs(sin(dot(q, vec3(-0.95, 1.1, 1.30)) + 6.0 * a + 4.0 * b + 1.3));
+        float v = (1.0 - smoothstep(0.0, mix(0.03, 0.20, smoothstep(-0.10, 0.12, b)), one)) * smoothstep(-0.16, 0.02, b) + 0.5 * (1.0 - smoothstep(0.0, 0.05, two)) * smoothstep(0.05, -0.08, b);
+        diffuseColor.rgb = mix(diffuseColor.rgb * (0.90 + 0.18 * gCloud), uVein, saturate(v * 0.8 + 0.14 * (1.0 - smoothstep(0.0, 0.7, one)))); }`);
   };
   m.customProgramCacheKey = () => 'marble'; return m;
 }
