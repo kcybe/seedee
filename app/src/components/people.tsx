@@ -7,7 +7,7 @@ import { usePopup } from '~/lib/popup';
 import { smaller } from '~/lib/portrait';
 import { HERE, server, source } from '~/lib/server';
 import type { Disc, Profile, Somebody } from '~/lib/types';
-import { say, useCollection } from '~/lib/use';
+import { say, useCollection, useUser } from '~/lib/use';
 import { isBurned } from '../../../server/app/services/cd.js';
 import { Avatar } from './Avatar';
 import { Grid, Job, PlayButton, Section, Some, Sorter, Tile, artistAndYear, count } from './discs';
@@ -34,6 +34,8 @@ const since = (at: number) => new Date(at).toLocaleDateString('en', { month: 'lo
 export function PersonPage({ of: p }: { of: Profile }) {
   const [plain, setPlain] = useState(false), [editing, setEditing] = useState(false), own = p.me && !plain; // `plain`: one's own as others see it
   const back = useRef<HTMLButtonElement>(null), edit = useRef<HTMLButtonElement>(null), seen = useRef<HTMLButtonElement>(null), was = useRef(plain);
+  const router = useRouter(), known = useUser()?.handle;
+  useEffect(() => { if (p.me && known && known !== p.handle) void router.invalidate(); }, [p]); // it was changed on another device, and the menu still has the one before
   useEffect(() => { if (was.current !== plain) (plain ? back : seen).current?.focus(); was.current = plain; }, [plain]); // what was pressed is gone
   return (
     <>
@@ -146,7 +148,9 @@ function Editing({ of: p, close }: { of: Profile; close(): void }) {
   useEffect(() => { box.current!.querySelector('input')!.focus(); }, []);
   const save = async (f: FormData) => {
     const said = (k: string) => String(f.get(k)).trim(), name = said('name'), handle = said('handle').replace(/^@/, '').toLowerCase(), line = said('line');
-    const now = await changeProfile({ line, ...(handle !== p.handle && { handle }) }); // first what can be refused: a handle may be somebody else’s
+    if (!name) throw new Error('Your name needs at least one letter');
+    // Only what is another now: the rest may have been changed on another device since. And first what can be refused: a handle may be somebody else’s.
+    const now = await changeProfile({ ...(line !== p.line && { line }), ...(handle !== p.handle && { handle }) });
     if (name !== p.name) await rename(name);
     if (now.handle !== p.handle) await navigate({ to: '/people/$handle', params: { handle: now.handle }, replace: true });
     await router.invalidate({ sync: true });

@@ -101,6 +101,15 @@ suite('somebody’s page', (it) => [
     for (const n of ['One', 'Two', 'Three']) await tick(n, false).click(); await tick('Three', true).waitFor(); await shown('One', 'Two', 'Three');
     await tick('One', true).click(); await tick('One', false).waitFor(); await shown('Two', 'Three');
   }),
+  it('what was changed on another device is found, and stays', async ({ s, on }) => {
+    const ada = await s.member('Ada'), nora = await s.member('Nora'), a = await on({ as: ada }), { page } = a, now = async () => (await s.call.as(ada)('/api/people/winter')).data, edit = page.getByRole('button', { name: 'Edit', exact: true }), name = page.getByRole('textbox', { name: 'Name', exact: true }), menu = async (has) => { await me(a).click(); await page.locator('.mine .who', { hasText: has }).waitFor(); await page.keyboard.press('Escape'); };
+    // the menu still has the handle from before, which is somebody else's by now
+    await profile(s, ada, { handle: 'winter' }); await profile(s, nora, { handle: 'ada', seen: true }); await own(a, 'Profile'); await a.at('/people/winter'); await edit.waitFor(); await menu('@winter');
+    await profile(s, ada, { handle: 'summer' }); await own(a, 'Replay'); await a.at('/replay'); await own(a, 'Profile'); await a.at('/people/summer'); await edit.waitFor(); await menu('@summer'); // and nobody's
+    // a name that can't be is said before anything is changed, and a line that somebody didn't touch isn't written over
+    await profile(s, ada, { handle: 'winter', line: 'From the phone' }); await edit.click(); await name.fill('  '); await page.getByLabel('Handle').fill('spring'); await page.keyboard.press('Enter'); await page.getByText('Your name needs at least one letter').waitFor(); assert.equal((await now()).handle, 'winter');
+    await page.getByLabel('Handle').fill('summer'); await name.fill('Ada Winter'); await page.keyboard.press('Enter'); await heading(a, 'Ada Winter').waitFor(); await page.getByText('From the phone').waitFor(); assert.equal((await now()).line, 'From the phone');
+  }),
   it('somebody else’s has their discs, and what both have is worked out here', async ({ s, on }) => {
     const ada = await s.member('Ada'), nora = await seen(s, 'Nora Lind', { line: 'Mostly winter records.' }); for (const id of ['MPREb_okcomp', 'MPREb_damnce']) await collection(s, nora, id); await collection(s, ada, 'MPREb_okcomp');
     const night = await burn(s, nora, 'Night drive'), secret = await burn(s, nora, 'Secret'); await profile(s, nora, { burned: [night.id] });
