@@ -170,7 +170,7 @@ export class Visit {
   #fly(dt, now) {
     const { world: w } = this;
     if (this.starts) { // where it stands is measured once, and then only the camera moves
-      this.starts = false; this.over = false; this.#measure(); if (this.el) this.#cube(); w.stir(); document.body.dataset.lounge = this.fading ? 'fade' : 'going'; this.tell({ at: 'going' }); this.off = 3;
+      this.starts = false; this.over = false; document.body.dataset.lounge = this.fading ? 'fade' : 'going'; this.#measure(); if (this.el) this.#cube(); w.stir(); this.tell({ at: 'going' }); this.off = 3;
       const page = this.#page(), sheet = page.parentElement, { top } = page.getBoundingClientRect(), hid = this.f.under - top; Object.assign(page.style, { willChange: 'transform, opacity', transformOrigin: `50% ${innerHeight / 2 - top}px`, clipPath: hid > 0 && !this.fading ? `inset(${hid}px -100vw -100vh)` : '' }); sheet.querySelector('.find').style.willChange = 'opacity';
     }
     if (this.off) { this.off--; dt = Math.min(dt, 0.017); } // the browser puts the page into a layer of its own now, which may take a picture longer. That is no step the camera has to make up for.

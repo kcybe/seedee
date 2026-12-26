@@ -37,4 +37,5 @@
   .lounge > footer:has(.front) .playing p { display: block; } .lounge > footer { grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 8px; } .lounge > footer > :is(.chip, .front, .playing) { grid-column: 1; grid-row: auto; justify-self: center; } .lounge > footer > .playing { width: min(400px, 100%); grid-template-columns: 40px minmax(0, 1fr) repeat(3, 40px); }
   .lounge { --gap: 8px; } .chip.leave { width: 40px; padding: 0; } .chip.leave > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .page .lounge h1 { padding: 10px 14px; }
 }
+@starting-style { .lounge > :is(header, footer), .lounge[data-there]::after { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .room-cube *, .lounge, .lounge * { transition-duration: .01s !important; } }

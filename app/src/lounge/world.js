@@ -165,7 +165,7 @@ export class World {
     for (const t of [...doc.things, ...doc.wall]) {
       seen.add(t); let o = this.furniture.get(t); const id = `${t.is} ${t.tint} ${t.disc ?? ''}`;
       if (o && o.userData.id !== id) { this.drop(t, o); o = null; }
-      if (!o) { o = build(t.is, t.tint, { lit: this.lit, map: t.disc ? this.printOf(t.disc) : null }); o.userData.id = id; o.userData.thing = t; this.furniture.set(t, o); this.stuffed.add(o); this.small(o); o.traverse((m) => { if (m.isMesh && !['rug', 'fringe'].includes(m.name) && !PIECES[t.is].hangs) m.layers.enable(SHUT); }); }
+      if (!o) { o = build(t.is, t.tint, { lit: this.lit, map: t.disc ? this.printOf(t.disc) : null }); if (PIECES[t.is].hangs) this.trim(o, H - PIECES[t.is].hangs); o.userData.id = id; o.userData.thing = t; this.furniture.set(t, o); this.stuffed.add(o); this.small(o); o.traverse((m) => { if (m.isMesh && !['rug', 'fringe'].includes(m.name) && !PIECES[t.is].hangs) m.layers.enable(SHUT); }); }
       const p = standing(doc, t), had = o.userData.box; o.position.set(p.x, p.y + (t === but?.thing ? but.lift : 0), p.z); o.rotation.y = p.ry;
       // rugs lie a hair apart, so that they never fight over who is on top
       if (PIECES[t.is].lies) o.position.y = 0.004;
@@ -176,6 +176,8 @@ export class World {
     this.burns = [...this.furniture.values()].some((o) => PIECES[o.userData.is].lamp?.flickers || o.children.some((m) => m.material.userData.lives));
     this.setLamps(); this.stir();
   }
+  // What hangs from the ceiling ends there. As a small box the room has none, and a cord would go on into the page.
+  trim(o, top) { for (const { geometry: g } of o.children) { const p = g.attributes.position; if (g.userData.trimmed) continue; g.userData.trimmed = true; for (let i = 0; i < p.count; i++) if (p.getY(i) > top) p.setY(i, top); p.needsUpdate = true; g.boundingBox = null; g.computeBoundingSphere(); } }
   // Little parts aren't worth drawing a second time in the shine of the floor.
   small(o) { o.traverse((m) => { if (['bulb', 'metal', 'brass', 'cord', 'dark', 'soil', 'discs', 'clay', 'stem', 'fringe', 'card'].includes(m.name)) { m.layers.disable(0); m.layers.enable(1); } }); }
   drop(t, o) { if (o.userData.box) this.touched.union(o.userData.box); if (PIECES[o.userData.is].lamp) this.moved = true; o.removeFromParent(); o.userData.dispose(); this.furniture.delete(t); }
