@@ -267,10 +267,10 @@ export class Case {
   }
   // The graphics card lost the prints: make them again.
   renew() {
-    for (const [part, t] of Object.entries(this.prints)) {
+    return Object.entries(this.prints).map(([part, t]) => {
       t.version = 0; // there is nothing left of it to hand over once more
-      t.userData.again().then((n) => { if (this.prints[part] === t) this.print(part, n); else n.dispose(); }, () => {});
-    }
+      return t.userData.again().then((n) => { if (this.prints[part] === t) this.print(part, n); else n?.dispose(); }, () => {});
+    });
   }
   // Hand the graphics memory back. The shared shapes stay.
   strip() {

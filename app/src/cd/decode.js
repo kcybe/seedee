@@ -1,9 +1,12 @@
 // A picture the way the graphics card takes it: its pixels, from the bottom up. `square` cuts out the middle
 // of one that isn't, as a video's thumbnail isn't. Decoded, a cover takes six megabytes, and three times that
 // while it is worked on: so they take turns, and nothing is left for the garbage collector to find later.
-let last = Promise.resolve();
+// Nor are more than AHEAD of them made before the first is `taken`: how fast they are put on the card is another matter (turns.js).
+const AHEAD = 4;
+let last = Promise.resolve(), out = 0, room = null;
+export function taken() { out = Math.max(0, out - 1); room?.(); }
 export async function decode(from, square = false) {
-  const file = from instanceof Blob ? from : await fetched(from), mine = last.then(() => pixels(file, square));
+  const file = from instanceof Blob ? from : await fetched(from), mine = last.then(async () => { if (out >= AHEAD) await new Promise((ok) => { room = ok; }); const image = await pixels(file, square); out++; return image; });
   last = mine.catch(() => {});
   return mine;
 }

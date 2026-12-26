@@ -9,7 +9,8 @@ import { Deck } from './audio.js';
 import { Song } from './song.js';
 import { keysOf, Order } from './order.js';
 import { fetchScans } from './scans.js';
-import { loadPicture } from './pictures.js';
+import { loadPicture, taken } from './pictures.js';
+import { Turns } from './turns.js';
 import { scansOf } from './rooms.js';
 import { letGo, surface } from './surfaces.js';
 import { HINTED, LONG, Pace, byProcessor, maybeProcessor } from './pace.js';
@@ -363,7 +364,7 @@ export async function start(canvas, collection, ask) {
     player.display.idle('GETTING READY');
     resolveAhead(a, a.tracks[first]);
     wantScans(c);
-    await prepare(c, FULL);
+    turns.hurry(c); await prepare(c, FULL); turns.hurry(null);
     if (cases.includes(c)) { c.unpack(); await stage.ready(c.group); } // or the sequence would stop for it halfway
     if (S.hero === null && S.part) await hasten();
     while (far()) await new Promise((ok) => waiting.push(ok)); // or on its way from far
@@ -877,7 +878,7 @@ export async function start(canvas, collection, ask) {
     if (a.kind === 'Mix') return; // there is only this one
     fetchScans(a, async (kind, url) => {
       if (c.scans[kind]) return;
-      if (kind !== 'back') { const t = await texture(url).catch(() => null); if (!t || !here()) return void t?.dispose(); c.print(kind, t); }
+      if (kind !== 'back') { const t = await texture(c, here, url).catch(() => null); if (!t || !here()) return void t?.dispose(); c.print(kind, t); }
       c.scans[kind] = url;
       if (cases[S.loaded] === c) showScans();
     }, here);
@@ -932,22 +933,24 @@ export async function start(canvas, collection, ask) {
 
   // ---------- pictures ----------
   const drawn = async (draw, a) => print(draw(a), () => drawn(draw, a));
-  const texture = async (url, square, px = Infinity) => upload(stage.renderer, print(await loadPicture(url, square), () => texture(url, square, px)), px);
+  // `c` is the case it is for, and `here` says whether it still wants it. If it doesn't, there is none.
+  const texture = async (c, here, url, square, px = Infinity) => { const image = await loadPicture(url, square); try { return await turns.take(c, here, () => upload(stage.renderer, print(image, () => texture(c, here, url, square, px)), px)); } finally { taken(); } };
+  const turns = new Turns(stage.renderer.getContext(), (c) => { const i = cases.indexOf(c); return Math.min(Math.abs(i - S.focus), Math.abs(i - S.cursor)); });
   // Covers are fetched for the cases near the front, and let go again away from it, so a big collection
   // costs no more memory than a small one. On the shelf a cover is as big as the screen can show; the one
   // that comes out of it is needed whole.
   const NEAR = 9, FAR = 12, FULL = 1200, HALF = 600;
   const shelfPx = () => (stage.pixels(shots.browse(), 1.206, 1) > HALF * 1.1 ? FULL : HALF);
   function cover(c, px = shelfPx()) {
-    const body = c.build();
+    const body = c.build(), here = () => c.group === body && c.px === px;
     if (c.px >= px) return c.covered;
     c.px = px;
-    return c.covered = (c.album.kind === 'Mix' ? drawn(burnedCover, c.album) : texture(coverOf(c.album), true, px).catch((e) => { c.poor = !link.now.up; if (c.album.thumb) return texture(c.album.thumb, true, px); throw e; })).catch(() => (c.prints.cover ? null : coverTexture(c.album)))
-      .then((t) => { if (t) { if (c.group === body && c.px === px) c.print('cover', t); else t.dispose(); } });
+    return c.covered = (c.album.kind === 'Mix' ? drawn(burnedCover, c.album) : texture(c, here, coverOf(c.album), true, px).catch((e) => { c.poor = !link.now.up; if (c.album.thumb) return texture(c, here, c.album.thumb, true, px); throw e; })).catch(() => (c.prints.cover ? null : coverTexture(c.album)))
+      .then((t) => { if (t) { if (here()) c.print('cover', t); else t.dispose(); } });
   }
   function prepare(c, px) {
-    const a = c.album, body = c.build();
-    if (a.disc || a.kind === 'Mix') c.pending ??= (a.disc ? texture(`/art/${a.slug}-disc.jpg`) : drawn(burnedDisc, a)).then((t) => { if (c.group === body) c.print('disc', t); else t.dispose(); }, () => {});
+    const a = c.album, body = c.build(), here = () => c.group === body;
+    if (a.disc || a.kind === 'Mix') c.pending ??= (a.disc ? texture(c, here, `/art/${a.slug}-disc.jpg`) : drawn(burnedDisc, a)).then((t) => { if (here()) c.print('disc', t); else t?.dispose(); }, () => {});
     return Promise.all([cover(c, px), c.pending]);
   }
   function shade() { for (const c of cases) c.fade(!canPlay(c.album)); }
@@ -962,7 +965,7 @@ export async function start(canvas, collection, ask) {
       else if (d > FAR && Math.abs(i - S.cursor) > FAR && !S.busy && i !== S.loaded && i !== S.hero && ![...S.stand?.values() ?? []].includes(c)) c.strip();
     });
   }
-  canvas.addEventListener('webglcontextrestored', () => { arrived(); stage.look = null; wear(worn.now.look, worn.now.record); settling = 4; cases.forEach((c) => c.renew()); guess(); });
+  canvas.addEventListener('webglcontextrestored', () => { arrived(); stage.look = null; wear(worn.now.look, worn.now.record); settling = 4; void turns.renew(cases.flatMap((c) => c.renew())); guess(); });
 
   // ---------- loop ----------
   let last = performance.now(), moved = gsap.globalTimeline.time(), slow = 0, settling = 4, breath = 0, tired = calm;
@@ -1068,7 +1071,7 @@ export async function start(canvas, collection, ask) {
     gsap.to(S, { part: 0, duration: 2.2, delay: 0.5, ease: 'power3.out' });
     shoot('browse', 2.6);
   }
-  loop();
+  loop(); turns.begin();
   setView('intro'); settled = true;
   setTimeout(() => { if (document.body.dataset.view === 'intro') setView('browse'); }, calm ? 0 : 1500); // a disc may have been started from the store by now
 
