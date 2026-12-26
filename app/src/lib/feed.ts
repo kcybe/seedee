@@ -17,11 +17,15 @@ let whose = '', filling: Promise<void> | null = null, dry = false;
 /** More songs when only a few are left. `who` they are for, when the page opens: somebody else gets their own. */
 export function fillFeed(who?: string): Promise<void> {
   if (who) dry = false;
-  if (who && who !== whose) { whose = who; filling = null; feed.set({ songs: [], at: 0 }); }
+  if (who && who !== whose) { whose = who; filling = null; feed.set({ songs: [], at: 0 }); void play(); } // what was offered before is heard no longer
   const { songs, at } = feed.now;
   if (dry || songs.length - at > AHEAD) return Promise.resolve();
   const mine = whose;
-  return filling ??= getSamples().then((more) => { if (mine !== whose) return; dry = !more.length; feed.set({ songs: [...feed.now.songs, ...more] }); }).finally(() => { if (mine === whose) filling = null; });
+  return filling ??= getSamples().then((more) => {
+    if (mine !== whose) return;
+    const { songs, at } = feed.now; dry = !more.length; feed.set({ songs: [...songs, ...more] });
+    if (at >= songs.length) void play(); // the page is open already, and waits for them
+  }).finally(() => { if (mine === whose) filling = null; });
 }
 
 // ---------- the sound ----------
@@ -30,8 +34,9 @@ class Voice {
   constructor() {
     this.el.preload = 'auto';
     this.el.ontimeupdate = () => { if (this.#counts) progress(this); };
-    this.el.onended = () => { if (this.#counts) step(1); };
-    this.el.onerror = () => { if (this.#counts) missed(); };
+    this.el.onended = () => { if (this.#counts) onward(); };
+    // It lets go of the song, also when it isn't its turn yet: then that is asked for anew when it is, or when somebody presses Listen.
+    this.el.onerror = () => { if (this.from === Infinity) return; const counts = this.#counts; this.stop(); if (counts) missed(); };
     this.el.onplaying = () => { if (this.#counts && wanted) { misses = 0; feed.set({ sound: 'playing' }); } };
     this.el.onwaiting = () => { if (this.#counts && wanted) feed.set({ sound: 'loading' }); };
     // what is known about a song can be of a longer recording than this one
@@ -50,6 +55,7 @@ class Voice {
   }
   // Somebody went back to it before it made way for another song, and its half minute may be over.
   again() { if (this.el.currentTime > this.from) this.el.currentTime = this.from; }
+  get over() { return this.from < Infinity && (this.el.ended || this.el.currentTime >= this.from + CLIP); }
   /** Silent, and to be played: if it was still on its way out, the end of that would pause it before it has begun. */
   quiet() { clearInterval(this.#fade); this.el.volume = 0; }
   to(volume: number) {
@@ -68,16 +74,20 @@ let now = new Voice(), next = new Voice(), misses = 0, wanted = false, away = fa
 function progress({ el, from }: Voice) {
   const part = (el.currentTime - from) / CLIP;
   heard.set({ part: Math.max(0, Math.min(1, part)) });
-  if (part >= 1) step(1);
+  if (part >= 1) onward();
 }
+// By itself it goes on only while somebody listens: what ends or fails after they have paused leaves it paused.
+function onward() { if (wanted) step(1); }
 // One that won't play is passed over. Three in a row, and it isn't the songs.
-function missed() { if (++misses >= 3) { wanted = false; feed.set({ sound: 'silent' }); } else step(1); }
+function missed() { if (!wanted) return; if (++misses >= 3) { wanted = false; feed.set({ sound: 'silent' }); } else step(1); }
 
 async function play() {
   const d = feed.now.songs[feed.now.at];
   if (!wanted) return;
   if (!d) return now.to(0);
   if (now.song !== d) { now.to(0); [now, next] = [next, now]; if (now.song === d) now.again(); heard.set({ part: 0 }); }
+  // Paused at its very end, or the last one, and somebody wants it again. It is made ready anew: sent back in a song, WebKit on Linux now and then never says that it plays.
+  else if (now.over) { now.song = null; heard.set({ part: 0 }); }
   const voice = now, over = () => voice !== now || feed.now.songs[feed.now.at] !== d || !wanted; // it is on its way out: another one has its place, or none has, past the last one
   feed.set({ sound: 'loading' });
   await voice.ready(d);
@@ -94,11 +104,11 @@ async function play() {
 
 /** To the next song, or back. After the last one it waits for more; 0 asks for those again. */
 export function step(by: 1 | -1 | 0) {
-  const at = feed.now.at + by, { songs } = feed.now;
-  if (at < 0 || at > songs.length) return;
+  const at = feed.now.at + by;
+  if (at < 0 || at > feed.now.songs.length) return;
   if (feed.now.sound === 'blocked') touchFeed();
   wanted = true; feed.set({ at, back: by < 0, more: 'asked' }); void play();
-  fillFeed().then(() => 'none' as const, () => 'failed' as const).then((more) => { feed.set({ more }); if (at === songs.length && feed.now.at === at) void play(); });
+  fillFeed().then(() => 'none' as const, () => 'failed' as const).then((more) => { feed.set({ more }); });
 }
 export function pauseFeed() { wanted = away = false; now.to(0); feed.set({ sound: 'paused' }); }
 export function resumeFeed() { if (feed.now.sound === 'blocked') touchFeed(); wanted = true; misses = 0; void play(); }

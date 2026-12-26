@@ -277,3 +277,76 @@ suite('discovery', (it) => [
     assert.equal(await phone.page.getByRole('switch', { name: 'Don’t suggest artists made by AI' }).isChecked(), true);
   }),
 ]);
+
+// Discover with the first `n` of nine songs, and more only when `net` gives them. Each lasts a minute, of which the half after its tenth second is played.
+async function discover({ s, on }, n = 9) {
+  s.yt.lasting(60);
+  const songs = (await s.call.as(await s.member('Bob'))('/api/store/samples', { method: 'POST', body: {} })).data.slice(0, 9), ids = songs.map((d) => d.pick.id);
+  const net = { more: () => [], best: 10, bad: [], asked: [], stream: () => {} }, first = () => { window.failed = []; window.voices = []; window.Audio = class extends Audio { constructor() { super(); voices.push(this); this.addEventListener('error', () => failed.push(this.src.split('/').at(-1).split('?')[0])); } }; };
+  const a = await on({ as: await s.member('Ada'), at: '/store', first }), { page } = a; let given = false;
+  await page.route('**/api/store/samples', async (r) => { const json = given ? await net.more() : songs.slice(0, n); given = true; return r.fulfill({ json }); });
+  await page.route('**/api/store/best/**', (r) => r.fulfill({ json: { s: net.best } }));
+  await page.route('**/api/stream/**', async (r) => { const at = ids.indexOf(new URL(r.request().url()).pathname.split('/').at(-1)); if (at < 0) return r.fallback(); net.asked.push(at); await net.stream(at); return net.bad.includes(at) ? r.fulfill({ status: 404, body: '' }) : r.fallback(); });
+  // what is shown, what it says it does, and what is heard and from where: songs by their number
+  const now = () => page.evaluate(async (ids) => { const { feed } = await import('/src/lib/feed.ts'), id = (v) => ids.indexOf(v.src.split('/').at(-1).split('?')[0]), on = voices.filter((v) => !v.paused && !v.error && id(v) >= 0); return { at: feed.now.at, of: feed.now.songs.length, sound: feed.now.sound, on: on.map(id), part: on.map((v) => v.currentTime - 10)[0], failed: failed.map((x) => ids.indexOf(x)) }; }, ids);
+  const is = async (why, right) => { let last; await until(async () => right(last = await now())).catch(() => assert.fail(`${why}: ${JSON.stringify(last)}`)); return last; };
+  return {
+    page, net, now, is, songs, key: (key) => page.evaluate((key) => { dispatchEvent(new KeyboardEvent('keydown', { key })); }, key), listen: () => page.getByRole('button', { name: 'Listen', exact: true }).click(),
+    open: () => page.getByRole('link', { name: 'Discover new songs' }).click(), plays: (n, why = `song ${n} plays`) => is(why, ({ at, sound, on }) => at === n && sound === 'playing' && `${on}` === `${n}`),
+    over: () => page.getByRole('heading', { name: 'That’s all for now' }).waitFor(), jump: (by) => page.evaluate((by) => { voices.find((v) => !v.paused && v.src.includes('/api/')).currentTime += by; }, by),
+  };
+}
+
+suite('songs to try', (it) => [
+  it('a song to try that could not be made ready is asked for again when its turn comes, and else passed over', async (t) => {
+    const f = await discover(t); f.net.bad = [1, 2]; await f.open(); await f.plays(0);
+    await f.is('the next one fails before its turn', ({ failed }) => failed.includes(1)); f.net.bad = [2]; await f.key('ArrowDown'); await f.plays(1, 'it can be had by now');
+    await f.is('and the one after it', ({ failed }) => failed.includes(2)); await f.key('ArrowDown'); await f.plays(3, 'the one that can’t be had is passed over');
+    assert.equal(f.net.asked.filter((n) => n === 2).length, 2);
+  }),
+  it('three songs to try that fail end it, and Listen begins again', async (t) => {
+    let go; const held = new Promise((ok) => { go = ok; }), f = await discover(t), silent = (n) => f.is(`silent at ${n}`, ({ at, sound, on }) => at === n && sound === 'silent' && !on.length);
+    f.net.bad = [1, 2, 3, 4, 5]; f.net.stream = (n) => n === 1 && held; await f.open(); await f.plays(0);
+    await f.key('ArrowDown'); await f.is('the first of them is told to play', ({ on }) => on.includes(1)); go(); await silent(3); await f.page.getByText('The songs don’t play right now. Try again in a while.').waitFor();
+    assert.deepEqual(f.net.asked.filter((n) => n > 3), [], 'the others are left alone');
+    await f.listen(); await silent(5); assert.deepEqual(f.net.asked.filter((n) => n > 5), []);
+    f.net.bad = []; await f.listen(); await f.plays(5); await f.key('ArrowDown'); await f.plays(6);
+  }),
+  it('songs to try that come after the page has opened play, unless somebody has paused or left', async (t) => {
+    const f = await discover(t, 1), { page, net, songs } = f, close = () => page.click('#store-close'), store = () => page.getByRole('link', { name: 'Store', exact: true }).last().click(); let go;
+    await f.open(); await f.plays(0); await f.key('ArrowDown'); await f.over(); await f.is('all of them were heard', ({ on }) => !on.length);
+    const back = async () => { go = null; net.more = () => new Promise((ok) => { go = ok; }); await store(); await f.open(); await f.over(); await until(() => go); net.more = () => []; };
+    await close(); await back(); go(songs.slice(1, 2)); await f.plays(1);
+    await f.key('ArrowDown'); await f.over(); await close(); await back(); await f.key(' '); go(songs.slice(2, 3)); // paused before they come
+    await page.getByRole('heading', { name: songs[2].pick.title, exact: true }).waitFor(); assert.equal((await f.now()).sound, 'paused'); await f.listen(); await f.plays(2);
+    await f.key('ArrowDown'); await f.over(); await close(); await back(); await close(); go(songs.slice(3, 4)); // gone before they come
+    const { on } = await f.is('they have come', ({ of }) => of === 4); assert.deepEqual(on, []); await store(); await f.open(); await f.plays(3);
+  }),
+  it('songs to try make way for others when those by AI are left out, and what is no longer shown isn’t heard', async (t) => {
+    const f = await discover(t, 2), { page, net, songs } = f, first = (n) => f.is(`song ${n} plays first`, ({ at, sound, on }) => !at && sound === 'playing' && `${on}` === `${n}`); let go;
+    const others = async (n) => { await until(() => go); await f.is('the one before is gone', ({ on, of }) => !of && !on.length); go(songs.slice(n, n + 2)); go = null; await first(n); };
+    net.more = () => new Promise((ok) => { go = ok; }); await f.open(); await f.plays(0);
+    await page.click('#store-close'); await page.getByRole('link', { name: /^Your account/ }).click(); await page.getByRole('switch', { name: 'Don’t suggest artists made by AI' }).click();
+    await page.getByRole('link', { name: 'Store', exact: true }).last().click(); await f.open(); await others(2);
+    // switched on another device, which this one may hear of while Discover is open and plays
+    await page.evaluate(async () => { void (await import('/src/lib/feed.ts')).fillFeed('Ada, once more'); }); await others(4);
+  }),
+  it('songs to try stay paused, also when the one that loads fails or its half minute ends just then', async (t) => {
+    const f = await discover(t), { page, net } = f; let go; const held = new Promise((ok) => { go = ok; });
+    net.bad = [1]; net.stream = (n) => n === 1 && held; await f.open(); await f.plays(0); await f.key('ArrowDown'); await f.is('it is told to play', ({ on }) => on.includes(1));
+    await f.key(' '); go(); const { at, sound } = await f.is('it fails', ({ failed }) => failed.includes(1)); assert.deepEqual([at, sound], [1, 'paused']);
+    await f.listen(); await f.plays(2, 'Listen passes over it');
+    // the first ends half a minute after its best part began, the other one because there is no more of it
+    for (const [n, best, by, what] of [[3, 10, 30, 'timeupdate'], [5, 40, 19.9, 'ended']]) {
+      net.best = best; await f.key('ArrowDown'); await f.plays(n - (n === 5)); if (n === 5) { await f.key('ArrowDown'); await f.plays(n); }
+      await page.evaluate(([by, what]) => { const t = performance.now(), v = voices.find((v) => !v.paused && v.src.includes('/api/')); window.ended = new Promise((ok) => v.addEventListener(what, ok, { once: true })); performance.now = () => t; /* it goes on fading until then */ dispatchEvent(new KeyboardEvent('keydown', { key: ' ' })); v.currentTime += by; }, [by, what]);
+      await page.evaluate(() => ended); const { at, sound } = await f.now(); assert.deepEqual([at, sound], [n, 'paused'], what);
+      await page.evaluate(() => { delete performance.now; }); await f.is('it has faded out', ({ on }) => !on.length);
+      await f.listen(); await f.plays(n); const from = (await f.now()).part - (best - 10); assert.ok(from > -1 && from < 15, `from the beginning of its half minute, and not ${from} s into it`);
+    }
+  }),
+  it('the last song to try can be heard again once it is over', async (t) => {
+    const f = await discover(t, 2); await f.open(); await f.plays(0); await f.key('ArrowDown'); await f.plays(1);
+    await f.jump(30); await f.over(); await f.page.getByRole('button', { name: 'Previous song' }).click(); await f.is('it begins again', ({ at, sound, on, part }) => at === 1 && sound === 'playing' && `${on}` === '1' && part < 15);
+  }),
+]);
