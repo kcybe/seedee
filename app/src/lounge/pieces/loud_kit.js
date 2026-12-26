@@ -58,9 +58,10 @@ export function panel(h, wide, up, { nx = 12, ny = 32, edge = 0.3, deep = 0.2 } 
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('mark', new THREE.Float32BufferAttribute(mark, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
 // Something long along `pts`: `r(t, a)` says how thick it is at each place and side. Where that is nothing at the ends, it is shut there.
-export function limb(pts, r, { n = 24, m = 16, closed = false } = {}) {
-  const curve = new THREE.CatmullRomCurve3(pts.map((p) => (p.isVector3 ? p : V(...p))), closed), f = curve.computeFrenetFrames(n, closed), pos = [], idx = [], p = V();
-  for (let i = 0; i <= n; i++) { curve.getPointAt(i / n, p); for (let j = 0; j < m; j++) { const a = (j / m) * 2 * PI, d = r(i / n, a), N = f.normals[i], B = f.binormals[i]; pos.push(p.x + d * (cos(a) * N.x + sin(a) * B.x), p.y + d * (cos(a) * N.y + sin(a) * B.y), p.z + d * (cos(a) * N.z + sin(a) * B.z)); } }
+// `where` moves the rings along it, to have more of them where it is round.
+export function limb(pts, r, { n = 24, m = 16, closed = false, where } = {}) {
+  const curve = new THREE.CatmullRomCurve3(pts.map((p) => (p.isVector3 ? p : V(...p))), closed), fine = where ? 64 : n, f = curve.computeFrenetFrames(fine, closed), pos = [], idx = [], p = V();
+  for (let i = 0; i <= n; i++) { const t = where ? where(i / n) : i / n, k = Math.round(t * fine); curve.getPointAt(t, p); for (let j = 0; j < m; j++) { const a = (j / m) * 2 * PI, d = r(t, a), N = f.normals[k], B = f.binormals[k]; pos.push(p.x + d * (cos(a) * N.x + sin(a) * B.x), p.y + d * (cos(a) * N.y + sin(a) * B.y), p.z + d * (cos(a) * N.z + sin(a) * B.z)); } }
   for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const a = i * m + j, b = i * m + ((j + 1) % m); idx.push(a, b, a + m, b, b + m, a + m); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }

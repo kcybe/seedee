@@ -1,0 +1,66 @@
+// How a lounge is written down, the furnished rooms, and what every piece has to keep to. Nothing is drawn here.
+import test from 'node:test'; import assert from 'node:assert/strict';
+import { LAMPS, LEDGE, MOST, PLACES, cellAt, findPlace, firstTrouble, hookAt, indoors, lampsIn, readRoom, standing, trouble } from '../src/lounge/doc.js';
+import { FLOORS, WALLS } from '../src/lounge/finishes.js'; import { KINDS, PIECES, shapeOf } from '../src/lounge/pieces.js'; import { stock } from '../src/lounge/records.js'; import { ROOMS, begin } from '../src/lounge/rooms.js'; import { SHELLS } from '../src/lounge/shells.js'; import { isColour, tintFor } from '../src/lounge/tints.js';
+
+const DISCS = Array.from({ length: 30 }, (_, i) => ({ id: `disc-${i}`, title: `Record ${i}`, artist: 'Nobody', theme: {} })), ids = DISCS.map((d) => d.id); stock(DISCS, () => {});
+const room = (more = {}) => ({ v: 1, look: SHELLS.studio.look, shell: 'studio', board: { place: 'left', tint: Object.keys(PIECES.sideboard.tints)[0] }, things: [], wall: [], ledge: [], ...more }), chair = { is: 'armchair', at: [9, 6], turn: 1, tint: 'cognac' };
+
+test('a room comes back as it was written', () => {
+  for (const name of Object.keys(ROOMS)) { const a = readRoom(begin(name, ids)); assert.ok(a, name); assert.deepEqual(readRoom(JSON.stringify(a)), a, name); }
+  const a = readRoom(room({ things: [chair], wall: [{ is: 'frame', at: [20, 15], tint: '#123456', disc: 'disc-3' }], ledge: ['disc-1', 'disc-2'], finish: { wall: ['brick', '#a0523c'], floor: ['checks', '#1f1f22'] } }));
+  assert.deepEqual([a.things.length, a.wall[0].disc, a.ledge, a.finish], [1, 'disc-3', ['disc-1', 'disc-2'], { wall: ['brick', '#a0523c'], floor: ['checks', '#1f1f22'] }]); assert.deepEqual(readRoom(JSON.stringify(a)), a);
+});
+test('what is no room is refused', () => {
+  for (const bad of [null, undefined, 1, 'x', '{', '[]', '"x"', [], {}, room({ v: 2 }), room({ shell: 'cellar' }), room({ shell: '__proto__' }), room({ shell: 'constructor' }), room({ look: 'no such look' }), room({ look: null }), room({ things: {} }), room({ wall: 'x' }), room({ ledge: null }),
+    room({ things: Array(MOST + 1).fill(chair) }), room({ things: Array(MOST).fill(chair), wall: [{ is: 'poster', at: [9, 9] }] }), room({ ledge: Array(LEDGE + 1).fill('disc-1') }), JSON.stringify(room({ ledge: ['x'.repeat(20000)] })),
+    ...[[14, 0], [-1, 0], [0, 12], [0.5, 1], ['1', 1], [1], [1, 1, 1], null, 'ab', { 0: 1, 1: 1, length: 2 }, [NaN, 1], [1e9, 1]].map((at) => room({ things: [{ ...chair, at }] })), ...[8, -1, 0.5, '1', NaN].map((turn) => room({ things: [{ ...chair, turn }] })), room({ wall: [{ is: 'poster', at: [33, 3] }] })]) assert.equal(readRoom(bad), null, JSON.stringify(bad)?.slice(0, 120));
+});
+test('what isn’t known is left out, and the rest stays', () => {
+  const a = readRoom(room({ things: [chair, { is: 'throne', at: [1, 1] }, { is: '__proto__', at: [1, 1] }, { is: 'constructor', at: [1, 1] }, null, 7, { is: 'poster', at: [3, 3] }, { is: 'sideboard', at: [3, 3] }], wall: [{ ...chair }, { is: 'poster', at: [9, 14], tint: 'none' }, { is: 'frame', at: [20, 14], disc: { id: 1 } }], ledge: ['disc-1', 'disc-1', 'gone', 4, '__proto__'], board: { place: 'attic', tint: 'plaid' }, more: 'x' }));
+  assert.deepEqual(a.things.map((t) => t.is), ['armchair']); assert.deepEqual(a.wall.map((t) => t.is), ['poster', 'frame']); assert.equal(a.wall[1].disc, null); assert.deepEqual(a.ledge, ['disc-1']);
+  assert.ok(SHELLS.studio.places.includes(a.board.place)); assert.ok(a.board.tint in PIECES.sideboard.tints); assert.ok(a.wall[0].tint in PIECES.poster.tints); assert.ok(!('more' in a));
+  assert.deepEqual(Object.keys(readRoom(room({ things: [{ ...chair, onclick: 'x' }] })).things[0]).sort(), ['at', 'is', 'tint', 'turn']);
+});
+test('walls and floors: only kinds there are, and only colours', () => {
+  const of = (finish) => readRoom(room({ finish })).finish;
+  for (const none of [undefined, null, 'brick', [], { wall: 'brick' }, { wall: ['gold', '#ffffff'] }, { wall: ['__proto__', '#ffffff'] }, { ceiling: ['brick', '#ffffff'] }]) assert.equal(of(none), undefined);
+  assert.deepEqual(of({ wall: ['brick', 'red;}'], floor: ['mud', '#000000'] }), { wall: ['brick', WALLS.brick[1]] });
+  for (const kinds of [WALLS, FLOORS]) for (const [name, colour] of Object.values(kinds)) assert.ok(name && isColour(colour), name);
+});
+
+test('every furnished room can be read, is complete, and nothing in it stands in something else', () => {
+  assert.ok('empty' in ROOMS);
+  for (const [k, r] of Object.entries(ROOMS)) {
+    const a = readRoom(begin(k, ids)); assert.ok(r.name && r.line, `${k}: a name and a line`); assert.equal(a.things.length, r.room.things.length, `${k}: things in it are unknown`); assert.equal(a.wall.length, r.room.wall.length, `${k}: on the wall`);
+    const f = firstTrouble(a); assert.equal(f, null, f && `${k}: ${f[0].is} at ${f[0].at}: ${f[1]}`); assert.ok(lampsIn(a) <= LAMPS, `${k}: lamps`);
+    for (const t of [...r.room.things, ...r.room.wall]) assert.equal(tintFor(PIECES[t.is], t.tint), t.tint ?? tintFor(PIECES[t.is]), `${k}: the colour of ${t.is}`);
+    assert.ok(readRoom(begin(k, [])), `${k}: for somebody without records`);
+  }
+});
+test('no two pieces go by the same key or the same name', async () => {
+  const keys = []; for (const family of ['first', 'classic', 'modern', 'loud']) keys.push(...Object.keys((await import(`../src/lounge/pieces/${family}.js`)).PIECES)); const names = keys.map((k) => PIECES[k].name), twice = (all) => all.filter((x, i) => all.indexOf(x) !== i);
+  assert.deepEqual(twice(keys), [], 'the later one would take the place of the earlier'); assert.deepEqual(twice(names), []);
+});
+test('each kind of light has places for the sideboard, and one can move from any to any other', () => {
+  for (const [k, S] of Object.entries(SHELLS)) { assert.ok(S.name && S.places.length && S.places.every((p) => p in PLACES), k); assert.ok(isColour(S.wall), k); assert.ok(readRoom(room({ shell: k, look: S.look })), k); }
+});
+test('things keep out of walls and of each other', () => {
+  const d = readRoom(room({ things: [chair, { is: 'sidetable', at: [4, 7], turn: 0 }] })), small = { is: 'cushion', at: [9, 6], turn: 0 }, at = findPlace(d, small); assert.ok(at); assert.equal(trouble(d, { ...small, at }), null); assert.match(trouble(d, { ...chair }), /armchair is in the way/); assert.match(trouble(d, { ...chair, at: [0, 6] }), /wall/);
+  assert.equal(standing(d, { is: 'tablelamp', at: [4, 7], turn: 0 }).y, PIECES.sidetable.top, 'a lamp stands on the table');
+  for (const x of [0, 4, 13]) for (const y of [0, 6, 11]) for (let turn = 0; turn < 8; turn++) { const t = { ...chair, turn }, n = indoors(t, [x, y]); assert.ok(readRoom(room({ things: [{ ...t, at: n }] })), `${n}`); assert.notEqual(trouble({ ...d, things: [] }, { ...t, at: n }), 'The wall is in the way'); }
+  assert.deepEqual(indoors(chair, [7, 6]), [7, 6]); assert.deepEqual(cellAt(-99, 99), [0, 11]); assert.deepEqual(hookAt(99, -9), [32, 0]);
+});
+
+// Triangles and materials a piece may have: big soft ones, other big ones, small ones (that stand on tables). Two of the first pieces are a little over; they may not get heavier.
+const OVER = { floorlamp: [6000, 6], monstera: [6032, 5] };
+const limits = (is, d) => OVER[is] ?? [d.tops ? 3000 : d.kind === 'seat' ? 14000 : 6000, 5];
+for (const [is, d] of Object.entries(PIECES)) test(`the piece ${is}`, (c) => {
+  assert.match(is, /^[a-z][a-z0-9]*$/); assert.ok(d.name && d.name.length < 28, 'a name'); assert.ok(d.kind in KINDS || d.fixed, 'its kind'); assert.ok(!!d.floor !== !!d.wall, 'on the floor or on a wall'); assert.ok(d.size?.length === 2 && d.size.every((v) => v > 0 && v < 33), 'its size');
+  assert.ok(Object.keys(d.tints).length, 'tints'); for (const [k, [name, c]] of Object.entries(d.tints)) { assert.match(k, /^[a-z][a-z0-9]*$/i); assert.ok(name && isColour(c), `the tint ${k}`); }
+  if (d.floor && !d.lies) assert.ok(d.high > 0 || d.hangs > 0, 'how high it is'); if (d.lamp && d.lamp.power !== undefined) assert.ok(d.lamp.power > 0);
+  const t = performance.now(), shape = shapeOf(is), ms = performance.now() - t; let tris = 0; const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+  for (const [slot, g] of Object.entries(shape)) { assert.ok(g.index, `${slot} has an index`); tris += g.index.count / 3; g.computeBoundingBox(); for (const [i, k] of ['x', 'y', 'z'].entries()) { lo[i] = Math.min(lo[i], g.boundingBox.min[k]); hi[i] = Math.max(hi[i], g.boundingBox.max[k]); } }
+  const [most, many] = limits(is, d); assert.ok([...lo, ...hi].every(Number.isFinite), 'its shape has no holes in the numbers'); assert.ok(tris <= most, `${tris} triangles, ${most} at most`); assert.ok(Object.keys(shape).length <= many, `${Object.keys(shape).length} materials`);
+  if (d.floor && !d.hangs) assert.ok(lo[1] > -0.6, `it reaches ${lo[1].toFixed(2)} into the floor`); if (ms > 40) c.diagnostic(`${is} took ${ms.toFixed(0)} ms to build`);
+});

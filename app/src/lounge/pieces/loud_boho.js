@@ -93,11 +93,11 @@ export function figtree() {
 export function pots() {
   const c = new Piece(), r = chance(733);
   { // round leaves, each on a long stalk of its own
-    const x = -1.75, z = -0.55; pot(c, [[0.95, 0], [1.2, 0.5], [1.28, 1.3], [1.2, 1.9], [1.22, 2.05]], { at: [x, 0, z], n: 26 });
+    const x = -1.75, z = -0.55; pot(c, [[0.95, 0], [1.2, 0.5], [1.28, 1.3], [1.2, 1.9], [1.22, 2.05]], { at: [x, 0, z], n: 22 });
     for (let i = 0; i < 21; i++) { const a = i * 2.4, k = sqrt((i + 0.5) / 21), out = 1.75 * k * (0.85 + 0.3 * r()), y = 2.1 + 2.7 * (1 - k * k * 0.75) * (0.8 + 0.35 * r()), size = 0.95 * (0.72 + 0.45 * r()), tip = V(x + cos(a) * out, y, z + sin(a) * out); twig(c, [[x + cos(a) * 0.15, 1.7, z + sin(a) * 0.15], [x + cos(a) * out * 0.4, 1.8 + (y - 1.8) * 0.7, z + sin(a) * out * 0.4], tip], 0.032, '#8a9a58', 4); put(c, leaf({ long: size, wide: (t) => 0.52 * sqrt(clamp(1 - (2 * t - 1) ** 2)), up: -0.15 - 0.55 * k + 0.2 * r(), droop: 0.5, cup: -0.12, curl: 0.1, n: 5, across: 2, seed: i }), V(tip.x - cos(a) * size * 0.4, tip.y + 0.05, tip.z - sin(a) * size * 0.4), [0, -a, 0], between('#4d7f3c', '#7ba653', r())); }
   }
   { // a fern
-    const x = 1.55, z = -0.75; pot(c, [[0.8, 0], [1.15, 0.6], [1.3, 1.6], [1.05, 2.6], [1.12, 2.8]], { at: [x, 0, z], slot: 'two', n: 26 });
+    const x = 1.55, z = -0.75; pot(c, [[0.8, 0], [1.15, 0.6], [1.3, 1.6], [1.05, 2.6], [1.12, 2.8]], { at: [x, 0, z], slot: 'two', n: 22 });
     for (let i = 0; i < 15; i++) { const a = i * 2.4 + r() * 0.3, long = 2.7 + 1.1 * r(), up = 1.35 - 0.75 * (i / 15), n = 13, w = 0.46, pos = [], mark = [], idx = []; let X = 0, Y = 0, b = up; const ink = between(GREENS[1], '#7fa04a', r());
       for (let k = 0; k <= n; k++) { const t = k / n, w1 = w * sin(PI * (0.12 + 0.86 * t)) ** 0.8; if (k) { X += cos(b) * long / n; Y += sin(b) * long / n; b -= 2.3 / n * (0.5 + t); } if (k < 1) continue; for (const s of [-1, 1]) { const q = pos.length / 3, nx = -sin(b), ny = cos(b), h = long / n * 0.40; for (const [d, v, l] of [[-h, 0, 0], [h, 0, 0], [h * 0.9, s * w1 * 0.6, 0.03], [h * 0.3 + 0.08, s * w1, -0.05 - 0.06 * t]]) { pos.push(X + cos(b) * d + nx * l, Y + sin(b) * d + ny * l, v); mark.push(0.5 + s * abs(v) / w * 0.5, -1); } if (s > 0) idx.push(q, q + 2, q + 1, q, q + 3, q + 2); else idx.push(q, q + 1, q + 2, q, q + 2, q + 3); } }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('mark', new THREE.Float32BufferAttribute(mark, 2)); g.setIndex(idx); g.computeVertexNormals(); put(c, g, [x + cos(a) * 0.2, 2.45, z + sin(a) * 0.2], [0, -a, 0], ink); }

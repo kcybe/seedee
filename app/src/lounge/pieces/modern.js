@@ -62,3 +62,8 @@ export const PIECES = {
   bicycle: { name: 'Bicycle', kind: 'wall', any: true, wall: true, size: loft.BIKE, make: loft.bicycle, tints: { red: PAINTS.red, green: PAINTS.green, cream: PAINTS.cream, black: PAINTS.black }, stuff: (t) => ({ paint: stuff.glazed(hue(PAINTS, t)), metal: stuff.brass('#c4c7ca'), dark: stuff.painted('#17181a', 0.75), leather: stuff.leather('#8f5a30') }) },
   speaker: floor('thing', 'Loudspeaker', [3.6, 3.8], 11, loft.speaker, WOODS_, (t) => ({ wood: wood(t), metal: stuff.steel('#26272a'), dark: stuff.painted('#141516', 0.8), cone: stuff.clay(t === 'white' ? '#d9d6cf' : '#5d6064'), brass: stuff.brass('#c4c7ca') }), any),
 };
+// what decorating sorts them by
+for (const [style, all] of Object.entries({
+  white: 'desk taskchair shellchair modular arclamp plinth laptop wallshelf', tearoom: 'lowtable floorchair tatami andon screen bonsai teaset',
+  fifties: 'lounger footstool coffeetable starlamp starclock atomrug rubberplant', loft: 'loftsofa pipeshelf stool tripod factorylamp bicycle speaker',
+})) for (const is of all.split(' ')) PIECES[is].style = style;

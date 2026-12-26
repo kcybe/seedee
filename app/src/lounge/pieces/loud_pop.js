@@ -119,16 +119,16 @@ export function cactus() {
   c.solid(1.9, 10.5, 1.9, [0, 7.4, 0], 0.95).solid(1.1, 4.4, 1.1, [2.6, 8.4, 0], 0.55).solid(1.0, 3.4, 1.0, [-2.35, 9.7, 0.2], 0.5);
   const arm = (pts, R, n, first = 0, round = 0.14) => {
     const curve = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p))), rib = (a) => 0.88 + 0.17 * abs(cos(a * ribs / 2)) ** 0.75, thick = (t) => R * (t > 1 - round ? Math.sqrt(clamp(1 - ((t - 1 + round) / round) ** 2)) : 1) * (0.94 + 0.10 * sin(t * PI));
-    c.add('body2', limb(pts, (t, a) => thick(t) * rib(a), { n, m: ribs * 4 }), { mark: () => [0, 0] });
+    c.add('body2', limb(pts, (t, a) => thick(t) * rib(a), { n, m: ribs * 4, where: (u) => (u < 0.55 ? (u / 0.55) * (1 - round) : 1 - round + round * sin(((u - 0.55) / 0.45) * PI / 2)) }), { mark: () => [0, 0] });
     const f = curve.computeFrenetFrames(n), len = curve.getLength(), p = new THREE.Vector3();
-    for (let i = 0; i < ribs; i++) { const a = (i / ribs) * 2 * PI; for (let s = first + 0.5 + 0.35 * (i % 2); s < len - 0.25; s += 0.95) { const t = s / len, k = min(n - 1, Math.floor(t * n)), u = t * n - k; curve.getPointAt(t, p); const N = f.normals[k].clone().lerp(f.normals[k + 1], u), B = f.binormals[k].clone().lerp(f.binormals[k + 1], u), o = N.multiplyScalar(cos(a)).addScaledVector(B, sin(a)).normalize(), T = f.tangents[k], S = new THREE.Vector3().crossVectors(T, o), at = p.clone().addScaledVector(o, thick(t) * 1.04);
+    for (let i = 0; i < ribs; i++) { const a = (i / ribs) * 2 * PI; for (let s = first + 0.5 + 0.35 * (i % 2); s < len - 0.25; s += 1.08) { const t = s / len, k = min(n - 1, Math.floor(t * n)), u = t * n - k; curve.getPointAt(t, p); const N = f.normals[k].clone().lerp(f.normals[k + 1], u), B = f.binormals[k].clone().lerp(f.binormals[k + 1], u), o = N.multiplyScalar(cos(a)).addScaledVector(B, sin(a)).normalize(), T = f.tangents[k], S = new THREE.Vector3().crossVectors(T, o), at = p.clone().addScaledVector(o, thick(t) * 1.04);
       for (const q of [-1, 1]) c.add('cord', new THREE.ConeGeometry(0.032, 0.3, 3, 1, true), { at: at.clone().addScaledVector(S, q * 0.07).addScaledVector(o, 0.06).toArray(), turn: facing(o.clone().addScaledVector(S, q * 0.9).addScaledVector(T, 0.3)) }); } }
     return curve.getPointAt(1);
   };
-  const top = arm([[0, 2.0, 0], [0.05, 6, 0.03], [-0.05, 10, 0], [0, 13.2, 0]], 1.22, 20, 0.6, 0.11);
-  arm([[0.3, 6.08, 0], [2.0, 6.25, 0.05], [2.66, 7.1, 0.05], [2.7, 8.8, 0.02], [2.66, 10.7, 0]], 0.74, 16, 1.0);
-  arm([[-0.3, 7.78, 0.08], [-1.75, 7.95, 0.2], [-2.35, 8.7, 0.2], [-2.38, 10.0, 0.2], [-2.34, 11.5, 0.2]], 0.66, 15, 0.9);
+  const top = arm([[0, 2.0, 0], [0.05, 6, 0.03], [-0.05, 10, 0], [0, 13.2, 0]], 1.22, 11, 0.6, 0.11);
+  arm([[0.3, 6.08, 0], [2.0, 6.25, 0.05], [2.66, 7.1, 0.05], [2.7, 8.8, 0.02], [2.66, 10.7, 0]], 0.74, 12, 1.0);
+  arm([[-0.3, 7.78, 0.08], [-1.75, 7.95, 0.2], [-2.35, 8.7, 0.2], [-2.38, 10.0, 0.2], [-2.34, 11.5, 0.2]], 0.66, 11, 0.9);
   // the flowers
-  for (const [p, size] of [[top, 1], [new THREE.Vector3(2.66, 10.68, 0), 0.62]]) for (const [n, out, tilt] of [[9, 0.95, 0.35], [7, 0.62, 0.95]]) for (let i = 0; i < n; i++) { const a = (i / n) * 2 * PI + tilt + r() * 0.1; c.add('flower', new THREE.SphereGeometry(1, 7, 4), { at: [p.x + cos(a) * out * 0.52 * size, p.y + (0.02 + 0.35 * tilt) * size, p.z + sin(a) * out * 0.52 * size], scale: [out * 0.62 * size, 0.07 * size, 0.25 * size], turn: [0, -a, tilt * 0.8] }); }
+  for (const [p, size] of [[top, 1], [new THREE.Vector3(2.66, 10.68, 0), 0.62]]) for (const [n, out, tilt] of [[9, 0.95, 0.35], [7, 0.62, 0.95]]) for (let i = 0; i < n; i++) { const a = (i / n) * 2 * PI + tilt + r() * 0.1; c.add('flower', new THREE.SphereGeometry(1, 6, 3), { at: [p.x + cos(a) * out * 0.52 * size, p.y + (0.02 + 0.35 * tilt) * size, p.z + sin(a) * out * 0.52 * size], scale: [out * 0.62 * size, 0.07 * size, 0.25 * size], turn: [0, -a, tilt * 0.8] }); }
   return c.done();
 }

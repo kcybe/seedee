@@ -73,12 +73,12 @@ export class World {
   // ---------- a room ----------
   show(doc, ids) {
     const look = readLook(doc.look), known = this.shell?.name === doc.shell && this.lookCode === doc.look, r = this.renderer;
-    const finish = JSON.stringify(doc.finish), wall = () => { const c = new THREE.Color(doc.finish?.wall?.[1] ?? look.changes.room ?? this.shell.S.wall); air.value.copy(c); const peak = Math.max(c.r, c.g, c.b); roomTint.value.copy(c).multiplyScalar(0.92 / Math.max(peak, 0.35)).lerp(new THREE.Color(1, 1, 1), 0.12); };
+    const finish = JSON.stringify(doc.finish), wall = () => { const c = new THREE.Color(doc.finish?.wall?.[1] ?? look.changes.room ?? this.shell.S.wall); air.value.copy(c); const peak = Math.max(c.r, c.g, c.b); roomTint.value.copy(c).multiplyScalar(0.92 / Math.max(peak, 0.35)).lerp(new THREE.Color(1, 1, 1), 0.12); this.key.color.set(this.shell.S.key.colour); this.fill.color.set(this.shell.S.fill.colour); };
     this.doc = doc; if (known && this.finish !== finish) { this.shell.wear(doc.finish); wall(); } this.finish = finish;
     if (!known) {
       this.shell?.dispose(); if (this.shell) this.scene.remove(this.shell.group);
       this.mirror ??= this.makeMirror();
-      const shell = this.shell = buildShell(doc.shell, look.changes.room, r, this.mirror, doc.finish, () => this.stir()); this.scene.add(shell.group); this.lookCode = doc.look;
+      const shell = this.shell = buildShell(doc.shell, look, r, this.mirror, doc.finish, () => this.stir()); this.scene.add(shell.group); this.lookCode = doc.look;
       const S = shell.S; this.around?.dispose(); this.studio?.dispose();
       this.around = surroundings(r, S.env); this.studio = surroundings(r, look); this.scene.environment = this.around.texture; this.scene.environmentIntensity = S.env.power;
       const k = S.key; this.key.position.set(...k.from); this.key.target.position.set(...k.to); this.key.angle = k.angle; this.key.penumbra = 0.4; this.key.color.set(k.colour); this.keyPower = k.power; this.key.intensity = k.power; this.key.shadow.radius = k.blur; this.key.map = shell.cookie.texture;
@@ -127,6 +127,8 @@ export class World {
   setLamps() {
     const S = this.shell.S, all = [...this.doc.things, ...this.doc.wall].filter((t) => PIECES[t.is].lamp).sort((a, b) => PIECES[b.is].lamp.power - PIECES[a.is].lamp.power), lit = S.lit, v = new THREE.Vector3();
     this.lit.value = Math.max(0.35, lit);
+    // a dark room with hardly a lamp in it is a little lighter all over
+    const bare = S.dark && !S.neon && !S.dusk ? clamp(1 - all.reduce((n, t) => n + PIECES[t.is].lamp.power, 0) / 160, 0, 1) : 0; this.fill.intensity = S.fill.power + 420 * bare; this.scene.environmentIntensity = S.env.power + Math.max(0, 0.9 - S.env.power) * bare;
     this.lamps.forEach((l, i) => {
       const t = all[i]; if (!t) { l.intensity = 0; if (!i) this.main.intensity = 0; return; }
       const { at, power, up, down, warm: own } = PIECES[t.is].lamp, p = standing(this.doc, t); v.set(...at).applyAxisAngle(new THREE.Vector3(0, 1, 0), p.ry).add(p);

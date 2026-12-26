@@ -21,7 +21,7 @@ export const SHELLS = {
     name: 'Daylight', look: 'daylight', wall: '#f0ede6', trim: '#f4f2ed', floor: 'herringbone', ceiling: '#f4f2ee', lit: 0.35, leaves: true,
     window: { side: 'left', from: -10.6, to: -0.6, low: 5.2, high: 20.6, across: 2, down: 3 },
     env: { walls: ['#b9b4aa', '#f2f1ee'], boxes: [[9, 12, [-13, 7, 2], 4.2, '#f3f6ff'], [14, 6, [2, 12, 0], 1.0, '#ffffff'], [16, 3, [0, 5, 13], 0.8, '#fff8ee']], power: 0.86 },
-    key: { from: [-58, 47, 29], to: [2, 1.5, -8], angle: 0.17, power: 31000, colour: '#fff1da', blur: 4, sun: true }, fill: { at: [-9, 13, -4], power: 130, colour: '#eaf1ff' },
+    key: { from: [-58, 47, 29], to: [2, 1.5, -8], angle: 0.17, power: 31000, colour: '#fff1da', blur: 12, sun: true }, fill: { at: [-9, 13, -4], power: 130, colour: '#eaf1ff' },
     view: { az: 13, el: 9 }, places: ['right', 'left', 'east'], ink: '#26241f', room: '#e6e2da', dark: false,
   },
   city: {
@@ -37,7 +37,36 @@ export const SHELLS = {
     key: { from: [-22, 34, 24], to: [0, 1, -4], angle: 0.5, power: 4300, colour: '#ffffff', blur: 10 }, fill: { at: [6, 16, 8], power: 190, colour: '#ffffff' },
     view: { az: -6, el: 10 }, places: ['left', 'right', 'west'], ink: '#1d1d1f', room: '#cfcfd2', dark: false,
   },
+  sunset: {
+    name: 'Sunset', look: 'walnut', wall: '#e0bd9c', trim: '#f0e0cc', floor: 'boards', tone: '#9a6440', ceiling: '#d9bda2', lit: 0.8, dusk: true,
+    window: { side: 'left', from: -11.2, to: 2.2, low: 3.4, high: 20.4, across: 3, down: 2 },
+    env: { walls: ['#4a3540', '#c79a86'], boxes: [[10, 9, [-13, 5, 3], 3.4, '#ff9a55'], [14, 6, [2, 12, 0], 0.7, '#c9a9c4'], [16, 3, [0, 5, 13], 0.7, '#e8c0b0']], power: 0.62 },
+    key: { from: [-62, 20.5, 21], to: [3, 5.6, -11], angle: 0.19, power: 31000, colour: '#ff9c56', blur: 10, sun: true }, fill: { at: [-8, 14, 6], power: 210, colour: '#e3b6c0' },
+    view: { az: 9, el: 9 }, places: ['right', 'left', 'east'], ink: '#fff3e2', room: '#7a4a38', dark: true,
+  },
+  neon: {
+    name: 'Neon', look: 'studio', wall: '#57506a', trim: '#1b1923', floor: 'concrete', tone: '#4d4a58', ceiling: '#17151e', lit: 0.45, night: true, neon: true,
+    env: { walls: ['#08070c', '#2b2738'], boxes: [[2, 9, [-12, 5, 4], 2.4, '#d8d0ff'], [2, 9, [12, 5, 4], 2.4, '#d8d0ff'], [12, 2, [0, 8, 12], 0.8, '#ffffff']], power: 0.5 },
+    key: { from: [-26, 22, 20], to: [2, 3, -6], angle: 0.5, power: 5200, colour: '#ffffff', blur: 9 }, fill: { at: [14, 9, 6], power: 420, colour: '#ffffff' }, close: 1.4,
+    view: { az: -4, el: 8.5 }, places: ['left', 'right', 'west'], ink: '#f6f2ff', room: '#0b0912', dark: true,
+  },
+  gallery: {
+    name: 'Gallery', look: 'studio', wall: '#f1f0ec', trim: '#f4f3f0', floor: 'boards', tone: '#c9ab84', ceiling: '#fbfaf8', lit: 0.3, wash: true,
+    env: { walls: ['#a9a6a0', '#efeeea'], boxes: [[16, 14, [0, 13, 1], 1.8, '#ffffff'], [14, 5, [0, 6, 13], 1.0, '#ffffff']], power: 0.72 },
+    key: { from: [-6, 44, 26], to: [0, 1, -5], angle: 0.44, power: 3400, colour: '#fffaf2', blur: 12 }, fill: { at: [5, 17, 8], power: 160, colour: '#ffffff' },
+    view: { az: 5, el: 9 }, places: ['left', 'right', 'east'], ink: '#1d1d1f', room: '#dedcd7', dark: false,
+  },
 };
+// The two colours of neon: one like the wall, if that has one, or like the look, and one from across.
+function tubes(...colours) {
+  const c = colours.find((c) => { if (!c) return false; const { s, l } = hsl(c); return s > 0.3 && l > 0.12 && l < 0.9; }), h = c ? hsl(c).h : 0.915;
+  return [from(h, 1, 0.56), from(h + (h > 0.12 && h < 0.45 ? 0.5 : -0.40), 1, 0.54)];
+}
+const GLOW = { neon: [{ value: new THREE.Color() }, { value: new THREE.Color() }] };
+// Light that no lamp of three.js gives: neon that stands in the two corners at the back, or the spots of a gallery along the back wall.
+const glowing = (S, side) => (S.neon ? { key: 'neon', pars: 'uniform vec3 uTubeA, uTubeB; float along(float d) { return 1.9 * exp(-d * 0.6) + 0.62 * exp(-d * 0.12); }' + (side === 'floor' ? ` // a tube as the floor shows it: a streak towards us, broader the further off it stands
+ vec3 seen(vec3 c, float at) { vec3 d = normalize(vWorld - cameraPosition); vec2 to = vec2(at * ${(R - 0.42).toFixed(2)}, ${(BACK + 0.42).toFixed(2)}) - vWorld.xz, way = normalize(d.xz + (texture2D(uClouds, vWorld.xz * 0.16).rg - 0.5) * 0.05); float far = dot(to, way), off = abs(to.x * way.y - to.y * way.x), high = far * -d.y / max(length(d.xz), 0.001), w = 0.16 + 0.05 * far; return c * 1.5 * step(0.0, far) * exp(-off * off / (w * w)) * smoothstep(0.6, 2.2, high) * smoothstep(${(H - 1).toFixed(1)}, ${(H - 7).toFixed(1)}, high) * (0.2 + 0.8 * pow(1.0 + d.y, 3.0)); }` : ''), add: `{ vec3 glow = ${side === 'back' ? `uTubeA * along(vWorld.x - ${L.toFixed(2)}) + uTubeB * along(${R.toFixed(2)} - vWorld.x)` : side === 'side' ? `(vWorld.x < 0.0 ? uTubeA : uTubeB) * along(vWorld.z - ${BACK.toFixed(2)})` : `uTubeA * 0.6 * along(length(vWorld.xz - vec2(${L.toFixed(2)}, ${BACK.toFixed(2)}))) + uTubeB * 0.6 * along(length(vWorld.xz - vec2(${R.toFixed(2)}, ${BACK.toFixed(2)})))`}; reflectedLight.indirectDiffuse += diffuseColor.rgb * glow * LIT; ${side === 'floor' ? 'reflectedLight.indirectSpecular += (seen(uTubeA, -1.0) + seen(uTubeB, 1.0)) * smoothstep(0.35, 0.9, LIT) * (1.0 - 0.6 * gJoint) * (1.0 - 0.8 * roughnessFactor);' : ''} }` }
+  : S.wash && side === 'back' ? { key: 'wash', pars: '', add: `{ float x = (fract((vWorld.x - ${L.toFixed(2)}) / ${(W / 5).toFixed(3)}) - 0.5) * ${(W / 5).toFixed(3)}, y = ${H.toFixed(1)} - vWorld.y, w = 0.7 + 0.21 * y; reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(1.0, 0.96, 0.89) * 0.52 * exp(-x * x / (w * w)) * smoothstep(0.0, 3.0, y) * exp(-y * 0.09) * LIT; }` } : { key: '', pars: '', add: '' });
 
 // ---------- what walls and floors are of ----------
 const hsl = (hex) => new THREE.Color(hex).getHSL({}, THREE.SRGBColorSpace), from = (h, s, l) => new THREE.Color().setHSL(((h % 1) + 1) % 1, clamp(s, 0, 1), clamp(l, 0, 1), THREE.SRGBColorSpace);
@@ -131,18 +160,18 @@ const SQUARES = {
   terrazzo: /* glsl */`vec3 k = texture2D(uDrawn, vWorld.xz / 9.0).rgb; diffuseColor.rgb *= 0.94 + 0.12 * texture2D(uClouds, vWorld.xz * 0.08).b; diffuseColor.rgb = mix(mix(mix(diffuseColor.rgb, uInk0, k.r), uInk1, k.g), uInk2, k.b);`,
   carpet: /* glsl */`vec4 pile = vec4(texture2D(uWool, vWorld.xz * 0.30).rgb, texture2D(uClouds, vWorld.xz * vec2(0.035, 0.012)).b); diffuseColor.rgb *= mix(0.52, 1.12, pile.b) * (0.84 + 0.32 * pile.w);`,
 };
-function floorMaterial(kind, mirror, shine, tone, renderer, stir) {
-  const f = FLOORS[kind], herring = kind === 'herringbone', square = !!f.square, colour = tone ?? f.tone ?? FLOOR_KINDS[kind][1], strong = { value: 0 }, inks = [0, 1, 2].map(() => ({ value: new THREE.Color() }));
+function floorMaterial(kind, mirror, S, tone, renderer, stir) {
+  const shine = S.shine, glow = glowing(S, 'floor'), f = FLOORS[kind], herring = kind === 'herringbone', square = !!f.square, colour = tone ?? f.tone ?? FLOOR_KINDS[kind][1], strong = { value: 0 }, inks = [0, 1, 2].map(() => ({ value: new THREE.Color() }));
   const m = new THREE.MeshPhysicalMaterial({ color: colour, roughness: f.rough, clearcoat: f.coat, clearcoatRoughness: f.rough * 0.6 }), scan = f.scan && surface(f.scan, stir);
   if (scan) m.addEventListener('dispose', () => letGo(scan));
   m.userData = { kind, tint(c) { m.color.set(c); strong.value = f.strong * (f.scan === 'walnut' && !wooden(c) ? 0.5 : 1); if (square) floorInks(kind, c).forEach((k, i) => inks[i].value.copy(k)); } }; m.userData.tint(colour); if (!tone) strong.value = f.strong;
   if (square) m.specularIntensity = kind === 'carpet' ? 0.12 : 0.6;
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { uUnder: under, uClouds: tile.clouds, uMirror: mirror.map, uMirrored: mirror.matrix, uShine: { value: shine }, uStrong: strong, uInk0: inks[0], uInk1: inks[1], uInk2: inks[2] }, scan && { uScan: scan }, f.drawn && { uDrawn: drawing(f.drawn, renderer) }, kind === 'carpet' && { uWool: tile.wool });
+    Object.assign(s.uniforms, { uUnder: under, uClouds: tile.clouds, uMirror: mirror.map, uMirrored: mirror.matrix, uShine: { value: shine }, uStrong: strong, uInk0: inks[0], uInk1: inks[1], uInk2: inks[2] }, scan && { uScan: scan }, f.drawn && { uDrawn: drawing(f.drawn, renderer) }, kind === 'carpet' && { uWool: tile.wool }, S.neon && { uTubeA: GLOW.neon[0], uTubeB: GLOW.neon[1] });
     s.vertexShader = s.vertexShader.replace('void main() {', 'varying vec3 vWorld; varying vec4 vMirror; uniform mat4 uMirrored;\nvoid main() { vWorld = (modelMatrix * vec4(position, 1.0)).xyz; vMirror = uMirrored * vec4(vWorld, 1.0);');
     s.fragmentShader = s.fragmentShader.replace('void main() {', /* glsl */`
       varying vec3 vWorld; varying vec4 vMirror; uniform sampler2D uClouds, uMirror${scan ? ', uScan' : ''}${f.drawn ? ', uDrawn' : ''}${kind === 'carpet' ? ', uWool' : ''}; uniform float uShine, uStrong; uniform vec3 uInk0, uInk1, uInk2; ${SCANNED} ${FLOOR_SHADE}
-      ${NOISE}
+      ${NOISE} ${glow.pars}
       float gJoint, gShade;
       // the board below a point: how far from its edge, along it and across, and a number of its own
       vec4 board(vec2 p) {
@@ -172,18 +201,19 @@ function floorMaterial(kind, mirror, shine, tone, renderer, stir) {
         reflectedLight.indirectDiffuse *= dim; reflectedLight.directDiffuse *= mix(0.62, 1.0, gShade); reflectedLight.indirectSpecular *= dim;
         #ifdef USE_CLEARCOAT
           clearcoatSpecularIndirect *= dim * ${shine ? '0.15' : '1.0'};
-        #endif`)
+        #endif
+        ${glow.add.replaceAll('LIT', 'gShade')}`)
       .replace('#include <opaque_fragment>', /* glsl */`
         if (uShine > 0.0) { vec2 at = vMirror.xy / vMirror.w + (texture2D(uClouds, vWorld.xz * 0.12).rg - 0.5) * 0.012; vec3 back = vec3(0.0); for (float i = 0.0; i < 8.0; i++) { float a = i * 2.39996, r = sqrt((i + 0.5) / 8.0); back += textureLod(uMirror, at + vec2(cos(a), sin(a) * 2.2) * r * 0.007, 1.6).rgb; }
           float face = saturate(dot(normalize(vViewPosition), normal)), fres = 0.08 + 0.92 * pow(1.0 - face, 4.0); outgoingLight += back / 8.0 * uShine * fres * (1.0 - 0.7 * gJoint) * mix(0.5, 1.0, gShade); }
         #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => `floor ${kind} ${shine}`; return m;
+  m.customProgramCacheKey = () => `floor ${kind} ${shine} ${glow.key}`; return m;
 }
 // Paint on plaster, or whatever else a wall is of. Darker into the corners, and where something stands close to it.
 export const wallShade = { value: null };
 function wallMaterial(kind, colour, side, S, renderer, stir) {
-  const paper = PAPERS[kind], F = paper ? PAPER : WALL[kind], back = side === 'back', inks = [0, 1, 2].map(() => ({ value: new THREE.Color() })), raw = { value: 0 }, scan = F?.scan && surface(F.scan, stir);
+  const glow = glowing(S, side), paper = PAPERS[kind], F = paper ? PAPER : WALL[kind], back = side === 'back', inks = [0, 1, 2].map(() => ({ value: new THREE.Color() })), raw = { value: 0 }, scan = F?.scan && surface(F.scan, stir);
   const m = new THREE.MeshPhysicalMaterial({ color: colour, roughness: F?.rough ?? 0.93, specularIntensity: F?.gloss ?? 0.3 });
   if (scan) m.addEventListener('dispose', () => letGo(scan));
   m.userData = { kind, tint(c) {
@@ -192,9 +222,9 @@ function wallMaterial(kind, colour, side, S, renderer, stir) {
     if (kind === 'brick') inks[0].value.copy(raw.value ? mix(c, '#b9ada0', 0.72) : mix(c, '#000000', 0.12)); if (kind === 'tiles') inks[0].value.copy(l > 0.5 ? mix(c, '#b8b2a6', 0.6) : mix(c, '#d8d2c4', 0.35));
   } }; m.userData.tint(colour);
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { uClouds: tile.clouds, uBehind: wallShade }, F && { uInk0: inks[0], uInk1: inks[1], uInk2: inks[2], uRaw: raw }, scan && { uScan: scan }, paper && { uDrawn: drawing(kind, renderer), uSize: { value: paper } });
+    Object.assign(s.uniforms, { uClouds: tile.clouds, uBehind: wallShade }, F && { uInk0: inks[0], uInk1: inks[1], uInk2: inks[2], uRaw: raw }, scan && { uScan: scan }, paper && { uDrawn: drawing(kind, renderer), uSize: { value: paper } }, S.neon && { uTubeA: GLOW.neon[0], uTubeB: GLOW.neon[1] });
     s.vertexShader = s.vertexShader.replace('void main() {', 'varying vec3 vWorld;\nvoid main() { vWorld = (modelMatrix * vec4(position, 1.0)).xyz;');
-    s.fragmentShader = s.fragmentShader.replace('void main() {', `varying vec3 vWorld; uniform sampler2D uClouds, uBehind; ${F ? `uniform vec3 uInk0, uInk1, uInk2; uniform float uRaw; ${scan ? `uniform sampler2D uScan; ${SCANNED}` : ''} ${NOISE} ${F.pars}` : ''}\nvoid main() {`)
+    s.fragmentShader = s.fragmentShader.replace('void main() {', `varying vec3 vWorld; uniform sampler2D uClouds, uBehind; ${F ? `uniform vec3 uInk0, uInk1, uInk2; uniform float uRaw; ${scan ? `uniform sampler2D uScan; ${SCANNED}` : ''} ${NOISE} ${F.pars}` : ''} ${glow.pars}\nvoid main() {`)
       .replace('#include <map_fragment>', `vec2 on = ${back ? 'vWorld.xy' : side === 'top' ? 'vWorld.xz' : 'vWorld.zy'}; vec3 c1 = texture2D(uClouds, on * 0.045).rgb, c2 = texture2D(uClouds, on * 0.21 + 0.4).rgb; ${!F ? 'diffuseColor.rgb *= 0.93 + 0.10 * c1.b + 0.04 * c2.b;' : /* glsl */`
         vec2 at = on - vec2(${back ? L.toFixed(3) : BACK.toFixed(3)}, 0.0), wide = fwidth(at), lean = vec2(0.0); float px = max(wide.x, wide.y), calm = 1.0 - smoothstep(0.25, 0.75, px / ${F.every.toFixed(2)}), rough = roughness, hidden = 1.0;
         ${F.deep ? `vec3 eye = cameraPosition - vWorld; float uLean = ${back ? 'eye.x / eye.z' : 'eye.z / abs(eye.x)'}; uLean = abs(uLean) < 0.001 ? 0.001 : uLean;` : ''}
@@ -206,9 +236,9 @@ function wallMaterial(kind, colour, side, S, renderer, stir) {
         float e${F ? '_' : ''} = 1.0; ${side !== 'back' ? `E -= 0.30 * exp(-(vWorld.z - ${BACK.toFixed(2)}) * 0.42);` : ''} ${side !== 'top' ? `E -= 0.34 * exp(-vWorld.y * 0.5) + 0.22 * exp(-(${H.toFixed(1)} - vWorld.y) * 0.4);` : ''} ${back || side === 'top' ? `E -= 0.26 * exp(-(vWorld.x - ${L.toFixed(2)}) * 0.42) + 0.26 * exp(-(${R.toFixed(2)} - vWorld.x) * 0.42);` : ''}
         ${back ? `vec2 k = texture2D(uBehind, vec2(vWorld.x / ${W.toFixed(1)} + 0.5, vWorld.y / ${H.toFixed(1)})).rg; E *= (1.0 - 0.62 * k.r) * (1.0 - 0.5 * k.g); reflectedLight.directDiffuse *= 1.0 - 0.25 * k.r;` : ''}
         ${F ? 'E = saturate(E) * hidden; reflectedLight.directDiffuse *= mix(1.0, hidden, 0.8); reflectedLight.directSpecular *= hidden;' : ''}
-        reflectedLight.indirectDiffuse *= saturate(E); reflectedLight.indirectSpecular *= saturate(E);`.replace(/\bE\b/g, F ? 'e_' : 'e'));
+        reflectedLight.indirectDiffuse *= saturate(E); reflectedLight.indirectSpecular *= saturate(E); ${glow.add.replaceAll('LIT', 'saturate(E)')}`.replace(/\bE\b/g, F ? 'e_' : 'e'));
   };
-  m.customProgramCacheKey = () => `wall ${paper ? 'paper' : F ? kind : ''} ${side}`; return m;
+  m.customProgramCacheKey = () => `wall ${paper ? 'paper' : F ? kind : ''} ${side} ${glow.key}`; return m;
 }
 function plane(a, b, c, d) { // corners, against the clock as it is seen
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([...a, ...b, ...c, ...d], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.computeVertexNormals(); return g;
@@ -237,8 +267,8 @@ const CITY = /* glsl */`
 // Builds one. What it gives: `scene` with walls and floor, `pane` with what is behind the window (a scene of its own, drawn over the rest, so
 // that rain can fall without anything else being drawn again), and what moves in it.
 // `finish` is the document's, and `wear` puts another on. `stir` is called when a scan came that something is of.
-export function buildShell(name, wallColour, renderer, mirror, finish, stir = () => {}) {
-  const S = { ...SHELLS[name] }, group = new THREE.Group(), pane = new THREE.Scene(), made_ = [], time = { value: 0 };
+export function buildShell(name, look, renderer, mirror, finish, stir = () => {}) {
+  const S = { ...SHELLS[name] }, wallColour = look.changes.room, group = new THREE.Group(), pane = new THREE.Scene(), made_ = [], time = { value: 0 };
   // `part`: which side of the room it is, for who wants to look in from outside
   const mesh = (g, m, part, cast = false) => { const o = new THREE.Mesh(g, m); o.userData.part = part; o.receiveShadow = true; o.castShadow = cast; group.add(o); return o; };
   const paint = {}, worn = {}, dark = stuff.painted('#0b0d10', 0.4), q = S.window;
@@ -259,10 +289,14 @@ export function buildShell(name, wallColour, renderer, mirror, finish, stir = ()
     S.shine = kind === 'carpet' ? 0 : SHELLS[name].shine ?? 0;
     for (const side of ['back', 'side']) if (!put_(side, wall, () => wallMaterial(wall, colour, side, S, renderer, stir))) paint[side].userData.tint(colour);
     if (!put_('top', 'plaster', () => wallMaterial('plaster', g.ceiling, 'top', S))) paint.top.color.set(g.ceiling);
-    if (!put_('floor', kind, () => floorMaterial(kind, mirror, S.shine, tone, renderer, stir))) paint.floor.userData.tint(tone ?? FLOORS[kind].tone ?? FLOOR_KINDS[kind][1]);
+    if (!put_('floor', kind, () => floorMaterial(kind, mirror, S, tone, renderer, stir))) paint.floor.userData.tint(tone ?? FLOORS[kind].tone ?? FLOOR_KINDS[kind][1]);
     if (!put_('trim', !!g.wood, () => (g.wood ? stuff.walnut(g.trim, 0.3) : stuff.painted(g.trim, 0.5)))) paint.trim.color.set(g.trim);
+    if (S.neon) { const two = tubes(finish?.wall?.[1], wallColour, look.room, look.lamp); two.forEach((c, i) => { GLOW.neon[i].value.copy(c); if (tube[i]) tube[i].color.copy(c).lerp(new THREE.Color('#ffffff'), 0.45).multiplyScalar(1.5); }); S.key = { ...S.key, colour: mix(two[0], '#ffffff', 0.12) }; S.fill = { ...S.fill, colour: mix(two[1], '#ffffff', 0.12) }; }
     for (const o of group.children) { const { part, trim } = o.userData; if (part) o.material = trim ? paint.trim : paint[part === 'left' || part === 'right' ? 'side' : part]; }
   }
+
+  const tube = [];
+  if (S.neon) for (const [x, side] of [[L + 0.42, 'left'], [R - 0.42, 'right']]) { const m = new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false }), o = mesh(new THREE.CylinderGeometry(0.11, 0.11, H - 3.2, 10).translate(x, H / 2 + 0.2, BACK + 0.42), m, null); o.userData.side = side; tube.push(m); made_.push(m); }
 
   let live = null, sun = null;
   if (q) {
@@ -290,6 +324,15 @@ export function buildShell(name, wallColour, renderer, mirror, finish, stir = ()
             c *= 0.75 + 0.25 * smoothstep(0.0, 1.2, e); gl_FragColor = vec4(pow(max(c, 0.0) * 1.35, vec3(1.0 / 2.2)) + (hash(gl_FragCoord.xy) - 0.5) / 160.0, 1.0); }`,
       });
       pane.add(new THREE.Mesh(glass, m)); made_.push(rt, lights, m, glass); live = () => paintInto(renderer, rt, lights);
+    } else if (S.dusk) {
+      const m = new THREE.ShaderMaterial({ toneMapped: false, vertexShader: 'varying vec3 p; void main() { p = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: `varying vec3 p; uniform sampler2D uClouds; float hill(float x, float a, float b) { return a * sin(x * 0.31 + b) + 0.5 * a * sin(x * 0.83 + b * 2.1) + 0.12 * a * sin(x * 3.1 + b); }
+          void main() { float x = -p.z, y = p.y, up = clamp((y - 6.0) / 15.0, 0.0, 1.0); vec3 c = mix(vec3(1.0, 0.66, 0.33), mix(vec3(0.96, 0.52, 0.42), vec3(0.46, 0.40, 0.60), smoothstep(0.35, 1.0, up)), smoothstep(0.0, 0.45, up));
+            float cl = texture2D(uClouds, vec2(x * 0.010, y * 0.055)).b * 0.65 + texture2D(uClouds, vec2(x * 0.031 + 0.3, y * 0.14)).b * 0.35; c = mix(c, vec3(1.0, 0.80, 0.58), smoothstep(0.52, 0.66, cl) * 0.55 * (1.0 - 0.4 * up));
+            float d = length(vec2(x - 3.4, y - 8.6)); c += vec3(1.0, 0.62, 0.26) * 0.55 * exp(-d * 0.28); c = mix(c, vec3(1.0, 0.95, 0.80), 1.0 - smoothstep(1.25, 1.38, d));
+            c = mix(c, vec3(0.62, 0.36, 0.38), smoothstep(0.03, -0.03, y - 7.3 - hill(x, 0.55, 1.2))); c = mix(c, vec3(0.36, 0.21, 0.27), smoothstep(0.03, -0.03, y - 6.0 - hill(x, 0.7, 4.0))); c = mix(c, vec3(0.17, 0.10, 0.15), smoothstep(0.03, -0.03, y - 4.5 - hill(x, 0.5, 2.6)));
+            gl_FragColor = vec4(min(c, 1.0), 1.0); }`, uniforms: { uClouds: tile.clouds } });
+      pane.add(new THREE.Mesh(glass, m)); made_.push(m, glass);
     } else {
       const rt = leaves(renderer), m = new THREE.ShaderMaterial({
         uniforms: { uTime: time, uMap: { value: rt.texture } }, toneMapped: false, vertexShader: 'varying vec3 p; void main() { p = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
@@ -311,7 +354,7 @@ export function buildShell(name, wallColour, renderer, mirror, finish, stir = ()
       void main() { vec4 a = uBack * vec4(u * 2.0 - 1.0, -1.0, 1.0), b = uBack * vec4(u * 2.0 - 1.0, 1.0, 1.0); vec3 p = a.xyz / a.w, d = b.xyz / b.w - p;
         ${q.side === 'back' ? `vec2 at = (p + d * ((${(BACK - 0.4).toFixed(2)} - p.z) / d.z)).xy;` : `vec2 at = (p + d * ((${(L - 0.4).toFixed(2)} - p.x) / d.x)).zy;`}
         float s = ${S.key.sun ? '0.10' : '0.55'}, k = soft(${q.from.toFixed(2)}, ${q.to.toFixed(2)}, s, at.x) * soft(${q.low.toFixed(2)}, ${q.high.toFixed(2)}, s, at.y) * bars(at.x - ${q.from.toFixed(2)}, ${((q.to - q.from) / q.across).toFixed(3)}, s, ${S.key.sun ? '0.19' : '0.05'}) * ${S.key.sun ? `bars(at.y - ${q.low.toFixed(2)}, ${((q.high - q.low) / q.down).toFixed(3)}, s, 0.19)` : '1.0'};
-        ${sun ? `k *= mix(1.0, tree((at - vec2(${q.from.toFixed(2)}, ${q.low.toFixed(2)})) * vec2(0.62, 0.52), 1.4), 0.92);` : ''} gl_FragColor = vec4(vec3(k), 1.0); }`,
+        ${sun ? `k *= mix(1.0, tree((at - vec2(${q.from.toFixed(2)}, ${q.low.toFixed(2)})) * vec2(0.62, 0.52), 3.1), 0.92);` : ''} gl_FragColor = vec4(vec3(k), 1.0); }`,
   });
   made_.push(cookie, mask, dark); wear(finish);
   return {
