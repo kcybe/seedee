@@ -4,7 +4,7 @@
 //   size, high, round          how wide and deep it is (on a wall: how wide and tall), and how high; `round` is measured as a circle
 //   top                        how high its own top is, if a small thing can stand on it
 //   over                       what of it hangs out over other things, so that only the wall is in its way: how far to the right and to the front, and how big
-//   lamp                       what light it gives, see World.setLamps
+//   lamp                       what light it gives, see World.setLamps; `warm` is its colour, if it isn't that of a bulb
 //   tints, any                 its colours, as { key: [name, colour] }, and whether it takes any other as well
 //   make()                     its shape, one geometry to a material (Piece in shape.js)
 //   stuff(tint, lit, map)      its materials, by the same names
@@ -26,7 +26,7 @@ export function build(is, tint, { lit = { value: 1 }, map } = {}) {
   const def = PIECES[is], M = def.stuff(tintFor(def, tint), lit, map), g = new THREE.Group(), geo = shapeOf(is);
   for (const [slot, ge] of Object.entries(geo)) {
     const m = new THREE.Mesh(ge, M[slot] ?? stuff.painted('#ff00ff')); m.name = slot;
-    m.castShadow = !['shade', 'bulb', 'fringe', 'rug'].includes(slot); m.receiveShadow = !['bulb', 'shade'].includes(slot); g.add(m);
+    m.castShadow = !['shade', 'bulb', 'fringe', 'rug', 'glass'].includes(slot); m.receiveShadow = !['bulb', 'shade'].includes(slot); g.add(m);
   }
   g.userData = { is, dispose() { for (const m of Object.values(M)) m.dispose(); } };
   return g;
