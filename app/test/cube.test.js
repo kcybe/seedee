@@ -61,6 +61,11 @@ suite('the small room on a profile', (it) => [
     await lose(); await drawn(); await page.mouse.move(400, 300); await page.keyboard.press('Escape'); await a.at('/people/bea'); await outside(a); await ready(a);
     await page.click('#store-close'); await a.closed(); await page.waitForFunction(() => !__cd.stage.lent); await lose(); await page.waitForTimeout(500); assert.equal(await page.evaluate(() => !!__cd.stage.lent), false, 'the shelf keeps its canvas');
   }),
+  it('stands on the page in the colour that has now, also when that changes meanwhile', async ({ s, on }) => {
+    await seen(s, 'Bea'); const a = await on({ as: await s.member('Ada'), at: '/people/bea' }), { page } = a; await ready(a); const cut = () => page.evaluate(() => window.__visit.world.cube.ink.value.getHexString()), wear = (code) => page.evaluate(async (code) => { const [{ tryOn }, { readLook }] = await Promise.all([import('/src/lib/look.ts'), import('/src/lib/looks.ts')]); tryOn(readLook(code)); }, code);
+    const same = () => until(() => page.evaluate(() => { const g = document.createElement('canvas').getContext('2d'); g.fillStyle = getComputedStyle(document.querySelector('#store')).getPropertyValue('--room'); g.fillRect(0, 0, 1, 1); return window.__visit.world.page.getHexString() === [...g.getImageData(0, 0, 1, 1).data].slice(0, 3).map((v) => v.toString(16).padStart(2, '0')).join(''); }));
+    await same(); const light = await cut(); await wear('bubblegum-dark'); await same(); assert.notEqual(await cut(), light); await cube(a).click(); await inside(a); await wear('studio'); await same(); assert.equal(await cut(), light);
+  }),
   it('lets the music play on', async ({ s, on }) => {
     await seen(s, 'Bea'); const a = await on({ as: await s.member('Ada'), at: '/album/MPREb_okcomp', calm: false }), { page } = a; await page.locator('.album').getByRole('button', { name: 'Play disc', exact: true }).click(); await a.playing();
     await page.evaluate(() => { history.pushState({}, '', '/people/bea'); dispatchEvent(new PopStateEvent('popstate')); }); await ready(a);

@@ -121,6 +121,8 @@ export class World {
     this.lit.value = 1; this.ids = ids;
     this.place(); this.stir(true);
   }
+  // The colour of the page it lies on.
+  on(colour) { const was = this.page.getHex(); this.page.set(colour); if (this.page.getHex() !== was && this.wall) this.cube.wear(this.shell, this.wall, this.page); }
   // For as long as a room is drawn the renderer is as it needs it: its own lamps, the colours of its walls for what mirrors them, and the studio of its look around the
   // player and the cases. Some of those materials are the shelf's too.
   borrow(job) {
