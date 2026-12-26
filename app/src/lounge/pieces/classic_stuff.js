@@ -1,6 +1,6 @@
 // What only these pieces are made of: glass, marble, a mirror and a fire. And what is woven or cut for them.
 import * as THREE from 'three';
-import { made, stuff } from '../stuff.js';
+import { clock, made } from '../stuff.js';
 import { noise } from '../shape.js';
 import { woven } from '../prints.js';
 const { PI, sin, cos, abs, max, min, hypot, floor, atan2 } = Math;
@@ -25,9 +25,28 @@ export function marble(color, vein) {
   };
   m.customProgramCacheKey = () => 'marble'; return m;
 }
-export const mirror = (color = '#c9ced0') => Object.assign(stuff.brass(color), { roughness: 0 });
+// Only the lamps shine in a bare mirror, the rest of it is black. So the room it bulges at is drawn on it: a pale wall, the floor that rises like a bowl, a window drawn long.
+let round; const bulging = () => round ??= canvas(256, 256, (g) => {
+  const k = g.createLinearGradient(0, 0, 0, 256); for (const [t, c] of [[0, '#8f9296'], [0.3, '#ccd0d2'], [0.6, '#dcd9d2'], [0.7, '#a39c93'], [1, '#6b635b']]) k.addColorStop(t, c); g.fillStyle = k; g.fillRect(0, 0, 256, 256);
+  g.filter = 'blur(3px)'; g.fillStyle = '#7d756c'; g.beginPath(); g.moveTo(0, 262); g.lineTo(0, 150); g.bezierCurveTo(70, 206, 186, 206, 256, 150); g.lineTo(256, 262); g.fill();
+  g.fillStyle = 'rgba(92,86,82,0.55)'; g.beginPath(); g.ellipse(170, 176, 30, 17, -0.2, 0, 7); g.ellipse(108, 186, 20, 11, 0.1, 0, 7); g.fill();
+  g.filter = 'blur(1.5px)'; g.fillStyle = 'rgba(255,255,255,0.9)'; for (const [a, b] of [[3.55, 3.86], [3.91, 4.22]]) for (const [r, q] of [[70, 86], [89, 104]]) { g.beginPath(); g.arc(128, 128, q, a, b); g.arc(128, 128, r, b, a, true); g.fill(); }
+  g.filter = 'none'; const e = g.createRadialGradient(128, 128, 92, 128, 128, 130); e.addColorStop(0, 'rgba(40,36,34,0)'); e.addColorStop(1, 'rgba(40,36,34,0.75)'); g.fillStyle = e; g.fillRect(0, 0, 256, 256);
+});
+export const mirror = () => new THREE.MeshStandardMaterial({ map: bulging(), metalness: 0.4, roughness: 0.12 });
 // Light itself, with a colour to every corner; what is black isn't there.
-export function fire(lit) { const m = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }); m.userData.lit = lit; return m; }
+export function fire(lit) { const m = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }); m.userData.lit = lit; return burning(m, 0.95, 0.15); }
+// Moves with the clock: it sways the more the higher above `foot` it is, and is brighter and darker. Every flame for itself, by where it stands.
+export function burning(m, foot, sway = 0) {
+  const was = m.onBeforeCompile, key = m.customProgramCacheKey(), num = (v) => v.toFixed(3);
+  m.onBeforeCompile = (s, r) => {
+    was.call(m, s, r); s.uniforms.uClock = clock;
+    s.vertexShader = s.vertexShader.replace('void main() {', 'uniform float uClock; varying float vBurn;\nvoid main() { { float t = uClock; vBurn = 1.0 + min(1.0, t) * (0.07 * sin(t * 6.1) + 0.05 * sin(t * 10.7 + 1.3) + 0.03 * sin(t * 17.9 + 0.7)); }')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n { float up = max(0.0, position.y - ${num(foot)}), t = uClock, k = position.x * 0.45; transformed.x += min(1.0, t) * ${num(sway)} * up * (0.5 * sin(t * 3.1 - up * 1.7 + k) + 0.3 * sin(t * 7.3 - up * 2.9 + k * 1.7)); transformed.y += min(1.0, t) * ${num(sway * 0.6)} * up * sin(t * 5.3 + k * 2.3); }`);
+    s.fragmentShader = s.fragmentShader.replace('void main() {', 'varying float vBurn;\nvoid main() {').replace('#include <opaque_fragment>', 'outgoingLight *= vBurn;\n#include <opaque_fragment>');
+  };
+  m.customProgramCacheKey = () => `${key} burns ${foot} ${sway}`; return m;
+}
 
 const canvas = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d')); return Object.assign(new THREE.CanvasTexture(c), { colorSpace: THREE.SRGBColorSpace, anisotropy: 8 }); };
 const toward = (a, b, t) => `#${new THREE.Color(a).lerp(new THREE.Color(b), t).getHexString(THREE.SRGBColorSpace)}`;

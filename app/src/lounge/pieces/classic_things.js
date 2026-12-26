@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Piece, V, cord, lathe, noise, pad, piping, slab, sparing } from '../shape.js';
 import { deepen, dome } from './classic_seats.js';
 import { YEARS } from './classic_stuff.js';
+import { spread } from './loud_kit.js';
 const { PI, sin, cos, abs, max, min, exp, hypot, floor, sign, sqrt } = Math;
 const clamp = (v, a = 0, b = 1) => min(b, max(a, v)), mix = (a, b, t) => a + (b - a) * t, soft = (t) => { t = clamp(t); return t * t * (3 - 2 * t); };
 const chance = (seed) => () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
@@ -233,7 +234,7 @@ export function sunburst() {
   for (let i = 0; i < n; i++) { const a = (i / n) * 2 * PI, long = i % 4 === 0 ? 3.7 : i % 2 ? 2.65 : 3.15, w = i % 4 === 0 ? 0.2 : 0.15, pos = [], p = (r, x, z) => pos.push(cos(a) * r - sin(a) * x, sin(a) * r + cos(a) * x, z); p(1.5, -w * 0.55, 0.16); p(1.5, 0, 0.27); p(1.5, w * 0.55, 0.16); p(long * 0.86, -w, 0.14); p(long * 0.86, 0, 0.26); p(long * 0.86, w, 0.14); p(long, 0, 0.13); const g = mesh(pos, [0, 3, 1, 3, 4, 1, 3, 6, 4, 1, 4, 2, 4, 5, 2, 4, 6, 5]).toNonIndexed(); g.computeVertexNormals(); g.setIndex([...Array(18).keys()]); c.add('brass', g); }
   c.add('brass', lathe([[1.42, 0.52], [1.5, 0.56], [1.62, 0.5], [1.72, 0.36], [1.74, 0.16], [1.6, 0.05]].reverse(), 60), { turn: [PI / 2, 0, 0] }).add('brass', new THREE.TorusGeometry(1.86, 0.06, 6, 60), { at: [0, 0, 0.3] });
   c.add('mirror', lathe([[0, 1.02], [0.4, 0.98], [0.8, 0.85], [1.15, 0.67], [1.44, 0.45]].reverse(), 48), { turn: [PI / 2, 0, 0] });
-  return c.done();
+  const out = c.done(); spread(out.mirror, 2.9, 2.9); return out;
 }
 // A tall palm: long bows, each with leaves that hang from it on both sides.
 export function kentia() {
