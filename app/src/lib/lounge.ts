@@ -19,7 +19,7 @@ interface Visit {
   prepare(of: Profile): Promise<boolean>; stand(el: HTMLElement | null): void; still(): void; touch(x: number, y: number): void; let(): void;
   go(goal: 0 | 1): Promise<boolean>; appear(): void; arrive(): void; lodge(house: HTMLElement | null): void; tray(high: number): void; reach(to: 0 | 1, id?: string): boolean; leaf(by: number): void;
   at(x: number, y: number): Spot | null; press(x: number, y: number): Spot | null; glance(x: number, y: number): void; look(dx: number, dy: number): void; nearer(by: number): void;
-  changed(room: Room): void; quit(): void; dispose(): void;
+  changed(room: Room): Room; el: HTMLElement | null; house: HTMLElement | null; quit(): void; dispose(): void;
 }
 export type Spot = { shelf?: true; disc?: string | null; front?: true; case?: number };
 
@@ -65,6 +65,8 @@ export async function fly(handle: string, signal: AbortSignal): Promise<Profile 
 export function enter(of: Profile, house: HTMLElement) {
   const leave = stay(); let on = true; if (visit && lounge.now.at === 'room') { visit.lodge(house); visit.arrive(); }
   void begin().then(async (v) => { if (!v || !on || lounge.now.at === 'room') return; if (!await v.prepare(newest(of)) || !on) return; v.lodge(house); v.appear(); v.arrive(); });
-  return () => { on = false; visit?.lodge(null); leave(); };
+  // Where the next page has no cube, that page is there at once, and the shelf has its canvas back.
+  return () => { on = false; visit?.lodge(null); queueMicrotask(() => { if (visit && !visit.el && !visit.house) visit.quit(); }); leave(); };
 }
-export function keep(handle: string, before: Room | null, room: Room) { mine = { handle, room, before: mine?.handle === handle ? mine.before : JSON.stringify(before) }; visit?.changed(room); }
+/** One's own room was changed. Gives what is to be saved. */
+export function keep(handle: string, before: Room | null, now: Room) { const room = visit?.changed(now) ?? now; mine = { handle, room, before: mine?.handle === handle ? mine.before : JSON.stringify(before) }; return room; }

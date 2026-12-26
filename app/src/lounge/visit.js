@@ -4,7 +4,7 @@
 import { burnedCover } from '../cd/burned.js';
 import { loadPicture, taken } from '../cd/pictures.js';
 import { byProcessor } from '../cd/pace.js';
-import { readRoom } from './doc.js';
+import { LEDGE, readRoom } from './doc.js';
 import { shapeOf, shaped } from './pieces.js';
 import { stock } from './records.js';
 import { begin } from './rooms.js';
@@ -46,8 +46,8 @@ export class Visit {
     const discs = [...of.shelf, ...of.burned.filter((b) => !of.shelf.some((d) => d.id === b.id))].map((d) => ({ ...d, id: d.id ?? d.slug })), ids = discs.slice(0, of.shelf.length).map((d) => d.id);
     stock(discs, (g, a, x, y, size) => this.#paint(g, a, x, y, size));
     const doc = readRoom(structuredClone(of.room)) ?? begin('empty', ids), key = JSON.stringify([of.handle, doc, ids]);
-    this.of = of; this.discs = new Map([...of.shelf, ...of.burned].map((d) => [d.id ?? d.slug, d])); if (key === this.key) return this.made;
-    Object.assign(this, { key, doc, ids, ready: false }); return this.made = this.#make(key).catch((e) => { console.error(e); if (this.key === key) { this.key = null; this.tell({ trouble: true }); } return false; });
+    this.of = of; this.discs = new Map([...of.shelf, ...of.burned].map((d) => [d.id ?? d.slug, d])); if (key === this.key) { if (this.away) this.#back(); return this.made; }
+    Object.assign(this, { key, doc, ids, ready: false, away: false }); return this.made = this.#make(key).catch((e) => { console.error(e); if (this.key === key) { this.key = null; this.tell({ trouble: true }); } return false; });
   }
   async #make(key) {
     const { doc, ids } = this, other = () => this.key !== key, stage = this.stage = this.engine.lend(this.frame, this.dpr), first = !this.world;
@@ -63,6 +63,8 @@ export class Visit {
     this.#printed(); this.#judge(); this.ready = true;
     this.still(); this.tell({ ready: true, trouble: false }); return true;
   }
+  // Somebody left and comes again, and everything is here still.
+  #back() { this.away = false; this.engine.lend(this.frame, this.dpr); this.world.dpr = this.stage.lent; this.#measure(); this.world.stir(); if (this.ready) this.still(); }
   #paint(g, a, x, y, size) {
     if (a.kind === 'Mix') return g.drawImage(burnedCover(a, size), x, y, size, size);
     const fine = size > WIDE, url = addressOf(a, fine), small = addressOf(a, false), have = covers.get(`${url} ${fine}`) ?? covers.get(`${small} false`) ?? covers.get(`${url} true`);
@@ -204,8 +206,15 @@ export class Visit {
     const on = w.pick(x, y); return on?.thing?.is === 'sideboard' || on?.part ? { shelf: true, disc: on.disc } : null;
   }
   press(x, y) { const on = this.at(x, y); if (!on) return null; if (on.shelf) this.reach(1, on.disc); else if (on.case !== undefined) { this.world.row.go(on.case); this.#said(); } return on; }
-  // The document was changed by whoever decorates; the world shows it already.
-  changed(room) { this.doc = room; this.key = JSON.stringify([this.of.handle, readRoom(structuredClone(room)), this.ids]); }
+  // The document was changed by whoever decorates; the world shows it already. Gives what is to be saved: a disc that isn't on the profile any more, or not yet, can't
+  // be shown, but it hasn't left the room for that.
+  changed(room) {
+    this.doc = room; this.key = JSON.stringify([this.of.handle, readRoom(structuredClone(room)), this.ids]);
+    const was = this.of.room, out = structuredClone(room), known = (id) => typeof id !== 'string' || this.ids.includes(id) || this.discs.has(id); if (!was) return out;
+    was.ledge.forEach((id, i) => { if (!known(id) && out.ledge.length < LEDGE) out.ledge.splice(i, 0, id); });
+    const bare = out.wall.filter((t) => t.disc === null), lost = was.wall.filter((t) => t.disc && !known(t.disc)), give = (same) => { for (const t of [...lost]) { const i = bare.findIndex((o) => o.is === t.is && same(o, t)); if (i >= 0) { bare.splice(i, 1)[0].disc = t.disc; lost.splice(lost.indexOf(t), 1); } } };
+    give((o, t) => `${o.at}` === `${t.at}`); give(() => true); return out;
+  }
   // Look about a little: where a pointer is, between -1 and 1 each way.
   glance(x, y) { const { aim, close } = this.world; if (calm.matches || this.slow) return; const k = close > 0.5 ? 0.5 : 1; aim.sway = -x * 2.6 * k; aim.rise = y * 1.3 * k; }
 
@@ -214,7 +223,7 @@ export class Visit {
   quit() {
     this.let(); this.el = null; this.open = this.goal = this.v = 0; this.flying = false; for (const f of this.landing.splice(0)) f(false); if (!this.ready) this.key = null;
     const w = this.world; if (w) { w.open = w.close = w.row.out = 0; w.way = null; w.choose(null); for (const k in w.aim) w.aim[k] = w.look[k] = 0; } this.told = this.later = null; this.inside = false; Object.assign(this.low, { is: 0, to: 0, t: 1 });
-    this.#unpose(); delete document.body.dataset.lounge; this.engine.lend(null); this.tell({ at: 'page', shelf: false, front: null });
+    this.#unpose(); delete document.body.dataset.lounge; this.engine.lend(null); this.away = true; this.tell({ at: 'page', shelf: false, front: null });
   }
   dispose() { this.stage?.renderer.domElement.removeEventListener('webglcontextrestored', this.lost); this.world?.dispose(); this.world = null; this.key = null; covers.clear(); asked.clear(); }
 }
