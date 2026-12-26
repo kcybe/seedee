@@ -25,7 +25,7 @@ export function build(is, tint, { lit = { value: 1 }, map } = {}) {
   const def = PIECES[is], M = def.stuff(tintFor(def, tint), lit, map), g = new THREE.Group(), geo = shapeOf(is);
   for (const [slot, ge] of Object.entries(geo)) {
     const m = new THREE.Mesh(ge, M[slot] ?? stuff.painted('#ff00ff')); m.name = slot;
-    m.castShadow = !['shade', 'bulb', 'fringe', 'rug'].includes(slot); m.receiveShadow = !['bulb', 'shade'].includes(slot); g.add(m);
+    m.castShadow = !['shade', 'bulb', 'fringe', 'rug', 'glass'].includes(slot); m.receiveShadow = !['bulb', 'shade'].includes(slot); g.add(m);
   }
   g.userData = { is, dispose() { for (const m of Object.values(M)) m.dispose(); } };
   return g;

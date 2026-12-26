@@ -1,0 +1,67 @@
+// What only these pieces are made of: glass, marble, a mirror and a fire. And what is woven or cut for them.
+import * as THREE from 'three';
+import { made, stuff } from '../stuff.js';
+import { noise } from '../shape.js';
+import { woven } from '../prints.js';
+const { PI, sin, cos, abs, max, min, hypot, floor, atan2 } = Math;
+
+// Clear but for what shines in it and for its edges.
+export function glass(color = '#dfeae6', alpha = 0.12) {
+  const m = new THREE.MeshPhysicalMaterial({ color, roughness: 0.04, transparent: true, opacity: alpha, depthWrite: false, side: THREE.DoubleSide });
+  m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `#include <opaque_fragment>
+    { vec3 sh = reflectedLight.directSpecular + reflectedLight.indirectSpecular; float edge = pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 2.5); gl_FragColor.a = saturate(opacity + 1.6 * max(sh.r, max(sh.g, sh.b)) + 0.5 * edge); }`); };
+  m.customProgramCacheKey = () => 'glass'; return m;
+}
+// Clouds, and through them a few veins, wherever two noises meet.
+export function marble(color, vein) {
+  const m = made(new THREE.MeshPhysicalMaterial({ color, roughness: 0.16, clearcoat: 0.6, clearcoatRoughness: 0.08 }), { dirt: 0 }), was = m.onBeforeCompile;
+  m.onBeforeCompile = (s) => {
+    was(s); s.uniforms.uVein = { value: new THREE.Color(vein) };
+    s.fragmentShader = s.fragmentShader.replace('uniform mat3 normalMatrix;', 'uniform mat3 normalMatrix; uniform vec3 uVein;')
+      .replace('diffuseColor.rgb *= 0.86 + 0.28 * gCloud;', `{ vec3 q = vAt + 1.6 * (gCloud - 0.5); float a = relief(uClouds, q * vec3(0.055, 0.030, 0.085) + 0.13, sd).w, b = relief(uClouds, q.zyx * vec3(0.05, 0.04, 0.09) + 0.57, sd).w;
+        float v = (1.0 - smoothstep(0.0, 0.022, abs(a - 0.5))) * smoothstep(0.38, 0.58, b) + 0.45 * (1.0 - smoothstep(0.0, 0.010, abs(b - 0.5))) * smoothstep(0.60, 0.42, a); diffuseColor.rgb = mix(diffuseColor.rgb * (0.90 + 0.18 * gCloud), uVein, saturate(v * 0.8 + 0.25 * smoothstep(0.52, 0.75, a))); }`);
+  };
+  m.customProgramCacheKey = () => 'marble'; return m;
+}
+export const mirror = (color = '#c9ced0') => Object.assign(stuff.brass(color), { roughness: 0 });
+// Light itself, with a colour to every corner; what is black isn't there.
+export function fire(lit) { const m = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }); m.userData.lit = lit; return m; }
+
+const canvas = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d')); return Object.assign(new THREE.CanvasTexture(c), { colorSpace: THREE.SRGBColorSpace, anisotropy: 8 }); };
+const toward = (a, b, t) => `#${new THREE.Color(a).lerp(new THREE.Color(b), t).getHexString(THREE.SRGBColorSpace)}`;
+
+// ---------- woven ----------
+const TARTANS = { red: ['#7d1d1a', '#1b2a26', '#d9b45c', '#e8dec8'], green: ['#27432f', '#16222b', '#b9462f', '#d9c48a'], grey: ['#5c5e60', '#26282b', '#b5482f', '#d9d6ce'], oat: ['#cdbb9a', '#5d4634', '#8c3a2a', '#f0e8d6'] };
+export const tartan = (t) => {
+  const [base, dark, line, pale] = TARTANS[t] ?? [t, toward(t, '#0c1014', 0.72), toward(t, '#ffffff', 0.35), '#ece2cd'], sett = [];
+  for (const [k, n] of [[base, 13], [pale, 1], [base, 13], [dark, 4], [base, 2], [dark, 12], [line, 2], [dark, 12], [base, 2], [dark, 4]]) for (let i = 0; i < n; i++) sett.push(k);
+  return woven(270, 180, (x, y) => ((x + y) % 4 < 2 ? sett[x % sett.length] : sett[y % sett.length]), 0.10, 4);
+};
+// Fans that lie over each other like the scales of a fish, drawn in gold.
+const FANS = { midnight: ['#1c2a5c', '#cda257'], emerald: ['#0f3a32', '#cfa659'], black: ['#141314', '#c9a562'], blush: ['#c79a8a', '#f3e6d2'] };
+export const fans = (t) => { const [field, gold] = FANS[t] ?? [t, '#d3ab62'], alt = toward(field, '#000000', 0.3); return canvas(1280, 880, (g) => {
+  g.fillStyle = field; g.fillRect(0, 0, 1280, 880); const R = 80; g.save(); g.beginPath(); g.rect(62, 62, 1156, 756); g.clip();
+  for (let j = 0, y = 20; y < 960; j++, y += R / 2) for (let x = 62 - (j % 2 ? R : 0) + 0.3; x < 1330; x += 2 * R) {
+    g.beginPath(); g.arc(x, y, R, 0, 2 * PI); g.fillStyle = field; g.fill(); g.strokeStyle = gold; g.lineWidth = 5; g.stroke(); g.beginPath(); g.arc(x, y, R * 0.86, 0, 2 * PI); g.lineWidth = 1.8; g.stroke();
+    g.beginPath(); g.arc(x, y, R * 0.80, 0, 2 * PI); g.fillStyle = alt; g.fill(); g.lineWidth = 2.6; for (let i = 0; i <= 8; i++) { const a = -PI / 2 + (i / 8 - 0.5) * PI * 0.94; g.beginPath(); g.moveTo(x + cos(a) * R * 0.3, y + sin(a) * R * 0.3); g.lineTo(x + cos(a) * R * 0.79, y + sin(a) * R * 0.79); g.stroke(); }
+    g.beginPath(); g.arc(x, y, R * 0.3, 0, 2 * PI); g.fillStyle = gold; g.fill();
+  }
+  g.restore(); g.strokeStyle = gold; g.lineWidth = 7; g.strokeRect(58, 58, 1164, 764); g.lineWidth = 2.5; g.strokeRect(44, 44, 1192, 792); g.fillStyle = alt; for (const [x, y, w, h] of [[0, 0, 1280, 26], [0, 854, 1280, 26], [0, 0, 26, 880], [1254, 0, 26, 880]]) g.fillRect(x, y, w, h);
+  const d = g.getImageData(0, 0, 1280, 880), p = d.data; for (let y = 0; y < 880; y++) for (let x = 0; x < 1280; x++) { const o = (y * 1280 + x) * 4, k = (x % 4 === 3 ? 0.90 : 1) * (y % 4 === 3 ? 0.86 : 1) * (0.94 + 0.12 * abs(sin((x >> 2) * 12.9898 + (y >> 2) * 78.233) * 43758.5453 % 1)); p[o] *= k; p[o + 1] *= k; p[o + 2] *= k; } g.putImageData(d, 0, 0);
+}); };
+// The hide of a cow: patches with soft, hairy edges.
+const COWS = { brown: ['#5d3620', '#e6d9c3'], black: ['#1c1a1a', '#e9e4da'], tan: ['#b98b5c', '#efe4cf'], plain: ['#7a5a3e', '#6a4a30'] };
+export const cow = (t) => { const [a, b] = (COWS[t] ?? [t, '#e9e0d0']).map((h) => new THREE.Color(h).convertLinearToSRGB().toArray()); return canvas(448, 392, (g) => { const d = g.createImageData(448, 392); for (let y = 0; y < 392; y++) for (let x = 0; x < 448; x++) {
+  const X = x / 448 - 0.5, Y = y / 392 - 0.5, hair = 0.10 * noise(x * 0.5, y * 0.07, 4), n = noise(X * 5.2, Y * 4.6, 7.3) + 0.45 * noise(X * 11, Y * 10, 2) + hair - 0.55 * (1 - min(1, abs(X) * 7)) + 0.02, k = min(1, max(0, n * 6 + 0.5)), v = 0.90 + 0.10 * noise(x * 0.7, y * 0.13, 1) - 0.16 * max(0, 1 - abs(X) * 30), o = (y * 448 + x) * 4; for (let i = 0; i < 3; i++) d.data[o + i] = 255 * v * (a[i] * (1 - k) + b[i] * k); d.data[o + 3] = 255; } g.putImageData(d, 0, 0); }); };
+// A tree, sawn through: a ring for each year, wide in good ones, and the cracks it got when it dried.
+export const YEARS = { r: 2.36 };
+export const rings = (heart = '#a5703f', sap = '#dcb988') => canvas(512, 512, (g) => {
+  const n = 512, d = g.createImageData(n, n), A = new THREE.Color(heart).convertLinearToSRGB().toArray(), B = new THREE.Color(sap).convertLinearToSRGB().toArray(), T = 1024, late = new Float32Array(T), wave = new Float32Array(T), wander = new Float32Array(T), split = [[0.9, 0.012, 0.05], [2.7, 0.007, 0.35], [4.6, 0.009, 0.25], [-1.2, 0.006, 0.45]];
+  // what only goes with how far out it is, and what only goes with the direction, is worked out beforehand
+  for (let i = 0, r = 0, from = 0; i < T; i++) { const q = (i / T) * 1.3; if (q > r) { from = r; r += 0.016 + 0.016 * (0.5 + 0.5 * noise(i * 0.05, 3, 1)); } late[i] = max(0, 1 - ((r - q) / (r - from)) * 2.6); const a = (i / T) * 2 * PI; wave[i] = 1 + 0.05 * noise(cos(a) * 1.6 + 5, sin(a) * 1.6, 1) + 0.012 * noise(cos(a) * 7, sin(a) * 7, 2); wander[i] = 0.05 * noise(q * 9, 0.9, 1); }
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const X = (x - n * 0.48) / (n / 2), Y = (y - n * 0.52) / (n / 2), a = atan2(Y, X), q = hypot(X, Y) * wave[floor((a / (2 * PI) + 1) * T) % T], i = min(T - 1, floor(q / 1.3 * T)), c = min(1, max(0, (q - 0.62) * 7)), o = (y * n + x) * 4; let k = 1 - 0.36 * late[i] - 0.05 * abs(sin(x * 12.9898 + y * 78.233) * 43758.5453 % 1);
+    for (const [at, w, from] of split) if (q > from) { let e = abs(a - at - wander[i]); if (e > PI) e = abs(2 * PI - e); if (e * q < w * (q - from + 0.2)) k *= 0.32; }
+    for (let j = 0; j < 3; j++) d.data[o + j] = 255 * k * (A[j] * (1 - c) + B[j] * c); d.data[o + 3] = 255;
+  } g.putImageData(d, 0, 0);
+});

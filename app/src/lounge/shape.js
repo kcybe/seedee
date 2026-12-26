@@ -73,7 +73,8 @@ export function pad(outline, depth, { r = 0.3, rb = r, crown = 0, back = crown *
 // The cord sewn into a seam: along a loop of points, a little outside of it.
 export function piping(loop, r = 0.055, { out = 0.6, every = 1, sides = 5, closed = true } = {}) {
   const c = loop.reduce((a, p) => a.add(p), V()).divideScalar(loop.length), pts = loop.filter((_, i) => i % every === 0);
-  const curve = new THREE.CatmullRomCurve3(pts, closed), g = new THREE.TubeGeometry(curve, pts.length, r, sides, closed);
+  const curve = new THREE.CatmullRomCurve3(pts, closed); curve.getPointAt = curve.getPoint; curve.getTangentAt = curve.getTangent; // the points as they are, not evenly spaced
+  const g = new THREE.TubeGeometry(curve, pts.length, r, sides, closed);
   // push it out by what of the direction from the middle is across the cord
   const p = g.attributes.position, n = pts.length + 1, q = V(), t = V();
   for (let k = 0; k < n; k++) { const at = pts[k % pts.length]; curve.getTangent((k / pts.length) % 1, t); q.copy(at).sub(c); q.addScaledVector(t, -q.dot(t)).normalize().multiplyScalar(r * out); for (let j = 0; j <= sides; j++) { const i = k * (sides + 1) + j; if (i < p.count) p.setXYZ(i, p.getX(i) + q.x, p.getY(i) + q.y, p.getZ(i) + q.z); } }
