@@ -178,7 +178,7 @@ function BigScan({ src, name, of, onClose }: { src?: string | null; name: string
   useEffect(() => { if (src) box.current?.showModal(); }, [src]);
   const close = () => box.current?.close();
   return (
-    <dialog className="scan" id="scan" aria-label="Case artwork" ref={box} onClose={onClose} onClick={(e) => { if (e.target === box.current) close(); }}>
+    <dialog className="scan" id="scan" aria-label="Case artwork" ref={box} onClose={() => { if (!box.current!.open) onClose(); } /* or another one was opened before the browser told */} onClick={(e) => { if (e.target === box.current) close(); }}>
       <figure>
         {src && <ScanImage id="scan-full" src={src} alt={`${name} of ${of?.title}`} />}
         <figcaption><span id="scan-caption">{name && `${name}, ${of?.title} by ${of?.artist}`}</span><button className="text-btn" id="scan-close" onClick={close}>Close</button></figcaption>

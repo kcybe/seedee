@@ -28,7 +28,7 @@ export function AddToDisc({ from }: { from: Wanted }) {
 // One for the whole app, above whatever the song was on.
 export function Burner() {
   const { song } = useLive(wanted);
-  return song && <Picker song={song} />;
+  return song && <Picker key={`${song.disc} ${song.song}`} song={song} />; // each has a dialog of its own: the one before may have shut and not be gone yet
 }
 
 function Picker({ song }: { song: Wanted }) {

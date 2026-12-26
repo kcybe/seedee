@@ -1,6 +1,7 @@
 // What comes next (lib/line.ts): the button beside a song or a disc that puts it there, and the list beside
 // the player, where it is put in order and thinned out.
 import { useEffect, useRef, useState } from 'react';
+import { idOf } from '~/lib/collection';
 import { clearLine, inLine, leave, move, useLine, type Waiting } from '~/lib/line';
 import { Live, useLive } from '~/lib/live';
 import type { Disc } from '~/lib/types';
@@ -21,7 +22,7 @@ export function QueueButton(what: Asked) {
 // One for the whole app, above whatever the button was on.
 export function Queuer() {
   const { what } = useLive(asked);
-  return what && <Choice {...what} />;
+  return what && <Choice key={`${idOf(what.disc)} ${JSON.stringify(what.song)}`} {...what} />; // each has a dialog of its own: the one before may have shut and not be gone yet
 }
 
 function Choice({ disc, song, name }: Asked) {
