@@ -134,6 +134,8 @@ suite('discovery', (it) => [
   it('a browser that wants a tap for every sound plays one song to try after another', async ({ s, on }) => {
     s.yt.lasting(200);
     const a = await on({ as: await s.member('Ada') }), { page } = a;
+    // the same songs again after the page was loaded anew: the made-up store has few, and none are left once it has made its mixes of them
+    let same; await page.route('**/api/store/samples', async (r) => { same ??= await r.fetch({ url: `${s.url}/api/store/samples` }).then((g) => g.json()); return r.fulfill({ json: same }); });
     // as Safari has it: an element that has played inside a tap may play later
     await page.addInitScript(() => {
       const { play } = HTMLMediaElement.prototype, may = new WeakSet(); let tap = false; window.songs = [];
@@ -144,7 +146,7 @@ suite('discovery', (it) => [
     const on3 = async () => { for (let n = 1; n < 4; n++) { await page.waitForFunction((n) => window.songs.length === n && !window.songs[n - 1].paused && window.songs[n - 1].currentTime > 0, n); await page.evaluate(() => { window.songs.at(-1).currentTime += 30; }); } };
     await page.getByRole('link', { name: 'Discover new songs' }).click(); await on3();
     // opened by itself, it asks for that tap
-    await page.reload(); await page.waitForFunction(async () => (await import('/src/lib/feed.ts')).feed.now.sound === 'blocked');
+    await page.reload(); await until(() => page.evaluate(async () => (await import('/src/lib/feed.ts')).feed.now.sound === 'blocked'));
     await page.getByRole('button', { name: 'Listen', exact: true }).click(); await on3();
   }),
   it('what somebody says of a song to try, and what they were about to play, is nothing to the next person', async ({ s, on }) => {

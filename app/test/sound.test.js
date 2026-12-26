@@ -17,7 +17,7 @@ const listen = () => {
   AudioNode.prototype.connect = function (n, ...x) { if (!to.has(this)) to.set(this, n); return connect.call(this, n, ...x); };
   AudioBufferSourceNode.prototype.start = function (at, from) {
     const { ready } = __cd.deck.sounds, file = Object.keys(ready).find((k) => ready[k].buffer === this.buffer), name = file.replace(/^tick./, 'tick'), g = to.get(this), begin = at || this.context.currentTime;
-    heard.push(this.told = { name, file, at: begin, end: begin + this.buffer.duration - from, from, gain: g.gain.value, out: to.get(g) === __cd.deck.master });
+    heard.push(this.told = { name, file, drawn: document.timeline.currentTime, at: begin, end: begin + this.buffer.duration - from, from, gain: g.gain.value, out: to.get(g) === __cd.deck.master });
     return start.call(this, at, from);
   };
   AudioBufferSourceNode.prototype.stop = function (at) { Object.assign(this.told, { end: Math.min(this.told.end, at), cut: true }); return stop.call(this, at); };
@@ -180,7 +180,7 @@ suite('the sounds', (it) => [
       return all;
     };
     await a.page.evaluate(() => { for (let i = 0; i < 30; i++) dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' })); });
-    await still(a); const all = check(await heard(a), 'far'), fast = all.filter((x, i) => i && x.at - all[i - 1].at < 0.12); // but for where this computer was held up
+    await still(a); const all = check(await heard(a), 'far'), fast = all.filter((x, i) => i && x.drawn - all[i - 1].drawn < 120); // but for where this computer was held up, by the clock of the pictures: how light a tick is goes by that, and the audio's can stand still meanwhile
     assert.ok(all.length > 20 && all.length <= 30, `${all.length} of 30`); assert.ok(all.every((x) => x.name === 'tick'));
     assert.ok(all[0].gain >= LOUD[all[0].file] * 0.96 - 1e-6); assert.ok(fast.length >= 12, `${fast.length}`); for (const x of fast) { const much = x.gain / LOUD[x.file]; assert.ok(much > 0.76 && much < 0.9, `${much}`); }
     // back and forth

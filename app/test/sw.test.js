@@ -56,7 +56,7 @@ test('the web page opens and plays without a connection, and a new version comes
     await page.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); await r.update(); while (!r.waiting) await new Promise((ok) => setTimeout(ok, 50)); });
     await page.goto('about:blank'); // the last page of the old one closes
     await page.goto(home);
-    await page.waitForFunction(async () => (await caches.keys()).join() === 'seedee-app-new');
+    await page.evaluate(async () => { while ((await caches.keys()).join() !== 'seedee-app-new') await new Promise((ok) => setTimeout(ok, 50)); });
     assert.deepEqual(errors, []);
   } finally { await browser.close(); await stop(web); await s.close(); await fs.rm(outDir, { recursive: true, force: true }); }
 });

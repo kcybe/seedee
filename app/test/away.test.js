@@ -69,7 +69,7 @@ suite('without the server', (it) => [
     assert.deepEqual([most, await lyricsHere(a)], [1, ['Airbag -', 'Airbag en', 'Paranoid Android -', 'Paranoid Android en']]);
     s.process.kill(); await s.gone;
     await play(s, a); await lyrics(a);
-    await a.page.waitForFunction(() => document.querySelector('.line[aria-current]')?.textContent.startsWith('שלום לך עולם'));
+    await a.page.waitForFunction(() => document.querySelector('.line[aria-current]')?.textContent.startsWith('שלום לך עולם')); await a.page.locator('.lines small').first().waitFor(); // what is under the lines comes a moment after them
     assert.deepEqual(await a.page.$$eval('.lines li:first-child small', (x) => x.map((e) => e.textContent)), ['Sound 1', 'En: שלום לך עולם'], 'what was chosen is known here as well');
   }, { FAKE_LYRICS: all[0].url }),
   it('lyrics that can’t be had hold nothing up, are said to be missing, and come once there is a chance', async ({ s, on }) => {
