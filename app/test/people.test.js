@@ -158,7 +158,7 @@ suite('people in the search', (it) => [
     const a = await on({ as: ada }), { page } = a, only = (k) => page.locator('.kinds').getByRole('button', { name: k, exact: true }).click(), heads = () => page.locator('.page h2').allTextContents();
     assert.equal(await page.getAttribute('#find', 'placeholder'), 'Music and people'); await type(a, 'radi'); await heading(a, 'People').waitFor();
     assert.deepEqual(await kinds(a), ['All', 'Albums', 'Artists', 'Burned discs', 'People'].filter((k) => k !== 'Albums')); assert.deepEqual(await heads(), ['On your shelf', 'Artists', 'Burned discs', 'People']); assert.equal(await page.getByText('Radek').count(), 0);
-    assert.equal(await page.locator('.persons li').innerText(), 'R\nRadia Lind\n@radia.lind · 1 disc'); assert.match(await named(a, 'Burned discs').locator('.tile').innerText(), /by Radia Lind/);
+    assert.equal(await page.locator('.persons li').innerText(), 'R\nRadia Lind\n@radia.lind · 1 disc'); assert.match(await named(a, 'Burned discs').locator('.tile').innerText(), /by \u2068Radia Lind\u2069 · /, 'a name in the other direction would turn round what is after it');
     const steps = await page.evaluate(() => history.length);
     await only('Burned discs'); await a.at('/search?q=radi&only=burned'); await page.waitForFunction(() => document.querySelectorAll('.page .tile').length === 2); assert.deepEqual(await titles(a, 'Burned discs'), ['Radio days', 'Radio nights']); assert.match(await named(a, 'Burned discs').locator('.tile').first().innerText(), /Yours/); assert.deepEqual(await heads(), ['Burned discs']);
     // the kind stays while somebody goes on typing, also when there is nothing of it
