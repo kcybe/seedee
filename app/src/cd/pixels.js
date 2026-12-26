@@ -184,6 +184,7 @@ function signs() {
 }
 const sizeOf = (name, size) => { const rows = SIGNS[name][size].split('|'); return [rows[0].length, rows.length]; };
 
+const printed = (m) => (m.map && !m.map.userData.bare ? m.map : null); // a case that has no cover yet is as good as unprinted (case.js)
 const light = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
 const srgb = (c) => c.clone().convertLinearToSRGB();
 
@@ -264,18 +265,18 @@ export class Pixels {
 
   // The same thing in tones instead of light.
   #twin(m) {
-    let t = this.twins.get(m);
-    if (t && t.map === (m.map ?? null)) return t.made;
+    let t = this.twins.get(m); const map = printed(m);
+    if (t && t.map === map) return t.made;
     if (t) t.made.dispose();
     const px = m.userData.pixel ?? {}, basic = m.isMeshBasicMaterial, defines = {}, uniforms = { ...this.shared, uId: { value: 0 }, uBase: { value: m.color }, uGone: px.gone ?? { value: 0 } }, more = {};
-    if (basic && m.map) { // the light under the player
-      const made = new THREE.ShaderMaterial({ uniforms: { uMap: { value: m.map }, uBase: { value: m.color } }, vertexShader: 'varying vec2 u; void main() { u = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'varying vec2 u; uniform sampler2D uMap; uniform vec3 uBase; uniform float uK; void main() { gl_FragColor = vec4(pow(uBase, vec3(1.0 / 2.2)) * texture(uMap, u).a * uK, 0.0); }', transparent: true, depthWrite: false, ...KEEP, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor });
+    if (basic && map) { // the light under the player
+      const made = new THREE.ShaderMaterial({ uniforms: { uMap: { value: map }, uBase: { value: m.color } }, vertexShader: 'varying vec2 u; void main() { u = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'varying vec2 u; uniform sampler2D uMap; uniform vec3 uBase; uniform float uK; void main() { gl_FragColor = vec4(pow(uBase, vec3(1.0 / 2.2)) * texture(uMap, u).a * uK, 0.0); }', transparent: true, depthWrite: false, ...KEEP, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor });
       made.uniforms.uK = { get value() { return m.opacity; } };
       return this.#keep(m, made);
     }
     if (px.glass) { defines.GLASS = ''; uniforms.uAlong = { value: new THREE.Vector3(...px.glass.along) }; uniforms.uShift = { value: px.glass.shift }; Object.assign(more, { transparent: true, depthWrite: false, ...KEEP, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor }); }
-    else if (basic || (px.plain && !m.map)) { defines.PLAIN = ''; if (px.wider) defines.WIDER = ''; }
-    else if (m.map) { defines.MAP = ''; uniforms.uMap = { value: m.map }; if (px.disc) defines.DISC = ''; if (px.thin) defines.THIN = ''; }
+    else if (basic || (px.plain && !map)) { defines.PLAIN = ''; if (px.wider) defines.WIDER = ''; }
+    else if (map) { defines.MAP = ''; uniforms.uMap = { value: map }; if (px.disc) defines.DISC = ''; if (px.thin) defines.THIN = ''; }
     else if (px.disc) defines.DISC = '';
     else {
       if (m.metalness > 0.5) defines.METAL = '';
@@ -287,7 +288,7 @@ export class Pixels {
   }
   #keep(m, made) {
     if (!this.twins.has(m)) m.addEventListener('dispose', this.drop ??= ({ target }) => { this.twins.get(target)?.made.dispose(); this.twins.delete(target); });
-    this.twins.set(m, { made, map: m.map ?? null });
+    this.twins.set(m, { made, map: printed(m) });
     return made;
   }
 

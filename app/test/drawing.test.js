@@ -53,4 +53,21 @@ suite('drawing', (it) => [
     });
     assert.deepEqual(wrong, []);
   }),
+  it('a case that has no cover yet looks as if it had none, and needs no program of its own', async (on) => {
+    const a = await room(on, 8, { viewport: SMALL });
+    const wrong = await a.page.evaluate(async () => {
+      const { stage, cases, hold } = __cd, r = stage.renderer, gl = r.getContext(), wrong = [], { material } = cases[3].front, fresh = new cases[3].constructor(cases[3].album, () => {});
+      const grab = () => { const b = new Uint8Array(gl.drawingBufferWidth * gl.drawingBufferHeight * 4); stage.stir(); r.shadowMap.needsUpdate = true; window.__noDraw = false; stage.render(); window.__noDraw = true; gl.readPixels(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight, gl.RGBA, gl.UNSIGNED_BYTE, b); return b; };
+      const off = (x, y) => x.reduce((n, v, i) => n + (v !== y[i]), 0);
+      fresh.build(); __cd.focus(3); hold.go(4); const now = performance.now(); performance.now = () => now; // in pixels a text that is too long for the display goes by with it
+      for (const step of [1, 3]) {
+        stage.pixelate(step, __cd.player); stage.frame(); material.map = cases[3].prints.cover; material.color.set(0xffffff); const covered = grab(), before = r.info.programs.length;
+        material.map = fresh.front.material.map; material.color.copy(fresh.front.material.color); material.needsUpdate = true; const bare = grab(); if (step === 1 && r.info.programs.length !== before) wrong.push('another program');
+        material.map = null; material.needsUpdate = true; const none = grab(); material.needsUpdate = true;
+        if (off(bare, none)) wrong.push(`${off(bare, none)} differ in pixels of ${step}`); if (off(bare, covered) < 1000) wrong.push('the cover can’t be seen');
+      }
+      return wrong;
+    });
+    assert.deepEqual(wrong, []);
+  }),
 ], 180_000);

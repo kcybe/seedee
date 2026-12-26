@@ -46,6 +46,9 @@ function facing(o, camera) {
   return Math.abs(along(0)) + 0.71 < 2.4 * along(8) && Math.abs(along(4)) + 0.63 < 0.85 * along(8);
 }
 
+// The cover of a case that has none yet, one white pixel. Without any, the card would need another program for it, and make that only once the shelf goes past such a case.
+const bare = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); Object.assign(bare, { colorSpace: THREE.SRGBColorSpace, needsUpdate: true }); bare.userData.bare = true;
+
 const box = (x, y, z) => new THREE.Box3(new THREE.Vector3(-x, -y, -z), new THREE.Vector3(x, y, z));
 let kit;
 function parts() {
@@ -211,7 +214,7 @@ export class Case {
     this.lidGroup = new THREE.Group(); this.lidGroup.position.set(HINGE, 0, 0);
     const shell = fixed(new THREE.Mesh(k.lid, k.clear)); shell.renderOrder = 3;
     const shut = (geometry) => () => (this.open ? null : geometry);
-    const front = this.front = new THREE.Mesh(k.page, fading(new THREE.MeshStandardMaterial({ color: album.room, roughness: 0.62, shadowSide: THREE.DoubleSide }), this.gone));
+    const front = this.front = new THREE.Mesh(k.page, fading(new THREE.MeshStandardMaterial({ map: bare, color: album.room, roughness: 0.62, shadowSide: THREE.DoubleSide }), this.gone));
     front.position.set(CX - HINGE, 0, T / 2 - 0.02); front.castShadow = true;
     this.lidGroup.add(shell, fixed(front));
     const base = fixed(new THREE.Mesh(k.base, k.clear)); base.renderOrder = 2;
