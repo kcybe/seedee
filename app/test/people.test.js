@@ -34,6 +34,11 @@ suite('the menu of one’s own picture', (it) => [
     await page.click('#store-close'); await a.closed(); await me(a).click(); await menu.waitFor(); await page.mouse.click(450, 300); await menu.waitFor({ state: 'detached' });
     await page.waitForTimeout(150); assert.equal(await page.evaluate(() => document.body.dataset.view), 'browse', 'the disc behind it doesn’t play');
   }),
+  it('a press beside it that is no click takes none from the keyboard', async ({ s, on }) => {
+    const ada = await s.member('Ada'), a = await on({ as: ada, at: '/collection' }), { page } = a, menu = page.getByRole('menu');
+    await me(a).click(); await menu.waitFor(); await page.mouse.click(300, 500, { button: 'right' }); await menu.waitFor({ state: 'detached' });
+    await page.locator('.tile').first().focus(); await page.keyboard.press('Enter'); await a.at('/album/kid-a');
+  }),
   it('signs out, and asks first when that takes discs off this device', async ({ s, on }) => {
     const ada = await s.member('Ada'); await collection(s, ada, 'MPREb_okcomp');
     const a = await on({ as: ada, at: '/album/MPREb_okcomp' }), { page } = a; await press(a, 'Keep on this device'); await line(a, 'On this device');
