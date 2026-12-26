@@ -252,6 +252,7 @@ export function Decorate({ world, doc, mine, change, done, tray }: { world: Worl
       const k = e.key, a = ARROWS[k], mod = e.ctrlKey || e.metaKey, el = e.target as HTMLElement, own = () => { e.preventDefault(); e.stopPropagation(); }; if (!el.closest) return;
       const bar = el.closest('.bar'); if (bar && (k !== 'Escape' || bar.querySelector('[aria-expanded=true]'))) return; // what is over the room has keys of its own
       if (k === 'Escape') { own(); if (w.grip?.up) { w.grip.why = 'Left as it was'; w.letGo(); } else if (el.closest('.deco-mixer')) settled(); else if (w.sel) leave(); else if (list.current?.contains(el)) toTray(); else out.current.done(); return; }
+      if (w.grip?.up) { own(); return; } // what a finger holds is put down first
       if (el.matches('input[type=text], input[type=search], select')) return;
       if (mod && k.toLowerCase() === 'z') { own(); if (e.shiftKey) w.redo(); else w.undo(); return; }
       if (mod && k.toLowerCase() === 'y') { own(); w.redo(); return; }
@@ -273,7 +274,7 @@ export function Decorate({ world, doc, mine, change, done, tray }: { world: Worl
   const at = (e: { clientX: number; clientY: number }): [number, number] => { const r = floor.current!.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   const apart = () => { const [a, b] = down.current.values(); return Math.hypot(a.x - b.x, a.y - b.y); };
   const press = (e: Pointer<HTMLDivElement>) => {
-    if (e.button) return; const [x, y] = at(e); e.currentTarget.setPointerCapture(e.pointerId); down.current.set(e.pointerId, { x, y, x0: x, y0: y });
+    if (e.button || (w.grip && !down.current.size)) return; const [x, y] = at(e); e.currentTarget.setPointerCapture(e.pointerId); down.current.set(e.pointerId, { x, y, x0: x, y0: y });
     if (down.current.size === 2) { pinch.current = apart(); w.letGo(); w.grip = null; return; }
     const t = down.current.size === 1 && world.pick(x, y)?.thing; if (t) w.take_(t, x, y);
   };
@@ -293,7 +294,7 @@ export function Decorate({ world, doc, mine, change, done, tray }: { world: Worl
     const steer = (m: TouchEvent) => { const t = m.touches[0], dx = Math.abs(t.clientX - x0), dy = y0 - t.clientY; if ((wide ||= dy > dx) && m.cancelable) m.preventDefault(); };
     const go = (m: globalThis.PointerEvent) => {
       if (m.pointerId !== id) return; const dx = m.clientX - x0, dy = m.clientY - y0;
-      if (!on) { if (mouse ? Math.hypot(dx, dy) < 7 : !(dy < -12 && -dy > Math.abs(dx))) return; on = pulled.current = true; if (w.full(is)) return stop(); w.settle(); w.choose(null); w.grip = { t: w.make(is), before, isNew: true, off: { x: 0, y: 0, z: 0 } }; try { b.setPointerCapture(id); } catch { /* it let go already */ } }
+      if (!on) { if (mouse ? Math.hypot(dx, dy) < 7 : !(dy < -12 && -dy > Math.abs(dx))) return; on = pulled.current = true; if (w.grip || w.full(is)) return stop(); w.settle(); w.choose(null); w.grip = { t: w.make(is), before, isNew: true, off: { x: 0, y: 0, z: 0 } }; try { b.setPointerCapture(id); } catch { /* it let go already */ } }
       const g = w.grip; if (!g) return stop(); const h = w.homeOf(g.t);
       if (!h.includes(g.t)) { const r = foot.current?.getBoundingClientRect(); if (r && m.clientY > r.top - 6) return; h.push(g.t); w.sel = g.t; }
       w.carry(...at(m));

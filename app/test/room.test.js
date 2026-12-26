@@ -85,6 +85,18 @@ suite('a room', (it) => [
     await press('Walls and floor'); await press('Any colour'); await press('Done with this colour'); await stands(a, '.deco-any'); await keyboard.press('Enter'); await page.locator('.deco-mixer').waitFor(); await page.getByRole('button', { name: 'Done with this colour' }).focus(); await keyboard.press('Escape'); await stands(a, '.deco-any');
     await page.locator('.deco-done').focus(); await keyboard.press('Enter'); await stands(a, 'header .solid');
   }),
+  it('loses nothing to a key pressed while a new thing is pulled out', async ({ s, on }) => {
+    const ada = await seen(s, 'Ada'); await furnish(s, ada); const a = await on({ as: ada, at: '/people/ada/room', viewport: { width: 1280, height: 820 } }), { page } = a; await inside(a); await decorate(a);
+    const from = await page.locator('.deco-tiles button').nth(5).boundingBox(), [x, y] = await page.evaluate(() => { const w = window.__visit.world, [o] = w.furniture.values(), r = document.querySelector('.deco-floor').getBoundingClientRect(), [x, y] = w.screen(o.userData.box.getCenter(o.position.clone())); return [x + r.left, y + r.top + 30]; });
+    await page.mouse.move(from.x + 20, from.y + 20); await page.mouse.down(); await page.mouse.move(x, y, { steps: 8 }); await page.keyboard.press('Delete'); await page.mouse.up(); await page.waitForTimeout(100); assert.ok((await here(a)).includes('armchair'));
+  }),
+  it('lets one finger go on with what it pulls out when another comes down', async ({ s, on }) => {
+    const ada = await seen(s, 'Ada'); await furnish(s, ada, { ...ROOM, things: [...ROOM.things, { is: 'pouf', at: [11, 9], turn: 0 }] }); const a = await on({ as: ada, at: '/people/ada/room', viewport: { width: 1280, height: 820 } }), { page } = a; await inside(a); await decorate(a);
+    const c = await a.context.newCDPSession(page), touch = (type, ...at) => c.send('Input.dispatchTouchEvent', { type, touchPoints: at.map(([x, y], id) => ({ id, x, y })) }), from = await page.locator('.deco-tiles button').nth(3).boundingBox(), x = from.x + 20, y = from.y + 20;
+    const [[X, Y], other] = await page.evaluate(() => { const w = window.__visit.world, r = document.querySelector('.deco-floor').getBoundingClientRect(); return [...w.furniture.values()].map((o) => { const [x, y] = w.screen(o.userData.box.getCenter(o.position.clone())); return [x + r.left, y + r.top]; }); }), over = [X, Y + 30];
+    await touch('touchStart', [x, y]); for (let i = 1; i < 6; i++) await touch('touchMove', [x, y - 40 * i]); await touch('touchMove', over); assert.deepEqual(await here(a), ['armchair', 'pouf', 'cushion']); // where it can’t stand
+    await touch('touchStart', over, other); await touch('touchMove', over, [other[0] - 40, other[1] - 20]); await touch('touchEnd', over); await touch('touchEnd'); await page.waitForTimeout(100); assert.deepEqual(await here(a), ['armchair', 'pouf'], 'it goes back');
+  }),
   it('can’t be shown without WebGL, and says so on both pages', async ({ s, on }) => {
     await seen(s, 'Bea'); const a = await on({ as: await s.member('Ada'), at: '/people/bea' }), { page } = a; // the app itself needs WebGL to be told apart from one that is still loading
     await page.evaluate(async () => { const { lounge } = await import('/src/lib/lounge.ts'); lounge.set({ undrawn: true }); }); await page.getByText('This browser can’t draw rooms.').waitFor();
