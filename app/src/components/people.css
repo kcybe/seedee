@@ -43,7 +43,7 @@
 .picker .file { position: relative; display: inline-grid; font-size: 16px; } .picker .file input { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; opacity: 0; cursor: pointer; } .file:focus-within { outline: 2px solid var(--ink); outline-offset: 3px; }
 
 @media (max-width: 720px) {
-  .person { grid-template-columns: auto minmax(0, 1fr); } .cube { grid-column: 1 / -1; justify-self: center; max-width: 260px; }
+  .person { grid-template-columns: auto minmax(0, 1fr); } .cube { grid-column: 1 / -1; justify-self: center; max-width: 340px; }
   .person .buttons { position: relative; } .seen { position: static; } .seen .menu { width: min(336px, 100%); } /* it has no room to the right of its button, so it begins with the row */
 }
 @media (max-width: 560px) {

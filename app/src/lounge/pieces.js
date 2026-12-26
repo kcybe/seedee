@@ -22,7 +22,9 @@ export const KINDS = { seat: 'Seats', table: 'Tables', light: 'Lamps', rug: 'Rug
 
 const shapes = {};
 // The shape of a piece is made the first time one is wanted, and shared by all of its kind.
-export const shapeOf = (is) => (shapes[is] ??= PIECES[is].make());
+export const shapeOf = (is) => (shapes[is] ??= PIECES[is].make()), shaped = (is) => is in shapes;
+// They stay for the next room, but not on the graphics card.
+export function letShapesGo() { for (const s of Object.values(shapes)) for (const g of Object.values(s)) g.dispose(); }
 export function build(is, tint, { lit = { value: 1 }, map } = {}) {
   const def = PIECES[is], M = def.stuff(tintFor(def, tint), lit, map), g = new THREE.Group(), geo = shapeOf(is);
   for (const [slot, ge] of Object.entries(geo)) {

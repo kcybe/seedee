@@ -1,7 +1,7 @@
 // What the furniture is made of. Everything is laid on from three sides, as the app does with its scans, so nothing needs to be
 // unfolded. Each corner of a shape also says how much light gets to it, how creased it is there, and how worn.
 import * as THREE from 'three';
-import { SCANNED, surface } from '../cd/surfaces.js';
+import { SCANNED, letGo, surface } from '../cd/surfaces.js';
 import { tile } from './tiles.js';
 
 // How dark it is on the floor below and beside things: room.js draws it whenever something was moved. The floor is so wide and so deep.
@@ -19,10 +19,11 @@ const f = (v) => (Number.isInteger(v) ? `${v}.0` : `${v}`);
 // `wood`: how strong the drawing of the scan is, along the axis a part says.
 export function made(m, { grain, folds, worn, wood, woodSize = 0.2, dirt = 0.25, rough = 0, glow, print, deep = 0 } = {}) {
   const key = JSON.stringify([grain, folds, !!worn, wood, woodSize, dirt, rough, !!glow, !!print, print?.lies, deep, !!m.vertexColors]);
+  let scan = null; if (wood) m.addEventListener('dispose', () => { if (scan) letGo(scan); scan = null; });
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { uGrain: tile[grain?.[0] ?? 'clouds'], uFolds: tile[folds?.[0] ?? 'folds'], uClouds: tile.clouds });
     if (worn) s.uniforms.uWorn = { value: new THREE.Color(worn) };
-    if (wood) s.uniforms.uScan = surface('walnut', () => stir());
+    if (wood) s.uniforms.uScan = scan ??= surface('walnut', () => stir());
     if (glow) Object.assign(s.uniforms, glow.uniforms);
     if (print?.lies) s.uniforms.uUnder = under;
     if (print) Object.assign(s.uniforms, { uPrint: { get value() { return print.map; } }, uSheet: { value: new THREE.Vector2(...print.size) } });
@@ -33,11 +34,13 @@ export function made(m, { grain, folds, worn, wood, woodSize = 0.2, dirt = 0.25,
         uniform mat3 normalMatrix;
         varying vec3 vAt, vOut, vShade;
         vec3 sides() { vec3 s = pow(abs(normalize(vOut)), vec3(5.0)); return s / (s.x + s.y + s.z); }
-        // how steep it is, and how high, from all three sides
+        // How steep it is, and how high, from all three sides. Most places look towards one of them, and the others needn't be looked up there.
         vec4 relief(sampler2D t, vec3 p, vec3 s) {
-          vec3 x = texture2D(t, p.zy).xyz, y = texture2D(t, p.xz + 0.31).xyz, z = texture2D(t, p.xy + 0.67).xyz;
-          x.xy = x.xy * 2.0 - 1.0; y.xy = y.xy * 2.0 - 1.0; z.xy = z.xy * 2.0 - 1.0;
-          return vec4(s.x * vec3(0.0, x.y, x.x) + s.y * vec3(y.x, 0.0, y.y) + s.z * vec3(z.xy, 0.0), s.x * x.z + s.y * y.z + s.z * z.z);
+          vec3 k = max(s - 0.04, 0.0), dx = dFdx(p), dy = dFdy(p), x = vec3(0.0), y = x, z = x; k /= k.x + k.y + k.z;
+          if (k.x > 0.0) { x = textureGrad(t, p.zy, dx.zy, dy.zy).xyz; x.xy = x.xy * 2.0 - 1.0; }
+          if (k.y > 0.0) { y = textureGrad(t, p.xz + 0.31, dx.xz, dy.xz).xyz; y.xy = y.xy * 2.0 - 1.0; }
+          if (k.z > 0.0) { z = textureGrad(t, p.xy + 0.67, dx.xy, dy.xy).xyz; z.xy = z.xy * 2.0 - 1.0; }
+          return vec4(k.x * vec3(0.0, x.y, x.x) + k.y * vec3(y.x, 0.0, y.y) + k.z * vec3(z.xy, 0.0), k.x * x.z + k.y * y.z + k.z * z.z);
         }
         vec4 gGrain, gFolds; float gCloud;
         void main() {`)

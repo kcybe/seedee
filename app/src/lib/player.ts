@@ -50,15 +50,19 @@ export interface Engine {
   show(album: Album): void;              // to the front of the shelf
   picture(look: Look, canvas: HTMLCanvasElement): void; // draws the player as it is in that look
   hush(): () => void;                    // makes room for another sound; gives what ends that
+  lend(frame: ((now: number) => void) | null, dpr?: number): unknown; // the canvas, while a page covers the room: that draws on it instead, with the renderer of the stage it gets (cd/stage.js)
   touch(): void;                         // call inside the tap that will start music, or phones stay silent
 }
 
-let engine: Engine | null = null, starting: Promise<Engine | null> | null = null; // none, where the room can't be drawn
+let engine: Engine | null = null, starting: Promise<Engine | null> | null = null, begun: (e: Promise<Engine | null>) => void; // none, where the room can't be drawn
+export const started = new Promise<Engine | null>((ok) => { begun = ok; }); // also for a page that is there before the shelf
 const code = import('~/cd/engine.js'); // it is big, so it starts at once and doesn't wait for the page
 // What the player can't do itself.
 export interface Ask { search(): void; say(text: string): void; pixels(): void }
-export const startEngine = (canvas: HTMLCanvasElement, collection: Collection, ask: Ask) =>
-  (starting ??= code.then(({ start }) => start(canvas, collection, ask)).then((e) => (engine = e)));
+export const startEngine = (canvas: HTMLCanvasElement, collection: Collection, ask: Ask) => {
+  if (!starting) begun(starting = code.then(({ start }) => start(canvas, collection, ask)).then((e) => (engine = e)));
+  return starting;
+};
 export const touch = () => engine?.touch();
 export const greet = async (name: string) => (await starting)?.greet(name);
 export const play = async (album: Album, track?: number) => (await starting)?.play(album, track);

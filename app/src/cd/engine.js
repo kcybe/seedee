@@ -968,6 +968,7 @@ export async function start(canvas, collection, ask) {
   canvas.addEventListener('webglcontextrestored', () => { arrived(); stage.look = null; wear(worn.now.look, worn.now.record); settling = 4; void turns.renew(cases.flatMap((c) => c.renew())); guess(); });
 
   // ---------- loop ----------
+  let tenant = null; // who draws on the canvas while a page covers the room (lend)
   let last = performance.now(), moved = gsap.globalTimeline.time(), slow = 0, settling = 4, breath = 0, tired = calm;
   // In pixels there are 15 pictures a second, or 30 while more goes on than a disc that turns. More would hardly look better, and cost a computer that
   // has to draw them by itself what it needs for other things: the whole window is put together again for each, which by now is most of the work. So between
@@ -976,7 +977,7 @@ export async function start(canvas, collection, ask) {
   let nap = 0, idle = 0, explained = false, loops = 0;
   const TURNS = 56, MOVES = 24;
   function loop() {
-    const mine = ++loops, { art, renderer } = stage; nap = 0;
+    const mine = ++loops, { renderer } = stage, art = stage.art && !tenant; nap = 0;
     renderer.setAnimationLoop(art ? null : tick);
     const next = () => requestAnimationFrame((now) => { if (mine !== loops) return; if (now - last < nap) return next(); tick(now); setTimeout(next, Math.max(0, now + nap - performance.now())); });
     if (art) next();
@@ -1037,12 +1038,14 @@ export async function start(canvas, collection, ask) {
       if (stage.room.alive && !tired && now - breath > (stage.art ? 95 : 32)) { stage.breathe(Math.min(0.1, (now - breath) / 1000)); breath = now; }
       explain();
       if (stage.render()) idle = 0; else idle++;
-    } else for (const [to, one] of wanted) if (one.ready) { wanted.delete(to); photograph(to, one); break; }
+    } else if (tenant) { if (!asleep()) tenant(now); }
+    else for (const [to, one] of wanted) if (one.ready) { wanted.delete(to); photograph(to, one); break; }
     words();
     if (!nothingDrawn && !pixels.now.own && pixels.now.step < STEPS.at(-1) && pace.tooSlow(now, !hidden, idle < 10, nap)) relieve();
     nap = !stage.art ? 0 : turns ? MOVES : TURNS;
     // drop resolution before dropping frames
     slow = dt > 0.026 ? slow + 1 : Math.max(0, slow - 0.5);
+    if (tenant) slow = 0; // it sees to that itself
     if (slow > 45) { if (stage.dpr > 1) { stage.dpr = Math.max(1, stage.dpr - 0.25); stage.resize(...size()); } else tired = true; slow = 0; } // a room that is alive holds still then
   }
   // A sequence goes on when the window changes, unless it is a phone that is turned: then the shot it is in is another one.
@@ -1093,5 +1096,10 @@ export async function start(canvas, collection, ask) {
     show: (a) => soon(() => bring(a)),
     touch: () => deck.unlock(),
     picture,
+    lend(f, dpr = stage.maxDpr) {
+      if (!f !== !tenant) { settling = 4; pace.wait(performance.now()); }
+      const other = !f !== !tenant && stage.art; tenant = f; stage.lend(f ? dpr : 0); if (other) { player.display.stale = true; if (settled) loop(); }
+      return stage;
+    },
   };
 }

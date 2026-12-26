@@ -49,7 +49,7 @@ export function Me() {
             </div>
           ) : <>
             {/* a server that is older than this app has no profiles */}
-            {handle && <div role="group" aria-label="Your profile"><Link {...item} to="/people/$handle" params={{ handle }}>Profile</Link><Link {...item} to={`/people/${handle}/room` as string}>Your room</Link></div>}
+            {handle && <div role="group" aria-label="Your profile"><Link {...item} to="/people/$handle" params={{ handle }}>Profile</Link><Link {...item} to="/people/$handle/room" params={{ handle }}>Your room</Link></div>}
             <div role="group" aria-label="Your account"><Link {...item} to="/replay">Replay</Link><Link {...item} to="/account">Account</Link><button type="button" {...item} onClick={out}>Sign out</button></div>
           </>}
         </div>
