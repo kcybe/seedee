@@ -99,7 +99,7 @@ export function sofa() {
   c.add('cloth', pad(sparing(W - 0.1, 1.7, [0.2, 0.2, 0.2, 0.2], { c: 2, x: 8, y: 1 }), 8.1, { r: 0.25, crown: 0.05, faces: 2, mids: 3, arc: 3, mark: () => [0.12, 0] }), { at: [0, 1.95, 0] });
   for (const s of [-1, 1]) {
     const g = pad(sparing(1.75, 4.5, [0.2, 0.2, 0.55, 0.55], { c: 4, x: 3, y: 4 }), 8.2, { r: 0.3, rb: 0.4, crown: 0.08, faces: 2, hind: 2, mids: 6, arc: 3, bend(p) { const up = clamp((p.y + 2.2) / 4.4); p.x += s * 0.16 * up * up + 0.04 * up * noise(p.z * 0.6, s, 4); p.y += up * 0.06 * noise(p.z * 0.5, s, 8) - up * 0.06 * bump(p.z - 0.8, 2); }, mark: (p, k) => { const up = clamp((p.y - 1.2) / 0.9); return [clamp(0.1 + 0.5 * up * bump(p.z + 1.8, 1.4) + (k.side > 0 ? 0.35 * exp(-abs(1 - min(1, k.s)) * 5) : 0)), 0.6 * up]; } });
-    const put = { at: [s * 8.85, 3.4, 0] }, seam = g.userData.seam.front; c.add('cloth', g, put).add('cord', piping(seam, 0.05, { out: 0.6, sides: 4 }), put);
+    const put = { at: [s * 8.85, 3.4, 0] }, seam = g.userData.seam.front; c.add('cloth', g, put).add('cord', piping(seam, 0.05, { out: 0.6, sides: 3 }), put);
   }
   c.add('cloth', pad(sparing(W - 0.3, 5.4, [0.2, 0.2, 0.8, 0.8], { c: 4, x: 8, y: 3 }), 1.8, { r: 0.7, rb: 0.5, crown: 0.05, faces: 2, mids: 2, arc: 4, bend(p) { const up = clamp((p.y + 2.7) / 5.4); p.y += up * 0.06 * noise(p.x * 0.5, 2, 2); }, mark: (p) => [0.15, clamp((p.y - 1.8) / 1.2) * 0.5] }), { at: [0, 4.55, -3.35], turn: [-0.12, 0, 0] });
   for (const s of [-1, 1]) {
@@ -111,7 +111,7 @@ export function sofa() {
         for (const [x, y, a, w, d] of [[-2.6, -0.8, 1.1, 0.22, 0.09], [2.5, -0.4, -1.15, 0.2, 0.08], [-1.8, 1.7, 0.5, 0.2, 0.07], [1.9, 1.8, -0.6, 0.2, 0.06], [0.3, -2.0, 0.1, 0.24, 0.06]]) { const u = (p.x - x) * cos(a) + (p.y - y) * sin(a), v = -(p.x - x) * sin(a) + (p.y - y) * cos(a) + 0.2 * noise(u * 1.2, x, y); p.z -= f * d * bump(v, w) * bump(u, 1.4) * min(1, e * 5 + 0.2); }
       }, mark: (p, k) => [clamp(0.3 + 0.6 * exp(-(1 - min(1, k.s)) * 4)), 0.3 * bump(k.s - 1.1, 0.4)] });
       const put = { at: [s * 3.98, 3.62, 0.95], turn: FLAT }, { front, back } = g.userData.seam;
-      c.add('cloth', g, put).add('cord', piping(front, 0.052, { out: 0.7, sides: 4 }), put).add('cord', piping(back, 0.052, { out: 0.7, sides: 4 }), put);
+      c.add('cloth', g, put).add('cord', piping(front, 0.052, { out: 0.7, sides: 4 }), put).add('cord', piping(back, 0.052, { out: 0.7, sides: 3 }), put);
     }
     {
       const g = pad(sparing(7.8, 4.3, [0.7, 0.7, 0.85, 0.85], { c: 4, x: 11, y: 6 }, 2.5), 1.5, { r: 0.5, crown: 0.66, back: 0.1, faces: 9, mids: 1, arc: 3, open: true, belly: 0.05, bend(p, k) {
