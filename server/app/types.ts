@@ -128,3 +128,11 @@ export interface ServerInfo { seedee: string; name: string; fresh: boolean; sign
 // they listened to each disc on their shelf. `closed`: this server has an owner, so a guest can play that and nothing more.
 // `songHearts`: this server keeps hearts on songs too, on a disc in `added`.
 export interface Home { user: User | null; own: { starters: string[]; added: Album[]; favourites: string[]; played: Record<string, number> } | null; songHearts?: boolean; closed: boolean; server: ServerInfo }
+
+// ---------- profiles ----------
+// A lounge, as app/src/lounge/doc.js reads it. The server only sees to its size and shape: what is in it is up to the app, which may be newer.
+export interface Room { v: 1; look: string; shell: string; board: { place: string; tint: string }; finish?: { wall?: [string, string]; floor?: [string, string] }; things: { is: string; at: [number, number]; turn?: number; tint?: string }[]; wall: { is: string; at: [number, number]; tint?: string; disc?: string | null }[]; ledge: string[] }
+// Somebody with an account here, as others find them. `picture` is at our address in the app; without one it is the first letter of the name.
+export interface Somebody { handle: string; name: string; line: string; picture: string | null; discs: number }
+// Their page. `seen`: others here can find it; until then only they can open it. `burned` are the discs they burned and chose to show.
+export interface Profile extends Somebody { me: boolean; seen: boolean; since: number; room: Room | null; shelf: Disc[]; burned: Album[] }

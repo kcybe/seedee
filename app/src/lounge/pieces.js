@@ -1,0 +1,32 @@
+// Everything a room can have in it. Each piece says what it is called, what kind of thing it is, how much room it takes, in which tints it comes, how it is made and of what:
+//   name, kind                 'seat', 'table', 'light', 'rug', 'wall', 'plant', 'storage' or 'thing'
+//   floor or wall              where it goes. On the floor also: `lies` flat, `hangs` from the ceiling at a height, `tops`: small enough to stand on a table
+//   size, high, round          how wide and deep it is (on a wall: how wide and tall), and how high; `round` is measured as a circle
+//   top                        how high its own top is, if a small thing can stand on it
+//   lamp                       what light it gives, see World.setLamps
+//   tints, any                 its colours, as { key: [name, colour] }, and whether it takes any other as well
+//   make()                     its shape, one geometry to a material (Piece in shape.js)
+//   stuff(tint, lit, map)      its materials, by the same names
+import * as THREE from 'three';
+import { stuff } from './stuff.js';
+import { tintFor } from './tints.js';
+import { PIECES as first } from './pieces/first.js';
+import { PIECES as classic } from './pieces/classic.js';
+import { PIECES as modern } from './pieces/modern.js';
+import { PIECES as loud } from './pieces/loud.js';
+
+export const PIECES = { ...first, ...classic, ...modern, ...loud };
+export const KINDS = { seat: 'Seats', table: 'Tables', light: 'Lamps', rug: 'Rugs', wall: 'Walls', plant: 'Plants', storage: 'Shelves', thing: 'Things' };
+
+const shapes = {};
+// The shape of a piece is made the first time one is wanted, and shared by all of its kind.
+export const shapeOf = (is) => (shapes[is] ??= PIECES[is].make());
+export function build(is, tint, { lit = { value: 1 }, map } = {}) {
+  const def = PIECES[is], M = def.stuff(tintFor(def, tint), lit, map), g = new THREE.Group(), geo = shapeOf(is);
+  for (const [slot, ge] of Object.entries(geo)) {
+    const m = new THREE.Mesh(ge, M[slot] ?? stuff.painted('#ff00ff')); m.name = slot;
+    m.castShadow = !['shade', 'bulb', 'fringe', 'rug'].includes(slot); m.receiveShadow = !['bulb', 'shade'].includes(slot); g.add(m);
+  }
+  g.userData = { is, dispose() { for (const m of Object.values(M)) m.dispose(); } };
+  return g;
+}

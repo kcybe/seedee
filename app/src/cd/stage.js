@@ -21,7 +21,7 @@ export const MIRRORED = 2;
 
 // Softboxes, black flags and a wall around them: what the metal and plastic reflect.
 const tone = (v) => (typeof v === 'number' ? new THREE.Color(v, v, v) : new THREE.Color(v));
-function surroundings(renderer, { walls: [low, high], boxes }) {
+export function surroundings(renderer, { walls: [low, high], boxes }) {
   const s = new THREE.Scene();
   s.add(new THREE.Mesh(new THREE.SphereGeometry(20, 32, 16), new THREE.ShaderMaterial({
     side: THREE.BackSide, uniforms: { low: { value: tone(low) }, high: { value: tone(high) } },

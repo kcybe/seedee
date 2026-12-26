@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { SCANNED, letGo, surface } from './surfaces.js';
 
-const HASH = 'float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }';
+export const HASH = 'float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }';
 // The colour of the room. A new one floods in from the player: uA is what it was, uB what it becomes, uR how far it got.
 const PAINT = 'float d = length((u - uC) * vec2(uAspect, 1.0)); vec3 base = mix(uA, uB, 1.0 - smoothstep(uR - 0.45 * min(uR, 1.0), uR + 0.0001, d));';
 
@@ -29,7 +29,7 @@ const LEAVES = /* glsl */`
     }`;
 const flat = 'varying vec2 u; void main() { u = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 
-function leaves(renderer) {
+export function leaves(renderer) {
   const rt = new THREE.WebGLRenderTarget(1024, 1024, { format: THREE.RedFormat, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: 8 });
   paintInto(renderer, rt, new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, vertexShader: flat, fragmentShader: `varying vec2 u; ${LEAVES}` }));
   return rt;
