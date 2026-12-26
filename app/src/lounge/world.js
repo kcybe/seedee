@@ -2,6 +2,7 @@
 // In the app it is drawn by the renderer of the shelf (stage.js), which is there already with all it has on the graphics card. So whatever a room needs otherwise is
 // put back after each of its pictures (borrow).
 import * as THREE from 'three';
+import { clock } from './clock.js';
 import { lamplit } from './lamps.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { surroundings } from '../cd/stage.js';
@@ -25,8 +26,15 @@ const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t
 function boxOf(o) { o.updateMatrix(); const all = o.userData.size ??= o.children.reduce((b, m) => { m.geometry.boundingBox ?? m.geometry.computeBoundingBox(); return b.union(m.geometry.boundingBox); }, new THREE.Box3()); return o.userData.box = local.copy(all).applyMatrix4(o.matrix).clone(); }
 // Draw into this part of it and leave the rest as it is, or, without one, into all of it. `by` pixels more to each side.
 function only(rt, at, by) { rt.scissorTest = !!at; if (!at) return; const { width: w, height: h } = rt, on = (v, n, more) => Math.min(n, Math.max(0, Math.round(v * n) + more)), l = on(at[0], w, -by), b = on(at[1], h, -by); rt.scissor.set(l, b, on(at[2], w, by) - l, on(at[3], h, by) - b); }
+// The blur of a shadow map reads how deep it was. three.js clears that right after, so where only a part is drawn anew the edge of it would have nothing to blur with: here it stays.
+function deep(r, shadow, job) {
+  const { clear, renderBufferDirect: direct } = r; let blurs = false;
+  r.clear = (...a) => clear.apply(r, blurs && r.getRenderTarget() === shadow.map ? [true, false, false] : a);
+  r.renderBufferDirect = (c, s, g, m, ...more) => { if (!m.uniforms?.shadow_pass) return direct.call(r, c, s, g, m, ...more); blurs = true; const was = m.depthTest; m.depthTest = false; direct.call(r, c, s, g, m, ...more); m.depthTest = was; };
+  try { job(); } finally { r.clear = clear; r.renderBufferDirect = direct; }
+}
 const OUT = new THREE.Matrix4().makeTranslation(0, H / 2, 0).scale(new THREE.Vector3(1 + 0.6 / W, 1 + 0.6 / H, 1 + 0.6 / D)).multiply(new THREE.Matrix4().makeTranslation(0, -H / 2, 0)), IN = OUT.clone().invert();
-const LIVES = { pane: 45, sun: 90 }; // milliseconds between two pictures of rain, and of leaves in the sun
+const LIVES = { pane: 45, sun: 90, thing: 80 }; // milliseconds between two pictures of rain, of leaves in the sun, and of a fire
 
 function rendererOf(canvas) {
   const r = new THREE.WebGLRenderer({ canvas, failIfMajorPerformanceCaveat: false, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true });
@@ -51,7 +59,7 @@ export class World {
     this.player.group.traverse((o) => { if (o.isMesh && o.layers.mask !== 4) o.layers.enable(0); });
     for (const o of [this.player.body]) o.layers.enable(SHUT);
     this.row = new Row(() => this.stir()); this.row.group.position.set(SPOT.player[0], PIECES.sideboard.top, SPOT.player[1]); this.board.add(this.row.group);
-    this.mark(); this.lit = { value: 1 }; this.last = 0; this.touched = new THREE.Box3();
+    this.mark(); this.lit = { value: 1 }; this.last = 0; this.touched = new THREE.Box3(); this.owed = { key: new THREE.Box3(), main: new THREE.Box3() };
   }
   // Something looks different. With `shadows` all of them are drawn anew; `touch` says that only what stands in this box does.
   stir(shadows = false) { this.due = true; if (shadows) this.shade = true; this.wake?.(); }
@@ -85,7 +93,8 @@ export class World {
       const at = box && (wall ? [box.min.x / w + 0.5, box.min.y / h, box.max.x / w + 0.5, box.max.y / h] : [box.min.x / w + 0.5, box.min.z / h + 0.5, box.max.x / w + 0.5, box.max.z / h + 0.5]);
       if (at && (Math.max(at[0], at[1]) > 1.1 || Math.min(at[2], at[3]) < -0.1 || (wall && box.min.z > BACK + 5.5))) return;
       only(a, at, 2); only(b, at, 34); only(c, at, 34); // the wide blur reaches 2.2 units, of 14 pixels each
-      cam.updateMatrixWorld(); this.depth.uniforms.uFar.value = far; r.setRenderTarget(a); r.setClearColor(0, 1); r.clear(); r.render(s, cam);
+      cam.updateMatrixWorld(); this.depth.uniforms.uFar.value = far; r.setRenderTarget(a); r.setClearColor(0, 1); r.clear();
+      this.among(at && (({ min, max }) => min.x / w + 0.5 <= at[2] + 0.05 && max.x / w + 0.5 >= at[0] - 0.05 && (wall ? min.y / h : min.z / h + 0.5) <= at[3] + 0.05 && (wall ? max.y / h : max.z / h + 0.5) >= at[1] - 0.05), () => r.render(s, cam));
       const near = 0.055, wide = 0.24; this.blur.uniforms.t.value = a.texture; this.blur.uniforms.by.value.set(near / w, 0, wide / w, 0); s.overrideMaterial = null; paintInto(r, b, this.blur); this.blur.uniforms.t.value = b.texture; this.blur.uniforms.by.value.set(0, near / h, 0, wide / h); paintInto(r, c, this.blur); s.overrideMaterial = this.depth;
     });
     s.overrideMaterial = null; r.shadowMap.enabled = auto; r.setRenderTarget(null);
@@ -122,13 +131,25 @@ export class World {
     if (this.wall) { const c = this.wall; air.value.copy(c); lampTint.value.copy(this.lamp); roomTint.value.copy(c).multiplyScalar(0.92 / Math.max(c.r, c.g, c.b, 0.35)).lerp(new THREE.Color(1, 1, 1), 0.12); }
     sm.needsUpdate = false; info.autoReset = false; r.autoClear = false;
     // three.js puts walls and floor into the shadow maps too, and the blur mixes one wall with the next, which drew a dotted line down every corner. In the maps they are a little further out.
-    const { render } = sm, shell = this.shell?.group.children ?? [], put = (by) => { for (const o of shell) o.matrixWorld.premultiply(by); }; sm.render = (...a) => { put(OUT); render.apply(sm, a); put(IN); };
+    const { render } = sm, shell = this.shell?.group.children ?? [], put = (by) => { for (const o of shell) o.matrixWorld.premultiply(by); };
+    sm.render = (lights, scene, camera) => {
+      if (!sm.needsUpdate) return; put(OUT);
+      for (const l of lights) if (l.shadow.needsUpdate) { const { at } = l.userData, m = l.shadow.matrix; sm.needsUpdate = true; this.among(at && ((b) => { const { min, max } = local.copy(b).applyMatrix4(m); return min.x <= at[2] && max.x >= at[0] && min.y <= at[3] && max.y >= at[1]; }), () => deep(r, l.shadow, () => render.call(sm, [l], scene, camera))); }
+      sm.needsUpdate = false; put(IN);
+    };
     try { return lamplit(job); } finally { sm.render = render; for (const [m, [map, power]] of worn) { m.envMap = map; m.envMapIntensity = power; } sm.needsUpdate = was.due; info.autoReset = was.reset; r.autoClear = autoClear; r.setClearColor(was.colour, was.alpha); }
+  }
+
+  // Does something with only those pieces there whose box is `here`. Where one small thing has moved, few others are near its shadow.
+  among(here, job) {
+    if (!here) return job(); const hid = [...this.furniture.values()].filter((o) => o.visible && o.userData.box && !here(o.userData.box));
+    if (!this.close && this.body) { const b = this.boardBox ??= new THREE.Box3().setFromObject(this.board); if (!here(b)) hid.push(this.board); }
+    for (const o of hid) o.visible = false; try { job(); } finally { for (const o of hid) o.visible = true; }
   }
 
   // Put everything where the document says. What was there already is only moved.
   place(but) {
-    const { doc } = this, seen = new Set(), b = boardAt(doc);
+    const { doc } = this, seen = new Set(), b = boardAt(doc); this.air = !!but?.lift; this.boardBox = null;
     const key = `${doc.board.tint} ${doc.ledge.join()} ${this.ids.join()}`;
     if (this.board.userData.known !== key) {
       this.board.userData.known = key; for (const o of [this.body, this.ledge, this.rack]) if (o) { o.removeFromParent(); o.userData.dispose?.(); }
@@ -152,6 +173,7 @@ export class World {
       const box = boxOf(o); if (!had?.equals(box)) { if (had) this.touched.union(had); this.touched.union(box); if (PIECES[t.is].lamp) this.moved = true; }
     }
     for (const [t, o] of this.furniture) if (!seen.has(t)) this.drop(t, o);
+    this.burns = [...this.furniture.values()].some((o) => PIECES[o.userData.is].lamp?.flickers || o.children.some((m) => m.material.userData.lives));
     this.setLamps(); this.stir();
   }
   // Little parts aren't worth drawing a second time in the shine of the floor.
@@ -169,13 +191,17 @@ export class World {
     this.lit.value = Math.max(0.35, lit);
     // a dark room with hardly a lamp in it is a little lighter all over
     const bare = S.dark && !S.neon && !S.dusk ? clamp(1 - all.reduce((n, t) => n + PIECES[t.is].lamp.power, 0) / 160, 0, 1) : 0; this.fill.intensity = S.fill.power + 420 * bare; this.scene.environmentIntensity = S.env.power + Math.max(0, 0.9 - S.env.power) * bare;
+    this.flames = [];
     this.lamps.forEach((l, i) => {
       const t = all[i]; if (!t) { l.intensity = 0; if (!i) this.main.intensity = 0; return; }
-      const { at, power, up, down, warm: own } = PIECES[t.is].lamp, p = standing(this.doc, t); v.set(...at).applyAxisAngle(new THREE.Vector3(0, 1, 0), p.ry).add(p);
+      const { at, power, up, down, warm: own, flickers } = PIECES[t.is].lamp, p = standing(this.doc, t); v.set(...at).applyAxisAngle(new THREE.Vector3(0, 1, 0), p.ry).add(p);
       const warm = (typeof own === 'function' ? own(t.tint) : own) ?? { rust: '#ffbf94', honey: '#ffd09c', olive: '#f2d8a0' }[t.tint] ?? (S.window?.side === 'back' ? '#ffcb98' : '#ffdcb6'); l.color.set(warm); l.position.copy(v); l.intensity = power * lit * (up < 0 ? 0.62 : 1); l.distance = up; l.decay = up < 0 ? 2 : down;
       if (!i) { const m = this.main; m.color.set(warm); m.position.copy(v); m.target.position.set(v.x, 0, v.z); const cone = up < 0 ? 0.36 : down; m.angle = Math.acos(cone) + 0.05; m.intensity = power * lit * (up < 0 ? 0.62 : 1.05); m.penumbra = up < 0 ? 0.35 : 0.2; l.decay = up < 0 ? cone : 2; m.shadow.camera.near = up < 0 ? 3.4 : 2.2; }
+      if (flickers) for (const on of i ? [l] : [l, this.main]) this.flames.push({ on, i, flickers, power: on.intensity });
     });
+    this.flicker();
   }
+  flicker() { const t = clock.value; for (const { on, i, flickers, power } of this.flames) on.intensity = power * (1 + flickers * (Math.sin(t * 7.3 + i) * 0.5 + Math.sin(t * 12.7 + i * 2) * 0.3 + Math.sin(t * 3.1) * 0.2)); }
 
   makeMirror() {
     const refl = new Reflector(new THREE.PlaneGeometry(200, 200), { textureWidth: 640, textureHeight: 400, multisample: 0, clipBias: 0.003 }), rt = refl.getRenderTarget(), matrix = { value: new THREE.Matrix4() };
@@ -282,8 +308,12 @@ export class World {
     if (this.way) { const w = this.way, t = w.t = Math.min(1, w.t + (dt * 1000) / w.ms), k = t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2; this.close = w.from + (w.to - w.from) * k; this.row.out = w.to ? Math.max(0.002, clamp((k - 0.35) / 0.65, 0, 1) * (1 - w.from) + w.from) : w.from * clamp(1 - k * 1.7, 0, 1); moved = true; if (t === 1) { this.way = null; w.then?.(); } }
     if (moved) this.due = true;
     // The rain and the leaves: gently, and not at all for who wants no movement. What the sun throws through leaves is drawn anew for each picture, so that waits until the room stands still around us.
-    let airs = false; const { shell } = this, every = LIVES[shell?.alive];
-    if (every && !this.calm && (this.open === 1 || shell.alive === 'pane') && now - (this.blew ?? 0) > every) { shell.time.value += Math.min(0.12, (now - (this.blew ?? now)) / 1000); this.blew = now; if (shell.alive === 'pane') airs = this.close < 0.5; else { this.borrow(() => shell.shine(this.key)); this.due = true; } }
+    let airs = false; const { shell, burns } = this, pane = shell?.alive === 'pane', every = burns && !pane ? LIVES.thing : LIVES[shell?.alive], since = now - (this.blew ?? 0);
+    if (every && !this.calm && (this.open === 1 || pane) && since > every) {
+      const by = Math.min(0.12, since / 1000); shell.time.value += by; clock.value += by; this.blew = now;
+      if (shell.alive === 'sun') this.borrow(() => shell.shine(this.key));
+      if (burns && this.open === 1) { this.flicker(); this.due = true; } else if (pane) airs = this.close < 0.5; else this.due = true;
+    }
     const drew = this.due; if (this.due) this.draw(); else if (airs) this.borrow(() => this.drawPane());
     return drew;
   }
@@ -298,21 +328,26 @@ export class World {
     this.near.intensity = look ? look.power * 0.85 * (shell.S.close ?? 1) * c * c : 0; this.key.intensity = this.keyPower * (1 - 0.55 * c);
     if (look) { const b = this.board, at = new THREE.Vector3(SPOT.player[0], PIECES.sideboard.top, SPOT.player[1]); b.updateMatrixWorld(); this.near.target.position.copy(b.localToWorld(at.clone())); this.near.position.copy(b.localToWorld(at.add(new THREE.Vector3(...look.from)))); }
     s.updateMatrixWorld();
-    const all = this.shade, box = all || this.touched.isEmpty() ? null : this.touched, due = all || !!box;
-    if (due) { this.cast(this.key, box); this.cast(this.main, this.moved ? null : box); this.nearDue = true; this.drawShades(box); this.shade = this.moved = false; }
+    // While a piece is in the air its two shadows take turns, a picture each, and the last picture has them both.
+    const all = this.shade, { owed } = this, due = all || !this.touched.isEmpty() || !owed.key.isEmpty() || !owed.main.isEmpty();
+    if (due) {
+      for (const k in owed) owed[k].union(this.touched); const turn = this.air && !all ? (this.odd = !this.odd) : null;
+      if (turn !== false) { this.cast(this.key, all ? null : owed.key); owed.key.makeEmpty(); } if (turn !== true) { this.cast(this.main, all || this.moved ? null : owed.main); this.drawShades(all ? null : owed.main); this.moved = false; owed.main.makeEmpty(); }
+      this.nearDue = true; this.shade = false; this.touched.makeEmpty(); if (!owed.key.isEmpty() || !owed.main.isEmpty()) this.stir();
+    }
     if ((this.shadeNear || this.nearDue) && c > 0.02) { this.near.shadow.needsUpdate = true; this.shadeNear = this.nearDue = false; }
     if (shell.S.shine && c < 0.6) this.mirror.draw();
     if (this.lived !== shell.time.value) { this.lived = shell.time.value; shell.live(); }
     r.shadowMap.needsUpdate = true; // of all lights, only those that are due are drawn
     const at = part ? { x: 0, y: this.H - this.rect.h, w: this.rect.w, h: this.rect.h } : this.region; r.setRenderTarget(null); r.setClearColor(this.page, 1); if (!part) r.clear();
     this.within(at, () => { if (part) r.clear(); r.render(s, this.camera); if (shell.pane.children.length) r.render(shell.pane, this.camera); if (!part) this.corners(at); });
-    if (box) this.touched.makeEmpty(); else if (all) this.touched.makeEmpty(); if (this.kept) this.kept.now = false;
+    if (this.kept) this.kept.now = false;
     this.count = { shaded: due, calls: r.info.render.calls, triangles: r.info.render.triangles, ms: performance.now() - t0 }; this.drawn = (this.drawn ?? 0) + 1;
   }
   // The shadows of one lamp, all of them or those of what stands in the `box`. What throws a shadow is in the same place of its map as the shadow is.
   cast(light, box) {
-    const { shadow } = light; shadow.needsUpdate = true; if (!shadow.map) return;
-    let at = null; if (box) { const { min, max } = local.copy(box).applyMatrix4(shadow.matrix); at = [min.x, min.y, max.x, max.y]; }
+    const { shadow } = light; shadow.needsUpdate = true; light.userData.at = null; if (!shadow.map || box?.isEmpty()) return;
+    let at = null; if (box) { const { min, max } = local.copy(box).applyMatrix4(shadow.matrix); const by = (Math.ceil(shadow.radius) + 3) / shadow.map.width; at = [min.x, min.y, max.x, max.y]; light.userData.at = [min.x - by, min.y - by, max.x + by, max.y + by]; }
     for (const rt of [shadow.map, shadow.mapPass]) only(rt, at, Math.ceil(shadow.radius) + 3);
   }
   // Only what is behind the window is another picture now. A browser throws away what is on the canvas once it has shown it, so the room is kept as it was, with
