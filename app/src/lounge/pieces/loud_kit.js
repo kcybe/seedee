@@ -152,7 +152,7 @@ export const lantern = (color, lit, { bulb = 0, reach = 2, power = 1, core = 0.3
     light: '{ float q = (vAt.y - uBulb.x) / uBulb.y, k = 0.34 + 0.8 * exp(-q * q * 1.4), face = abs(dot(normal, normalize(vViewPosition))); totalEmissiveRadiance += mix(uWarm, uCore, k * face * face) * k * (0.62 + 0.38 * face) * uLit * uBulb.z; }' } });
   const key = m.customProgramCacheKey(); m.customProgramCacheKey = () => `lantern ${key}`; return m;
 };
-export const glass = (color, lit, opacity = 0.3) => new THREE.MeshPhysicalMaterial({ color, emissive: color, emissiveIntensity: 0.55 * max(0.5, lit.value), roughness: 0.06, transparent: true, opacity, clearcoat: 1, clearcoatRoughness: 0.04, side: THREE.DoubleSide, depthWrite: false });
+export const glass = (color, lit, opacity = 0.3) => new THREE.MeshPhysicalMaterial({ color, emissive: color, emissiveIntensity: 0.3 * max(0.5, lit.value), roughness: 0.06, transparent: true, opacity, clearcoat: 1, clearcoatRoughness: 0.04, side: THREE.DoubleSide, depthWrite: false });
 // A tube of light: nearly white where one looks into the middle of it, and full of its colour at the sides.
 export function tube(color, bright = 1.7) {
   const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(bright) });
@@ -175,7 +175,7 @@ export const boucle = (color) => made(physical({ color, roughness: 1, specularIn
 // Split cane, woven close.
 export const rattan = (color) => made(physical({ color, roughness: 0.62, clearcoat: 0.12, clearcoatRoughness: 0.5, side: THREE.DoubleSide }), { grain: ['weave', 0.17, 1.2], dirt: 0.6 });
 // A mirror shows no room of ours, only its light; so that it isn't grey, some of what mirrors do is drawn on it.
-export const mirror = (map) => made(physical({ color: '#eef3f4', metalness: 1, roughness: 0.1, emissive: '#ffffff', emissiveIntensity: 0.55, emissiveMap: map }), { rough: 0.08, dirt: 0 });
+export const mirror = (map) => new THREE.MeshStandardMaterial({ map, metalness: 0.75, roughness: 0.16 });
 // Parts of several colours that share one material: the slots named in `inks` are drawn into `slot`, each in its own.
 export const inked = (c, slot, inks) => { const add = c.add; c.add = (s, g, o = {}) => add.call(c, inks[s] ? slot : s, g, inks[s] ? { ...o, ink: inks[s] } : o); return c; };
 // How something that points up has to be turned to point along `n`.

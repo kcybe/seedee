@@ -9,12 +9,12 @@ export const ROOMS = {
     ledge: 15 } },
   neon: { name: 'Neon', style: 'neon', line: 'Insert coin, turn it up', room: { v: 1, look: 'night', shell: 'neon', finish: { wall: ['tiles', '#4a3f68'], floor: ['tiles', '#2a2735'] }, board: { place: 'left', tint: 'black' },
     things: [
-      { is: 'arcade', at: [11, 2], turn: 7, tint: 'violet' }, { is: 'synth', at: [3, 9], turn: 1, tint: 'ink' }, { is: 'gamingchair', at: [8, 6], turn: 7, tint: 'violet' }, { is: 'lightbars', at: [7, 1], turn: 0, tint: 'dusk' },
-      { is: 'glowcube', at: [12, 5], turn: 1, tint: 'blue' }, { is: 'beanbag', at: [11, 8], turn: 0, tint: 'plum' },
+      { is: 'arcade', at: [11, 2], turn: 7, tint: 'violet' }, { is: 'synth', at: [1, 7], turn: 2, tint: 'ink' }, { is: 'gamingchair', at: [6, 6], turn: 7, tint: 'violet' }, { is: 'lightbars', at: [8, 2], turn: 0, tint: 'dusk' },
+      { is: 'glowcube', at: [4, 4], turn: 1, tint: 'blue' }, { is: 'beanbag', at: [11, 8], turn: 0, tint: 'plum' },
     ],
     wall: [{ is: 'neondisc', at: [19, 17], tint: 'pink' }],
     ledge: 15 } },
-  seventies: { name: 'Seventies', style: 'seventies', line: 'Low, brown and in no hurry', room: { v: 1, look: 'walnut', shell: 'parlour', finish: { wall: ['arches', '#c8743a'], floor: ['boards', '#6b412a'] }, board: { place: 'left', tint: 'walnut' },
+  seventies: { name: 'Seventies', style: 'seventies', line: 'Low, brown and in no hurry', room: { v: 1, look: 'walnut', shell: 'parlour', finish: { wall: ['plaster', '#e6d3ab'], floor: ['boards', '#6b412a'] }, board: { place: 'left', tint: 'walnut' },
     things: [
       { is: 'shagrug', at: [7, 7], turn: 0, tint: 'cream' }, { is: 'cordsofa', at: [10, 2], turn: 0, tint: 'caramel' }, { is: 'globechair', at: [11, 6], turn: 7, tint: 'orange' }, { is: 'domelamp', at: [5, 1], turn: 0, tint: 'orange' },
       { is: 'tvset', at: [2, 5], turn: 1, tint: 'walnut' }, { is: 'sidetable', at: [7, 6], turn: 0, tint: 'walnut' }, { is: 'lavalamp', at: [7, 6], turn: 0, tint: 'orange' },
@@ -23,8 +23,8 @@ export const ROOMS = {
     ledge: 15 } },
   boho: { name: 'Boho', style: 'boho', line: 'Cane, wool and too many plants', room: { v: 1, look: 'daylight', shell: 'daylight', finish: { wall: ['plaster', '#e9d9c2'], floor: ['boards', '#a9774a'] }, board: { place: 'right', tint: 'oak' },
     things: [
-      { is: 'kilim', at: [7, 7], turn: 0, tint: 'madder' }, { is: 'peacock', at: [3, 5], turn: 1, tint: 'terracotta' }, { is: 'hangingchair', at: [11, 4], turn: 7, tint: 'cream' }, { is: 'pouf', at: [7, 6], turn: 0, tint: 'cognac' },
-      { is: 'figtree', at: [2, 2], turn: 0, tint: 'terracotta' }, { is: 'pots', at: [11, 8], turn: 0, tint: 'terracotta' }, { is: 'trailing', at: [2, 6], turn: 0, tint: 'white' }, { is: 'guitar', at: [5, 1], turn: 0, tint: 'spruce' },
+      { is: 'kilim', at: [7, 7], turn: 0, tint: 'madder' }, { is: 'peacock', at: [4, 6], turn: 1, tint: 'terracotta' }, { is: 'hangingchair', at: [11, 6], turn: 6, tint: 'cream' }, { is: 'pouf', at: [8, 7], turn: 0, tint: 'cognac' },
+      { is: 'figtree', at: [2, 2], turn: 0, tint: 'terracotta' }, { is: 'pots', at: [11, 9], turn: 0, tint: 'terracotta' }, { is: 'trailing', at: [2, 6], turn: 0, tint: 'white' }, { is: 'guitar', at: [5, 1], turn: 0, tint: 'spruce' },
     ],
     wall: [{ is: 'weaving', at: [10, 14], tint: 'dusk' }, { is: 'fairylights', at: [24, 18], tint: 'warm' }],
     ledge: 15 } },

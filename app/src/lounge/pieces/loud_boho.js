@@ -12,8 +12,8 @@ const along = (f, n) => Array.from({ length: n + 1 }, (_, i) => f(i / n));
 
 // The chair with a tail like a peacock's.
 export function peacock() {
-  const c = new Piece(), y0 = 4.35, base = [0, 0.1], hoop = (b) => [4.95 * sin(b), 4.95 + 4.75 * cos(b)], F = (u, v) => [u, y0 + v, -2.65 - 0.2 * v + 0.052 * u * u], P = (b, q) => { const [x, y] = hoop(b); return F(base[0] + (x - base[0]) * q, base[1] + (y - base[1]) * q); }, B = 2.45;
-  c.solid(5.6, 0.5, 5.6, [0, y0 - 0.2, 0.3], 0.24).solid(3.4, 3.6, 3.4, [0, 1.9, 0.3], 1.2).solid(5, 4, 0.5, [0, y0 + 2.4, -2.9], 0.2, [-0.2, 0, 0]);
+  const c = new Piece(), y0 = 4.35, base = [0, 0.1], hoop = (b) => [4.95 * sin(b), 4.95 + 4.75 * cos(b)], F = (u, v) => [u, y0 + v, -2.65 - 0.2 * v + 0.052 * u * u], P = (b, q) => { const [x, y] = hoop(b); return F(base[0] + (x - base[0]) * q, base[1] + (y - base[1]) * q); }, B = 2.78;
+  c.solid(5.6, 0.5, 5.6, [0, y0 - 0.2, 0.3], 0.24).solid(3.4, 3.6, 3.4, [0, 1.9, 0.3], 1.2);
   // the hoop: two canes wound together
   c.add('cane', cord(along((t) => P(mix(-B, B, t), 1), 40), 0.17, 6, 56)).add('cane', cord(along((t) => P(mix(-B, B, t), 0.945), 40), 0.09, 5, 48));
   for (let i = 0; i < 27; i++) { const b = mix(-B, B, (i + 0.5) / 27); c.add('cane', cord([P(b, 0.42), P(b, 0.7), P(b, 0.99)], 0.048, 4, 3)); }
@@ -23,8 +23,8 @@ export function peacock() {
   c.add('weave', sheetOf((u, v) => P(mix(-B, B, u), 0.04 + 0.42 * v), 26, 6)).add('cane', cord(along((t) => P(mix(-B, B, t), 0.46), 20), 0.1, 5, 30));
   // arms that come forward out of the hoop and go down to the front of the seat
   for (const s of [-1, 1]) {
-    const from = P(s * 1.98, 1), arm = [from, [s * 4.75, y0 + 3.2, -0.6], [s * 4.35, y0 + 2.85, 1.4], [s * 3.5, y0 + 1.6, 2.7], [s * 2.6, y0 - 0.05, 2.75]], curve = new THREE.CatmullRomCurve3(arm.map((p) => V(...p)));
-    c.add('cane', cord(arm, 0.17, 6, 18)); for (let i = 0; i < 8; i++) { const p = curve.getPointAt(0.04 + 0.86 * (i / 7)), a = mix(2.6, 0.7, i / 7); c.add('cane', cord([p.toArray(), [s * 3.05 * sin(a) + s * 0.25, y0 + 0.7, 0.3 + 3.05 * cos(a)], [s * 3.05 * sin(a), y0, 0.3 + 3.05 * cos(a)]], 0.05, 4, 4)); }
+    const from = P(s * 1.98, 1), arm = [from, [s * 4.75, y0 + 3.2, -0.6], [s * 4.35, y0 + 2.85, 1.4], [s * 3.25, y0 + 1.5, 2.65], [s * 2.12, y0 - 0.08, 2.5]], curve = new THREE.CatmullRomCurve3(arm.map((p) => V(...p)));
+    c.add('cane', cord(arm, 0.17, 6, 18)); for (let i = 0; i < 8; i++) { const p = curve.getPointAt(0.04 + 0.86 * (i / 7)), a = mix(2.6, 0.7, i / 7); c.add('cane', cord([p.toArray(), [s * 3.05 * sin(a) + s * 0.25, y0 + min(0.7, 0.3 * (p.y - y0)), 0.3 + 3.05 * cos(a)], [s * 3.05 * sin(a), y0, 0.3 + 3.05 * cos(a)]], 0.05, 4, 4)); }
   }
   // the seat, and below it a waist
   c.add('weave', lathe([[0, y0 - 0.02], [3.05, y0 - 0.02]], 32), { at: [0, 0, 0.3] }).add('cane', new THREE.TorusGeometry(3.08, 0.17, 6, 36).rotateX(PI / 2), { at: [0, y0 - 0.05, 0.3] });
@@ -104,7 +104,7 @@ export function pots() {
   }
   { // an aloe
     const x = 0.1, z = 1.35; pot(c, [[0.7, 0], [0.92, 0.35], [1.02, 1.0], [1.05, 1.25]], { at: [x, 0, z], slot: 'three', n: 22 });
-    for (let i = 0; i < 15; i++) { const a = i * 2.4, k = i / 15, long = 2.1 - 0.7 * k + 0.3 * r(), out = 0.28 + 1.25 * (1 - k) ** 0.8, R = 0.2 - 0.05 * k; c.add('green', limb([[x + cos(a) * 0.14, 1.0, z + sin(a) * 0.14], [x + cos(a) * out * 0.55, 1.0 + long * 0.45, z + sin(a) * out * 0.55], [x + cos(a) * out, 1.0 + long * (0.72 + 0.3 * k), z + sin(a) * out]], (t) => max(0.004, R * (1 - t) ** 0.75), { n: 5, m: 5 }), { ink: between('#5f8a68', '#8fae7c', r()), mark: STEM }); }
+    for (let i = 0; i < 13; i++) { const a = i * 2.4, k = i / 13, long = 2.1 - 0.7 * k + 0.3 * r(), out = 0.28 + 1.25 * (1 - k) ** 0.8, R = 0.2 - 0.05 * k; c.add('green', limb([[x + cos(a) * 0.14, 1.0, z + sin(a) * 0.14], [x + cos(a) * out * 0.55, 1.0 + long * 0.45, z + sin(a) * out * 0.55], [x + cos(a) * out, 1.0 + long * (0.72 + 0.3 * k), z + sin(a) * out]], (t) => max(0.004, R * (1 - t) ** 0.75), { n: 5, m: 5 }), { ink: between('#5f8a68', '#8fae7c', r()), mark: STEM }); }
   }
   return c.done();
 }

@@ -1,7 +1,7 @@
 // Pop: few forms, all of them round, in colours that don't ask first.
 import * as THREE from 'three';
 import { Piece, V, box, cord, ellipse, lathe, noise, pad, piping, rounded } from '../shape.js';
-import { FLAT, bump, chance, clamp, drawn, facing, full, limb, mat, melted, pot, shaded, skin, spread, tipped, toCapsule, toEgg } from './loud_kit.js';
+import { FLAT, bump, chance, clamp, drawn, facing, limb, mat, melted, pot, shaded, skin, spread, tipped, toCapsule, toEgg } from './loud_kit.js';
 const { PI, sin, cos, abs, max, min, exp, hypot, atan2 } = Math;
 
 // All of one piece, as if it had been poured: a wall that goes round the back and comes down to be the arms, a seat, four feet.
@@ -27,10 +27,10 @@ export function blobchair() {
 
 // A tube of lacquer that couldn't keep straight, around a mirror.
 export function wavymirror() {
-  const c = new Piece({ ground: false }), base = rounded(4.5, 7.3, [2.0, 2.0, 2.0, 2.0], 450), N = base.length, waves = 15, loop = base.map(([x, y], i) => {
-    const a = base[(i + N - 1) % N], b = base[(i + 1) % N], l = hypot(b[0] - a[0], b[1] - a[1]), d = 0.30 * sin((i / N) * waves * 2 * PI); return [x + ((b[1] - a[1]) / l) * d, y - ((b[0] - a[0]) / l) * d, 0];
+  const c = new Piece({ ground: false }), base = rounded(4.5, 7.3, [2.0, 2.0, 2.0, 2.0], 450), N = base.length, waves = 13, loop = base.map(([x, y], i) => {
+    const a = base[(i + N - 1) % N], b = base[(i + 1) % N], l = hypot(b[0] - a[0], b[1] - a[1]), d = 0.27 * sin((i / N) * waves * 2 * PI); return [x + ((b[1] - a[1]) / l) * d, y - ((b[0] - a[0]) / l) * d, 0];
   });
-  const every = loop.filter((_, i) => i % 2 === 0), g = limb(every, () => 0.43, { n: 225, m: 10, closed: true });
+  const every = loop.filter((_, i) => i % 2 === 0), g = limb(every, () => 0.41, { n: 273, m: 9, closed: true });
   c.solid(5, 0.9, 0.7, [0, 3.7, 0.3], 0.4).solid(5, 0.9, 0.7, [0, -3.7, 0.3], 0.4).solid(0.9, 7, 0.7, [2.3, 0, 0.3], 0.4).solid(0.9, 7, 0.7, [-2.3, 0, 0.3], 0.4);
   c.add('frame', g, { at: [0, 0, 0.34], scale: [1, 1, 0.8] });
   const s = new THREE.Shape(loop.filter((_, i) => i % 3 === 0).map(([x, y]) => new THREE.Vector2(x, y))); c.add('mirror', new THREE.ShapeGeometry(s), { at: [0, 0, 0.24], mark: () => [0, 0] });
@@ -42,15 +42,15 @@ export function popsofa() {
   const c = new Piece(), W = 10.1;
   c.solid(W, 1.4, 7, [0, 1.1, 0], 0.3).solid(W, 1.9, 6.6, [0, 2.75, 0.7], 0.7).solid(W, 5, 1.7, [0, 4.4, -2.7], 0.8, [-0.16, 0, 0]);
   for (const s of [-1, 1]) c.solid(3.4, 3.4, 7.8, [s * 5.75, 3.05, 0.1], 1.6);
-  c.add('three', pad(rounded(W, 6.6, [0.5, 0.5, 0.5, 0.5], 56), 1.35, { open: true, r: 0.25, faces: 2, mids: 1, arc: 3, mark: () => [0, 0] }), { at: [0, 0.98, -0.05], turn: FLAT });
+  c.add('three', box(W, 1.35, 6.7, 0.24, 3), { at: [0, 0.98, -0.15] });
   // the seat
-  { const g = pad(rounded(W - 0.35, 7.0, [0.9, 0.9, 0.9, 0.9], 108, 2.6), 2.1, { r: 0.85, rb: 0.5, crown: 0.26, back: 0, open: true, faces: 12, mids: 1, arc: 4, belly: 0.06, bend(p, k) {
-    const f = k.side > 0 ? 1 : 0, e = 1 - min(1, k.s); for (const x of [-1.62, 1.62]) p.z -= clamp(f + (k.s > 1 ? 0.7 : 0)) * 0.13 * bump(p.x - x, 0.16); p.z += f * (0.07 * noise(p.x * 0.5, p.y * 0.5, 2) * min(1, e * 4) - 0.14 * bump(p.y - 0.2, 1.7) * (bump(p.x + 3.1, 1.4) + 0.6 * bump(p.x - 0.3, 1.3))) + f * drawn(k, 40, 0.045, 4);
+  { const g = pad(rounded(W - 1.1, 6.7, [1.25, 1.25, 1.25, 1.25], 108, 2.3), 2.1, { r: 0.72, rb: 0.5, crown: 0.26, back: 0, open: true, faces: 12, mids: 1, arc: 4, belly: 0.06, bend(p, k) {
+    const f = k.side > 0 ? 1 : 0, e = 1 - min(1, k.s); p.z += f * (0.07 * noise(p.x * 0.5, p.y * 0.5, 2) * min(1, e * 4) - 0.14 * bump(p.y - 0.2, 1.7) * (bump(p.x + 3.1, 1.4) + 0.6 * bump(p.x - 0.3, 1.3))) + f * drawn(k, 40, 0.045, 4);
   }, mark: (p, k) => [clamp(0.06 + 0.5 * exp(-(1 - min(1, k.s)) * 6)), 0] });
-    const put = { at: [0, 2.72, 0.55], turn: FLAT }; c.add('one', g, put); }
+    const put = { at: [0, 2.72, 0.3], turn: FLAT }; c.add('one', g, put); }
   // the shells: round at the top, full, drawn in at their foot
   for (let i = 0; i < 3; i++) {
-    const x = (i - 1) * 3.32, g = pad(rounded(3.42, 5.7, [0.7, 0.7, 1.69, 1.69], 68, 2.05), 1.75, { r: 0.8, rb: 0.6, crown: 0, back: 0.12, faces: 7, mids: 1, arc: 3, middle: [0, 0.3], bend(p, k) { const f = k.side > 0 ? 1 : 0; p.z += full(k, 0.5) + f * drawn(k, 26, 0.05, i * 3 + 2) + f * 0.05 * noise(p.x * 0.8 + i * 5, p.y * 0.7, 3); }, mark: (p, k) => [clamp(0.04 + 0.6 * exp(-(1 - min(1, k.s)) * 6)), 0] });
+    const x = (i - 1) * 3.32, g = pad(rounded(3.42, 5.7, [1.0, 1.0, 1.69, 1.69], 68, 2.05), 1.75, { r: 0.75, rb: 0.6, crown: 0, back: 0.12, faces: 7, mids: 1, arc: 3, middle: [0, 0.3], bend(p, k) { const f = k.side > 0 ? 1 : 0; p.z += f * 0.55 * (clamp(1 - (p.x / 1.72) ** 2) * clamp(1 - (p.y / 2.88) ** 4)) ** 0.7 + f * drawn(k, 26, 0.04, i * 3 + 2) + f * 0.05 * noise(p.x * 0.8 + i * 5, p.y * 0.7, 3); }, mark: (p, k) => [clamp(0.04 + 0.6 * exp(-(1 - min(1, k.s)) * 6)), 0] });
     const put = { at: [x, 4.75, -2.55], turn: [-0.17, 0, 0] };
     c.add(i % 2 ? 'one' : 'two', g, put);
   }
