@@ -106,6 +106,12 @@ suite('somebody’s page', (it) => [
     await named(a, 'Burned discs').locator('.tile').click(); await page.getByText('Burned by Nora Lind').waitFor(); assert.equal(await page.getByRole('button', { name: /^(Change disc|Add to collection)$/ }).count(), 0); await page.locator('.by a').click(); await a.at('/people/nora.lind');
     await page.getByRole('button', { name: 'Play Night drive' }).click(); await a.view('playing'); await a.playing(); assert.equal(await a.title(), 'Kid A'); assert.ok(!(await s.call.as(ada)('/api/home')).data.own.added.some((d) => d.id === night.id), 'it only visits');
   }),
+  it('whose a disc in line is doesn’t stay on this device', async ({ s, on }) => {
+    const ada = await s.member('Ada'), nora = await seen(s, 'Nora Lind'), night = await burn(s, nora, 'Night drive'); await profile(s, nora, { burned: [night.id] });
+    const a = await on({ as: ada, at: `/album/${night.id}` }), { page } = a; await page.getByText('Burned by Nora Lind').waitFor();
+    await page.evaluate(async (id) => { const { join, waiting } = await import('/src/lib/line.ts'), { getAlbum } = await import('/src/lib/api.ts'); join(waiting(await getAlbum(id)), false); }, night.id);
+    const kept = await page.evaluate(() => JSON.stringify(localStorage)); assert.match(kept, /Night drive/); assert.doesNotMatch(kept, /nora/i);
+  }),
   it('one who hides is as good as not there, and a page needs an account', async ({ s, on }) => {
     const ada = await s.member('Ada'); await s.member('Nora Lind');
     const a = await on({ as: ada }), says = async (handle) => { await a.page.goto(`${home}/people/${handle}`); await there(a); await heading(a, 'That didn’t load').waitFor(); return a.page.locator('.page').textContent(); };
