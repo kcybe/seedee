@@ -1,10 +1,24 @@
 # How it works
 
-[Accounts](#accounts) · [The shelf](#the-shelf) · [The store](#the-store) · [Where you were](#where-you-were) · [Where songs live](#where-songs-live) · [From one song to the next](#from-one-song-to-the-next) · [Shuffle and repeat](#shuffle-and-repeat) · [What comes next](#what-comes-next) · [Without a connection](#without-a-connection) · [Lyrics](#lyrics) · [Scans](#scans) · [What you play](#what-you-play) · [Scrobbling](#scrobbling) · [Looks](#looks) · [Pixels](#pixels) · [In the app](#in-the-app) · [What goes out](#what-goes-out) · [Limits](#limits)
+[Accounts](#accounts) · [Profiles](#profiles) · [The shelf](#the-shelf) · [The store](#the-store) · [Where you were](#where-you-were) · [Where songs live](#where-songs-live) · [From one song to the next](#from-one-song-to-the-next) · [Shuffle and repeat](#shuffle-and-repeat) · [What comes next](#what-comes-next) · [Without a connection](#without-a-connection) · [Lyrics](#lyrics) · [Scans](#scans) · [What you play](#what-you-play) · [Scrobbling](#scrobbling) · [Looks](#looks) · [Pixels](#pixels) · [In the app](#in-the-app) · [What goes out](#what-goes-out) · [Limits](#limits)
 
 ## Accounts
 
 The first account made on a server owns it. After that nobody else can sign up until the owner turns on *Others can create an account*. Everybody has their own collection. Somebody without an account can play *Kid A* and nothing more.
+
+Your picture at the top right, or the letter in its place, opens a menu: your profile, your room, Replay, your account, and *Sign out*. If discs are kept on this device it asks first, because they go with you.
+
+## Profiles
+
+Everybody with an account has a profile, and at first nobody but you can open yours. It has your picture, your name, a handle such as `@ada`, one line about you, how many discs you have and since when, your room, and your discs. You change all of that where you see it. The handle comes from your name; change it, and links to the old one stop working.
+
+*People on this server can find me* lets the others who have an account on the same server find you in the search and look at your profile. They then see your name, picture, handle and line, your room, the discs you have, and those of the discs you burned that you put a tick on. They never see your e-mail address, what you play, your hearts, your mixes, your loved songs or your other burned discs. *See it as others do* shows you the page the way they get it. Switch it off again and your profile is gone for them: the server answers as if there were no such person. There is no list of everybody, and nobody outside the server sees anything.
+
+On somebody else's profile you can add their discs to your collection and play what they burned. *You both have 12 discs* is worked out on your own device, so the server isn't told that you compare.
+
+A picture can be a JPEG, PNG or WebP of up to 8 MB, or one of your covers. The server draws it anew, as a square of 512 pixels, and keeps nothing else of the file: not where and when it was taken, nor with what.
+
+*Copy link* is there once others can find you, and if your server has an address they can reach. Whoever opens the link needs an account on it.
 
 ## The shelf
 
@@ -27,7 +41,7 @@ It's made from your collection and from what you play: records you don't have by
 - *Start radio*, on a record, an artist or a song, burns a disc that never ends.
 - *Discover new songs* plays half a minute of one song after another.
 - The microphone in the search field finds out which song is playing. Browsers allow that only over https or on this computer.
-- Search looks on your own shelf first, by title, artist or song, and that part works without the server too.
+- Search looks on your own shelf first, by title, artist or song, and that part works without the server too. Below that is what it finds elsewhere, and a row of buttons shows only the songs, albums, artists, burned discs or people. People and what they burned are only looked for once somebody else has an account on your server, and are never looked for outside it.
 
 Playing something never adds it to your collection, unless you press *Add to collection* while it's visiting.
 
