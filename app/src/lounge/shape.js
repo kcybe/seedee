@@ -29,6 +29,13 @@ export function rounded(w, h, [bl, br, tr, tl], n = 120, soft = 2.3) {
   corner(-w / 2 + bl, -h / 2 + bl, bl, PI); corner(w / 2 - br, -h / 2 + br, br, 1.5 * PI); corner(w / 2 - tr, h / 2 - tr, tr, 0); corner(-w / 2 + tl, h / 2 - tl, tl, PI / 2);
   return even(pts, n);
 }
+// The same with its points where they are needed: `c` to a corner, `x` and `y` along the sides, for as few triangles as can be.
+export function sparing(w, h, [bl, br, tr, tl], { c = 5, x = 6, y = x } = {}, soft = 2.3) {
+  const pts = [], corner = (cx, cy, r, from) => { for (let i = 0; i <= c; i++) { const a = from + (i / c) * PI / 2, k = cos(a), s = sin(a); pts.push([cx + r * Math.sign(k) * abs(k) ** (2 / soft), cy + r * Math.sign(s) * abs(s) ** (2 / soft)]); } };
+  const side = (n, [ax, ay], [bx, by]) => { for (let i = 1; i < n; i++) pts.push([ax + (bx - ax) * i / n, ay + (by - ay) * i / n]); }, W = w / 2, H = h / 2;
+  corner(-W + bl, -H + bl, bl, PI); side(x, [-W + bl, -H], [W - br, -H]); corner(W - br, -H + br, br, 1.5 * PI); side(y, [W, -H + br], [W, H - tr]);
+  corner(W - tr, H - tr, tr, 0); side(x, [W - tr, H], [-W + tl, H]); corner(-W + tl, H - tl, tl, PI / 2); side(y, [-W, H - tl], [-W, -H + bl]); return Object.assign(pts, { sparing: true });
+}
 export const ellipse = (a, b, n = 64) => Array.from({ length: n }, (_, i) => [a * cos((i / n) * 2 * PI), b * sin((i / n) * 2 * PI)]);
 function inset(pts, d) {
   const N = pts.length;
@@ -36,13 +43,13 @@ function inset(pts, d) {
 }
 
 // An outline in x and y with a thickness along z: rounded by `r` (front) and `rb` (back), and swollen by `crown` in the middle of each side.
-// `bend(p, k)` may move each point; k.s goes from 0 in the middle of a face to 1 at its edge, k.side is 1 on the front, -1 on the back, 0 between.
-export function pad(outline, depth, { r = 0.3, rb = r, crown = 0, back = crown * 0.4, belly = 0, faces = 12, mids = 4, arc = 5, bend, mark, middle = [0, 0], open = false } = {}) {
+// `hind`: how many rings the back gets, if it needs fewer than the front. `bend(p, k)` may move each point; k.s goes from 0 in the middle of a face to 1 at its edge, k.side is 1 on the front, -1 on the back, 0 between.
+export function pad(outline, depth, { r = 0.3, rb = r, crown = 0, back = crown * 0.4, belly = 0, faces = 12, hind, mids = 4, arc = 5, bend, mark, middle = [0, 0], open = false } = {}) {
   faces = faces > 7 ? Math.round(faces * 0.76) : faces; const N = outline.length, rings = [], d2 = depth / 2, wide = max(...outline.map((q) => abs(q[0]))), high = max(...outline.map((q) => abs(q[1])));
   const full = (x, y, e) => (max(0, 1 - (x / wide) ** 2) * max(0, 1 - (y / high) ** 2)) ** 0.62 * (1 - e ** 10); // no ridges to the corners, as a pyramid has
   const face = (side, rad) => {
-    const rim = inset(outline, rad), c = side > 0 ? crown : back;
-    for (let i = open && side < 0 ? faces : 0; i <= faces; i++) { const s = (i || 0.02) / faces, e = s ** 0.8; rings.push({ s: e, side, pts: rim.map(([x, y]) => { const X = middle[0] + (x - middle[0]) * e, Y = middle[1] + (y - middle[1]) * e; return [X, Y, side * (d2 + c * full(X, Y, e))]; }) }); }
+    const rim = inset(outline, rad), c = side > 0 ? crown : back, n = side > 0 ? faces : hind ?? faces, far = outline.sparing && even(rim, N); // points that crowd at the corners spread out further in
+    for (let i = open && side < 0 ? n : 0; i <= n; i++) { const s = (i || 0.002) / n, e = s ** 0.8, k = s * s; rings.push({ s: e, side, pts: rim.map(([x, y], j) => { if (far) { x = far[j][0] + (x - far[j][0]) * k; y = far[j][1] + (y - far[j][1]) * k; } const X = middle[0] + (x - middle[0]) * e, Y = middle[1] + (y - middle[1]) * e; return [X, Y, side * (d2 + c * full(X, Y, e))]; }) }); }
   };
   const edge = (side, rad) => { for (let i = 1; i <= arc; i++) { const a = (i / arc) * PI / 2; rings.push({ s: 1 + i / arc, side: side * (1 - i / arc), edge: i, pts: inset(outline, rad * (1 - sin(a))).map(([x, y]) => [x, y, side * (d2 - rad * (1 - cos(a)))]) }); } };
   face(-1, rb); edge(-1, rb);
@@ -66,7 +73,8 @@ export function pad(outline, depth, { r = 0.3, rb = r, crown = 0, back = crown *
 // The cord sewn into a seam: along a loop of points, a little outside of it.
 export function piping(loop, r = 0.055, { out = 0.6, every = 1, sides = 5, closed = true } = {}) {
   const c = loop.reduce((a, p) => a.add(p), V()).divideScalar(loop.length), pts = loop.filter((_, i) => i % every === 0);
-  const curve = new THREE.CatmullRomCurve3(pts, closed), g = new THREE.TubeGeometry(curve, pts.length, r, sides, closed);
+  const curve = new THREE.CatmullRomCurve3(pts, closed); curve.getPointAt = curve.getPoint; curve.getTangentAt = curve.getTangent; // the points as they are, not evenly spaced
+  const g = new THREE.TubeGeometry(curve, pts.length, r, sides, closed);
   // push it out by what of the direction from the middle is across the cord
   const p = g.attributes.position, n = pts.length + 1, q = V(), t = V();
   for (let k = 0; k < n; k++) { const at = pts[k % pts.length]; curve.getTangent((k / pts.length) % 1, t); q.copy(at).sub(c); q.addScaledVector(t, -q.dot(t)).normalize().multiplyScalar(r * out); for (let j = 0; j <= sides; j++) { const i = k * (sides + 1) + j; if (i < p.count) p.setXYZ(i, p.getX(i) + q.x, p.getY(i) + q.y, p.getZ(i) + q.z); } }
@@ -75,6 +83,19 @@ export function piping(loop, r = 0.055, { out = 0.6, every = 1, sides = 5, close
 export const cord = (pts, r, sides = 7, n = pts.length * 4, closed = false) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => (p.isVector3 ? p : V(...p))), closed), n, r, sides, closed);
 export const lathe = (pts, n = 40) => new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), n);
 export const box = (w, h, d, r = 0.05, seg = 2) => new RoundedBoxGeometry(w, h, d, seg, min(r, w / 2.01, h / 2.01, d / 2.01));
+// A board with its edges broken, in 44 triangles: each side keeps its own direction up to the bevel, and the light goes round between them.
+export function slab(w, h, d, r = 0.04) {
+  r = min(r, w / 2.01, h / 2.01, d / 2.01); const pos = [], nor = [], idx = [], half = [w / 2, h / 2, d / 2], at = {};
+  for (let a = 0; a < 3; a++) for (const s of [-1, 1]) for (const u of [-1, 1]) for (const v of [-1, 1]) { const p = [0, 0, 0], n = [0, 0, 0], b = (a + 1) % 3, c = (a + 2) % 3; p[a] = s * half[a]; p[b] = u * (half[b] - r); p[c] = v * (half[c] - r); n[a] = s; const sg = []; sg[a] = s; sg[b] = u; sg[c] = v; at[`${a}${sg}`] = pos.length / 3; pos.push(...p); nor.push(...n); }
+  const tri = (i, j, k, out) => { const P = (q) => V(pos[q * 3], pos[q * 3 + 1], pos[q * 3 + 2]), a = P(i); idx.push(...(P(j).sub(a).cross(P(k).sub(a)).dot(out) > 0 ? [i, j, k] : [i, k, j])); };
+  const sign = (a, s, b, u, c, v) => { const g = []; g[a] = s; g[b] = u; g[c] = v; return g; };
+  for (let a = 0; a < 3; a++) { const b = (a + 1) % 3, c = (a + 2) % 3; for (const s of [-1, 1]) {
+    const q = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => at[`${a}${sign(a, s, b, u, c, v)}`]), n = V(...sign(a, s, b, 0, c, 0)); tri(q[0], q[1], q[2], n); tri(q[0], q[2], q[3], n);
+    for (const u of [-1, 1]) { const e = [-1, 1].flatMap((v) => { const g = sign(a, s, b, u, c, v); return [at[`${a}${g}`], at[`${b}${g}`]]; }), o = V(...sign(a, s, b, u, c, 0)); tri(e[0], e[1], e[2], o); tri(e[1], e[3], e[2], o); }
+  } }
+  for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) tri(at[`0${[x, y, z]}`], at[`1${[x, y, z]}`], at[`2${[x, y, z]}`], V(x, y, z));
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx); return g;
+}
 // A leg that gets thinner downwards and leans: from `top` to `foot`.
 export function leg(top, foot, r0, r1, n = 14, rows = 5) {
   const g = new THREE.CylinderGeometry(r0, r1, 1, n, rows), a = V(...top), b = V(...foot), p = g.attributes.position;

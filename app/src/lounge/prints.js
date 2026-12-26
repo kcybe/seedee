@@ -6,7 +6,7 @@ const hash = (x, y) => { const n = sin(x * 127.1 + y * 311.7) * 43758.5453; retu
 const texture = (c, near) => Object.assign(new THREE.CanvasTexture(c), { colorSpace: THREE.SRGBColorSpace, anisotropy: 8, magFilter: near ? THREE.LinearFilter : THREE.LinearFilter });
 
 // Knot by knot: `at` says which colour is where, and no two knots of a colour are quite alike.
-function woven(w, h, at, uneven = 0.10, size = 4) {
+export function woven(w, h, at, uneven = 0.10, size = 4) {
   const c = document.createElement('canvas'); c.width = w * size; c.height = h * size; const g = c.getContext('2d'), d = g.createImageData(c.width, c.height);
   const row = Array.from({ length: h }, (_, y) => 1 + 0.10 * (hash(floor(y / 7), 3) - 0.5)); // wool of another batch
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const k = rgb(at(x, y)), v = row[y] * (1 + uneven * (hash(x, y) - 0.5) * 2); for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) { const e = (i === size - 1 ? 0.86 : 1) * (j === size - 1 ? 0.80 : 1), o = ((y * size + j) * c.width + x * size + i) * 4; d.data[o] = k[0] * v * e; d.data[o + 1] = k[1] * v * e; d.data[o + 2] = k[2] * v * e; d.data[o + 3] = 255; } }
