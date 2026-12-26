@@ -13,7 +13,7 @@ export const STEP = 2.5, MOST = 60, LAMPS = 4, LEDGE = 24;
 export const PLACES = { left: ['Back, on the left', -8.3, BACK + 2.6, 0], right: ['Back, on the right', 8.3, BACK + 2.6, 0], west: ['Along the left wall', L + 2.6, -3.75, 2], east: ['Along the right wall', -L - 2.6, -3.75, -2] };
 export const SPOT = { player: [0, 0.75], rack: -5.6, top: [5.35, 0.15] }; // on the sideboard
 
-const whole = (v, a, b) => Number.isInteger(v) && v >= a && v <= b, own = Object.hasOwn;
+const whole = (v, a, b) => Number.isInteger(v) && v >= a && v <= b, own = (o, k) => typeof k === 'string' && Object.hasOwn(o, k);
 export function readRoom(o) {
   if (typeof o === 'string') { if (o.length > 20000) return null; try { o = JSON.parse(o); } catch { return null; } }
   if (!o || o.v !== 1 || !own(SHELLS, o.shell) || !readLook(o.look) || !Array.isArray(o.things) || !Array.isArray(o.wall) || !Array.isArray(o.ledge) || o.things.length + o.wall.length > MOST || o.ledge.length > LEDGE) return null;
