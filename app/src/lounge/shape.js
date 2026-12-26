@@ -42,7 +42,7 @@ export function pad(outline, depth, { r = 0.3, rb = r, crown = 0, back = crown *
   const full = (x, y, e) => (max(0, 1 - (x / wide) ** 2) * max(0, 1 - (y / high) ** 2)) ** 0.62 * (1 - e ** 10); // no ridges to the corners, as a pyramid has
   const face = (side, rad) => {
     const rim = inset(outline, rad), c = side > 0 ? crown : back;
-    for (let i = open && side < 0 ? faces : 0; i <= faces; i++) { const s = (i || 0.02) / faces, e = s ** 0.8; rings.push({ s: e, side, pts: rim.map(([x, y]) => { const X = middle[0] + (x - middle[0]) * e, Y = middle[1] + (y - middle[1]) * e; return [X, Y, side * (d2 + c * full(X, Y, e))]; }) }); }
+    for (let i = open && side < 0 ? faces : 0; i <= faces; i++) { const s = (i || 0.004) / faces, e = s ** 0.8; rings.push({ s: e, side, pts: rim.map(([x, y]) => { const X = middle[0] + (x - middle[0]) * e, Y = middle[1] + (y - middle[1]) * e; return [X, Y, side * (d2 + c * full(X, Y, e))]; }) }); }
   };
   const edge = (side, rad) => { for (let i = 1; i <= arc; i++) { const a = (i / arc) * PI / 2; rings.push({ s: 1 + i / arc, side: side * (1 - i / arc), edge: i, pts: inset(outline, rad * (1 - sin(a))).map(([x, y]) => [x, y, side * (d2 - rad * (1 - cos(a)))]) }); } };
   face(-1, rb); edge(-1, rb);

@@ -125,13 +125,13 @@ export class World {
   drop(t, o) { o.removeFromParent(); o.userData.dispose(); this.furniture.delete(t); }
   printOf(id) { const kept = (this.prints ??= {}); return (kept[id] ??= Object.assign(new THREE.CanvasTexture(coverCanvas(byId[id], 512)), { colorSpace: THREE.SRGBColorSpace, anisotropy: 8 })); }
   setLamps() {
-    const S = this.shell.S, all = this.doc.things.filter((t) => PIECES[t.is].lamp).sort((a, b) => PIECES[b.is].lamp.power - PIECES[a.is].lamp.power), lit = S.lit, v = new THREE.Vector3();
+    const S = this.shell.S, all = [this.doc.things, this.doc.wall].flatMap((l) => l.filter((t) => PIECES[t.is].lamp).sort((a, b) => PIECES[b.is].lamp.power - PIECES[a.is].lamp.power)), lit = S.lit, v = new THREE.Vector3();
     this.lit.value = Math.max(0.35, lit);
     this.lamps.forEach((l, i) => {
       const t = all[i]; if (!t) { l.intensity = 0; if (!i) this.main.intensity = 0; return; }
-      const { at, power, up, down } = PIECES[t.is].lamp, p = standing(this.doc, t); v.set(p.x + at[0], p.y + at[1], p.z + at[2]);
-      const warm = { rust: '#ffbf94', honey: '#ffd09c', olive: '#f2d8a0' }[t.tint] ?? (S.window?.side === 'back' ? '#ffcb98' : '#ffdcb6'); l.color.set(warm); l.position.copy(v); l.intensity = power * lit * (up < 0 ? 0.62 : 1); l.distance = up; l.decay = up < 0 ? 2 : down;
-      if (!i) { const m = this.main; m.color.set(warm); m.position.copy(v); m.target.position.set(v.x, 0, v.z); const cone = up < 0 ? 0.36 : down; m.angle = Math.acos(cone) + 0.05; m.intensity = power * lit * (up < 0 ? 0.62 : 1.05); m.penumbra = up < 0 ? 0.35 : 0.2; l.decay = up < 0 ? cone : 2; m.shadow.camera.near = up < 0 ? 3.4 : 2.2; }
+      const { at, power, up, down, colour } = PIECES[t.is].lamp, p = standing(this.doc, t); v.set(p.x + at[0], p.y + at[1], p.z + at[2]);
+      const warm = colour?.(t.tint) ?? { rust: '#ffbf94', honey: '#ffd09c', olive: '#f2d8a0' }[t.tint] ?? (S.window?.side === 'back' ? '#ffcb98' : '#ffdcb6'); l.color.set(warm); l.position.copy(v); l.intensity = power * lit * (up < 0 ? 0.62 : 1); l.distance = up; l.decay = up < 0 ? 2 : down;
+      if (!i && PIECES[t.is].wall) this.main.intensity = 0; else if (!i) { const m = this.main; m.color.set(warm); m.position.copy(v); m.target.position.set(v.x, 0, v.z); const cone = up < 0 ? 0.36 : down; m.angle = Math.acos(cone) + 0.05; m.intensity = power * lit * (up < 0 ? 0.62 : 1.05); m.penumbra = up < 0 ? 0.35 : 0.2; l.decay = up < 0 ? cone : 2; m.shadow.camera.near = up < 0 ? 3.4 : 2.2; }
     });
   }
 

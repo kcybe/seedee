@@ -45,6 +45,13 @@ export function skin(far, [x0, y0, z0], [x1, y1, z1], step) {
 export function shaded(g, far, turn) { const p = g.attributes.position, n = g.attributes.normal, s = g.attributes.shade; for (let i = 0; i < p.count; i++) { let shut = 0; for (const [h, w] of [[0.3, 0.30], [0.8, 0.28], [1.7, 0.26], [3, 0.2]]) { const x = p.getX(i) + n.getX(i) * h, y = p.getY(i) + n.getY(i) * h, z = p.getZ(i) + n.getZ(i) * h, d = min(y, far(x, y, z)); if (d < h) shut += w * min(1, (h - d) / h); } s.setX(i, max(0.08, 1 - 1.1 * shut)); } if (turn) g.applyMatrix4(turn); return g; }
 // Fuller towards the middle, whatever the outline is.
 export const full = (k, much, soft = 0.7) => (k.s < 1 && k.side > 0 ? much * (1 - k.s ** 2) ** soft : 0);
+// A sewn panel, evenly divided so that seams can be pressed into it anywhere: `wide(v)` is half its width at a height from 0 to 1, `up(x, y, e)` how
+// far it stands out, with e from 0 at the edge to 1 a little way in.
+export function panel(h, wide, up, { nx = 12, ny = 32, edge = 0.3, deep = 0.2 } = {}) {
+  const pos = [], mark = [], idx = [], row = nx + 1;
+  for (let i = 0; i <= ny; i++) for (let j = 0; j <= nx; j++) { const v = i / ny, u = (j / nx) * 2 - 1, w = wide(v), y = (v - 0.5) * h, x = u * w, near = min(w - abs(x), h / 2 - abs(y)), e = sqrt(clamp(1 - (1 - min(1, near / edge)) ** 2)); pos.push(x, y, up(x, y, e) - deep * (1 - e)); mark.push(0.5 * (1 - e) + 0.05, 0); if (i && j) { const a = (i - 1) * row + j - 1; idx.push(a, a + 1, a + row, a + 1, a + row + 1, a + row); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('mark', new THREE.Float32BufferAttribute(mark, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
 // Something long along `pts`: `r(t, a)` says how thick it is at each place and side. Where that is nothing at the ends, it is shut there.
 export function limb(pts, r, { n = 24, m = 16, closed = false } = {}) {
   const curve = new THREE.CatmullRomCurve3(pts.map((p) => (p.isVector3 ? p : V(...p))), closed), f = curve.computeFrenetFrames(n, closed), pos = [], idx = [], p = V();
@@ -53,6 +60,24 @@ export function limb(pts, r, { n = 24, m = 16, closed = false } = {}) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
 export const tipped = (t, much = 0.06) => sqrt(clamp(1 - (1 - min(1, t / much)) ** 2)) * sqrt(clamp(1 - (1 - min(1, (1 - t) / much)) ** 2)); // round at both ends, for limb
+// A box with its edges broken, in 44 triangles. The faces keep their own light up to the edge, and the edge goes from one to the other, so it looks round.
+export function brick(w, h, d, r = 0.04) {
+  const H = [w / 2, h / 2, d / 2], pos = [], nor = [], idx = [], at = (sx, sy, sz, a) => (((sx + 1) / 2) * 4 + ((sy + 1) / 2) * 2 + (sz + 1) / 2) * 3 + a, S = [-1, 1]; r = min(r, w / 2.01, h / 2.01, d / 2.01);
+  for (const sx of S) for (const sy of S) for (const sz of S) for (let a = 0; a < 3; a++) { const s = [sx, sy, sz]; pos.push(...s.map((v, i) => v * (H[i] - (i === a ? 0 : r)))); nor.push(...s.map((v, i) => (i === a ? v : 0))); }
+  const face = (...q) => { const v = q.map((i) => V(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2])), n = v[1].clone().sub(v[0]).cross(v[2].clone().sub(v[0])), out = v.reduce((a, b) => a.clone().add(b)); if (n.dot(out) < 0) q.reverse(); for (let i = 2; i < q.length; i++) idx.push(q[0], q[i - 1], q[i]); };
+  for (let a = 0; a < 3; a++) { const b = (a + 1) % 3, c = (a + 2) % 3, to = (sa, sb, sc) => { const s = []; s[a] = sa; s[b] = sb; s[c] = sc; return s; }; for (const s of S) { face(...[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => at(...to(s, u, v), a))); for (const t of S) face(at(...to(-1, s, t), b), at(...to(1, s, t), b), at(...to(1, s, t), c), at(...to(-1, s, t), c)); } }
+  for (const sx of S) for (const sy of S) for (const sz of S) face(at(sx, sy, sz, 0), at(sx, sy, sz, 1), at(sx, sy, sz, 2));
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx); return g;
+}
+// A tube bent in one plane, with corners only where there are points.
+export function bow(pts, r, { m = 6, closed = false, z = 0 } = {}) {
+  const N = pts.length, pos = [], nor = [], idx = [];
+  pts.forEach(([x, y], i) => { const a = pts[closed ? (i + N - 1) % N : max(0, i - 1)], b = pts[closed ? (i + 1) % N : min(N - 1, i + 1)], u = [x - a[0], y - a[1]], v = [b[0] - x, b[1] - y], lu = hypot(...u) || 1, lv = hypot(...v) || 1, tx = u[0] / lu + v[0] / lv, ty = u[1] / lu + v[1] / lv, l = hypot(tx, ty) || 1, wide = 1 / max(0.6, l / (hypot(...u) && hypot(...v) ? 2 : 1)); for (let j = 0; j < m; j++) { const q = (j / m) * 2 * PI, c = cos(q), s = sin(q); pos.push(x + (-ty / l) * c * r * wide, y + (tx / l) * c * r * wide, z + s * r); nor.push((-ty / l) * c, (tx / l) * c, s); } });
+  for (let i = 0; i < (closed ? N : N - 1); i++) for (let j = 0; j < m; j++) { const a = i * m + j, b = i * m + ((j + 1) % m), k = ((i + 1) % N) * m; idx.push(a, b, k + j, b, k + ((j + 1) % m), k + j); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx); return g;
+}
+// A frame's corners, exactly: `n` steps to each.
+export const cornered = (w, h, r, n = 5) => [[1, -1, 1.5], [1, 1, 0], [-1, 1, 0.5], [-1, -1, 1]].flatMap(([x, y, q]) => Array.from({ length: n + 1 }, (_, i) => { const a = (q + i / n / 2) * PI; return [x * (w / 2 - r) + r * cos(a), y * (h / 2 - r) + r * sin(a)]; }));
 // Corners made round, for boards that are sawn out: `r` for each of them, or one for all.
 export function sawn(pts, r = 0.3) { const s = new THREE.Shape(), N = pts.length; pts.forEach((p, i) => { const a = pts[(i + N - 1) % N], b = pts[(i + 1) % N], q = p[2] ?? r, to = (o) => { const l = hypot(o[0] - p[0], o[1] - p[1]), k = min(q, l / 2) / l; return [p[0] + (o[0] - p[0]) * k, p[1] + (o[1] - p[1]) * k]; }, f = to(a), t = to(b); if (i) s.lineTo(...f); else s.moveTo(...f); s.quadraticCurveTo(p[0], p[1], ...t); }); s.closePath(); return s; }
 export const board = (shape, thick, { edge = 0.05, curve = 5 } = {}) => new THREE.ExtrudeGeometry(shape, { depth: thick - 2 * edge, bevelEnabled: true, bevelSize: edge, bevelThickness: edge, bevelOffset: -edge, bevelSegments: 2, curveSegments: curve }).translate(0, 0, -thick / 2 + edge);
@@ -92,7 +117,7 @@ const also = (m, name, change) => { const was = m.onBeforeCompile, key = m.custo
 const physical = (o) => new THREE.MeshPhysicalMaterial(o), lighter = (hex, by) => new THREE.Color(hex).lerp(new THREE.Color('#ffffff'), by);
 
 // Wide ribs that run from back to front, and along the sides.
-export const corduroy = (color) => also(made(physical({ color, roughness: 0.9, specularIntensity: 0.25, sheen: 1, sheenRoughness: 0.45, sheenColor: lighter(color, 0.22) }), { grain: ['clouds', 0.7, 0.05], folds: ['folds', 0.1, 0.1], dirt: 0.12 }), 'corduroy', (s) => {
+export const corduroy = (color) => also(made(physical({ color, roughness: 0.9, specularIntensity: 0.25, sheen: 1, sheenRoughness: 0.45, sheenColor: lighter(color, 0.22) }), { grain: ['clouds', 0.7, 0.05], dirt: 0.12 }), 'corduroy', (s) => {
   s.fragmentShader = s.fragmentShader
     .replace('#include <color_fragment>', `#include <color_fragment>
       vec2 rib = vec2(vAt.x, vAt.z) * 33.0, thin = 1.0 - smoothstep(1.1, 2.6, fwidth(rib)); float sideways = smoothstep(0.35, 0.65, sd.x);
@@ -113,16 +138,25 @@ export const foliage = (vein = '#a9c07a', gloss = 0.5) => also(made(physical({ c
     .replace('#include <lights_physical_pars_fragment>', THREE.ShaderChunk.lights_physical_pars_fragment.replace('reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );',
       'reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );\n reflectedLight.directDiffuse += saturate( - dot( geometryNormal, directLight.direction ) ) * directLight.color * BRDF_Lambert( material.diffuseColor * vec3( 1.25, 1.1, 0.35 ) ) * 0.6;'));
 });
+// Red and orange get yellow where they are hottest, blue and violet pale.
+const hot = (hex, by) => { const c = new THREE.Color(hex); return c.r > c.b * 1.6 ? c.lerp(new THREE.Color('#ffcf70'), by * 1.3) : c.lerp(new THREE.Color('#ffffff'), by); };
 // Glass or plastic with a light in it that keeps its colour, brightest around the bulb.
 export const lantern = (color, lit, { bulb = 0, reach = 2, power = 1, core = 0.35 } = {}) => {
   const m = made(physical({ color, roughness: 0.32, clearcoat: 0.35, clearcoatRoughness: 0.2, side: THREE.DoubleSide }), { dirt: 0, glow: {
-    uniforms: { uLit: lit, uWarm: { value: new THREE.Color(color) }, uCore: { value: lighter(color, core) }, uBulb: { value: new THREE.Vector3(bulb, reach, power) } }, pars: 'uniform float uLit; uniform vec3 uWarm, uCore, uBulb;',
+    uniforms: { uLit: lit, uWarm: { value: new THREE.Color(color) }, uCore: { value: hot(color, core) }, uBulb: { value: new THREE.Vector3(bulb, reach, power) } }, pars: 'uniform float uLit; uniform vec3 uWarm, uCore, uBulb;',
     light: '{ float q = (vAt.y - uBulb.x) / uBulb.y, k = 0.34 + 0.8 * exp(-q * q * 1.4), face = abs(dot(normal, normalize(vViewPosition))); totalEmissiveRadiance += mix(uWarm, uCore, k * face * face) * k * (0.62 + 0.38 * face) * uLit * uBulb.z; }' } });
   const key = m.customProgramCacheKey(); m.customProgramCacheKey = () => `lantern ${key}`; return m;
 };
-export const glass = (color, opacity = 0.3) => new THREE.MeshPhysicalMaterial({ color, roughness: 0.06, transparent: true, opacity, clearcoat: 1, clearcoatRoughness: 0.04, side: THREE.DoubleSide, depthWrite: false });
-// A tube of light: its middle is nearly white, whatever the colour.
-export const tube = (color, bright = 1.9) => new THREE.MeshBasicMaterial({ color: new THREE.Color(color).lerp(new THREE.Color('#ffffff'), 0.12).multiplyScalar(bright) });
+export const glass = (color, lit, opacity = 0.3) => new THREE.MeshPhysicalMaterial({ color, emissive: color, emissiveIntensity: 0.55 * max(0.5, lit.value), roughness: 0.06, transparent: true, opacity, clearcoat: 1, clearcoatRoughness: 0.04, side: THREE.DoubleSide, depthWrite: false });
+// A tube of light: nearly white where one looks into the middle of it, and full of its colour at the sides.
+export function tube(color, bright = 1.7) {
+  const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(bright) });
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('void main() {', 'varying vec3 vN, vE;\nvoid main() { vN = normalMatrix * normal; vE = -(modelViewMatrix * vec4(position, 1.0)).xyz;');
+    s.fragmentShader = s.fragmentShader.replace('void main() {', 'varying vec3 vN, vE;\nvoid main() {').replace('#include <map_fragment>', 'float into = abs(dot(normalize(vN), normalize(vE))); diffuseColor.rgb = mix(diffuseColor.rgb * (0.55 + 0.45 * into), vec3(1.5), 0.72 * smoothstep(0.62, 1.0, into));');
+  };
+  m.customProgramCacheKey = () => 'tube'; return m;
+}
 export const screen = (map, bright = 1) => new THREE.MeshBasicMaterial({ map, color: new THREE.Color(bright, bright, bright) });
 // What a sign throws on the wall behind it. In a bright room there's little of it to be seen.
 export function halo(map, color, lit, bright = 0.8) {
@@ -133,6 +167,8 @@ export function halo(map, color, lit, bright = 0.8) {
 export const lacquer = (color, roughness = 0.3) => made(physical({ color, roughness, clearcoat: 0.7, clearcoatRoughness: 0.1 }), { rough: 0.08, dirt: 0 });
 // Wool in small loops, drawn tight.
 export const boucle = (color) => made(physical({ color, roughness: 1, specularIntensity: 0.15, sheen: 0.7, sheenRoughness: 0.7, sheenColor: lighter(color, 0.2) }), { grain: ['wool', 0.95, 0.75], dirt: 0.36 });
+// Split cane, woven close.
+export const rattan = (color) => made(physical({ color, roughness: 0.62, clearcoat: 0.12, clearcoatRoughness: 0.5, side: THREE.DoubleSide }), { grain: ['weave', 0.17, 1.2], dirt: 0.6 });
 export const mirror = () => made(physical({ color: '#e6ecee', metalness: 1, roughness: 0.1 }), { rough: 0.08, dirt: 0 });
 // How something that points up has to be turned to point along `n`.
 export const facing = (n, up = V(0, 1, 0)) => new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(up, n.clone().normalize())).toArray().slice(0, 3);

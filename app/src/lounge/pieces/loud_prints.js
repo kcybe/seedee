@@ -25,7 +25,7 @@ export const game = lazyOnce(() => sheet(416, 992, (g) => {
   // the sign
   let k = g.createLinearGradient(0, at(16.9), 0, at(14.6)); k.addColorStop(0, '#2a1466'); k.addColorStop(0.55, '#b02a86'); k.addColorStop(1, '#ff8a4a'); g.fillStyle = k; g.fillRect(0, at(16.95), 416, 200);
   g.fillStyle = '#ffd24a'; g.beginPath(); g.arc(208, at(15.6), 66, 0, 7); g.fill(); g.fillStyle = '#b02a86'; for (let i = 0; i < 5; i++) g.fillRect(130, at(15.62) + i * 13, 156, 2 + i * 1.6);
-  g.textAlign = 'center'; g.font = 'italic 800 62px "Instrument Sans Variable", sans-serif'; g.letterSpacing = '-2px'; g.lineWidth = 12; g.strokeStyle = '#1a0b3e'; g.lineJoin = 'round'; g.strokeText('LAST TRACK', 208, at(15.5)); g.fillStyle = '#fff4d8'; g.fillText('LAST TRACK', 208, at(15.5));
+  g.textAlign = 'center'; g.font = 'italic 800 53px "Instrument Sans Variable", sans-serif'; g.letterSpacing = '-2px'; g.lineWidth = 12; g.strokeStyle = '#1a0b3e'; g.lineJoin = 'round'; g.strokeText('LAST TRACK', 208, at(15.5)); g.fillStyle = '#fff4d8'; g.fillText('LAST TRACK', 208, at(15.5));
   // the screen: a road that is a record's groove, a low sun, and somebody ahead
   const top = at(13.2), low = at(9.1), mid = at(11.35); g.save(); g.beginPath(); g.rect(0, top, 416, low - top); g.clip();
   k = g.createLinearGradient(0, top, 0, mid); k.addColorStop(0, '#0d0830'); k.addColorStop(0.6, '#5a1a7c'); k.addColorStop(1, '#ff5f7a'); g.fillStyle = k; g.fillRect(0, top, 416, mid - top);
@@ -48,3 +48,32 @@ export function glowOf({ one, two, size: [w, h] }) {
 }
 export const fade = ([a, b, c]) => sheet(4, 256, (g) => { const k = g.createLinearGradient(0, 0, 0, 256); k.addColorStop(0, a); k.addColorStop(0.5, b); k.addColorStop(1, c); g.fillStyle = k; g.fillRect(0, 0, 4, 256); });
 function lazyOnce(f) { let kept; return () => (kept ??= f()); }
+// Nothing on at this hour.
+export const testcard = lazyOnce(() => sheet(344, 264, (g, w, h) => {
+  g.fillStyle = '#5b6a6a'; g.fillRect(0, 0, w, h); g.strokeStyle = '#d9dccf'; g.lineWidth = 2; for (let x = 4; x < w; x += 28) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); } for (let y = 6; y < h; y += 28) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+  g.save(); g.beginPath(); g.arc(w / 2, h / 2, 112, 0, 7); g.clip(); g.fillStyle = '#e9e4d2'; g.fillRect(0, 0, w, h); ['#d8cf4e', '#5cc3c0', '#5aae52', '#c05aa6', '#c8463a', '#3a52a8'].forEach((k, i) => { g.fillStyle = k; g.fillRect(w / 2 - 112 + i * 37.4, 62, 38, 62); }); for (let i = 0; i < 6; i++) { const v = i * 46; g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(w / 2 - 112 + i * 37.4, 150, 38, 34); }
+  g.fillStyle = '#17181a'; g.fillRect(0, 122, w, 28); g.fillStyle = '#e9e4d2'; g.textAlign = 'center'; g.font = '700 20px "Instrument Sans Variable", sans-serif'; g.letterSpacing = '3px'; g.fillText('SIDE TWO', w / 2, 143); g.fillStyle = '#17181a'; g.font = '600 14px "Instrument Sans Variable", sans-serif'; g.letterSpacing = '0px'; g.fillText('back in the morning', w / 2, 204); g.font = '600 17px "Instrument Sans Variable", sans-serif'; g.fillText('33⅓', w / 2, 48); g.restore();
+  g.fillStyle = 'rgba(0,0,0,0.16)'; for (let y = 0; y < h; y += 3) g.fillRect(0, y, w, 1.2); const k = g.createRadialGradient(w / 2, h / 2, 90, w / 2, h / 2, 220); k.addColorStop(0, 'rgba(10,20,30,0)'); k.addColorStop(1, 'rgba(10,20,30,0.75)'); g.fillStyle = k; g.fillRect(0, 0, w, h);
+}));
+
+// ---------- what is woven ----------
+export const KILIM = { sheet: [17, 12.2], top: [13.2, 8.2], turn: 0.085 };
+// A flat rug on top of a bigger one of straw, not quite straight: both are drawn on one sheet.
+export function kilim({ field, dark, light, two, three }) {
+  const W = 176, H = 110, c = woven(W, H, (x, y) => {
+    const X = abs(x - W / 2 + 0.5), Y = abs(y - H / 2 + 0.5), e = min(x, y, W - 1 - x, H - 1 - y), end = W / 2 - X; if (end < 4) return dark; if (end < 7) return light;
+    if (end < 21) { const k = (y + 5) % 20, d = abs(k - 9.5) + abs(end - 14) * 1.4; return d < 3 ? light : d < 6.5 ? three : d < 9.5 ? dark : two; } if (end < 24) return light; if (end < 27) return dark;
+    if (e < 3) return dark; if (e < 9) return floor((x + (e > 5 ? 3 : 0)) / 6) % 2 ? light : three; if (e < 11) return dark;
+    // three stepped lozenges, one inside the other, and hooks between them
+    const step = (v) => floor(v / 3) * 3, u = step(((x - 27) % 40.7) - 20.3), m = abs(u) * 1.15 + step(Y); if (m < 5) return dark; if (m < 11) return light; if (m < 18) return two; if (m < 22) return dark; if (m < 28) return three; if (m < 31) return light;
+    const q = m % 22; return q < 3 ? dark : q > 11 && q < 14 ? light : field;
+  }, 0.14, 4);
+  const [w, h] = KILIM.sheet, px = 74, straw = woven(170, 122, (x, y) => ((x + y * 2) % 6 < 3 ? '#b99a68' : '#a68657'), 0.2, 5);
+  return sheet(w * px, h * px, (g, Wd, Ht) => { g.drawImage(straw, 0, 0, Wd, Ht); g.translate(Wd / 2, Ht / 2); g.rotate(KILIM.turn); const [a, b] = KILIM.top; g.fillStyle = 'rgba(30,18,8,0.30)'; for (let i = 1; i < 7; i++) { g.globalAlpha = 0.25; g.fillRect((-a / 2) * px - i * 2, (-b / 2) * px - i * 2, a * px + i * 4, b * px + i * 4); } g.globalAlpha = 1; g.drawImage(c, (-a / 2) * px, (-b / 2) * px, a * px, b * px); });
+}
+export const HANGING = [4.6, 4.4];
+// Hills, and a moon over them, in thick wool.
+export const hills = ([sky, moon, far, near, low]) => cloth(woven(124, 118, (x, y) => {
+  if (y > 96 + 5 * sin(x / 13 + 1)) return low; if (y > 74 + 9 * sin(x / 21 + 2.4)) return near; if (y > 52 + 8 * sin(x / 17 + 0.3)) return far; const r = hypot(x - 78, y - 32); return r < 19 ? (r > 15 && r < 16.5 ? sky : moon) : (y % 17 === 3 && (x + y) % 5 < 3 ? moon : sky);
+}, 0.16, 4));
+export const spots = (at, [w, h], size) => sheet(512, Math.round((512 * h) / w), (g, W, H) => { g.fillStyle = '#000'; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'lighter'; const k = W / w; for (const [x, y] of at) { const X = W / 2 + x * k, Y = H / 2 - y * k, r = size * k, q = g.createRadialGradient(X, Y, 0, X, Y, r); q.addColorStop(0, 'rgba(255,255,255,0.55)'); q.addColorStop(0.25, 'rgba(255,255,255,0.2)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(X - r, Y - r, r * 2, r * 2); } });
