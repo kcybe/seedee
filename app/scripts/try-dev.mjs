@@ -127,7 +127,8 @@ try {
 
   await signedIn(ADA).click();
   await page.getByRole('switch', { name: 'Others can create an account' }).click();
-  await page.waitForFunction(async () => (await (await fetch('/api/server')).json()).signups);
+  const open = () => page.evaluate(async () => (await (await fetch('/api/server')).json()).signups);
+  for (let i = 0; !(await open()); i++) { assert.ok(i < 100, 'the server still lets nobody else in'); await page.waitForTimeout(100); } // waitForFunction doesn't wait for a promise
   await shot('others-may');
   await visit(OTHER);
   await signUp(BOB);

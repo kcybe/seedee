@@ -145,9 +145,10 @@ suite('visitors', (it) => [
   it('a radio that was refused more songs asks for them again', async ({ s, on }) => {
     const a = await on({ as: await s.member('Ada'), at: '/album/kid-a' }), { page } = a, c = await cable(a), songs = async () => (await loaded(a)).tracks.length;
     await page.locator('.album').getByRole('button', { name: 'Start radio', exact: true }).click(); await a.view('playing'); await a.playing();
-    const n = await songs(); c.cut = true; await page.locator('#tracks li > button:first-child').nth(n - 1).click(); // and the app doesn’t know yet that nobody is there
-    await until(() => page.evaluate(async () => !(await import('/src/lib/server.ts')).link.now.up)); assert.ok(c.asked.some((p) => /radio./.test(p))); assert.equal(await songs(), n);
-    c.cut = false; await back(a); await until(async () => await songs() > n);
+    const n = await songs(); let refused = 0; const refuse = (r) => { refused++; c.cut = true; return r.abort(); }; await page.route('**/api/store/radio/*', refuse); // that is the first thing nobody answers, or the app would know and not ask
+    await page.locator('#tracks li > button:first-child').nth(n - 1).click();
+    await until(() => page.evaluate(async () => !(await import('/src/lib/server.ts')).link.now.up)); assert.ok(refused); assert.equal(await songs(), n);
+    await page.unroute('**/api/store/radio/*', refuse); c.cut = false; await back(a); await until(async () => await songs() > n);
   }),
   it('a radio ends calmly when the server goes away, and goes on when it is back', async ({ s, on }) => {
     const ada = await s.member('Ada'); await collection(s, ada, 'MPREb_okcomp');

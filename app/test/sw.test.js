@@ -53,10 +53,10 @@ test('the web page opens and plays without a connection, and a new version comes
     await fs.writeFile(path.join(outDir, 'sw.js'), (await fs.readFile(path.join(outDir, 'sw.js'), 'utf8')).replace(/VERSION = '\w+'/, "VERSION = 'new'"));
     web = await serve();
     await page.goto(home); await page.locator('meta[name=build]').waitFor({ state: 'attached' });
-    await page.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); await r.update(); while (!r.waiting) await new Promise((ok) => setTimeout(ok, 50)); });
+    await page.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); await r.update(); for (let i = 0; i < 400 && !r.waiting; i++) await new Promise((ok) => setTimeout(ok, 50)); });
     await page.goto('about:blank'); // the last page of the old one closes
     await page.goto(home);
-    await page.evaluate(async () => { while ((await caches.keys()).join() !== 'seedee-app-new') await new Promise((ok) => setTimeout(ok, 50)); });
+    assert.deepEqual(await page.evaluate(async () => { for (let i = 0; i < 400 && (await caches.keys()).join() !== 'seedee-app-new'; i++) await new Promise((ok) => setTimeout(ok, 50)); return caches.keys(); }), ['seedee-app-new'], 'the old one is gone');
     assert.deepEqual(errors, []);
   } finally { await browser.close(); await stop(web); await s.close(); await fs.rm(outDir, { recursive: true, force: true }); }
 });
