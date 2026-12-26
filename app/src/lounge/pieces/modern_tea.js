@@ -1,7 +1,7 @@
 // The tearoom: low, of oak and paper, and with room between things.
 import * as THREE from 'three';
-import { Piece, V, box, noise, piping, rounded } from '../shape.js';
-import { FLAT, bends, bump, chance, clamp, curve, geometry, grained, pad, ring, sheet, square, sweep, turned } from './modern_shape.js';
+import { Piece, V, box, noise } from '../shape.js';
+import { FLAT, bends, bump, chance, clamp, curve, geometry, grained, pad, piping, ring, rounded, sheet, square, sweep, turned } from './modern_shape.js';
 const { PI, sin, cos, min, exp, hypot } = Math;
 
 // The legs go through the top, and their ends can be seen in it.
@@ -32,7 +32,7 @@ export function floorchair() {
 export const MATS = [18.2, 12.1];
 export function tatami() {
   const c = new Piece(), w = 6.03, d = MATS[1];
-  for (const i of [-1, 0, 1]) c.add('rug', pad(rounded(w, d, [0.05, 0.05, 0.05, 0.05], 72), 0.3, { r: 0.09, rb: 0.02, faces: 3, mids: 1, arc: 2, open: true, bend(p, k) { if (k.side > 0) p.z += 0.012 * noise(p.x * 0.8 + i * 9, p.y * 0.8, 1); } }), { at: [i * (w + 0.045), 0.16, 0], turn: FLAT, mark: () => [0, 0] });
+  for (const i of [-1, 0, 1]) c.add('rug', pad(rounded(w, d, [0.14, 0.14, 0.14, 0.14], 72), 0.3, { r: 0.09, rb: 0.02, faces: 3, mids: 1, arc: 2, open: true, bend(p, k) { if (k.side > 0) p.z += 0.012 * noise(p.x * 0.8 + i * 9, p.y * 0.8, 1); } }), { at: [i * (w + 0.045), 0.16, 0], turn: FLAT, mark: () => [0, 0] });
   return c.done();
 }
 
@@ -81,7 +81,7 @@ export function bonsai() {
     const from = line.getPointAt(min(t, 0.99)); c.add('bark', sweep([from, from.clone().lerp(V(x, y - 0.12, z), 0.55).add(V(0, -0.10, 0)), V(x, y, z)], ring(0.1, 6), { size: (s) => 1 - 0.6 * s })); c.solid(w * 1.7, h * 1.3, w * 1.4, [x, y + 0.1, z], h * 0.6);
     const heart = new THREE.IcosahedronGeometry(1, 1), hp = heart.attributes.position; for (let k = 0; k < hp.count; k++) { const v = V().fromBufferAttribute(hp, k), m = 1 + 0.22 * noise(v.x * 2.6 + x * 5, v.y * 2.6 + y, v.z * 2.6); hp.setXYZ(k, v.x * m, v.y * m, v.z * m); }
     c.add('heart', heart, { at: [x, y + 0.08, z], scale: [w * 0.92, h * 0.88, w * 0.74] });
-    for (let k = 0, n = Math.round(150 * w); k < n; k++) {
+    for (let k = 0, n = Math.round(118 * w); k < n; k++) {
       const u = k * 2.39996, v = 1 - 1.35 * (k + 0.5) / n, s = Math.sqrt(1 - v * v), out = V(cos(u) * s, v, sin(u) * s), m = 1 + 0.22 * noise(out.x * 2.6 + x * 5, out.y * 2.6 + y, out.z * 2.6), at = V(x + out.x * w * 0.93 * m, y + 0.08 + out.y * h * 0.92 * m, z + out.z * w * 0.76 * m), way = V(out.x + r() - 0.5, 0.25 + 0.5 * r(), out.z + r() - 0.5).normalize().multiplyScalar(0.13 + 0.05 * r()), side = way.clone().cross(out).normalize().multiplyScalar(0.05), o = pos.length / 3;
       pos.push(at.x - side.x, at.y - side.y, at.z - side.z, at.x + side.x, at.y + side.y, at.z + side.z, at.x + way.x, at.y + way.y, at.z + way.z); const l = 0.1 + 0.6 * r() * clamp(0.6 + v); mark.push(0, l, 0, l, 0, min(1, l + 0.3)); idx.push(o, o + 1, o + 2);
     }
@@ -93,11 +93,11 @@ export function bonsai() {
 export function teaset() {
   const c = new Piece(); c.solid(4.4, 0.16, 3.2, [0, 0.1, 0], 0.05).solid(1.3, 1.1, 1.3, [-0.75, 0.75, -0.2], 0.5);
   // the tray: a flat board with a lip all round
-  c.add('wood', pad(rounded(4.5, 3.2, [0.5, 0.5, 0.5, 0.5], 56, 2.5), 0.12, { r: 0.04, open: true, faces: 1, mids: 1, arc: 1 }), { at: [0, 0.08, 0], turn: FLAT });
+  c.add('wood', pad(rounded(4.5, 3.2, [0.5, 0.5, 0.5, 0.5], 48, 2.5), 0.12, { r: 0.04, open: true, faces: 1, mids: 1, arc: 1 }), { at: [0, 0.08, 0], turn: FLAT });
   { const o = rounded(4.42, 3.12, [0.48, 0.48, 0.48, 0.48], 56, 2.5).map(([x, y]) => [x, 0.22, -y]); c.add('wood', sweep(o, [[0.05, -0.15], [0.05, 0.12], [0.02, 0.15], [-0.02, 0.15], [-0.05, 0.12], [-0.05, -0.15]], { closed: true, up: [0, 1, 0] })); }
   const x = -0.8, z = -0.2, y = 0.14;
   c.add('clay', turned([[0, 0], [0.42, 0], [0.45, 0.04], ...curve([[0.5, 0.08], [0.76, 0.42], [0.72, 0.78], [0.4, 0.98]], 8), [0.36, 0.98]], 24), { at: [x, y, z] });
-  c.add('clay', turned([[0.42, 0.97], [0.42, 1.02], [0.2, 1.1, 0.06], [0.07, 1.12], [0.07, 1.18], [0.14, 1.24, 0.05], [0.12, 1.33, 0.04], [0, 1.35]], 18, 0.015), { at: [x, y, z] });
+  c.add('clay', turned([[0.42, 0.97], [0.42, 1.02], [0.2, 1.1, 0.06], [0.07, 1.12], [0.07, 1.18], [0.14, 1.24, 0.05], [0.12, 1.33, 0.04], [0, 1.35]], 17, 0.015), { at: [x, y, z] });
   c.add('clay', sweep([[x - 0.45, y + 0.42, z + 0.32], [x - 0.72, y + 0.55, z + 0.5], [x - 0.92, y + 0.82, z + 0.63], [x - 1.05, y + 0.92, z + 0.7]], ring(0.13, 10), { size: (t) => 1.25 - 0.6 * t }));
   c.add('clay', sweep([[x + 0.3, y + 0.62, z + 0.5], [x + 0.55, y + 0.72, z + 0.95], [x + 0.78, y + 0.84, z + 1.35]], ring(0.1, 10), { size: (t) => 1 + 0.35 * t }));
   for (const [a, b] of [[1.05, 0.75], [1.45, -0.35], [0.75, -0.85]]) { c.solid(0.6, 0.5, 0.6, [a, 0.4, b], 0.2); c.add('cup', turned([[0, 0], [0.2, 0], [0.22, 0.05], [0.33, 0.3, 0.1], [0.35, 0.52], [0.31, 0.52], [0.28, 0.32], [0, 0.32]], 16, 0.012), { at: [a, y, b] }).add('tea', new THREE.CircleGeometry(0.295, 20).rotateX(-PI / 2), { at: [a, y + 0.4, b] }); }

@@ -1,17 +1,17 @@
 // The white studio: thin edges, soft corners, and nothing that isn't needed.
 import * as THREE from 'three';
-import { Piece, V, box, noise, piping, rounded } from '../shape.js';
-import { FLAT, bends, blade, books, bump, chance, clamp, curve, geometry, pad, pipe, ring, sheet, square, sweep, turned } from './modern_shape.js';
+import { Piece, V, box, noise } from '../shape.js';
+import { FLAT, bends, blade, books, bump, chance, clamp, curve, geometry, pad, pipe, piping, ring, rounded, sheet, square, sweep, turned } from './modern_shape.js';
 const { PI, sin, cos, abs, max, min, exp } = Math;
 
 // ---------- to work at ----------
 export function desk() {
-  const c = new Piece(), W = 15, D = 7, H = 7.3;
-  c.solid(W, 0.3, D, [0, H - 0.15, 0], 0.1).solid(5.4, 0.85, 5.6, [4.3, H - 0.85, -0.2], 0.05);
+  const c = new Piece(), W = 14, D = 6.8, H = 7.3;
+  c.solid(W, 0.3, D, [0, H - 0.15, 0], 0.1).solid(7.6, 0.85, 5.4, [2.7, H - 0.85, -0.2], 0.05);
   c.add('wood', pad(rounded(W, D, [0.28, 0.28, 0.28, 0.28], 72), 0.3, { r: 0.07, faces: 2, mids: 1, arc: 2 }), { at: [0, H - 0.15, 0], turn: FLAT });
   // two loops of square tube
-  for (const s of [-1, 1]) { c.add('metal', sweep(bends([[s * 6.95, H - 0.42, 2.95], [s * 6.95, H - 0.42, -2.95], [s * 6.95, 0.13, -2.95], [s * 6.95, 0.13, 2.95]], 0.42, 5, true), square(0.26), { closed: true, up: [1, 0, 0] })); c.solid(0.26, 0.26, 6, [s * 6.95, 0.13, 0], 0.05).solid(0.26, H, 0.26, [s * 6.95, H / 2, 2.95], 0.05).solid(0.26, H, 0.26, [s * 6.95, H / 2, -2.95], 0.05); }
-  c.add('metal', box(13.7, 0.26, 0.26, 0.04, 1), { at: [0, H - 0.42, -2.95] });
+  for (const s of [-1, 1]) { c.add('metal', sweep(bends([[s * 6.45, H - 0.42, 2.85], [s * 6.45, H - 0.42, -2.85], [s * 6.45, 0.13, -2.85], [s * 6.45, 0.13, 2.85]], 0.42, 5, true), square(0.26), { closed: true, up: [1, 0, 0] })); c.solid(0.26, 0.26, 6, [s * 6.45, 0.13, 0], 0.05).solid(0.26, H, 0.26, [s * 6.45, H / 2, 2.85], 0.05).solid(0.26, H, 0.26, [s * 6.45, H / 2, -2.85], 0.05); }
+  c.add('metal', box(12.7, 0.26, 0.26, 0.04, 1), { at: [0, H - 0.42, -2.85] });
   // two flat drawers side by side; one opens them by the gap below
   c.add('wood', box(7.6, 0.8, 5.4, 0.03, 1), { at: [2.7, H - 0.76, -0.35] });
   for (const s of [-1, 1]) c.add('wood', box(3.74, 0.74, 0.22, 0.05, 2), { at: [2.7 + s * 1.9, H - 0.75, 2.5], seed: 0.4 });
@@ -25,7 +25,7 @@ export function taskchair() {
   // five feet, each on a pair of wheels
   c.add('frame', turned([[0, 0.66], [0.42, 0.66], [0.46, 1.18, 0.1], [0.3, 1.34], [0, 1.34]], 24));
   for (let i = 0; i < 5; i++) {
-    const a = (i / 5) * 2 * PI + 0.3, x = cos(a), z = sin(a), way = i * 1.7 + 0.4, at = [x * 2.95, 0.31, z * 2.95];
+    const a = (i / 5) * 2 * PI + 0.3, x = cos(a), z = sin(a), way = i * 1.7 + 0.4, at = [x * 2.85, 0.31, z * 2.85];
     c.add('frame', sweep([[x * 0.3, 1.0, z * 0.3], [x * 1.2, 1.04, z * 1.2], [x * 2.3, 0.9, z * 2.3], [x * 3.1, 0.76, z * 3.1]], square(0.46, 0.34, 0.1), { size: (t) => [1 - 0.42 * t, 1 - 0.35 * t] }));
     c.add('dark', box(0.2, 0.36, 0.3, 0.06, 1), { at: [at[0], 0.52, at[2]], turn: [0, -way, 0] });
     for (const s of [-1, 1]) c.add('dark', turned([[0, -0.08], [0.31, -0.08], [0.31, 0.08], [0, 0.08]], 12, 0.05), { at: [at[0] + cos(way) * s * 0.17, at[1], at[2] + sin(way) * s * 0.17], turn: [0, -way, PI / 2] });
@@ -44,7 +44,7 @@ export function taskchair() {
   c.add('frame', pad(rounded(4.62, 5.12, [0.9, 0.9, 1.1, 1.1], 80, 2.5), 0.16, { r: 0.07, faces: 6, mids: 1, arc: 2, bend: back }), { at: [0, 7.52, -2.74], turn: put.turn });
   c.add('frame', sweep(bends([[0, 3.6, -0.9], [0, 3.62, -3.15], [0, 7.2, -3.0]], 0.8, 7), square(0.9, 0.26, 0.09), { up: [0, 1, 0], size: (t) => [1 - 0.35 * t, 1] }));
   for (const s of [-1, 1]) {
-    c.add('frame', sweep(bends([[s * 0.8, 3.68, -0.3], [s * 2.95, 3.68, -0.3], [s * 3.0, 6.25, -0.35]], 0.55, 6), square(0.24, 0.62, 0.08), { up: [0, 0, 1] }));
+    c.add('frame', sweep(bends([[s * 0.8, 3.68, -0.3], [s * 2.85, 3.68, -0.3], [s * 3.0, 6.25, -0.35]], 0.55, 6), square(0.24, 0.62, 0.08), { up: [0, 0, 1] }));
     c.add('dark', pad(rounded(0.88, 2.7, [0.42, 0.42, 0.42, 0.42], 40), 0.26, { r: 0.1, faces: 3, mids: 1, arc: 2, crown: 0.02 }), { at: [s * 3.0, 6.36, -0.1], turn: FLAT }); c.solid(0.9, 0.3, 2.7, [s * 3, 6.36, -0.1], 0.1);
   }
   return c.done();
@@ -71,18 +71,18 @@ export function modular() {
   c.solid(w * 3, 2.5, D, [0, 2.0, 0], 0.5).solid(w * 2, 3.2, 2.1, [w / 2, 4.9, -3.15], 0.7).solid(1.7, 1.9, 6.4, [w * 1.5 - 0.95, 4.1, 1.0], 0.6);
   for (let i = -1; i <= 1; i++) {
     const sat = [0.5, 1, 0.8][i + 1];
-    const g = pad(rounded(w - 0.05, D, [0.75, 0.75, 0.75, 0.75], 76, 2.6), 2.75, { r: 0.62, rb: 0.25, crown: 0.22, back: 0, belly: 0.07, faces: 10, mids: 3, arc: 4, open: true, bend(p, k) { const f = k.side > 0 ? 1 : 0, e = 1 - min(1, k.s); p.z += f * (0.09 * noise(p.x * 0.5 + i * 5, p.y * 0.5, 2) * min(1, e * 4) - 0.16 * sat * bump(p.y + 1.1, 2) * bump(p.x - i * 0.3, 1.9)); if (k.s > 1) { p.x += 0.03 * noise(p.y * 0.8, p.z, i); p.y += 0.03 * noise(p.x * 0.8, p.z, i + 7); } }, mark: (p, k) => [0.1 + 0.3 * exp(-(1 - min(1, k.s)) * 6), 0] });
-    const put = { at: [i * w, 2.05, 0], turn: FLAT }; c.add('cloth', g, put).add('cord', piping(g.userData.seam.front, 0.045, { out: 0.3, sides: 4 }), put);
+    const g = pad(rounded(w - 0.05, D, [0.95, 0.95, 0.95, 0.95], 72, 2.3), 2.75, { r: 0.55, rb: 0.25, crown: 0.22, back: 0, belly: 0.07, faces: 10, mids: 3, arc: 4, open: true, bend(p, k) { const f = k.side > 0 ? 1 : 0, e = 1 - min(1, k.s); p.z += f * (0.09 * noise(p.x * 0.5 + i * 5, p.y * 0.5, 2) * min(1, e * 4) - 0.16 * sat * bump(p.y + 1.1, 2) * bump(p.x - i * 0.3, 1.9)); if (k.s > 1) { p.x += 0.03 * noise(p.y * 0.8, p.z, i); p.y += 0.03 * noise(p.x * 0.8, p.z, i + 7); } }, mark: (p, k) => [0.1 + 0.3 * exp(-(1 - min(1, k.s)) * 6), 0] });
+    const put = { at: [i * w, 2.05, 0], turn: FLAT }; c.add('cloth', g, put).add('cord', piping(g.userData.seam.front, 0.06, { out: 0.6, sides: 5 }), put);
   }
   for (const i of [0, 1]) {
-    const g = pad(rounded(w - 0.12, 2.15, [0.6, 0.6, 0.85, 0.85], 68, 2.3), 3.3, { r: 0.66, rb: 0.2, crown: 0.16, belly: 0.10, faces: 5, mids: 3, arc: 4, open: true, bend(p, k) { const up = clamp((p.z + 1.6) / 3.2); p.y -= 0.34 * up; p.z += up * (0.07 * noise(p.x * 0.6, i * 5, 3) - 0.10 * bump(p.x, 1.8)); if (k.s > 1) p.y += 0.04 * noise(p.x * 0.7, p.z * 0.7, i); }, mark: (p, k) => [0.12 + 0.25 * exp(-abs(1 - k.s) * 4), 0] });
+    const g = pad(rounded(w - 0.12, 2.15, [0.72, 0.72, 0.85, 0.85], 64, 2.1), 3.3, { r: 0.5, rb: 0.2, crown: 0.16, belly: 0.10, faces: 5, mids: 3, arc: 4, open: true, bend(p, k) { const up = clamp((p.z + 1.6) / 3.2); p.y -= 0.34 * up; p.z += up * (0.07 * noise(p.x * 0.6, i * 5, 3) - 0.10 * bump(p.x, 1.8)); if (k.s > 1) p.y += 0.04 * noise(p.x * 0.7, p.z * 0.7, i); }, mark: (p, k) => [0.12 + 0.25 * exp(-abs(1 - k.s) * 4), 0] });
     c.add('cloth', g, { at: [i * w, 4.95, -3.12], turn: [-PI / 2, 0, 0] });
   }
   { // a low arm at one end
-    const g = pad(rounded(1.8, 6.3, [0.6, 0.6, 0.5, 0.5], 64, 2.3), 2.0, { r: 0.6, rb: 0.2, crown: 0.10, belly: 0.06, faces: 5, mids: 2, arc: 4, open: true, bend(p) { p.z += 0.05 * noise(p.y * 0.5, 1, 1) * clamp(p.z); }, mark: (p, k) => [0.12 + 0.25 * exp(-abs(1 - k.s) * 4), 0] });
+    const g = pad(rounded(1.8, 6.3, [0.68, 0.68, 0.68, 0.68], 52, 2.1), 2.0, { r: 0.46, rb: 0.2, crown: 0.10, belly: 0.06, faces: 5, mids: 2, arc: 4, open: true, bend(p) { p.z += 0.05 * noise(p.y * 0.5, 1, 1) * clamp(p.z); }, mark: (p, k) => [0.12 + 0.25 * exp(-abs(1 - k.s) * 4), 0] });
     c.add('cloth', g, { at: [w * 1.5 - 0.98, 4.2, 1.1], turn: FLAT });
   }
-  const g = pad(rounded(3.9, 3.9, [0.4, 0.4, 0.4, 0.4], 64, 2.6), 0.45, { r: 0.2, crown: 0.72, back: 0.6, faces: 8, mids: 1, arc: 2, bend(p, k) { const e = 1 - min(1, k.s); p.z += k.side * 0.12 * noise(p.x, p.y, 3) * min(1, e * 4); const a = 1 - 0.07 * (1 - (p.x / 1.95) ** 2), b = 1 - 0.07 * (1 - (p.y / 1.95) ** 2); p.y *= a; p.x *= b; }, mark: () => [0.35, 0] });
+  const g = pad(rounded(3.9, 3.9, [0.4, 0.4, 0.4, 0.4], 60, 2.6), 0.45, { r: 0.2, crown: 0.72, back: 0.6, faces: 8, mids: 1, arc: 2, bend(p, k) { const e = 1 - min(1, k.s); p.z += k.side * 0.12 * noise(p.x, p.y, 3) * min(1, e * 4); const a = 1 - 0.07 * (1 - (p.x / 1.95) ** 2), b = 1 - 0.07 * (1 - (p.y / 1.95) ** 2); p.y *= a; p.x *= b; }, mark: () => [0.35, 0] });
   c.add('pillow', g, { at: [1.2, 5.35, -1.0], turn: [-0.42, 0.2, 0.05] });
   c.add('dark', box(w * 3 - 1.2, 0.8, D - 1.2, 0.05, 1), { at: [0, 0.42, 0] });
   return c.done();

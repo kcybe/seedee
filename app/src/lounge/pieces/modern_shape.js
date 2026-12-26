@@ -7,10 +7,17 @@ export const bump = (x, w) => exp(-(x * x) / (w * w));
 export const chance = (seed) => () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
 export const FLAT = [-PI / 2, 0, 0]; // a pad lies down: what was up in its outline goes to the back
 export const geometry = (pos, idx, marks) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); if (marks) g.setAttribute('mark', new THREE.Float32BufferAttribute(marks, 2)); g.setIndex(idx); g.computeVertexNormals(); return g; };
-// `pad` leaves a pinhole in the middle of a face, which a thin flat thing can't hide.
+// The outline of shape.js has its points evenly all the way round. Here most of them are in the corners, where they are seen.
+export function rounded(w, h, r, n = 100, soft = 2.3) {
+  const N = max(16, Math.round(n * 0.72 / 4) * 4), k = N >= 44 ? 6 : N >= 28 ? 4 : 2, [bl, br, tr, tl] = r, out = [], long = w * 2 + h * 2 - 2 * (bl + br + tr + tl), left = N - 4 * (k + 1), steps = (l) => max(1, Math.round(left * l / long) + 1);
+  const corner = (cx, cy, q, from) => { for (let i = 0; i <= k; i++) { const a = from + (i / k) * PI / 2, c = cos(a), s = sin(a); out.push([cx + q * Math.sign(c) * abs(c) ** (2 / soft), cy + q * Math.sign(s) * abs(s) ** (2 / soft)]); } }, side = (x, y, l) => { const from = out.at(-1), m = steps(l); for (let i = 1; i < m; i++) out.push([from[0] + (x - from[0]) * i / m, from[1] + (y - from[1]) * i / m]); };
+  corner(-w / 2 + bl, -h / 2 + bl, bl, PI); side(w / 2 - br, -h / 2, w - bl - br); corner(w / 2 - br, -h / 2 + br, br, 1.5 * PI); side(w / 2, h / 2 - tr, h - br - tr); corner(w / 2 - tr, h / 2 - tr, tr, 0); side(-w / 2 + tl, h / 2, w - tl - tr); corner(-w / 2 + tl, h / 2 - tl, tl, PI / 2); side(-w / 2, -h / 2 + bl, h - tl - bl);
+  return out;
+}
+// `pad` leaves a pinhole in the middle of a face, which a thin flat thing can't hide, and with `open` the whole of its back.
 export function pad(outline, depth, o) {
   const g = padded(outline, depth, o), N = outline.length, last = g.attributes.position.count - N, idx = [...g.index.array];
-  for (let j = 1; j < N - 1; j++) { idx.push(last, last + j, last + j + 1); if (!o?.open) idx.push(0, j + 1, j); }
+  for (let j = 1; j < N - 1; j++) { idx.push(last, last + j, last + j + 1); idx.push(0, j + 1, j); }
   g.setIndex(idx); g.computeVertexNormals(); return g;
 }
 // The corners which lie on each other get the same normal, so that a seam can't be seen.
@@ -45,6 +52,8 @@ export function sweep(path, section, { closed = false, up = [0, 1, 0], size, cap
   if (!closed && caps) for (const [row, turn] of [[0, 1], [n - 1, 0]]) { const from = pos.length / 3; for (let j = 0; j < m; j++) pos.push(...pos.slice((row * m + j) * 3, (row * m + j) * 3 + 3)); for (let j = 1; j < m - 1; j++) idx.push(from, ...(turn ? [from + j + 1, from + j] : [from + j, from + j + 1])); }
   return geometry(pos, idx);
 }
+// The cord in a seam. The one of shape.js takes even steps and would cut the corners of `rounded`; this one goes through every point.
+export const piping = (loop, r = 0.055, { out = 0.5, sides = 5 } = {}) => sweep(loop.map((p, i) => { const a = loop.at(i - 1), b = loop[(i + 1) % loop.length], t = V(b.y - a.y, a.x - b.x, 0).normalize(); t.z = 0.6; return p.clone().addScaledVector(t.normalize(), r * out); }), ring(r, sides), { closed: true, up: [0, 0, 1] });
 export const pipe = (points, r, { bend = 0.4, k = 5, sides = 8, ...more } = {}) => sweep(bends(points, bend, k, more.closed), ring(r, sides), more);
 
 // Turned on a lathe, from the middle of the foot outwards and up. Corners are broken by `e`, and flat stays flat right up to them.

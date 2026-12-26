@@ -1,7 +1,7 @@
 // A house of the fifties: bent plywood, thin legs that lean, and lamps like stars.
 import * as THREE from 'three';
-import { Piece, V, box, noise, piping, rounded } from '../shape.js';
-import { FLAT, bends, blade, bump, chance, clamp, grained, pad, pipe, ring, sheet, sweep, turned } from './modern_shape.js';
+import { Piece, V, box, noise } from '../shape.js';
+import { FLAT, bends, blade, bump, chance, clamp, grained, pad, pipe, piping, ring, rounded, sheet, sweep, turned } from './modern_shape.js';
 const { PI, sin, cos, abs, max, min, exp } = Math;
 
 // An arch of plywood that stands on its two ends.

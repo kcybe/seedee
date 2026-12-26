@@ -1,7 +1,7 @@
 // The loft: leather that has been through something, steel, and what was once in a workshop.
 import * as THREE from 'three';
-import { Piece, V, box, noise, piping, rounded } from '../shape.js';
-import { FLAT, bends, blade, books, bump, chance, clamp, curve, pad, pipe, ring, square, sweep, turned } from './modern_shape.js';
+import { Piece, V, box, noise } from '../shape.js';
+import { FLAT, bends, blade, books, bump, chance, clamp, curve, pad, pipe, piping, ring, rounded, square, sweep, turned } from './modern_shape.js';
 const { PI, sin, cos, abs, min, exp } = Math;
 
 // Leather that lies in a frame of square tube, held by straps.
@@ -11,7 +11,7 @@ export function sofa() {
   for (const s of [-1, 1]) { c.add('metal', sweep(bends([[s * X, arm, D / 2 - 0.2], [s * X, arm, -D / 2 + 0.2], [s * X, 0.17, -D / 2 + 0.2], [s * X, 0.17, D / 2 - 0.2]], 0.3, 4, true), square(0.34, 0.34, 0.05), { closed: true, up: [1, 0, 0] })); c.solid(0.34, 0.34, D, [s * X, arm, 0], 0.05).solid(0.34, 0.34, D, [s * X, 0.17, 0], 0.05); }
   for (const [y, z] of [[1.75, D / 2 - 0.7], [1.75, -D / 2 + 0.75], [arm - 0.5, -D / 2 + 0.2]]) c.add('metal', box(W - 0.5, 0.34, 0.34, 0.05, 1), { at: [0, y, z] });
   for (const x of [-4.6, 0, 4.6]) c.add('strap', box(0.7, 0.07, D - 1.3, 0.02, 1), { at: [x, 1.95, 0] });
-  const hide = (w, h, thick, seed, sat, { crown = 0.32, faces = 11, n = 96 } = {}) => {
+  const hide = (w, h, thick, seed, sat, { crown = 0.32, faces = 11, n = 94 } = {}) => {
     const drawn = Array.from({ length: 9 }, (_, i) => { const x = noise(i * 3.1, seed, 1) * 0.43 * w, y = noise(i * 2.3, 4, seed) * 0.49 * h, a = Math.atan2(y, x) + 1.4 * noise(i, seed, 6); return [x, y, cos(a), sin(a)]; });
     return pad(rounded(w, h, [0.72, 0.72, 0.72, 0.72], n, 2.4), thick, { r: thick * 0.32, crown, back: 0, belly: 0.09, faces, mids: 2, arc: 4, open: true, bend(p, k) {
     const f = k.side > 0 ? 1 : 0, e = 1 - min(1, k.s), in_ = min(1, e * 4); p.z += f * (0.13 * noise(p.x * 0.5, p.y * 0.5, seed) * in_ - 0.26 * sat * bump(p.y - 0.3, h * 0.26) * bump(p.x - 0.4, w * 0.24));
@@ -21,7 +21,7 @@ export function sofa() {
   };
   for (const s of [-1, 1]) {
     const a = hide(8.95, 7.0, 1.5, 3 + s, s < 0 ? 1 : 0.6), pa = { at: [s * 4.5, 2.72, 0.6], turn: FLAT }; c.add('leather', a, pa).add('cord', piping(a.userData.seam.front, 0.055, { out: 0.4, sides: 4 }), pa);
-    const b = hide(8.9, 4.5, 1.5, 11 + s, s < 0 ? 0.8 : 0.5, { crown: 0.5, faces: 9, n: 88 }), pb = { at: [s * 4.5, 5.45, -2.72], turn: [-0.24, 0, 0] }; c.add('leather', b, pb).add('cord', piping(b.userData.seam.front, 0.055, { out: 0.4, sides: 4 }), pb);
+    const b = hide(8.9, 4.5, 1.5, 11 + s, s < 0 ? 0.8 : 0.5, { crown: 0.5, faces: 9, n: 84 }), pb = { at: [s * 4.5, 5.45, -2.72], turn: [-0.24, 0, 0] }; c.add('leather', b, pb).add('cord', piping(b.userData.seam.front, 0.055, { out: 0.4, sides: 4 }), pb);
     // a sling between the bars of each side, and over the upper one, where a hand lies
     c.add('leather', box(0.12, 3.2, D - 2.4, 0.05, 1), { at: [s * (X - 0.02), 4.0, 0.2], mark: (p) => [0.4, 0.25 * clamp(p.y - 4.5)] });
     c.add('leather', pad(rounded(0.62, 0.52, [0.16, 0.16, 0.2, 0.2], 36), D - 2.4, { r: 0.05, faces: 1, mids: 2, arc: 1, bend(p) { p.y += 0.02 * noise(p.z * 1.2, s, 1); }, mark: (p) => [0.35, clamp(p.y * 3) * 0.9] }), { at: [s * X, arm + 0.02, 0.2] });
@@ -65,13 +65,13 @@ export function stool() {
     c.add('paint', sweep([p(1.32, H - 0.2), p(1.42, H - 1.0), p(1.68, 3), p(1.93, 0.12)], [[-0.3, -0.05], [-0.06, 0.09], [0.06, 0.09], [0.3, -0.05], [0.27, -0.11], [0, 0.02], [-0.27, -0.11]], { up: [d.x, 0, d.z], size: (t) => 1.12 - 0.42 * t })).add('dark', turned([[0, 0], [0.2, 0], [0.18, 0.2], [0, 0.2]], 10), { at: p(1.93, 0) }); c.solid(0.4, H, 0.2, p(1.63, H / 2), 0.05, [0, -a + PI / 2, 0]);
   }
   c.add('metal', new THREE.TorusGeometry(1.64, 0.085, 7, 44).rotateX(PI / 2), { at: [0, 2.15, 0] });
-  for (const a of [PI / 4, -PI / 4]) c.add('paint', box(3.12, 0.24, 0.07, 0.02, 1), { at: [0, 4.4, 0], turn: [0, a, 0] });
+  for (const a of [PI / 4, -PI / 4]) c.add('paint', box(2.96, 0.24, 0.07, 0.02, 1), { at: [0, 4.4, 0], turn: [0, a, 0] });
   return c.done();
 }
 
 // ---------- light ----------
 export function tripod() {
-  const c = new Piece(), y = 12.4, tilt = 0.34, hub = 10.1;
+  const c = new Piece(), y = 11, tilt = 0.34, hub = 8.7;
   for (let i = 0; i < 3; i++) {
     const a = (i / 3) * 2 * PI + PI / 2, d = [cos(a), sin(a)], at = (t) => [d[0] * (0.42 + 2.35 * t), hub * (1 - t), d[1] * (0.42 + 2.35 * t)]; c.solid(0.4, 0.4, 0.4, at(0.99));
     // two rails above, one that slides out below
@@ -105,7 +105,7 @@ export function factorylamp() {
 }
 
 // ---------- the bicycle, hung up by its top tube ----------
-export const BIKE = [17, 10.4];
+export const BIKE = [16.2, 9.4];
 export function bicycle() {
   const c = new Piece({ ground: false }), z = 1.95, R = 3.35, y0 = -1.55, rear = [-4.95, y0], front = [4.95, y0], bb = [-0.95, y0 - 0.65], sa = 1.274, seat = [bb[0] - 5.5 * cos(sa), bb[1] + 5.5 * sin(sa)], top = [seat[0] + 0.12, seat[1] - 0.3];
   const headLow = [3.72, y0 + 3.95], headTop = [headLow[0] - 1.35 * cos(sa), headLow[1] + 1.35 * sin(sa)], P = ([x, y], d = 0) => [x, y, z + d], tube = (a, b, r, slot = 'paint', sides = 9, size) => c.add(slot, sweep([a, b], ring(r, sides), { up: [0, 0, 1], size }));
@@ -124,13 +124,13 @@ export function bicycle() {
     c.add('dark', sweep([P([bb[0] + 0.05, bb[1] + 0.85], d), P([rear[0], rear[1] + 0.33], d)], square(0.05, 0.09, 0.01), { up: [0, 0, 1] })).add('dark', sweep([P([bb[0] - 0.05, bb[1] - 0.85], d), P([rear[0], rear[1] - 0.33], d)], square(0.05, 0.09, 0.01), { up: [0, 0, 1] })).add('dark', turned([[0, -0.03], [0.34, -0.03], [0.34, 0.03], [0, 0.03]], 18, 0), { at: P(rear, d), turn: [PI / 2, 0, 0] }); }
   // saddle and bars
   const up = [seat[0] - 1.05 * cos(sa), seat[1] + 1.05 * sin(sa)]; tube(P(seat), P(up), 0.12, 'metal');
-  c.add('leather', pad(rounded(2.6, 1.42, [0.6, 0.12, 0.12, 0.6], 52, 2.2), 0.34, { r: 0.13, rb: 0.03, crown: 0.06, faces: 4, mids: 1, arc: 2, bend(p) { const t = clamp((p.x + 1.3) / 2.6); p.y *= 1 - 0.78 * clamp(t * 1.5) ** 1.2; p.z -= 0.3 * p.y * p.y + 0.12 * bump(t - 0.45, 0.25) - 0.1 * (1 - t); }, mark: (p, k) => [0.2, clamp(0.7 * bump(k.s - 1, 0.5) + 0.2)] }), { at: P([up[0] + 0.22, up[1] + 0.2]), turn: FLAT });
+  c.add('leather', pad(rounded(2.6, 1.42, [0.6, 0.18, 0.18, 0.6], 52, 2.2), 0.34, { r: 0.13, rb: 0.03, crown: 0.06, faces: 4, mids: 1, arc: 2, bend(p) { const t = clamp((p.x + 1.3) / 2.6); p.y *= 1 - 0.78 * clamp(t * 1.5) ** 1.2; p.z -= 0.3 * p.y * p.y + 0.12 * bump(t - 0.45, 0.25) - 0.1 * (1 - t); }, mark: (p, k) => [0.2, clamp(0.7 * bump(k.s - 1, 0.5) + 0.2)] }), { at: P([up[0] + 0.22, up[1] + 0.2]), turn: FLAT });
   const stem = [headTop[0] - 0.55 * cos(sa), headTop[1] + 0.55 * sin(sa)], bar = [stem[0] + 0.95, stem[1] + 0.12]; tube(P(headTop), P(stem), 0.11, 'metal'); tube(P(stem), P(bar), 0.115, 'metal'); c.add('metal', new THREE.SphereGeometry(0.15, 10, 8), { at: P(stem) }).add('metal', turned([[0, -0.16], [0.16, -0.16], [0.16, 0.16], [0, 0.16]], 12, 0.02), { at: P(bar), turn: [PI / 2, 0, 0] });
   c.add('metal', sweep([P(bar, -1.0), P(bar, 1.0)], ring(0.095, 8)));
   for (const s of [-1, 1]) c.add('leather', sweep(bends([P(bar, s * 0.95), P(bar, s * 1.62), P([bar[0] + 0.95, bar[1] + 0.02], s * 1.7), P([bar[0] + 0.78, bar[1] - 1.12], s * 1.74), P([bar[0] - 0.25, bar[1] - 1.18], s * 1.76)], 0.44, 4), ring(0.12, 7)), { mark: () => [0.1, 0.1] });
   // two pegs in the wall, below the top tube
   for (const x of [-1.2, 2.0]) { const y = top[1] + (headAt(0.8)[1] - top[1]) * ((x - top[0]) / (headAt(0.8)[0] - top[0])) - 0.26; c.add('dark', sweep(bends([[x, y, 0], [x, y, z + 0.3], [x, y + 0.42, z + 0.42]], 0.18, 3), ring(0.12, 8), { up: [1, 0, 0] })).add('dark', box(0.5, 1.1, 0.12, 0.05, 1), { at: [x, y, 0.06] }); c.solid(0.5, 1.1, 0.1, [x, y, 0.05]); }
-  return c.done();
+  const all = c.done(); for (const g of Object.values(all)) { g.translate(0, 0.25, 0).scale(0.96, 0.96, 0.96); g.computeBoundingBox(); g.computeBoundingSphere(); } return all;
 }
 
 // ---------- what makes the noise ----------
@@ -142,14 +142,14 @@ export function speaker() {
   // the box goes round the front, which sits a little back
   for (const s of [-1, 1]) c.add('wood', box(0.24, H, D, 0.06, 2), { at: [s * (W / 2 - 0.12), y0 + H / 2, 0], axis: 1, seed: 0.35 + s * 0.12 }).add('wood', box(W - 0.44, 0.24, D, 0.06, 2), { at: [0, y0 + H / 2 + s * (H / 2 - 0.12), 0], seed: 0.6 + s * 0.1 });
   c.add('wood', box(W - 0.4, H - 0.4, 0.1, 0.02, 1), { at: [0, y0 + H / 2, -f + 0.1], axis: 1 }).add('dark', box(W - 0.44, H - 0.44, 0.14, 0.03, 1), { at: [0, y0 + H / 2, f - 0.2] });
-  const face = f - 0.13, on = (y, x = 0) => ({ at: [x, y, face], turn: [PI / 2, 0, 0] }), driver = (y, r, n, cap, x = 0) => {
-    c.add('metal', turned([[r * 0.98, -0.02], [r * 0.98, 0.07], [r * 1.16, 0.07], [r * 1.18, 0]].reverse(), n, 0.02), on(y, x));
+  const face = f - 0.13, on = (y, x = 0) => ({ at: [x, y, face + 0.13], turn: [PI / 2, 0, 0] }), driver = (y, r, n, cap, x = 0) => {
+    c.add('metal', turned([[r * 0.98, -0.02], [r * 0.98, 0.07], [r * 1.16, 0.07], [r * 1.18, -0.14]].reverse(), n, 0.02), on(y, x));
     c.add('dark', turned([[r, 0.03], [r * 0.95, 0.1, 0.05], [r * 0.86, 0.1, 0.05], [r * 0.82, 0.0]], n, 0.03), on(y, x)).add('cone', turned([[r * 0.83, 0.01], [r * 0.62, -0.03], [r * 0.34, -0.10], [0, -0.12]], n, 0), on(y, x));
     c.add(cap, turned([[r * 0.36, -0.1], [r * 0.3, 0.02, 0.05], [r * 0.16, 0.07], [0, 0.085]], 20, 0.02), on(y, x)); for (let i = 0; i < 6; i++) { const a = i * PI / 3 + 0.5; c.add('brass', turned([[0.04, 0.06], [0.03, 0.085], [0, 0.09]], 8, 0), on(y + sin(a) * r * 1.08, x + cos(a) * r * 1.08)); }
   };
   driver(y0 + 1.72, 1.16, 40, 'cone'); driver(y0 + 3.95, 0.58, 28, 'cone');
   // the smallest is a dome in a shallow horn
-  c.add('metal', turned([[0.52, 0], [0.5, 0.07], [0.42, 0.07], [0.2, 0.0]], 28, 0.02), on(y0 + 5.42)).add('brass', turned([[0.2, 0], [0.17, 0.07], [0.09, 0.12], [0, 0.135]], 20, 0.02), on(y0 + 5.42));
-  c.add('dark', turned([[0.34, 0.03], [0.26, 0.04], [0.22, -0.02], [0, -0.03]], 20, 0.02), on(y0 + 5.35, 1.02)).add('brass', box(0.7, 0.13, 0.03, 0.01, 1), { at: [-0.95, y0 + 0.36, face + 0.02] });
+  c.add('metal', turned([[0.52, -0.14], [0.5, 0.07], [0.42, 0.07], [0.2, 0.0]], 28, 0.02), on(y0 + 5.42)).add('brass', turned([[0.2, 0], [0.17, 0.07], [0.09, 0.12], [0, 0.135]], 20, 0.02), on(y0 + 5.42));
+  c.add('dark', turned([[0.36, -0.14], [0.34, -0.04], [0.26, -0.03], [0.22, -0.09], [0, -0.1]], 20, 0.02), on(y0 + 5.35, 1.02)).add('brass', box(0.7, 0.13, 0.03, 0.01, 1), { at: [-0.95, y0 + 0.36, face + 0.02] });
   return c.done();
 }
