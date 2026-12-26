@@ -292,12 +292,12 @@ suite('the app', (it) => [
   it('what is pressed just after a dialog has shut opens, though the browser hasn’t told of that yet', async ({ s, on }) => {
     const a = await on({ as: await s.member('Ada'), scans: ['disc', 'back', 'tray', 'booklet'] }), { page } = a, press = (buttons, n) => page.evaluate(([buttons, n]) => document.querySelectorAll(buttons)[n].click(), [buttons, n]);
     await page.click('#load'); await a.view('playing'); await a.playing(); await page.waitForFunction(() => document.querySelectorAll('#scans button').length === 4);
-    for (const [dialog, buttons, shut, says] of [['#scan', '#scans button', '#scan-close', 'figure:has(img) #scan-caption'], ['.picker', '#tracks .queue', '.text-btn', 'h2'], ['.picker', '#tracks .add:not(.queue)', '.text-btn', 'h2']]) for (const close of [() => page.locator(dialog).locator(shut).click(), () => page.keyboard.press('Escape')]) {
-      const said = () => page.evaluate(([dialog, says]) => { const d = document.querySelector(dialog); return d?.open ? d.querySelector(says)?.textContent : null; }, [dialog, says]);
-      await press(buttons, 0); await page.locator(dialog).locator(shut).waitFor(); const first = await said(); assert.ok(first);
-      await page.evaluate(([dialog, buttons]) => { const d = document.querySelector(dialog); window.told = new Promise((ok) => d.addEventListener('close', ok, { once: true })); new MutationObserver((_, o) => { if (d.open) return; o.disconnect(); document.querySelectorAll(buttons)[1].click(); }).observe(d, { attributeFilter: ['open'] }); }, [dialog, buttons]);
+    for (const [dialog, buttons, shut, says] of [['#scan', '#scans button', '#scan-close', 'figure:has(img) #scan-caption'], ['.picker', '#tracks .queue', '.text-btn', 'h2'], ['.picker', '#tracks .add:not(.queue)', '.text-btn', 'h2']]) for (const close of [() => page.locator(`${dialog}[open]`).locator(shut).click(), () => page.keyboard.press('Escape')]) {
+      const said = () => page.evaluate(([dialog, says]) => document.querySelector(`${dialog}[open] ${says}`)?.textContent, [dialog, says]);
+      await press(buttons, 0); await page.locator(`${dialog}[open]`).locator(shut).waitFor(); const first = await said(); assert.ok(first);
+      await page.evaluate(([dialog, buttons]) => { const d = document.querySelector(`${dialog}[open]`); window.told = new Promise((ok) => d.addEventListener('close', ok, { once: true })); new MutationObserver((_, o) => { if (d.open) return; o.disconnect(); document.querySelectorAll(buttons)[1].click(); }).observe(d, { attributeFilter: ['open'] }); }, [dialog, buttons]);
       await close(); await page.evaluate(async () => { await told; }); await page.waitForTimeout(300); const second = await said(); assert.ok(second && second !== first, `${buttons}: ${second} after ${first}`);
-      await page.keyboard.press('Escape'); await page.waitForFunction((dialog) => !document.querySelector(`${dialog}[open]`), dialog);
+      await page.keyboard.press('Escape'); await page.waitForFunction(([dialog, says]) => !document.querySelector(`${dialog} ${says}`), [dialog, says]); // not only shut: the browser has told of it, and nothing is left of it
     }
   }),
   it('a disc added to a collection is saved for offline listening', async ({ s, on }) => {
