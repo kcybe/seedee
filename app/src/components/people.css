@@ -27,7 +27,7 @@
 /* Who can see it, behind a button. The panel is a .menu that holds a switch. */
 .seen { position: relative; } .seen > .cta { display: inline-flex; align-items: center; gap: 8px; } .seen > .cta svg { width: 17px; margin-left: -3px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 .seen .menu { width: 336px; scroll-margin: 70px 0 calc(20px + var(--b)); } .seen .menu .switch { min-height: 0; padding: 8px 12px 6px; gap: 8px 12px; } .page .seen .switch label { font-size: 15px; } .page .seen .switch input { grid-row: 1; margin: 0; } .seen .switch label > span { align-self: center; }
-.page .seen .switch input:not(:checked) { background: color-mix(in srgb, var(--ink) 24%, transparent); }
+.page .seen .switch input:not(:checked) { background: color-mix(in srgb, var(--ink) 24%, transparent); } .page .seen .switch input:not(:checked)::before { background: #fff; } /* on a dark panel the knob would be the colour of its track */
 .seen .menu .switch p { grid-column: 1 / -1; padding: 0; font-size: 13px; line-height: 1.4; color: var(--soft); } .seen .switch p span { display: block; } .seen .switch p span + span { margin-top: 6px; }
 .seen .menu button { display: flex; } .seen .copy .text-btn { text-decoration: none; } .seen .copy label { padding: 6px 12px 8px; } @media (pointer: coarse) { .seen .menu button { min-height: 46px; } }
 .copy .text-btn { min-height: 44px; text-decoration: underline; text-underline-offset: 3px; } .copy label { max-width: 420px; }
