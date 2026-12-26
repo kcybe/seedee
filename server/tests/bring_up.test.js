@@ -9,7 +9,7 @@ import { stack } from './stack.js';
 const at = (home, job) => { const db = new DatabaseSync(path.join(home, 'seedee.sqlite')); try { return job(db); } finally { db.close(); } };
 const LAST = 'database/migrations/0016_profiles';
 // As the version before the last change to the tables left it.
-const makeOlder = (home) => at(home, (db) => { db.exec('drop table portraits; drop table profiles; alter table collection drop column shown'); db.prepare('delete from adonis_schema where name = ?').run(LAST); });
+const makeOlder = (home) => at(home, (db) => { db.exec('drop table portraits; drop table profiles; drop index collection_shown; alter table collection drop column shown'); db.prepare('delete from adonis_schema where name = ?').run(LAST); });
 const copiesIn = async (home) => (await fs.readdir(home)).filter((f) => f.startsWith('seedee-before')).sort();
 const names = (home) => at(home, (db) => db.prepare('select name from users').all().map((u) => u.name));
 
