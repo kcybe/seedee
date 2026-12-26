@@ -73,11 +73,12 @@ export class World {
   // ---------- a room ----------
   show(doc, ids) {
     const look = readLook(doc.look), known = this.shell?.name === doc.shell && this.lookCode === doc.look, r = this.renderer;
-    this.doc = doc;
+    const finish = JSON.stringify(doc.finish), wall = () => { const c = new THREE.Color(doc.finish?.wall?.[1] ?? look.changes.room ?? this.shell.S.wall); air.value.copy(c); const peak = Math.max(c.r, c.g, c.b); roomTint.value.copy(c).multiplyScalar(0.92 / Math.max(peak, 0.35)).lerp(new THREE.Color(1, 1, 1), 0.12); this.key.color.set(this.shell.S.key.colour); this.fill.color.set(this.shell.S.fill.colour); };
+    this.doc = doc; if (known && this.finish !== finish) { this.shell.wear(doc.finish); wall(); } this.finish = finish;
     if (!known) {
       this.shell?.dispose(); if (this.shell) this.scene.remove(this.shell.group);
       this.mirror ??= this.makeMirror();
-      const shell = this.shell = buildShell(doc.shell, look.changes.room, r, this.mirror); this.scene.add(shell.group); this.lookCode = doc.look;
+      const shell = this.shell = buildShell(doc.shell, look, r, this.mirror, doc.finish, () => this.stir()); this.scene.add(shell.group); this.lookCode = doc.look;
       const S = shell.S; this.around?.dispose(); this.studio?.dispose();
       this.around = surroundings(r, S.env); this.studio = surroundings(r, look); this.scene.environment = this.around.texture; this.scene.environmentIntensity = S.env.power;
       const k = S.key; this.key.position.set(...k.from); this.key.target.position.set(...k.to); this.key.angle = k.angle; this.key.penumbra = 0.4; this.key.color.set(k.colour); this.keyPower = k.power; this.key.intensity = k.power; this.key.shadow.radius = k.blur; this.key.map = shell.cookie.texture;
@@ -85,7 +86,7 @@ export class World {
       this.key.updateMatrixWorld(); this.key.target.updateMatrixWorld(); shell.shine(this.key); shell.live();
       this.fill.position.set(...S.fill.at); this.fill.intensity = S.fill.power; this.fill.color.set(S.fill.colour);
       this.near.color.set(look.sun.colour ?? '#ffffff'); this.near.shadow.radius = look.sun.blur; this.sun = look.sun;
-      const wall = new THREE.Color(look.changes.room ?? S.wall); air.value.copy(wall); lampTint.value.set(look.lamp).convertLinearToSRGB(); const peak = Math.max(wall.r, wall.g, wall.b); roomTint.value.copy(wall).multiplyScalar(0.92 / Math.max(peak, 0.35)).lerp(new THREE.Color(1, 1, 1), 0.12);
+      wall(); lampTint.value.set(look.lamp).convertLinearToSRGB();
       this.player.wear(look, () => this.stir()); this.player.update(0); this.dress(this.player.group); for (const m of clearMaterials()) { m.envMap = this.studio.texture; m.envMapIntensity = 0.8; } this.row.group.traverse((o) => o.isMesh && this.envOf(o)); this.board.userData.known = null;
     }
     this.lit.value = 1; this.ids = ids;
@@ -124,12 +125,14 @@ export class World {
   drop(t, o) { o.removeFromParent(); o.userData.dispose(); this.furniture.delete(t); }
   printOf(id) { const kept = (this.prints ??= {}); return (kept[id] ??= Object.assign(new THREE.CanvasTexture(coverCanvas(byId[id], 512)), { colorSpace: THREE.SRGBColorSpace, anisotropy: 8 })); }
   setLamps() {
-    const S = this.shell.S, all = this.doc.things.filter((t) => PIECES[t.is].lamp).sort((a, b) => PIECES[b.is].lamp.power - PIECES[a.is].lamp.power), lit = S.lit, v = new THREE.Vector3();
+    const S = this.shell.S, all = [...this.doc.things, ...this.doc.wall].filter((t) => PIECES[t.is].lamp).sort((a, b) => PIECES[b.is].lamp.power - PIECES[a.is].lamp.power), lit = S.lit, v = new THREE.Vector3();
     this.lit.value = Math.max(0.35, lit);
+    // a dark room with hardly a lamp in it is a little lighter all over
+    const bare = S.dark && !S.neon && !S.dusk ? clamp(1 - all.reduce((n, t) => n + PIECES[t.is].lamp.power, 0) / 160, 0, 1) : 0; this.fill.intensity = S.fill.power + 420 * bare; this.scene.environmentIntensity = S.env.power + Math.max(0, 0.9 - S.env.power) * bare;
     this.lamps.forEach((l, i) => {
       const t = all[i]; if (!t) { l.intensity = 0; if (!i) this.main.intensity = 0; return; }
-      const { at, power, up, down } = PIECES[t.is].lamp, p = standing(this.doc, t); v.set(p.x + at[0], p.y + at[1], p.z + at[2]);
-      const warm = { rust: '#ffbf94', honey: '#ffd09c', olive: '#f2d8a0' }[t.tint] ?? (S.window?.side === 'back' ? '#ffcb98' : '#ffdcb6'); l.color.set(warm); l.position.copy(v); l.intensity = power * lit * (up < 0 ? 0.62 : 1); l.distance = up; l.decay = up < 0 ? 2 : down;
+      const { at, power, up, down } = PIECES[t.is].lamp, p = standing(this.doc, t); v.set(...at).applyAxisAngle(new THREE.Vector3(0, 1, 0), p.ry).add(p);
+      const warm = PIECES[t.is].lamp.warm ?? { rust: '#ffbf94', honey: '#ffd09c', olive: '#f2d8a0' }[t.tint] ?? (S.window?.side === 'back' ? '#ffcb98' : '#ffdcb6'); l.color.set(warm); l.position.copy(v); l.intensity = power * lit * (up < 0 ? 0.62 : 1); l.distance = up; l.decay = up < 0 ? 2 : down;
       if (!i) { const m = this.main; m.color.set(warm); m.position.copy(v); m.target.position.set(v.x, 0, v.z); const cone = up < 0 ? 0.36 : down; m.angle = Math.acos(cone) + 0.05; m.intensity = power * lit * (up < 0 ? 0.62 : 1.05); m.penumbra = up < 0 ? 0.35 : 0.2; l.decay = up < 0 ? cone : 2; m.shadow.camera.near = up < 0 ? 3.4 : 2.2; }
     });
   }

@@ -59,6 +59,14 @@ function apart(a, b, by = 0.1) {
 }
 function inside(s) { const ex = s.round ? s.w : Math.abs(s.w * s.c) + Math.abs(s.d * s.s), ez = s.round ? s.w : Math.abs(s.w * s.s) + Math.abs(s.d * s.c); return s.x - ex > L - 0.05 && s.x + ex < -L + 0.05 && s.z - ez > BACK - 0.05 && s.z + ez < -BACK + 1.3; }
 
+// The same place, or if it is too close to a wall the nearest one that isn't, so that something can be pushed along a wall.
+const INWARDS = [0, 1, 2, 3, 4].flatMap((i) => [0, 1, 2, 3, 4].map((j) => [i, j])).sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
+export function indoors(t, at) {
+  const def = PIECES[t.is], [x, z] = at.map((v, i) => (v < (i ? 5.5 : 6.5) ? 1 : -1));
+  for (const [i, j] of INWARDS) { const n = [at[0] + i * x, at[1] + j * z]; if (inside(shape(L + n[0] * STEP, BACK + n[1] * STEP, (t.turn ?? 0) * Math.PI / 4, def.size, def.round))) return n; }
+  return at;
+}
+
 export const ledgeBox = (doc) => { const p = PLACES[doc.board.place]; if (p[3] || !doc.ledge.length) return null; return { x: p[1], y: 11.7 + Math.ceil(doc.ledge.length / 8) * 1.05, w: 14.2, h: Math.ceil(doc.ledge.length / 8) * 2.1 + 0.5 }; };
 // Why something can't be where it is, or null if it can.
 export function trouble(doc, t) {
@@ -74,6 +82,7 @@ export function trouble(doc, t) {
   const at = standing(doc, t), s = shapeOf(doc, t);
   if (at.of) { for (const o of doc.things) if (o !== t && PIECES[o.is].tops && standing(doc, o).of === at.of) return `There’s something on the ${PIECES[at.of.is].name.toLowerCase()} already`; return null; }
   if (!inside(s)) return 'The wall is in the way';
+  if (def.over) { const [x, z] = turned(def.over, at.ry); if (!inside({ x: s.x + x, z: s.z + z, w: def.over[2], round: true })) return 'The wall is in the way'; }
   for (const o of doc.things) {
     if (o === t) continue; const d = PIECES[o.is];
     if (!!d.lies !== !!def.lies || !!d.hangs !== !!def.hangs || standing(doc, o).of) continue;
@@ -84,7 +93,7 @@ export function trouble(doc, t) {
 }
 // Whether the whole room is all right, for when the sideboard moves.
 export function firstTrouble(doc) { for (const t of [...doc.things, ...doc.wall]) { const why = trouble(doc, t); if (why) return [t, why]; } return null; }
-export const lampsIn = (doc) => doc.things.filter((t) => PIECES[t.is].lamp).length;
+export const lampsIn = (doc) => [...doc.things, ...doc.wall].filter((t) => PIECES[t.is].lamp).length;
 // The nearest place to where one would like it, going round in rings.
 export function findPlace(doc, t) {
   const def = PIECES[t.is], [cx, cy] = t.at, tries = [];
