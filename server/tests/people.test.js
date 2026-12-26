@@ -29,6 +29,8 @@ test('people on a server', { concurrency: 5 }, async (t) => {
       const handle = async (name) => { const who = call.as(await member(name)), { handle: before } = (await who('/api/home')).data.user; assert.match(before, NAMELESS); return (await seen(who)).data.handle; };
       const all = []; for (const n of ['Nora Lind', 'nora  LÍND', 'Søren Åberg', 'Bo', 'Admin', 'מיכל', '宇多田', 'A very long name that goes on. and on']) all.push(await handle(n));
       assert.deepEqual(all, ['nora.lind', 'nora.lind2', 'soren.aberg', 'bo.listener', 'admin2', 'listener2', 'listener3', 'a.very.long.name.that.go']);
+      // a name that makes one which would be taken for nobody's gets another, and keeps that
+      const like = call.as(await member('Listener 0123abcd')), { handle: got } = (await seen(like)).data; assert.doesNotMatch(got, NAMELESS); await change(like, { seen: false }); assert.equal((await seen(like)).data.handle, got);
       // an account that is older than all this gets one when it is first asked for
       const old = await member('Older'); db(home, (d) => d.exec('DELETE FROM profiles WHERE seen = 0'));
       const me = call.as(old), homes = await Promise.all([me('/api/home'), me('/api/home')]);
