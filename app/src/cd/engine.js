@@ -934,7 +934,7 @@ export async function start(canvas, collection, ask) {
   // ---------- pictures ----------
   const drawn = async (draw, a) => print(draw(a), () => drawn(draw, a));
   // `c` is the case it is for, and `here` says whether it still wants it. If it doesn't, there is none.
-  const texture = async (c, here, url, square, px = Infinity) => { const image = await loadPicture(url, square); try { return await turns.take(c, here, () => upload(stage.renderer, print(image, () => texture(c, here, url, square, px)), px)); } finally { taken(); } };
+  const texture = async (c, here, url, square, px = Infinity) => { const image = await loadPicture(url, square); try { return await turns.take(c, here, () => upload(stage.renderer, print(image, () => texture(c, here, url, square, px)), px)); } finally { image.data?.buffer.transfer?.(0); taken(); } }; // if it didn't get to the card, its memory is free at once all the same (case.js)
   const turns = new Turns(stage.renderer.getContext(), (c) => { const i = cases.indexOf(c); return Math.min(Math.abs(i - S.focus), Math.abs(i - S.cursor)); });
   // Covers are fetched for the cases near the front, and let go again away from it, so a big collection
   // costs no more memory than a small one. On the shelf a cover is as big as the screen can show; the one

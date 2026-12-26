@@ -269,7 +269,7 @@ export class Case {
   renew() {
     return Object.entries(this.prints).map(([part, t]) => {
       t.version = 0; // there is nothing left of it to hand over once more
-      return t.userData.again().then((n) => { if (this.prints[part] === t) this.print(part, n); else n?.dispose(); }, () => {});
+      return t.userData.again().then((n) => { if (n && this.prints[part] === t) this.print(part, n); else n?.dispose(); }, () => {});
     });
   }
   // Hand the graphics memory back. The shared shapes stay.

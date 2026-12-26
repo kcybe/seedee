@@ -51,10 +51,10 @@ test('in a hidden window, too', async (t) => {
 });
 
 const BARE = ({ cases, S }) => cases.slice(Math.max(0, S.focus - 9), S.focus + 10).filter((c) => !c.prints.cover).length;
-// What the thread that decodes says can be held back, and let go all in one moment.
+// What the thread that decodes says can be held back, and let go all in one moment. `made` has the pixels of all it made.
 const first = () => {
-  const real = Object.getOwnPropertyDescriptor(Worker.prototype, 'onmessage');
-  Object.defineProperty(Worker.prototype, 'onmessage', { ...real, set(f) { real.set.call(this, (e) => { if (window.held) held.push(() => f(e)); else f(e); }); } });
+  window.made = []; const real = Object.getOwnPropertyDescriptor(Worker.prototype, 'onmessage');
+  Object.defineProperty(Worker.prototype, 'onmessage', { ...real, set(f) { real.set.call(this, (e) => { if (e.data.image) made.push(e.data.image.data); if (window.held) held.push(() => f(e)); else f(e); }); } });
 };
 suite('covers on their way to the card', (it) => [
   it('those that arrive together don’t go up together, and all are there soon after, also behind the store', async ({ s, on }) => {
@@ -70,10 +70,24 @@ suite('covers on their way to the card', (it) => [
       await wait(1500); on = false; p.texSubImage2D = f;
       return Math.max(...counts);
     });
-    assert.ok(most > 0 && most <= 5, `${most} at once`);
+    assert.ok(most > 0 && most <= 2, `${most} at once`);
     await until(() => page.evaluate(`!(${BARE})(__cd)`), 5000);
     await page.getByRole('link', { name: 'Store' }).click(); await page.waitForFunction(() => document.querySelector('#store').open);
     await page.evaluate(() => __cd.focus(100)); assert.ok(await page.evaluate(`(${BARE})(__cd)`) > 9);
     await until(() => page.evaluate(`!(${BARE})(__cd)`), 5000);
+  }),
+  it('the memory of one that nobody wants any more is free at once, as that of the others is', async ({ s, on }) => {
+    const a = await on({ as: await s.member('Ada'), calm: false, first }), { page } = a, free = () => until(() => page.evaluate('made.every((d) => !d.buffer.byteLength)'), 5000);
+    await fillUp(a, 120); await until(() => page.evaluate(`!(${BARE})(__cd)`)); await free();
+    const line = await page.evaluate(async () => {
+      const { S, focus } = __cd, wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+      window.held = []; S.cursor = S.aim = 60; focus(60);
+      for (let was = -1; !held.length || was !== held.length; await wait(700)) was = held.length; // until no more come
+      const all = held; window.held = null; all.forEach((f) => f()); await null; await null;
+      S.cursor = S.aim = 100; focus(100); // away from all that are in line
+      return made.filter((d) => d.buffer.byteLength).length;
+    });
+    assert.ok(line > 1, `${line} in line`);
+    await free();
   }),
 ]);

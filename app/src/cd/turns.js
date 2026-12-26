@@ -1,7 +1,7 @@
 // Pictures take turns on their way to the graphics card. Ten covers that are ready at the same moment would otherwise all go there between two pictures of the room, and the
 // shelf would stand still for that long while it moves. Handing one over is only a part of it, making its smaller copies is the card's: so the next one goes once the card is
-// done with the last. Where the processor draws, whole pictures of the room may be in its way there, so nobody waits longer than LONG for that, and if the page itself didn't
-// get to it for a while, one goes for every EACH that has passed: the shelf would fill too slowly otherwise.
+// done with the last. Where the processor draws, whole pictures of the room may be in its way there, so the next one goes without that at the first look after
+// LONG, about 64 ms after the last. And if the page itself didn't get to it for a while, one goes for every EACH that has passed: the shelf would fill too slowly otherwise.
 // It goes by a clock and not by the pictures of the room, which don't come while nobody sees it.
 const STEP = 16, LONG = 50, EACH = 150; // milliseconds
 
