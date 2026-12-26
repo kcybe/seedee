@@ -22,8 +22,9 @@ suite('the small room on a profile', (it) => [
   }),
   it('flies there in about a second, all of it from one place to the next, and stops softly', async ({ s, on }) => {
     await seen(s, 'Bea'); const a = await on({ as: await s.member('Ada'), at: '/people/bea', calm: false }), { page } = a; await ready(a); await flies(a);
+    await page.evaluate(() => { window.seen = []; new MutationObserver(() => { const e = document.querySelector('.lounge[data-there] > header'); if (e && !seen.length) seen.push(+getComputedStyle(e).opacity); }).observe(document.body, { subtree: true, childList: true, attributes: true }); });
     await cube(a).click(); await inside(a); const there = await way(a), took = there.at(-1)[1] - there[0][1];
-    assert.ok(there[0][0] < 0.04, 'it begins where the small room stands'); assert.ok(took > 500 && took < 2500, `it took ${took} ms`); assert.ok(there.every(([p], i) => !i || p >= there[i - 1][0]), 'it only ever comes closer'); assert.ok(steps(there).at(-1) < 0.01);
+    assert.ok(there[0][0] < 0.04, 'it begins where the small room stands'); assert.ok(took > 500 && took < 2500, `it took ${took} ms`); assert.ok(there.every(([p], i) => !i || p >= there[i - 1][0]), 'it only ever comes closer'); assert.ok(steps(there).at(-1) < 0.01); assert.ok(await page.evaluate(() => seen[0] < 0.5), 'and what there is to press comes softly');
     await page.keyboard.press('Escape'); await outside(a); const home = await way(a); assert.ok(home.every(([p], i) => !i || p <= home[i - 1][0]));
   }),
   it('turns round on the way without a jump', async ({ s, on }) => {
