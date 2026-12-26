@@ -7,7 +7,7 @@ import type User from '#models/user'
 import type { Album, Around, Disc, Profile, ProfileChange, Room, Somebody } from '../types.ts'
 import { isWritten } from './cd.js'
 import { fail } from './errors.ts'
-import { MIX_ID, idOf } from './ids.js'
+import { ALBUM_ID, BURN_ID, LOVED_ID, MIX_ID, OWN_ID, idOf } from './ids.js'
 import { bare } from './names.js'
 import { cased, tile } from './pictures.ts'
 import { discsOf } from './shelf.ts'
@@ -74,8 +74,13 @@ interface Kept { disc: string; body: string; handle: string; name: string }
 const theirs = ({ body, handle, name }: Kept): Album => ({ ...cased(JSON.parse(body) as Album), of: { handle, name } })
 const shownDiscs = () => db.from('collection').join('records', 'records.id', 'collection.disc').join('profiles', 'profiles.user_id', 'collection.user_id').join('users', 'users.id', 'collection.user_id').whereNotNull('collection.shown').orderBy('collection.shown')
 
-// A room as others get it: a disc that isn't on the page isn't in the room either, or its number would say that there is one.
-const open = (room: Room, shown: Set<string>): Room => ({ ...room, ledge: room.ledge.filter((d) => shown.has(d)), wall: room.wall.map((t) => (t.disc && !shown.has(t.disc) ? { ...t, disc: null } : t)) })
+// A room as others get it: a disc that isn't on the page isn't in the room either, or its number would say that there is one. That goes for
+// all of the document, because an app that is newer than this server can write discs where this one knows of none.
+const DISC = [ALBUM_ID, OWN_ID, MIX_ID, BURN_ID, LOVED_ID, /^yt:[\w-]{11}$/]
+function open(room: Room, shown: Set<string>): Room {
+  const kept = JSON.parse(JSON.stringify({ ...room, ledge: room.ledge.filter((d) => shown.has(d)) }), (_, v) => (typeof v === 'string' && !shown.has(v) && DISC.some((id) => id.test(v)) ? null : v)) as Room
+  return { ...kept, wall: kept.wall.map((t) => (t.disc && !shown.has(t.disc) ? { ...t, disc: null } : t)) }
+}
 
 /** Somebody's page, for whoever is looking. One question to the database says whether they may, so that who hides answers like who isn't there. */
 export async function profileOf(viewer: number, handle: string): Promise<Profile> {
