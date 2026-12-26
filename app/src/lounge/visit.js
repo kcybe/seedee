@@ -40,7 +40,8 @@ export class Visit {
   constructor(engine, tell) {
     this.engine = engine; this.tell = tell; this.frame = (now) => this.tick(now); this.open = this.v = this.goal = 0; this.el = null; this.last = 0; this.over = false; this.lean = { az: 0, el: 0, up: 0 }; this.to = { az: 0, el: 0 };
     this.dpr = undefined; this.fresh = new Set(); this.landing = []; this.between = []; this.house = null; this.low = { is: 0, from: 0, to: 0, t: 1 };
-    this.lost = () => { this.key = null; stills.clear(); const w = this.world; this.world = null; try { w?.dispose(); } catch { /* it is gone with all there was */ } if (this.of) void this.prepare(this.of); };
+    // The graphics card lost all there was. Whoever is there gets it anew, as it is by now, and goes on from where they are; on the shelf that can wait until the next visit.
+    this.lost = () => { this.ready = false; this.key = null; stills.clear(); try { this.world?.dispose(); } catch { /* it is gone with all there was */ } if (this.of && !this.away) { this.tell({ ready: false }); void this.#begin(); } };
   }
 
   // ---------- the room ----------
@@ -51,14 +52,17 @@ export class Visit {
     stock(discs, (g, a, x, y, size) => this.#paint(g, a, x, y, size));
     const doc = readRoom(structuredClone(of.room)) ?? begin('empty', ids), key = JSON.stringify([doc, ids]);
     this.of = of; this.discs = new Map([...of.shelf, ...of.burned].map((d) => [d.id ?? d.slug, d])); if (key === this.key) { if (this.away) this.#back(); return this.made; }
-    Object.assign(this, { key, doc, ids, ready: false, away: false }); return this.made = this.#make(key).catch((e) => { console.error(e); if (this.key === key) { this.key = null; this.tell({ trouble: true }); } return false; });
+    Object.assign(this, { doc, ids }); return this.#begin(key);
+  }
+  #begin(key = JSON.stringify([this.doc, this.ids])) {
+    Object.assign(this, { key, ready: false, away: false }); return this.made = this.#make(key).catch((e) => { console.error(e); if (this.key === key) { this.key = null; this.tell({ trouble: true }); } return false; });
   }
   async #make(key) {
-    const { doc, ids } = this, other = () => this.key !== key, stage = this.stage = this.engine.lend(this.frame, this.dpr), first = !this.world;
+    const { doc, ids } = this, other = () => this.key !== key, stage = this.stage = this.engine.lend(this.frame, this.dpr), first = !this.world || this.world.gone;
     if (first) stage.renderer.domElement.addEventListener('webglcontextrestored', this.lost);
     for (const is of new Set(['sideboard', ...[...doc.things, ...doc.wall].map((t) => t.is)])) if (!shaped(is)) { await idle(); if (other()) return false; shapeOf(is); }
     await idle(); if (other()) return false;
-    const w = this.world ??= new World(stage.renderer, { calm: calm.matches }); if (first) { await idle(); if (other()) return false; }
+    const w = this.world = first ? new World(stage.renderer, { calm: calm.matches }) : this.world; if (first) { await idle(); if (other()) return false; }
     w.open = this.open; w.dpr = stage.lent; this.#measure(); w.show(doc, ids); this.tell({ front: null });
     if (blind()) { this.ready = true; this.tell({ ready: true, trouble: false }); return true; }
     await idle(); if (other()) return false;

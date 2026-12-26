@@ -221,7 +221,7 @@ export function Decorate({ world, doc, mine, change, done, tray }: { world: Worl
   const floor = useRef<HTMLDivElement>(null), list = useRef<HTMLDivElement>(null), foot = useRef<HTMLDivElement>(null), hush = useRef(0), out = useRef({ change, done }); out.current = { change, done };
   const tell = (text: string) => { setSaid({ text, on: true }); clearTimeout(hush.current); hush.current = window.setTimeout(() => setSaid((s) => ({ ...s, on: false })), 2800); };
   const work = useRef<Work>(null); work.current ??= new Work(read(JSON.parse(JSON.stringify(doc)))!, world, mine, tell, again, (d) => out.current.change(d));
-  const w = work.current, { sel } = w, def = sel && defs[sel.is], board = !!sel && sel === w.doc.board; w.mine = mine;
+  const w = work.current, { sel } = w, def = sel && defs[sel.is], board = !!sel && sel === w.doc.board; w.mine = mine; w.world = world;
 
   useEffect(() => {
     world.deco = true; world.aim.deco = 1; world.show(w.doc, mine); world.choose(w.sel); world.wake?.(); floor.current?.focus({ preventScroll: true });

@@ -54,6 +54,13 @@ suite('the small room on a profile', (it) => [
     await page.evaluate(() => { history.pushState({}, '', '/people/ada'); dispatchEvent(new PopStateEvent('popstate')); }); await until(async () => await cube(a).getAttribute('aria-label') === 'Your room'); await ready(a);
     assert.deepEqual(await shown(), [[null, here], [here]]); await page.getByRole('button', { name: 'Who can see your profile: anyone on this server' }).click(); await page.getByRole('button', { name: 'See it as others do' }).click(); await until(async () => await cube(a).getAttribute('aria-label') === 'Ada’s room'); await ready(a); assert.deepEqual(await shown(), [[null, here], [here]]);
   }),
+  it('comes back when the graphics card was lost, in the room, on the way and on the shelf after', async ({ s, on }) => {
+    await seen(s, 'Bea'); const a = await on({ as: await s.member('Ada'), at: '/people/bea', calm: false }), { page } = a, lose = () => page.evaluate(() => new Promise((ok) => { const x = __cd.stage.renderer.getContext().getExtension('WEBGL_lose_context'); x.loseContext(); setTimeout(() => { x.restoreContext(); setTimeout(ok, 100); }, 100); })); await ready(a); await flies(a);
+    const drawn = () => page.waitForFunction(() => window.__visit.world && !window.__visit.world.gone && window.__visit.ready);
+    await cube(a).click(); await page.waitForFunction(() => window.__visit.open > 0.2); await lose(); await inside(a); await drawn();
+    await lose(); await drawn(); await page.mouse.move(400, 300); await page.keyboard.press('Escape'); await a.at('/people/bea'); await outside(a); await ready(a);
+    await page.click('#store-close'); await a.closed(); await page.waitForFunction(() => !__cd.stage.lent); await lose(); await page.waitForTimeout(500); assert.equal(await page.evaluate(() => !!__cd.stage.lent), false, 'the shelf keeps its canvas');
+  }),
   it('lets the music play on', async ({ s, on }) => {
     await seen(s, 'Bea'); const a = await on({ as: await s.member('Ada'), at: '/album/MPREb_okcomp', calm: false }), { page } = a; await page.locator('.album').getByRole('button', { name: 'Play disc', exact: true }).click(); await a.playing();
     await page.evaluate(() => { history.pushState({}, '', '/people/bea'); dispatchEvent(new PopStateEvent('popstate')); }); await ready(a);
