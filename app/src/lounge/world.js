@@ -324,14 +324,14 @@ export class World {
   reach(to, ms, then) { if (this.calm) { this.close = this.row.out = to; this.stir(); then?.(); } else { this.way = { from: this.close, to, t: 0, ms, then }; this.stir(); } }
 
   // Draws it. A `part` of it is only what is there of it as a box on the page, and that goes into the lower left corner of the canvas, so many times as large.
-  draw(part = false) { this.borrow(() => this.paint(part)); }
+  draw(part = false) { this.borrow(() => { try { this.paint(part); } finally { this.scene.matrixWorldAutoUpdate = true; } }); }
   paint(part) {
     const r = this.renderer, s = this.scene, t0 = performance.now(), { shell, close: c, sun: look } = this; this.due = false; r.info.reset();
     if (clock.value > this.open && this.open < 1) { clock.value = this.open; this.flicker(); } // as a small box it is a still picture, and on the way there what burns comes to rest
     this.see(part); this.far();
     this.near.intensity = look ? look.power * 0.85 * (shell.S.close ?? 1) * c * c : 0; this.key.intensity = this.keyPower * (1 - 0.55 * c);
     if (look) { const b = this.board, at = new THREE.Vector3(SPOT.player[0], PIECES.sideboard.top, SPOT.player[1]); b.updateMatrixWorld(); this.near.target.position.copy(b.localToWorld(at.clone())); this.near.position.copy(b.localToWorld(at.add(new THREE.Vector3(...look.from)))); }
-    s.updateMatrixWorld();
+    s.updateMatrixWorld(); s.matrixWorldAutoUpdate = false; // once for all that is drawn of it now
     // While a piece is in the air its two shadows take turns, a picture each, and the last picture has them both.
     const all = this.shade, { owed } = this, due = all || !this.touched.isEmpty() || !owed.key.isEmpty() || !owed.main.isEmpty();
     if (due) {
@@ -365,7 +365,7 @@ export class World {
       const o = new THREE.Mesh(glass.geometry, k.glass); o.frustumCulled = false; k.scene.add(o);
     }
     if (!k.now) {
-      this.paint(false); r.copyFramebufferToTexture(k.room); r.setClearColor(0, 1); r.clear(true, false, false);
+      this.paint(false); this.scene.matrixWorldAutoUpdate = true; r.copyFramebufferToTexture(k.room); r.setClearColor(0, 1); r.clear(true, false, false);
       this.within(this.f, () => { pane.overrideMaterial = k.white; r.render(pane, this.camera); pane.overrideMaterial = null; }); r.copyFramebufferToTexture(k.mask.value); k.now = true;
     }
     this.lived = time.value; this.shell.live(); paintInto(r, null, k.whole); this.within(this.f, () => { r.render(k.scene, this.camera); this.corners(this.f); });
