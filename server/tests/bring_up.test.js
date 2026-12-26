@@ -7,9 +7,9 @@ import { stack } from './stack.js';
 
 // The database of a home, opened while no server runs on it.
 const at = (home, job) => { const db = new DatabaseSync(path.join(home, 'seedee.sqlite')); try { return job(db); } finally { db.close(); } };
-const LAST = 'database/migrations/0015_scrobbling';
+const LAST = 'database/migrations/0016_profiles';
 // As the version before the last change to the tables left it.
-const makeOlder = (home) => at(home, (db) => { db.exec('drop table scrobbles; drop table scrobblers'); db.prepare('delete from adonis_schema where name = ?').run(LAST); });
+const makeOlder = (home) => at(home, (db) => { db.exec('drop table portraits; drop table profiles; alter table collection drop column shown'); db.prepare('delete from adonis_schema where name = ?').run(LAST); });
 const copiesIn = async (home) => (await fs.readdir(home)).filter((f) => f.startsWith('seedee-before')).sort();
 const names = (home) => at(home, (db) => db.prepare('select name from users').all().map((u) => u.name));
 
@@ -29,16 +29,16 @@ test('a database is copied before a newer version changes it, and only then', as
   const { home, ada } = await used(t, makeOlder);
   const s = await again(home);
   assert.equal((await s.call.as(ada)('/api/home')).data.user.name, 'Ada');
-  assert.deepEqual(await copiesIn(home), ['seedee-before-0015_scrobbling.sqlite']);
-  const copy = new DatabaseSync(path.join(home, 'seedee-before-0015_scrobbling.sqlite'), { readOnly: true });
+  assert.deepEqual(await copiesIn(home), ['seedee-before-0016_profiles.sqlite']);
+  const copy = new DatabaseSync(path.join(home, 'seedee-before-0016_profiles.sqlite'), { readOnly: true });
   assert.equal(copy.prepare('select name from users').get().name, 'Ada', 'with what was in it');
-  assert.equal(copy.prepare("select count(*) n from sqlite_master where name = 'scrobblers'").get().n, 0, 'as it was before');
+  assert.equal(copy.prepare("select count(*) n from sqlite_master where name = 'profiles'").get().n, 0, 'as it was before');
   copy.close();
-  if (process.platform !== 'win32') assert.equal((await fs.stat(path.join(home, 'seedee-before-0015_scrobbling.sqlite'))).mode & 0o777, 0o600);
+  if (process.platform !== 'win32') assert.equal((await fs.stat(path.join(home, 'seedee-before-0016_profiles.sqlite'))).mode & 0o777, 0o600);
   await s.close();
-  const was = (await fs.stat(path.join(home, 'seedee-before-0015_scrobbling.sqlite'))).mtimeMs, next = await again(home);
+  const was = (await fs.stat(path.join(home, 'seedee-before-0016_profiles.sqlite'))).mtimeMs, next = await again(home);
   await next.close();
-  assert.equal((await fs.stat(path.join(home, 'seedee-before-0015_scrobbling.sqlite'))).mtimeMs, was, 'the next start has nothing to change');
+  assert.equal((await fs.stat(path.join(home, 'seedee-before-0016_profiles.sqlite'))).mtimeMs, was, 'the next start has nothing to change');
 });
 
 test('an empty home gets no copy', async () => { const s = await stack(); assert.deepEqual(await copiesIn(s.home), []); await s.close(); });
@@ -50,24 +50,24 @@ test('old copies don’t pile up', async (t) => {
     await fs.writeFile(path.join(home, 'seedee-before.txt'), 'somebody’s own');
   });
   await (await again(home)).close();
-  assert.deepEqual(await copiesIn(home), ['seedee-before-0012_c.sqlite', 'seedee-before-0015_scrobbling.sqlite', 'seedee-before.txt']);
+  assert.deepEqual(await copiesIn(home), ['seedee-before-0012_c.sqlite', 'seedee-before-0016_profiles.sqlite', 'seedee-before.txt']);
 });
 
 test('a change that fails leaves the database as it was', async (t) => {
-  const { home, ada } = await used(t, (home) => { makeOlder(home); at(home, (db) => db.exec('create table scrobbles (x)')); }); // in the way of the new one
+  const { home, ada } = await used(t, (home) => { makeOlder(home); at(home, (db) => db.exec('create table portraits (x)')); }); // in the way of the new one
   await refused(home, /could not bring your collection up to date, so it was left as it was/);
   assert.deepEqual(names(home), ['Ada']);
-  assert.equal(at(home, (db) => db.prepare("select count(*) n from sqlite_master where name = 'scrobblers'").get().n), 0);
+  assert.equal(at(home, (db) => db.prepare("select count(*) n from sqlite_master where name = 'profiles'").get().n), 0);
   assert.deepEqual(await copiesIn(home), [], 'the copy is the database again');
   await refused(home, /left as it was/);
-  at(home, (db) => db.exec('drop table scrobbles'));
+  at(home, (db) => db.exec('drop table portraits'));
   const s = await again(home);
   assert.equal((await s.call.as(ada)('/api/home')).data.user.name, 'Ada');
   await s.close();
 });
 
 test('nothing is changed without a copy', { skip: process.platform === 'win32' && 'Windows has no folders of this kind' }, async (t) => {
-  const { home } = await used(t, async (home) => { makeOlder(home); await fs.mkdir(path.join(home, 'seedee-before-0015_scrobbling.sqlite.part', 'x'), { recursive: true }); });
+  const { home } = await used(t, async (home) => { makeOlder(home); await fs.mkdir(path.join(home, 'seedee-before-0016_profiles.sqlite.part', 'x'), { recursive: true }); });
   await refused(home, /could not make a copy of it first .*Nothing was changed/);
   assert.equal(at(home, (db) => db.prepare('select count(*) n from adonis_schema where name = ?').get(LAST).n), 0);
 });

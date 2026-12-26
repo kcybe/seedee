@@ -14,7 +14,7 @@ export default class MediaMiddleware {
       : route?.pattern === '/api/loudness' ? String(request.input('ids')).split(',').every(isStarterSong)
         : route?.pattern.startsWith('/api/art') && isStarterRecord(String(artist), String(title))
     const picture = ['/api/img', '/api/face'].includes(route?.pattern ?? '')
-    if (!free && !(typeof key === 'string' && (await opens(key))) && !(await auth.check()) && !(picture && (await isFresh()))) throw fail(401, 'Sign in first')
+    if (!free && !(await opens(key)) && !(await auth.check()) && !(picture && (await isFresh()))) throw fail(401, 'Sign in first')
     return next()
   }
 }

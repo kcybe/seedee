@@ -9,6 +9,7 @@ import { fail } from '#services/errors'
 import { forgetLoved } from '#services/loved'
 import { keyOf } from '#services/media_key'
 import { isFresh, letOthersIn, letsOthersIn } from '#services/owner'
+import { introduce } from '#services/people'
 import { wantPlays } from '#services/plays'
 import { stockShelf } from '#services/shelf'
 
@@ -52,7 +53,9 @@ export default class AccountsController {
     const password = d.password
     const user = await db.transaction(async (t) => {
       const owner = !(await t.from('users').select('id').first()) // asked again in here, so there is only ever one
-      return User.create({ ...d, password, owner }, { client: t })
+      const user = await User.create({ ...d, password, owner }, { client: t })
+      await introduce(user.id, user.name, t)
+      return user
     })
     await stockShelf(user.id)
     return response.status(201).send(await pass(user, device))

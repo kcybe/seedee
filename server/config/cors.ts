@@ -11,7 +11,7 @@ export const mayAsk = (origin: string, host?: string) =>
 export default defineConfig({
   enabled: true,
   origin: (origin, ctx) => mayAsk(origin, ctx.request.header('host')),
-  methods: ['GET', 'HEAD', 'POST', 'PATCH', 'DELETE'],
+  methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'],
   headers: true,
   exposeHeaders: ['content-range', 'accept-ranges', 'retry-after'],
   credentials: false, // who is asking is in a header, not in a cookie

@@ -34,7 +34,7 @@ export async function stack(env = {}, how = {}) {
   let people = 0;
   // Somebody with an account. The first one owns the server; it lets the others in.
   async function member(name = 'Ada') {
-    const person = { name, email: `${name.toLowerCase()}${++people}@example.com`, password: 'correct horse' };
+    const person = { name, email: `${name.toLowerCase().replace(/[^a-z]/g, '')}${++people}@example.com`, password: 'correct horse' };
     if (people > 1) await asking(owner)('/api/server', { method: 'PATCH', body: { signups: true } });
     const { status, data } = await call('/api/sign-up', { method: 'POST', body: person });
     if (status !== 201) throw new Error(data.error);

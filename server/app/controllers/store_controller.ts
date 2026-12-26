@@ -1,7 +1,7 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import vine from '@vinejs/vine'
 import { aiArtists } from '#services/ai'
-import { burnedOf } from '#services/burned'
+import { burnedFor } from '#services/burned'
 import { isWritten } from '#services/cd'
 import { catalogue } from '#services/catalogue'
 import { fail } from '#services/errors'
@@ -34,7 +34,7 @@ export default class StoreController {
   }
   artist = ({ request }: HttpContext) => { const { id, name } = request.qs(); return catalogue.artist(id ? { id: needed(id, 40) } : { name: needed(name, 160) }) }
   album = async ({ request, params, auth }: HttpContext) => {
-    if (BURN_ID.test(params.id) && auth.user) return cased(await burnedOf(auth.user.id, params.id))
+    if (BURN_ID.test(params.id) && auth.user) return cased(await burnedFor(auth.user.id, params.id))
     if (LOVED_ID.test(params.id) && auth.user) return cased(await lovedOf(auth.user.id, params.id))
     return MIX_ID.test(params.id) && auth.user ? cased(await mixOf(auth.user, params.id)) : catalogue.album(needed(params.id, 60), hint(request.qs()))
   }
