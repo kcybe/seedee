@@ -7,7 +7,8 @@ export const ROOMS = {
     ],
     wall: [{ is: 'smile', at: [21, 14], tint: 'sunny' }, { is: 'wavymirror', at: [28, 14], tint: 'lilac' }],
     ledge: 15 } },
-  neon: { name: 'Neon', style: 'neon', line: 'Insert coin, turn it up', room: { v: 1, look: 'night', shell: 'neon', finish: { wall: ['tiles', '#4a3f68'], floor: ['tiles', '#2a2735'] }, board: { place: 'left', tint: 'black' },
+  // The shell of this room is to be `neon`, the one with tubes in its corners, as soon as there is one: its walls and floor were chosen for that.
+  neon: { name: 'Neon', style: 'neon', line: 'Insert coin, turn it up', room: { v: 1, look: 'night', shell: 'parlour', finish: { wall: ['tiles', '#4a3f68'], floor: ['tiles', '#2a2735'] }, board: { place: 'left', tint: 'black' },
     things: [
       { is: 'arcade', at: [11, 2], turn: 7, tint: 'violet' }, { is: 'synth', at: [1, 7], turn: 2, tint: 'ink' }, { is: 'gamingchair', at: [6, 6], turn: 7, tint: 'violet' }, { is: 'lightbars', at: [8, 2], turn: 0, tint: 'dusk' },
       { is: 'glowcube', at: [4, 4], turn: 1, tint: 'blue' }, { is: 'beanbag', at: [11, 8], turn: 0, tint: 'plum' },

@@ -65,15 +65,7 @@ export function limb(pts, r, { n = 24, m = 16, closed = false } = {}) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
 export const tipped = (t, much = 0.06) => sqrt(clamp(1 - (1 - min(1, t / much)) ** 2)) * sqrt(clamp(1 - (1 - min(1, (1 - t) / much)) ** 2)); // round at both ends, for limb
-// A box with its edges broken, in 44 triangles. The faces keep their own light up to the edge, and the edge goes from one to the other, so it looks round.
-export function brick(w, h, d, r = 0.04) {
-  const H = [w / 2, h / 2, d / 2], pos = [], nor = [], idx = [], at = (sx, sy, sz, a) => (((sx + 1) / 2) * 4 + ((sy + 1) / 2) * 2 + (sz + 1) / 2) * 3 + a, S = [-1, 1]; r = min(r, w / 2.01, h / 2.01, d / 2.01);
-  for (const sx of S) for (const sy of S) for (const sz of S) for (let a = 0; a < 3; a++) { const s = [sx, sy, sz]; pos.push(...s.map((v, i) => v * (H[i] - (i === a ? 0 : r)))); nor.push(...s.map((v, i) => (i === a ? v : 0))); }
-  const face = (...q) => { const v = q.map((i) => V(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2])), n = v[1].clone().sub(v[0]).cross(v[2].clone().sub(v[0])), out = v.reduce((a, b) => a.clone().add(b)); if (n.dot(out) < 0) q.reverse(); for (let i = 2; i < q.length; i++) idx.push(q[0], q[i - 1], q[i]); };
-  for (let a = 0; a < 3; a++) { const b = (a + 1) % 3, c = (a + 2) % 3, to = (sa, sb, sc) => { const s = []; s[a] = sa; s[b] = sb; s[c] = sc; return s; }; for (const s of S) { face(...[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => at(...to(s, u, v), a))); for (const t of S) face(at(...to(-1, s, t), b), at(...to(1, s, t), b), at(...to(1, s, t), c), at(...to(-1, s, t), c)); } }
-  for (const sx of S) for (const sy of S) for (const sz of S) face(at(sx, sy, sz, 0), at(sx, sy, sz, 1), at(sx, sy, sz, 2));
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx); return g;
-}
+export { slab as brick } from '../shape.js';
 // A tube bent in one plane, with corners only where there are points.
 export function bow(pts, r, { m = 6, closed = false, z = 0 } = {}) {
   const N = pts.length, pos = [], nor = [], idx = [];
