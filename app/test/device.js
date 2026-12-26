@@ -24,11 +24,12 @@ after(async () => { await browser?.close(); await vite?.close(); });
 
 // The app on a new device, on the server `s`. `as` is somebody with an account who is signed in there. With the
 // `context` of another one it is a second tab on that device. `calm`: somebody who doesn't like to see things move. `first` runs in the page before the app does.
-async function device(s, { as, at = '/', scans, context, viewport = { width: 900, height: 600 }, calm = true, first } = {}) {
-  const pass = as && { token: as.token, key: as.key };
+// `apart`: the server has another address than the page, as it has for the window of the app. Nothing is passed on then, which would also turn off what the browser keeps.
+async function device(s, { as, at = '/', scans, context, viewport = { width: 900, height: 600 }, calm = true, first, apart = false } = {}) {
+  const pass = as && { token: as.token, key: as.key }, place = apart ? s.url : '';
   context ??= await browser.newContext({
     viewport, reducedMotion: calm ? 'reduce' : 'no-preference',
-    storageState: { cookies: [], origins: pass ? [{ origin: home, localStorage: [{ name: 'seedee.server', value: JSON.stringify({ place: '', passes: { '': pass } }) }] }] : [] },
+    storageState: { cookies: [], origins: pass ? [{ origin: home, localStorage: [{ name: 'seedee.server', value: JSON.stringify({ place, passes: { [place]: pass } }) }] }] : [] },
   });
   const page = await context.newPage(), errors = [];
   page.setDefaultTimeout(15_000);
@@ -40,7 +41,7 @@ async function device(s, { as, at = '/', scans, context, viewport = { width: 900
   });
   if (first) await page.addInitScript(first);
   let polls = 0;
-  await page.route((u) => u.origin === home && u.pathname.startsWith('/api/'), (route) => {
+  if (!apart) await page.route((u) => u.origin === home && u.pathname.startsWith('/api/'), (route) => {
     const u = new URL(route.request().url());
     if (scans && u.pathname.startsWith('/api/art/')) return route.fulfill({ path: path.join(import.meta.dirname, '../public/art/kid-a-disc.jpg') });
     if (scans && u.pathname === '/api/art') return route.fulfill({ json: polls++ ? { making: false, scans: Object.fromEntries(scans.map((k) => [k, `/api/art/${k}`])) } : { making: true, scans: {} } });

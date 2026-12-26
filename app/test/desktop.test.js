@@ -148,4 +148,17 @@ suite('the desktop app', (it) => [
     }
     assert.equal(await taken(await on({ as })), false); // no Linux, nothing to mend
   }),
+  // An <img> doesn't say which page it is on, so what the browser keeps of it isn't for the page to read. A video has only one cover, big and small.
+  it('a cover that was looked at in the store is on the case as well', async ({ s, on }) => {
+    const id = 'yt:livevideo00', a = await on({ as: await s.member('Ada'), at: `/album/${encodeURIComponent(id)}`, first: inShell(), apart: true }), { page } = a;
+    await page.locator('.album .cover img.here').waitFor();
+    const { art, free } = await page.evaluate(async () => { const art = document.querySelector('.album .cover img').src; return { art, free: await fetch(art).then(() => true, () => false) }; });
+    assert.equal(new URL(art).origin, s.url); assert.equal(free, false, 'the browser has a copy that can’t be read');
+    await page.getByRole('button', { name: 'Add to collection' }).click();
+    // a stand-in would be 1024 wide, and what the made-up YouTube sends is 48
+    const cover = () => until(() => page.evaluate((id) => window.__cd?.cases.find((c) => c.album.id === id)?.prints.cover?.image.width, id));
+    assert.equal(await cover(), 48);
+    assert.equal(await page.evaluate((art) => fetch(art).then((r) => r.ok, () => false), art), true, 'from now on it can');
+    await page.goto(new URL('/', page.url()).href); assert.equal(await cover(), 48);
+  }),
 ]);

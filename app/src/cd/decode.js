@@ -10,8 +10,10 @@ export async function decode(from, square = false) {
   last = mine.catch(() => {});
   return mine;
 }
+// In the app the pictures come from another address than the page. One that an <img> showed first is kept without the word that this page may read it, for a month, and
+// then can't be had here. Asked for anew, it is kept with that word, and will do for both.
 async function fetched(url) {
-  const r = await fetch(url);
+  const r = await fetch(url).catch(() => fetch(url, { cache: 'reload' }));
   if (!r.ok) throw new Error(`The picture answered ${r.status}`);
   return r.blob();
 }
