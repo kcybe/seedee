@@ -73,11 +73,12 @@ export class World {
   // ---------- a room ----------
   show(doc, ids) {
     const look = readLook(doc.look), known = this.shell?.name === doc.shell && this.lookCode === doc.look, r = this.renderer;
-    this.doc = doc;
+    const finish = JSON.stringify(doc.finish), wall = () => { const c = new THREE.Color(doc.finish?.wall?.[1] ?? look.changes.room ?? this.shell.S.wall); air.value.copy(c); const peak = Math.max(c.r, c.g, c.b); roomTint.value.copy(c).multiplyScalar(0.92 / Math.max(peak, 0.35)).lerp(new THREE.Color(1, 1, 1), 0.12); };
+    this.doc = doc; if (known && this.finish !== finish) { this.shell.wear(doc.finish); wall(); } this.finish = finish;
     if (!known) {
       this.shell?.dispose(); if (this.shell) this.scene.remove(this.shell.group);
       this.mirror ??= this.makeMirror();
-      const shell = this.shell = buildShell(doc.shell, look.changes.room, r, this.mirror); this.scene.add(shell.group); this.lookCode = doc.look;
+      const shell = this.shell = buildShell(doc.shell, look.changes.room, r, this.mirror, doc.finish, () => this.stir()); this.scene.add(shell.group); this.lookCode = doc.look;
       const S = shell.S; this.around?.dispose(); this.studio?.dispose();
       this.around = surroundings(r, S.env); this.studio = surroundings(r, look); this.scene.environment = this.around.texture; this.scene.environmentIntensity = S.env.power;
       const k = S.key; this.key.position.set(...k.from); this.key.target.position.set(...k.to); this.key.angle = k.angle; this.key.penumbra = 0.4; this.key.color.set(k.colour); this.keyPower = k.power; this.key.intensity = k.power; this.key.shadow.radius = k.blur; this.key.map = shell.cookie.texture;
@@ -85,7 +86,7 @@ export class World {
       this.key.updateMatrixWorld(); this.key.target.updateMatrixWorld(); shell.shine(this.key); shell.live();
       this.fill.position.set(...S.fill.at); this.fill.intensity = S.fill.power; this.fill.color.set(S.fill.colour);
       this.near.color.set(look.sun.colour ?? '#ffffff'); this.near.shadow.radius = look.sun.blur; this.sun = look.sun;
-      const wall = new THREE.Color(look.changes.room ?? S.wall); air.value.copy(wall); lampTint.value.set(look.lamp).convertLinearToSRGB(); const peak = Math.max(wall.r, wall.g, wall.b); roomTint.value.copy(wall).multiplyScalar(0.92 / Math.max(peak, 0.35)).lerp(new THREE.Color(1, 1, 1), 0.12);
+      wall(); lampTint.value.set(look.lamp).convertLinearToSRGB();
       this.player.wear(look, () => this.stir()); this.player.update(0); this.dress(this.player.group); for (const m of clearMaterials()) { m.envMap = this.studio.texture; m.envMapIntensity = 0.8; } this.row.group.traverse((o) => o.isMesh && this.envOf(o)); this.board.userData.known = null;
     }
     this.lit.value = 1; this.ids = ids;
