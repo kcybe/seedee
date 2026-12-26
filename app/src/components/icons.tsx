@@ -18,6 +18,9 @@ export const Shuffle = () => <Icon d="M3.5 7h3c5 0 6 10 11 10h3M3.5 17h3c5 0 6-1
 export const Repeat = ({ one }: { one?: boolean }) => <Icon d={`M4 12v-1.5a4 4 0 014-4h11M16 3.5l3 3-3 3M20 12v1.5a4 4 0 01-4 4H5M8 14.5l-3 3 3 3${one ? 'M11 10.8l1.6-1.3v5' : ''}`} />;
 export const Mic = () => <Icon d="M12 14.5a3 3 0 003-3V7a3 3 0 00-6 0v4.5a3 3 0 003 3zM6 11.5a6 6 0 0012 0M12 17.5V21" />;
 export const Heart = () => <Icon d="M12 20.2C7.2 16.6 3.2 13.2 3.2 9.1 3.2 6.4 5.3 4.4 7.8 4.4c1.7 0 3.3.9 4.2 2.5.9-1.6 2.5-2.5 4.2-2.5 2.5 0 4.6 2 4.6 4.7 0 4.1-4 7.5-8.8 11.1z" />;
+export const Camera = () => <Icon d="M4 8.5a2 2 0 012-2h1.8l1.5-2h5.4l1.5 2H18a2 2 0 012 2V17a2 2 0 01-2 2H6a2 2 0 01-2-2zM12 15.8a3.2 3.2 0 100-6.4 3.2 3.2 0 000 6.4z" />;
+export const Lock = () => <Icon d="M7 11h10a1.5 1.5 0 011.5 1.5v6A1.5 1.5 0 0117 20H7a1.5 1.5 0 01-1.5-1.5v-6A1.5 1.5 0 017 11zM8.5 11V8a3.5 3.5 0 017 0v3" />;
+export const Eye = () => <Icon d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 15a3 3 0 100-6 3 3 0 000 6z" />;
 export const Head = () => <Icon d="M12 12.2a4 4 0 100-8 4 4 0 000 8zM4.6 20c.7-3.6 3.7-5.3 7.4-5.3s6.7 1.7 7.4 5.3" />;
 /** The app's name, drawn, in the colour of the text around it; .mark in styles.css says how wide. */
 export const Wordmark = () => <><svg viewBox={Object.values(SIZE).join(' ')} aria-hidden="true"><path fillRule="evenodd" d={LETTERS} /></svg><span className="sr">Seedee</span></>;

@@ -3,7 +3,7 @@ import test from 'node:test';
 import { contrast, lch, mix } from '../src/lib/colour.ts';
 import { FINISHES, THEMES, THEME_IDS, codeOf, paper, readLook, tones } from '../src/lib/looks.ts';
 import { home, suite } from './device.js';
-import { app, signIn, somebody, until } from './steps.js';
+import { app, own, signIn, somebody, until } from './steps.js';
 
 // from oklch() to how a screen writes it, by the browser's own rules and not ours
 const solid = (page, colours) => page.evaluate((colours) => { const c = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d'); return colours.map((v) => { c.fillStyle = v; c.fillRect(0, 0, 1, 1); return `#${[...c.getImageData(0, 0, 1, 1).data].slice(0, 3).map((n) => n.toString(16).padStart(2, '0')).join('')}`; }); }, colours);
@@ -100,7 +100,7 @@ suite('looks', (it) => [
   }),
   it('it belongs to whoever chose it: a guest takes it along into the account they make, and nobody else gets it', async ({ s, on }) => {
     const bob = await s.member('Bob'); await s.member('Eve'); // who can let others in
-    const a = await on(), { page } = a, kept = () => page.evaluate(() => localStorage.getItem('seedee.look')), out = async () => { await page.getByRole('link', { name: /^Your account, / }).click(); await page.getByRole('button', { name: 'Sign out' }).click(); await a.closed(); await page.getByRole('link', { name: 'Sign in' }).waitFor(); };
+    const a = await on(), { page } = a, kept = () => page.evaluate(() => localStorage.getItem('seedee.look')), out = async () => { await own(a, 'Account'); await page.getByRole('button', { name: 'Sign out' }).click(); await a.closed(); await page.getByRole('link', { name: 'Sign in' }).waitFor(); };
     const take = async (code) => { await page.goto(`${home}/look/${code}`); await page.getByRole('button', { name: 'Use this look' }).click(); await a.closed(); await dressed(a, code); await page.reload(); await a.view('browse'); await dressed(a, code); };
     await take('night-white');
     // somebody who has an account wears what they chose there, which is nothing yet
@@ -108,11 +108,11 @@ suite('looks', (it) => [
     await take('walnut-white'); await page.evaluate(async () => { await (await import('/src/lib/preferences.ts')).prefer({ translateTo: 'fr' }); });
     await page.getByRole('link', { name: 'Sign in' }).click(); await page.getByRole('link', { name: 'Create an account' }).click();
     const form = page.locator('.auth'); await form.getByLabel('Name').fill('Ada'); await form.getByLabel('Email').fill('ada@example.com'); await form.getByLabel('Password').fill('correct horse'); await form.getByRole('button', { name: 'Create account' }).click();
-    await page.getByRole('link', { name: 'Your account, Ada' }).click(); await page.getByRole('radio', { name: 'Your Walnut' }).waitFor(); await dressed(a, 'walnut-white');
+    await own(a, 'Account', 'Ada'); await page.getByRole('radio', { name: 'Your Walnut' }).waitFor(); await dressed(a, 'walnut-white');
     const ada = (await s.call('/api/sign-in', { method: 'POST', body: { email: 'ada@example.com', password: 'correct horse' } })).data;
     assert.equal((await s.call.as(ada)('/api/home')).data.user.preferences.translateTo, 'fr', 'with the rest of what they chose'); assert.equal(await keptBy(s, ada), 'walnut-white walnut-white');
     await page.click('#store-close'); await out(); await dressed(a, 'studio'); assert.equal(await kept(), null);
-    await signIn(a, bob); await dressed(a, 'studio'); await page.getByRole('link', { name: 'Your account, Bob' }).click(); await page.getByRole('radio', { name: 'Studio', exact: true }).waitFor();
+    await signIn(a, bob); await dressed(a, 'studio'); await own(a, 'Account', 'Bob'); await page.getByRole('radio', { name: 'Studio', exact: true }).waitFor();
     assert.equal(await page.getByRole('radio', { name: /^Your / }).count(), 0); await pick(a, 'Rain'); await dressed(a, 'rain'); await until(async () => await keptBy(s, bob) === 'rain');
   }),
   it('somebody makes their own, and it stays when they choose another', async ({ s, on }) => {
@@ -191,7 +191,8 @@ suite('looks', (it) => [
     s.yt.lasting(200); let more; const held = new Promise((ok) => { more = ok; }); await page.route('**/api/store/radio/*', async (r) => { await held; return r.fallback(); });
     await page.locator('.list').getByRole('button', { name: 'Start radio from Airbag' }).click(); await a.view('playing'); await a.playing();
     const n = await songs(); await page.locator('#tracks li > button:first-child').nth(n - 2).click(); await a.playing(); const title = await a.title();
-    await page.evaluate(() => { window.stops = 0; __cd.deck.el.addEventListener('pause', () => { window.stops++; }); document.querySelector('a[href="/account"]').click(); });
+    await page.evaluate(() => { window.stops = 0; __cd.deck.el.addEventListener('pause', () => { window.stops++; }); document.querySelector('.me').click(); });
+    await page.waitForSelector('[role=menu]', { state: 'attached' }); await page.evaluate(() => document.querySelector('[role=menuitem][href="/account"]').click()); // out of sight while a disc plays
     await pick(a, 'Walnut'); await dressed(a, 'walnut'); more(); await pick(a, 'Rain'); await page.waitForFunction((n) => __cd.catalog[__cd.S.loaded].tracks.length > n, n); await dressed(a, 'rain'); await pick(a, 'Jelly'); await dressed(a, 'jelly');
     assert.deepEqual([await a.shelf(), await a.title(), await page.evaluate(() => [__cd.deck.playing, window.stops])], [shelf, title, [true, 0]]);
     await page.click('#store-close'); await a.closed(); await a.view('playing'); assert.equal(await page.locator('#tracks li').count(), await songs());

@@ -14,6 +14,8 @@ HOST=0.0.0.0 ./node bin/server.js
 
 Now make your account, right away: the first account made on a server owns it. After that nobody else can sign up until the owner turns on *Others can create an account*.
 
+With more than one account, people can look at each other's discs, if they [let themselves be found](how-it-works.md#profiles). Everybody decides that for themselves; it is off at first, and the owner of the server can't turn it on for them.
+
 In the app, choose *On a server you have* and type the address. A phone can open the same address in its browser.
 
 Outside your own network, put the server behind something that adds https. Browsers also want https before they let a web page use the microphone, open without a connection or go on a home screen as an app. If it passes on the host name or sends `X-Forwarded-For`, the server compresses its longer answers itself; the page’s own files are up to the proxy.
@@ -41,7 +43,7 @@ The server has to reach `ws.audioscrobbler.com` and `api.listenbrainz.org` for t
 
 ## Backup
 
-Back up `SEEDEE_HOME` and the music folder and you have everything. Its `Pictures` folder can be left out, or deleted at any time: covers from the store and of your own records are kept there, the latter at about 250 KB each, and are fetched or made again when somebody looks at them.
+Back up `SEEDEE_HOME` and the music folder and you have everything. Profiles, with their pictures and rooms, are in the database. Its `Pictures` folder can be left out, or deleted at any time: covers from the store and of your own records are kept there, the latter at about 250 KB each, and are fetched or made again when somebody looks at them.
 
 ## Going back
 

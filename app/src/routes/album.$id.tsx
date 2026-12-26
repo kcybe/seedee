@@ -61,8 +61,8 @@ function Page({ album: a, at = -1 }: { album: Disc & Partial<Pick<Album, 'tracks
       <Jewel disc={a} big />
       <div>
         <h1>{a.title}</h1>
-        <p className="by">{a.kind === 'Video' || a.kind === 'Mix' ? a.artist : <Link {...artistLink(leadOf(a))}>{a.artist}</Link>}</p>
-        <p className="facts">{[a.year, tracks.length > 0 && count(tracks.length, 'song'), total > 0 && long(total), burned && roomLeft(tracks)].filter(Boolean).join(' · ')}</p>
+        <p className="by">{a.of ? <>Burned by <Link to="/people/$handle" params={{ handle: a.of.handle }}><bdi>{a.of.name}</bdi></Link></> : a.kind === 'Video' || a.kind === 'Mix' ? a.artist : <Link {...artistLink(leadOf(a))}>{a.artist}</Link>}</p>
+        <p className="facts">{[a.year, tracks.length > 0 && count(tracks.length, 'song'), total > 0 && long(total), burned && !a.of && roomLeft(tracks)].filter(Boolean).join(' · ')}</p>
         <div className="buttons" hidden={!a.tracks}>
           <Job className="cta" ref={main} job={() => play(a, at >= 0 ? { at } : null)}>{at >= 0 ? 'Play song' : 'Play disc'}</Job>
           {!own && !isWritten(a) && <Job className="cta quiet" ref={other} job={add}>Add to collection</Job>}

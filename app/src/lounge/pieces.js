@@ -1,10 +1,11 @@
 // Everything a room can have in it. Each piece says what it is called, what kind of thing it is, how much room it takes, in which tints it comes, how it is made and of what:
 //   name, kind                 'seat', 'table', 'light', 'rug', 'wall', 'plant', 'storage' or 'thing'
+//   style                      the taste it belongs to, as 'library' or 'neon'
 //   floor or wall              where it goes. On the floor also: `lies` flat, `hangs` from the ceiling at a height, `tops`: small enough to stand on a table
 //   size, high, round          how wide and deep it is (on a wall: how wide and tall), and how high; `round` is measured as a circle
 //   top                        how high its own top is, if a small thing can stand on it
 //   over                       what of it hangs out over other things, so that only the wall is in its way: how far to the right and to the front, and how big
-//   lamp                       what light it gives, see World.setLamps; `warm` is its colour, if it isn't that of a bulb
+//   lamp                       what light it gives, see World.setLamps; `warm` is its colour, if it isn't that of a bulb, or says it for each tint
 //   tints, any                 its colours, as { key: [name, colour] }, and whether it takes any other as well
 //   make()                     its shape, one geometry to a material (Piece in shape.js)
 //   stuff(tint, lit, map)      its materials, by the same names

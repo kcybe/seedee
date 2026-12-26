@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { songFile } from '../../server/tests/youtube.js';
 import { home, suite } from './device.js';
-import { change, collection, row, somebody, until } from './steps.js';
+import { change, collection, me, own, row, somebody, until } from './steps.js';
 
 // The server has every song of a record in its folder.
 const saved = (s, who, id) => until(async () => { const { have, total } = (await s.call.as(who)('/api/downloads')).data.local[id] ?? {}; return total && have === total; });
@@ -103,7 +103,7 @@ suite('the app', (it) => [
     await a.page.getByText('OK Computer is on your shelf').waitFor();
     assert.deepEqual(await a.shelf(), ['OK Computer', 'Kid A']);
     await a.page.click('#store-close'); await a.front('OK Computer');
-    await a.page.getByRole('link', { name: 'Your account, Grace Hopper' }).click();
+    await own(a, 'Account', 'Grace Hopper');
     await a.page.getByText('2 discs, since').waitFor();
     await a.page.getByRole('button', { name: 'Sign out' }).click();
     await a.page.getByRole('link', { name: 'Sign in' }).waitFor();
@@ -193,9 +193,9 @@ suite('the app', (it) => [
     await page.route('**/api/home', async (r) => { asked.push(r.request().headers().authorization); if (asked.length > 1) return r.fallback(); const got = await r.fetch({ url: `${s.url}/api/home` }); await held; return r.fulfill({ response: got }); });
     await page.evaluate(async () => { const { setLink } = await import('/src/lib/server.ts'); setLink(false); setLink(true); }); await until(() => asked.length);
     await form.getByRole('button', { name: 'Sign in' }).click(); await until(() => page.evaluate(() => JSON.parse(localStorage.getItem('seedee.server')).passes['']));
-    go(); await page.getByRole('link', { name: 'Your account, Ada' }).waitFor(); await page.waitForTimeout(300);
+    go(); await me(a, 'Ada').waitFor(); await page.waitForTimeout(300);
     assert.equal(asked[0], undefined, 'that was asked as a guest');
-    await page.reload(); await a.view('browse'); await page.getByRole('link', { name: 'Your account, Ada' }).waitFor();
+    await page.reload(); await a.view('browse'); await me(a, 'Ada').waitFor();
   }),
   it('what the server answers after somebody else signed in is not theirs', async ({ s, on }) => {
     const ada = await somebody(s), bob = await somebody(s, 'Bob'); await collection(s, ada.person, 'MPREb_okcomp');
@@ -336,6 +336,6 @@ suite('the app', (it) => [
     cut = false;
     await a.page.getByRole('button', { name: 'Try again' }).click();
     await a.view('browse');
-    await a.page.getByRole('link', { name: 'Your account, Ada' }).waitFor();
+    await me(a, 'Ada').waitFor();
   }),
 ]);
