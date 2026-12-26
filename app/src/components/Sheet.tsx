@@ -35,10 +35,13 @@ export function Sheet({ children }: { children: ReactNode }) {
   // a new page takes the focus, unless somebody is typing
   useEffect(() => { if (open && document.activeElement?.id !== 'find') page.current?.focus({ preventScroll: true }); }, [open, was]);
 
-  // Back leaves the sheet's own pages alone: once there are none left it goes to the store.
+  // Back leaves the sheet's own pages alone: once there are none left it goes to the store, or out of a room to whose it is.
   const began = useRef<number | null>(null);
   useEffect(() => { began.current = open ? began.current ?? index(router) : null; }, [open, router]);
-  const back = () => { if (index(router) > (began.current ?? 0)) router.history.back(); else navigate({ to: '/store' }); };
+  const back = () => {
+    const [, handle] = /^\/people\/([^/]+)\/room$/.exec(path) ?? [];
+    if (index(router) > (began.current ?? 0)) router.history.back(); else if (handle) navigate({ to: '/people/$handle', params: { handle: decodeURIComponent(handle) }, replace: true }); else navigate({ to: '/store' });
+  };
   const close = () => { if (router.state.location.pathname !== '/') navigate({ to: '/' }); };
 
   return (

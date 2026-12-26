@@ -8,6 +8,8 @@ const cube = (a) => a.page.locator('.room-cube'), ready = (a) => a.page.waitForF
 const inside = (a) => a.page.waitForFunction(() => document.body.dataset.lounge === 'room'), outside = (a) => a.page.waitForFunction(() => !document.body.dataset.lounge && !window.__visit.flying);
 // The camera moves as it does where it is drawn, and this writes down where it was in each picture.
 const flies = (a) => a.page.evaluate(() => { const v = window.__visit, w = v.world, { tick } = v; window.__noDraw = false; w.draw = w.drawPane = () => {}; window.way = []; v.tick = function (now) { tick.call(this, now); if (this.flying) window.way.push([this.open, performance.now()]); }; });
+// How long a flight took as the camera has it, which doesn't make up for a picture that came late (visit.js, tick).
+const clock = (w) => w.slice(1).reduce((ms, [, t], i) => ms + Math.min(50, t - w[i][1]), 0);
 const way = (a) => a.page.evaluate(() => window.way.splice(0)), steps = (w) => w.slice(1).map(([p], i) => Math.abs(p - w[i][0]));
 
 suite('the small room on a profile', (it) => [
@@ -15,7 +17,7 @@ suite('the small room on a profile', (it) => [
     await seen(s, 'Bea'); const ada = await s.member('Ada'), a = await on({ as: ada, at: '/people/bea' }), { page } = a, { keyboard } = page;
     await ready(a); assert.equal(await cube(a).getAttribute('aria-label'), 'Bea’s room'); const long = await page.evaluate(() => history.length), stands = () => until(() => page.evaluate(() => document.activeElement.className === 'room-cube'));
     await cube(a).focus(); await keyboard.press('Enter'); await a.at('/people/bea/room'); await inside(a); assert.equal(await page.locator('.lounge h1').textContent(), 'Bea’s room');
-    await page.getByRole('button', { name: 'Back to their profile' }).click(); await a.at('/people/bea'); await outside(a); await stands();
+    await page.locator('#store-back').click(); await a.at('/people/bea'); await outside(a); await stands();
     await keyboard.press('Enter'); await inside(a); await keyboard.press('Escape'); await a.at('/people/bea'); await outside(a); await stands();
     await keyboard.press('Enter'); await inside(a); await page.goBack(); await a.at('/people/bea'); await outside(a); assert.equal(await page.evaluate(() => document.querySelector('#store').open), true);
     assert.equal(await page.evaluate(() => history.length), long + 1, 'nothing piles up behind Back');
@@ -23,7 +25,7 @@ suite('the small room on a profile', (it) => [
   it('flies there in about a second, all of it from one place to the next, and stops softly', async ({ s, on }) => {
     await seen(s, 'Bea'); const a = await on({ as: await s.member('Ada'), at: '/people/bea', calm: false }), { page } = a; await ready(a); await flies(a);
     await page.evaluate(() => { window.seen = []; new MutationObserver(() => { const e = document.querySelector('.lounge[data-there] > header'); if (e && !seen.length) seen.push(+getComputedStyle(e).opacity); }).observe(document.body, { subtree: true, childList: true, attributes: true }); });
-    await cube(a).click(); await inside(a); const there = await way(a), took = there.at(-1)[1] - there[0][1];
+    await cube(a).click(); await inside(a); const there = await way(a), took = clock(there);
     assert.ok(there[0][0] < 0.04, 'it begins where the small room stands'); assert.ok(took > 500 && took < 2500, `it took ${took} ms`); assert.ok(there.every(([p], i) => !i || p >= there[i - 1][0]), 'it only ever comes closer'); assert.ok(steps(there).at(-1) < 0.01); assert.ok(await page.evaluate(() => seen[0] < 0.5), 'and what there is to press comes softly');
     await page.keyboard.press('Escape'); await outside(a); const home = await way(a); assert.ok(home.every(([p], i) => !i || p <= home[i - 1][0]));
   }),

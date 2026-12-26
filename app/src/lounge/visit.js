@@ -8,10 +8,9 @@ import { LEDGE, readRoom } from './doc.js';
 import { shapeOf, shaped } from './pieces.js';
 import { stock } from './records.js';
 import { begin } from './rooms.js';
-import { World } from './world.js';
+import { World, blind } from './world.js';
 import { frame } from '../lib/frame.ts';
 
-const blind = () => import.meta.env.DEV && window.__noDraw; // as in cd/stage.js: tests run the clock without drawing
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 // A moment in which nothing else goes on. What is made for a room is made in small pieces, or the page that is just opening would stand still.
 const idle = () => new Promise((ok) => (window.requestIdleCallback ? requestIdleCallback(ok, { timeout: 200 }) : setTimeout(ok, 12)));
@@ -161,7 +160,7 @@ export class Visit {
     this.#fold(dt);
     if (stage.w !== w.W || stage.h !== w.H) { this.#measure(); if (this.open < 1) { if (this.flying) this.#cube(); else this.still(); } }
     if (this.flying) this.#fly(dt, now);
-    else if (this.open === 1) { this.#printed(); if (blind()) w.due = false; w.tick(now); this.#said(); }
+    else if (this.open === 1) { this.#printed(); w.tick(now); this.#said(); }
     else {
       if (this.fresh.size) { this.#printed(); if (!this.over) this.still(); }
       this.#sway(dt);

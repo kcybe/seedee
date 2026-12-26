@@ -33,9 +33,9 @@ suite('a room', (it) => [
   }),
   it('of one’s own is saved a moment after the last change, once', async ({ s, on }) => {
     const ada = await seen(s, 'Ada'); await s.call.as(ada)('/api/profile/room', post(ROOM, 'PUT')); const a = await on({ as: ada, at: '/people/ada/room' }), { page } = a, sent = await puts(a); await inside(a);
-    await button(a, 'Decorate').click(); const tiles = page.locator('.deco-tiles button'); await tiles.first().waitFor(); await tiles.nth(3).click(); await tiles.nth(2).waitFor().catch(() => {}); await page.keyboard.press('ArrowLeft'); await page.keyboard.press('ArrowLeft');
+    await button(a, 'Decorate').click(); const tiles = page.locator('.deco-tiles button'); await tiles.first().waitFor(); await page.evaluate(() => { const key = () => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true })); document.querySelectorAll('.deco-tiles button')[3].click(); key(); key(); }); // all at once, however busy the computer is
     await until(() => sent.length); await page.waitForTimeout(1300); assert.equal(sent.length, 1, 'three changes, one request'); assert.equal(sent[0].things.length, 2); await until(async () => (await saved(s, ada, 'ada')).things.length === 2);
-    await page.locator('.deco-done').click(); await button(a, 'Decorate').waitFor(); await page.keyboard.press('Escape'); await a.at('/people/ada'); await button(a, 'Decorate').waitFor({ state: 'detached' });
+    assert.equal(await page.getByRole('button', { name: 'Done', exact: true }).count(), 1); await page.locator('.deco-done').click(); await button(a, 'Decorate').waitFor(); await page.keyboard.press('Escape'); await a.at('/people/ada'); await button(a, 'Decorate').waitFor({ state: 'detached' });
   }),
   it('says when it couldn’t be saved, and tries again', async ({ s, on }) => {
     const ada = await seen(s, 'Ada'); await s.call.as(ada)('/api/profile/room', post(ROOM, 'PUT')); const a = await on({ as: ada, at: '/people/ada/room' }), { page } = a, sent = await puts(a); await inside(a); a.refuse = true;
@@ -54,7 +54,7 @@ suite('a room', (it) => [
   }),
   it('of one’s own is found by the address it had before, and is no longer somebody’s', async ({ s, on }) => {
     const ada = await seen(s, 'Ada'), a = await on({ as: ada }), { page } = a; await s.call.as(ada)('/api/profile', post({ handle: 'ada.two' }, 'PATCH')); // on another device
-    await page.getByRole('button', { name: 'Your account, Ada' }).click(); await page.getByRole('menuitem', { name: 'Your room' }).click(); await a.at('/people/ada.two/room'); await inside(a); await button(a, 'Decorate').waitFor();
+    await page.getByRole('button', { name: 'Your account, Ada' }).click(); await page.getByRole('menuitem', { name: 'Your room' }).click(); await a.at('/people/ada.two/room'); await inside(a); await button(a, 'Decorate').waitFor(); await page.locator('#store-back').click(); await a.at('/people/ada.two'); // there is nothing behind it, so it goes to whose room it is
   }),
   it('never shows the address of who has not chosen one', async ({ s, on }) => {
     const hal = await s.member('Hal'), a = await on({ as: hal }), { page } = a; await page.getByRole('button', { name: 'Your account, Hal' }).click(); await page.getByRole('menuitem', { name: 'Your room' }).click(); await inside(a); await button(a, 'Decorate').waitFor();

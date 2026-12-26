@@ -14,7 +14,7 @@
 [data-lounge] .store { transition: none; } [data-lounge]:is([data-lounge=going], [data-lounge=room]) :is(.store, .bar) { background: transparent; } [data-lounge]:is([data-lounge=going], [data-lounge=room]) .bar { -webkit-backdrop-filter: none; backdrop-filter: none; }
 [data-lounge]:not([data-lounge=page]) .room-cube canvas { visibility: hidden; transition: none; } [data-lounge]:not([data-lounge=page]) .room-cube > span { opacity: 0; transition: none; }
 [data-lounge]:is([data-lounge=going], [data-lounge=fade], [data-lounge=room]) .store { overflow: hidden; } [data-lounge] #root > :not(#stage, dialog) { opacity: 0 !important; transition: none !important; } [data-lounge] .store::backdrop { background: none; }
-@media (max-width: 760px) { [data-lounge=room] .bar .find { display: none; } }
+@media (max-width: 760px) { [data-lounge=room] .bar .find { display: none; } } .store:has(.lounge[data-deco]) #store-close { visibility: hidden; } /* one *Done* at a time: that of who decorates */
 
 /* What lies in the room, at its edges (Lounge.tsx) */
 .lounge { z-index: 2; --gap: 12px; font-size: 14px; } .lounge::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 11%, transparent); pointer-events: none; opacity: 0; transition: opacity .3s; } .lounge[data-there]::after { opacity: 1; }

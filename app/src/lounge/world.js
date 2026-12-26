@@ -17,6 +17,7 @@ import { AWAY, Cube, END } from './cube.js';
 import { HOLDS, Row, buildLedge, buildRack, clearMaterials, letKitGo } from './discs.js';
 import { byId, coverCanvas, drawCover } from './records.js';
 
+export const blind = () => import.meta.env.DEV && window.__noDraw; // as in cd/stage.js: tests run the clock without drawing
 const DEG = Math.PI / 180, { w: W, d: D, h: H } = ROOM, TAN = 2 * Math.tan(12 * DEG), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const SHUT = 4; // the layer of what keeps light from floor and walls
 const BOX = { az: 35, el: 24, wide: 53, x: 0.4, y: 10.6, z: 0 }; // how the room is looked at as a box, and how much there is to be seen of the page around it
@@ -317,14 +318,14 @@ export class World {
       if (shell.alive === 'sun') this.borrow(() => shell.shine(this.key));
       if (burns && this.open === 1) { this.flicker(); this.due = true; } else if (pane) airs = this.close < 0.5; else this.due = true;
     }
-    const drew = this.due; if (this.due) this.draw(); else if (airs) this.borrow(() => this.drawPane());
+    const drew = this.due; if (this.due) this.draw(); else if (airs && !blind()) this.borrow(() => this.drawPane());
     return drew;
   }
   // To the shelf (1) or back into the room (0).
   reach(to, ms, then) { if (this.calm) { this.close = this.row.out = to; this.stir(); then?.(); } else { this.way = { from: this.close, to, t: 0, ms, then }; this.stir(); } }
 
   // Draws it. A `part` of it is only what is there of it as a box on the page, and that goes into the lower left corner of the canvas, so many times as large.
-  draw(part = false) { this.borrow(() => { try { this.paint(part); } finally { this.scene.matrixWorldAutoUpdate = true; } }); }
+  draw(part = false) { if (blind()) { this.due = false; return; } this.borrow(() => { try { this.paint(part); } finally { this.scene.matrixWorldAutoUpdate = true; } }); }
   paint(part) {
     const r = this.renderer, s = this.scene, t0 = performance.now(), { shell, close: c, sun: look } = this; this.due = false; r.info.reset();
     if (clock.value > this.open && this.open < 1) { clock.value = this.open; this.flicker(); } // as a small box it is a still picture, and on the way there what burns comes to rest
