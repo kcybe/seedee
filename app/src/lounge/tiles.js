@@ -59,3 +59,50 @@ export function paintTiles(renderer) {
     paintInto(renderer, rt, m); m.dispose(); tile[name].value = rt.texture;
   }
 }
+
+// ---------- drawings ----------
+// What wallpapers and terrazzo show, for three inks: red, green and blue say how much of each there is. They repeat too, and each is drawn the first time a wall is of it.
+const TAU = Math.PI * 2, INK = ['#ff0000', '#00ff00', '#0000ff'];
+function sheet(size, draw) {
+  const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, size, size); g.lineCap = g.lineJoin = 'round';
+  for (const x of draw.whole ? [0] : [-1, 0, 1]) for (const y of draw.whole ? [0] : [-1, 0, 1]) { g.save(); g.translate(x * size, y * size); g.scale(size, size); draw(g); g.restore(); }
+  return Object.assign(new THREE.CanvasTexture(c), { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: 8 });
+}
+// A leaf from a point, so long and so wide, with its rib.
+function leaf(g, x, y, turn, long, wide, ink, rib) {
+  g.save(); g.translate(x, y); g.rotate(turn); g.fillStyle = INK[ink]; g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(long * 0.25, -wide, long * 0.75, -wide * 0.8, long, 0); g.bezierCurveTo(long * 0.75, wide * 0.8, long * 0.25, wide, 0, 0); g.fill();
+  g.strokeStyle = rib; g.lineWidth = 0.0035; g.beginPath(); g.moveTo(0, 0); g.lineTo(long * 0.86, 0); for (let i = 1; i < 5; i++) for (const s of [-1, 1]) { g.moveTo(long * i * 0.17, 0); g.lineTo(long * (i * 0.17 + 0.13), s * wide * 0.52 * Math.sin(Math.PI * (i * 0.17 + 0.1))); } g.stroke(); g.restore();
+}
+const DRAWN = {
+  // Two branches that wind upwards beside each other, with leaves, buds and berries.
+  paper: (g) => {
+    for (const [at, k, by] of [[0.25, 0, 1], [0.75, 1, -1]]) {
+      const x = (t) => at + by * 0.085 * Math.sin(t * TAU + k * 1.3), y = (t) => 1 - t, way = (t) => Math.atan2(-1, by * 0.085 * TAU * Math.cos(t * TAU + k * 1.3));
+      for (let i = 0; i < 8; i++) { const t = (i + 0.5 * k) / 8, side = i % 2 ? 1 : -1, a = way(t); leaf(g, x(t), y(t), a + side * 1.02, 0.235 + 0.03 * Math.sin(i * 2.1), 0.072, 0, INK[1]); leaf(g, x(t + 0.05), y(t + 0.05), a - side * 0.72, 0.15, 0.044, 1, INK[0]); }
+      g.strokeStyle = INK[1]; g.lineWidth = 0.0095; g.beginPath(); for (let i = 0; i <= 60; i++) g[i ? 'lineTo' : 'moveTo'](x(i / 60), y(i / 60)); g.stroke();
+      for (let i = 0; i < 4; i++) { const t = (i * 2 + 1.35 + 0.5 * k) / 8, a = way(t) + (i % 2 ? 0.5 : -0.5) * 1.5, X = x(t) + Math.cos(a) * 0.085, Y = y(t) + Math.sin(a) * 0.085; g.strokeStyle = INK[1]; g.lineWidth = 0.004; g.beginPath(); g.moveTo(x(t), y(t)); g.quadraticCurveTo(x(t) + Math.cos(a) * 0.05, y(t) + Math.sin(a) * 0.02, X, Y); g.stroke(); g.fillStyle = INK[2]; for (const [dx, dy, r] of [[0, 0, 0.0155], [0.026, -0.016, 0.013], [-0.007, -0.031, 0.012]]) { g.beginPath(); g.arc(X + dx, Y + dy, r, 0, TAU); g.fill(); } }
+    }
+  },
+  // Scales one over the other, as in the picture houses of the twenties.
+  fans: Object.assign((g) => {
+    const R = 0.25; for (let row = 0; row < 11; row++) for (let i = 0; i < 4; i++) {
+      const x = i * 0.5 - (row % 2 ? 0.25 : 0), y = row * 0.125; g.save(); g.beginPath(); g.arc(x, y, R, Math.PI, 0); g.closePath(); g.clip(); g.fillStyle = '#000'; g.fillRect(x - R, y - R, 2 * R, R); g.fillStyle = INK[1]; g.beginPath(); g.arc(x, y, R * 0.92, 0, TAU); g.fill();
+      for (let k = 0; k < 9; k++) if (k % 2 === 0) { g.fillStyle = INK[0]; g.beginPath(); g.moveTo(x, y); g.arc(x, y, R * 0.80, Math.PI + (k * Math.PI) / 9, Math.PI + ((k + 1) * Math.PI) / 9); g.fill(); }
+      g.strokeStyle = g.fillStyle = INK[2]; g.lineWidth = 0.009; g.beginPath(); g.arc(x, y, R * 0.965, 0, TAU); g.stroke(); g.lineWidth = 0.005; g.beginPath(); g.arc(x, y, R * 0.80, 0, TAU); g.stroke(); for (let k = 1; k < 9; k++) { const a = Math.PI + (k * Math.PI) / 9; g.beginPath(); g.moveTo(x + Math.cos(a) * R * 0.24, y + Math.sin(a) * R * 0.24); g.lineTo(x + Math.cos(a) * R * 0.80, y + Math.sin(a) * R * 0.80); g.stroke(); } g.beginPath(); g.arc(x, y, R * 0.2, 0, TAU); g.fill(); g.restore();
+    }
+  }, { whole: true }),
+  stripes: (g) => { g.fillStyle = INK[0]; g.fillRect(0.25, 0, 0.5, 1); g.fillStyle = INK[2]; for (const x of [0.205, 0.785]) g.fillRect(x, 0, 0.010, 1); },
+  // Arches in arches, from the seventies.
+  arches: (g) => {
+    for (const [x, y] of [[0.25, 0.5], [0.75, 0.5], [0, 1], [0.5, 1]]) for (const [r, ink] of [[0.236, 2], [0.196, 1], [0.150, 0], [0.104, 2], [0.066, 1], [0.030, 0]]) { g.fillStyle = INK[ink]; g.beginPath(); g.arc(x, y - 0.25, r, Math.PI, 0); g.lineTo(x + r, y); g.lineTo(x - r, y); g.fill(); }
+  },
+};
+// Chips of stone: three sizes of cells that don't fill their place, the large ones on top.
+const CHIPS = `vec4 chip(vec2 p, float n, float share, float gap, float salt) { vec2 c = cells(warp(p, 24.0, 0.012) + salt, n, 1.0); float id = c.y, k = step(1.0 - share, fract(id * 7.31 + salt)) * smoothstep(gap, gap + 0.035, c.x), w = fract(id * 23.7); return vec4(w < 0.45 ? 1.0 : 0.0, w >= 0.45 && w < 0.68 ? 1.0 : 0.0, w >= 0.68 ? 1.0 : 0.0, k); }
+  void main() { vec3 c = vec3(0.0); vec4 k = chip(u, 78.0, 0.5, 0.20, 0.13); c = mix(c, k.rgb, k.a); k = chip(u, 42.0, 0.36, 0.17, 0.41); c = mix(c, k.rgb, k.a); k = chip(u, 22.0, 0.34, 0.15, 0.73); c = mix(c, k.rgb, k.a); gl_FragColor = vec4(c, 1.0); }`;
+const drawn = {};
+export function drawing(name, renderer) {
+  if (drawn[name]) return drawn[name];
+  if (name !== 'chips') return (drawn[name] = { value: sheet(1024, DRAWN[name]) });
+  const rt = target(1024, 1024), m = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, vertexShader: FLAT, fragmentShader: `${COMMON}\n${CHIPS}` }); paintInto(renderer, rt, m); m.dispose(); return (drawn[name] = { value: rt.texture });
+}
