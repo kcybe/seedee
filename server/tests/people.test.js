@@ -84,6 +84,8 @@ test('people on a server', { concurrency: 5 }, async (t) => {
       assert.equal((await change(ada, { line: 'x'.repeat(160) })).status, 200);
       for (const body of [{ line: 'x'.repeat(161) }, { line: 7 }, { seen: 'yes' }, { burned: ['kid-a'] }, { burned: 'x' }]) assert.equal((await change(ada, body)).status, 422, JSON.stringify(body));
       assert.equal((await ada('/api/home')).data.user.name, 'Ada');
+      const many = Array.from({ length: 51 }, (_, i) => `burn:${day()}:${String(i).padStart(12, '0')}`);
+      assert.deepEqual([(await change(ada, { burned: many.slice(1) })).status, answer(await change(ada, { burned: many }))], [200, [422, { error: 'A profile has room for 50 burned discs. Take one off first.' }]]);
     }),
 
     it('a profile has the records somebody has, and never what tells what they listen to', async ({ people, home }) => {
