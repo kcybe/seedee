@@ -94,6 +94,13 @@ suite('somebody’s page', (it) => [
     await who('anyone on this server').click(); await page.getByRole('button', { name: 'See it as others do' }).click(); await page.getByText('This is what others see.').waitFor(); assert.deepEqual(await titles(a, 'Burned discs'), ['Night drive']);
     await page.getByRole('button', { name: 'Back to editing' }).click(); await show.click(); await until(async () => !(await hers()).data.burned.length);
   }),
+  it('discs that are ticked quickly one after the other are all shown', async ({ s, on }) => {
+    const ada = await s.member('Ada'); for (const n of ['One', 'Two', 'Three']) await burn(s, ada, n);
+    const a = await on({ as: ada, at: '/people/ada' }), { page } = a, tick = (n, on) => page.getByRole('button', { name: `Show ${n} on your profile`, pressed: on }), shown = async (...names) => assert.deepEqual((await s.call.as(ada)('/api/people/ada')).data.burned.map((d) => d.title), names);
+    await page.route('**/api/profile', async (r) => { await new Promise((ok) => setTimeout(ok, 200)); return r.fallback(); });
+    for (const n of ['One', 'Two', 'Three']) await tick(n, false).click(); await tick('Three', true).waitFor(); await shown('One', 'Two', 'Three');
+    await tick('One', true).click(); await tick('One', false).waitFor(); await shown('Two', 'Three');
+  }),
   it('somebody else’s has their discs, and what both have is worked out here', async ({ s, on }) => {
     const ada = await s.member('Ada'), nora = await seen(s, 'Nora Lind', { line: 'Mostly winter records.' }); for (const id of ['MPREb_okcomp', 'MPREb_damnce']) await collection(s, nora, id); await collection(s, ada, 'MPREb_okcomp');
     const night = await burn(s, nora, 'Night drive'), secret = await burn(s, nora, 'Secret'); await profile(s, nora, { burned: [night.id] });

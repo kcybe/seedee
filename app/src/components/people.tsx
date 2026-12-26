@@ -94,8 +94,20 @@ function Shelf({ of: p }: { of: Profile }) {
 // One's own burned discs, each of which can be put on the page.
 function OwnBurned({ of: p }: { of: Profile }) {
   const collection = useCollection(), router = useRouter(), discs = collection.discs.filter(isBurned).sort((a, b) => (b.at ?? 0) - (a.at ?? 0)), shown = p.burned.map(idOf);
+  // The server is told all of them each time. So it is one after the other, and each goes by what the one before made of them, or the second of two pressed quickly would undo the first.
+  const queue = useRef<Promise<unknown>>(Promise.resolve()), waiting = useRef(0), now = useRef(shown);
   if (!discs.length) return null;
-  const put = async (d: Disc) => { await changeProfile({ burned: shown.includes(idOf(d)) ? shown.filter((id) => id !== idOf(d)) : [...shown, idOf(d)] }); await router.invalidate({ sync: true }); };
+  const put = (d: Disc) => {
+    const id = idOf(d), on = !shown.includes(id);
+    if (!waiting.current++) now.current = shown;
+    const job = queue.current.then(async () => {
+      const others = now.current.filter((o) => o !== id), next = on ? [...others, id] : others;
+      await changeProfile({ burned: next }); now.current = next;
+      await router.invalidate({ sync: true });
+    }).finally(() => { waiting.current--; });
+    queue.current = job.catch(() => {});
+    return job;
+  };
   return (
     <Section title="Burned discs">
       <p className="why">Others see only those with a tick.</p>
