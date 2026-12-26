@@ -158,8 +158,8 @@ export function tube(color, bright = 1.7) {
 export const screen = (map, bright = 1) => new THREE.MeshBasicMaterial({ map, color: new THREE.Color(bright, bright, bright) });
 // What a sign throws on the wall behind it. In a bright room there's little of it to be seen.
 export function halo(map, color, lit, bright = 0.8) {
-  const m = new THREE.MeshBasicMaterial({ map, color: new THREE.Color(color).multiplyScalar(bright), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
-  m.onBeforeCompile = (s) => { s.uniforms.uLit = lit; s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform float uLit;\nvoid main() {').replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb *= uLit * uLit;'); }; m.customProgramCacheKey = () => 'halo'; return m;
+  const m = new THREE.MeshBasicMaterial({ map, color: new THREE.Color(color).multiplyScalar(bright), transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor, toneMapped: false }); // light is added, and covers no more than it is bright: in a small picture without a ground it would be a black board
+  m.onBeforeCompile = (s) => { s.uniforms.uLit = lit; s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform float uLit;\nvoid main() {').replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb *= uLit * uLit; diffuseColor.a = min(1.0, max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)));'); }; m.customProgramCacheKey = () => 'halo'; return m;
 }
 // Lacquer: smooth, deep, and without a mark on it.
 export const lacquer = (color, roughness = 0.3) => made(physical({ color, roughness, clearcoat: 0.7, clearcoatRoughness: 0.1 }), { rough: 0.08, dirt: 0 });
