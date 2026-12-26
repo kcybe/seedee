@@ -38,6 +38,10 @@ test('every furnished room can be read, is complete, and nothing in it stands in
     assert.ok(readRoom(begin(k, [])), `${k}: for somebody without records`);
   }
 });
+test('no two pieces go by the same key or the same name', async () => {
+  const keys = []; for (const family of ['first', 'classic', 'modern', 'loud']) keys.push(...Object.keys((await import(`../src/lounge/pieces/${family}.js`)).PIECES)); const names = keys.map((k) => PIECES[k].name), twice = (all) => all.filter((x, i) => all.indexOf(x) !== i);
+  assert.deepEqual(twice(keys), [], 'the later one would take the place of the earlier'); assert.deepEqual(twice(names), []);
+});
 test('each kind of light has places for the sideboard, and one can move from any to any other', () => {
   for (const [k, S] of Object.entries(SHELLS)) { assert.ok(S.name && S.places.length && S.places.every((p) => p in PLACES), k); assert.ok(isColour(S.wall), k); assert.ok(readRoom(room({ shell: k, look: S.look })), k); }
 });
@@ -48,8 +52,8 @@ test('things keep out of walls and of each other', () => {
   assert.deepEqual(indoors(chair, [7, 6]), [7, 6]); assert.deepEqual(cellAt(-99, 99), [0, 11]); assert.deepEqual(hookAt(99, -9), [32, 0]);
 });
 
-// Triangles and materials a piece may have: big soft ones, other big ones, small ones (that stand on tables). The first pieces are older than these limits; they may not get heavier, and whoever makes one lighter takes it off the list.
-const OVER = { armchair: [36804, 5], sofa: [48660, 5], floorlamp: [6000, 6], tablelamp: [6378, 5], hanginglamp: [6312, 5], monstera: [17456, 5], crate: [9876, 5], sideboard: [17160, 9] };
+// Triangles and materials a piece may have: big soft ones, other big ones, small ones (that stand on tables). Two of the first pieces are a little over; they may not get heavier.
+const OVER = { floorlamp: [6000, 6], monstera: [6032, 5] };
 const limits = (is, d) => OVER[is] ?? [d.tops ? 3000 : d.kind === 'seat' ? 14000 : 6000, 5];
 for (const [is, d] of Object.entries(PIECES)) test(`the piece ${is}`, (c) => {
   assert.match(is, /^[a-z][a-z0-9]*$/); assert.ok(d.name && d.name.length < 28, 'a name'); assert.ok(d.kind in KINDS || d.fixed, 'its kind'); assert.ok(!!d.floor !== !!d.wall, 'on the floor or on a wall'); assert.ok(d.size?.length === 2 && d.size.every((v) => v > 0 && v < 33), 'its size');

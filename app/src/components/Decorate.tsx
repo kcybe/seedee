@@ -160,6 +160,7 @@ class Work {
 function Strip({ label, className = '', children, ...props }: { label: string; className?: string; children: ReactNode } & React.ComponentProps<'div'>) {
   const box = useRef<HTMLDivElement>(null), items = () => [...box.current!.querySelectorAll<HTMLButtonElement>('button')], stop = (to?: Element | null) => { const all = items(), on = all.includes(to as HTMLButtonElement) ? to : all.find((b) => b.ariaPressed === 'true') ?? all[0]; for (const b of all) b.tabIndex = b === on ? 0 : -1; };
   useLayoutEffect(() => { if (!box.current!.contains(document.activeElement)) stop(); else stop(document.activeElement); });
+  useLayoutEffect(() => { const el = box.current!, on = el.querySelector('[aria-pressed=true]')?.getBoundingClientRect(), r = el.getBoundingClientRect(); if (on && on.right > r.right) el.scrollLeft += on.left - r.left - (r.width - on.width) / 2; }, []); // what is chosen is in sight
   useEffect(() => { // a wheel only goes up and down
     const el = box.current!, roll = (e: WheelEvent) => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && el.scrollWidth > el.clientWidth) { e.preventDefault(); el.scrollLeft += e.deltaY; } }; el.addEventListener('wheel', roll, { passive: false }); return () => el.removeEventListener('wheel', roll);
   }, []);
