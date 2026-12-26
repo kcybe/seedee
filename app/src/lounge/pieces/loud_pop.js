@@ -1,7 +1,7 @@
 // Pop: few forms, all of them round, in colours that don't ask first.
 import * as THREE from 'three';
 import { Piece, V, box, cord, ellipse, lathe, noise, pad, piping, rounded } from '../shape.js';
-import { FLAT, bump, chance, clamp, drawn, facing, limb, mat, melted, pot, shaded, skin, spread, tipped, toCapsule, toEgg } from './loud_kit.js';
+import { FLAT, bump, chance, clamp, drawn, facing, limb, mat, melted, pot, shaded, skin, spread, tipped, toCapsule, toEgg, far3 } from './loud_kit.js';
 const { PI, sin, cos, abs, max, min, exp, hypot, atan2 } = Math;
 
 // All of one piece, as if it had been poured: a wall that goes round the back and comes down to be the arms, a seat, four feet.
@@ -10,12 +10,12 @@ export function blobchair() {
   const far = (x, y, z) => {
     const Z = z + 0.1, a = max(-end, min(end, atan2(x, -Z))), t = abs(a) / end, back = 1 - t * t * (3 - 2 * t), top = 3.75 + 2.45 * back, r = 1.12 + 0.12 * back, lean = 0.10 * clamp((y - 2) / 4) * back;
     const X = x - (R + lean * 4) * sin(a), W = Z + (R + lean * 5) * cos(a), Y = y - max(2.0, min(top, y));
-    let d = hypot(X, Y, W) - r;
+    let d = far3(X, Y, W) - r;
     d = melted(d, toEgg(x, y, z, [0, 2.35, 0.55], [3.8, 1.55, 3.85]), 0.55);
     const u = abs(x), foot = toCapsule(u, y, z, [2.45, 1.4, 2.0], [2.5, 0.5, 2.1], 1.05), heel = toCapsule(u, y, z, [2.3, 1.4, -2.2], [2.35, 0.5, -2.3], 1.05);
     return -melted(-melted(d, min(foot, heel), 0.7), y - 0.02, 0.35);
   };
-  const g = skin(far, [-4.9, -0.1, -5.1], [4.9, 8.1, 4.8], 0.28);
+  const g = skin(far, [-4.9, -0.1, -5.1], [4.9, 8.1, 4.8], 0.31);
   c.add('cloth', g, { mark: () => [0, 0] });
   // where the two halves of the cover are sewn together: over the wall, all the way round, and down in front of the arms
   const seam = [], find = (x, y, z, dx, dy, dz) => { for (let k = 0; k < 16; k++) { const d = far(x, y, z) * 0.9; x += dx * d; y += dy * d; z += dz * d; } return [x - dx * 0.005, y - dy * 0.005, z - dz * 0.005]; };

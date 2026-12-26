@@ -7,7 +7,7 @@ import * as neon from './loud_neon.js';
 import * as prints from './loud_prints.js';
 import * as boho from './loud_boho.js';
 import * as disco from './loud_seventies.js';
-import { boucle, corduroy, foliage, glass, halo, lacquer, lantern, lazy, mirror, rattan, screen, tube, turned } from './loud_kit.js';
+import { boucle, corduroy, foliage, glass, halo, lacquer, lantern, lazy, mirror, rattan, screen, shaggy, tube, turned } from './loud_kit.js';
 
 const floor = { floor: true }, wall = { wall: true };
 // Pieces of several colours: a tint is the name and the first of them, `more` the others. With a colour of one's own the others follow from it.
@@ -76,7 +76,7 @@ export const PIECES = {
   // ---------- the seventies ----------
   cordsofa: { name: 'Corduroy sofa', style: 'seventies', kind: 'seat', any: true, ...floor, size: [15, 8.8], high: 6.3, make: disco.cordsofa, tints: CORDS, stuff: (t) => ({ cloth: corduroy(hue(CORDS, t)), pillow: stuff.velvet(SCATTER[t] ?? turned(t, 0.08, 0.12)) }) },
   globechair: { name: 'Globe chair', style: 'seventies', kind: 'seat', any: true, ...floor, size: [9.6, 9.6], round: true, high: 11.1, make: disco.globechair, tints: SHELLED, stuff: (t) => ({ shell: lacquer('#eee9de'), foot: lacquer('#eee9de'), cloth: stuff.velvet(hue(SHELLED, t)), pillow: stuff.velvet(turned(hue(SHELLED, t), 0.02, 0.05)) }) },
-  shagrug: { name: 'Shaggy rug', style: 'seventies', kind: 'rug', any: true, ...floor, lies: true, size: disco.SHAG, high: 0.8, make: disco.shagrug, tints: SHAGS, stuff: (t) => ({ rug: stuff.wool(turned(hue(SHAGS, t), 0, -0.03)), fringe: stuff.wool(hue(SHAGS, t)) }) },
+  shagrug: { name: 'Shaggy rug', style: 'seventies', kind: 'rug', any: true, ...floor, lies: true, size: disco.SHAG, high: 0.8, make: disco.shagrug, tints: SHAGS, stuff: (t) => ({ rug: stuff.wool(hue(SHAGS, t)), fringe: shaggy(hue(SHAGS, t)) }) },
   lavalamp: { name: 'Lava lamp', style: 'seventies', kind: 'light', any: true, ...floor, tops: true, size: [2, 2], round: true, high: 5.1, make: disco.lavalamp, lamp: { at: [0, 2.8, 0], power: 15, up: -2, down: -2, reach: 1, warm: (t) => hue(LAVAS, t) }, tints: LAVAS, stuff: (t, lit) => ({ metal: stuff.brass('#b9bcc0'), shade: glass(WATERS[t] ?? turned(hue(LAVAS, t), 0.1), lit, 0.34), lava: lantern(hue(LAVAS, t), lit, { bulb: 1.7, reach: 2.6, power: 1.0, core: 0.25 }), dark: stuff.painted('#15110e', 0.7) }) },
   domelamp: { name: 'Plastic lamp', style: 'seventies', kind: 'light', any: true, ...floor, tops: true, size: [4.3, 4.3], round: true, high: 3.6, make: disco.domelamp, lamp: { at: [0, 3.0, 0], power: 75, up: 2, down: 0.2, reach: 1.2 }, tints: HOODS, stuff: (t, lit) => ({ body: lacquer(turned(hue(HOODS, t), 0.015, -0.2)), shade: lantern(hue(HOODS, t), lit, { bulb: 2.2, reach: 0.95, power: 0.7, core: 0.4 }), bulb: bulb(lit), dark: stuff.painted('#15110e', 0.7) }) },
   bands: { name: 'Painted bands', style: 'seventies', kind: 'wall', any: true, ...wall, size: disco.BANDS, make: disco.bands, tints: SPLASH, stuff: (t) => { const [one, two, three, four, five] = splashOf(t).map((k) => stuff.painted(k, 0.75)); return { one, two, three, four, five }; } },

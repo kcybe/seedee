@@ -67,7 +67,7 @@ export function pad(outline, depth, { r = 0.3, rb = r, crown = 0, back = crown *
     if (k) for (let i = 0; i < N; i++) { const a = (k - 1) * N + i, b = (k - 1) * N + ((i + 1) % N), c = a + N, e = b + N; idx.push(a, b, c, b, e, c); }
   });
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('mark', new THREE.Float32BufferAttribute(marks, 2)); g.setIndex(idx); g.computeVertexNormals();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('mark', new THREE.Float32BufferAttribute(marks, 2)); g.setIndex(idx); smooth(g);
   g.userData.seam = seam; return g;
 }
 // The cord sewn into a seam: along a loop of points, a little outside of it.
@@ -105,19 +105,33 @@ export function leg(top, foot, r0, r1, n = 14, rows = 5) {
 
 // ---------- how far it is to a part, for the light that doesn't get anywhere ----------
 export const block = (w, h, d, at = [0, 0, 0], r = 0.1, turn) => { const m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...(turn ?? [0, 0, 0]))).setPosition(...at); return { m, back: m.clone().invert().elements, half: [w / 2, h / 2, d / 2], r: min(r, w / 2, h / 2, d / 2) }; };
-function distance({ back: e, half: [a, b, c], r }, x, y, z) {
-  const qx = abs(e[0] * x + e[4] * y + e[8] * z + e[12]) - a + r, qy = abs(e[1] * x + e[5] * y + e[9] * z + e[13]) - b + r, qz = abs(e[2] * x + e[6] * y + e[10] * z + e[14]) - c + r;
-  return hypot(max(qx, 0), max(qy, 0), max(qz, 0)) + min(max(qx, qy, qz), 0) - r;
-}
 const STEPS = [[0.12, 0.30], [0.35, 0.26], [0.9, 0.22], [2, 0.18]];
+// This is asked for every corner of every piece, so it reads long: no part is looked at again that is too far away to matter.
+const close = [], gap = [];
+function distance({ back: e, half, r }, x, y, z) {
+  const qx = abs(e[0] * x + e[4] * y + e[8] * z + e[12]) - half[0] + r, qy = abs(e[1] * x + e[5] * y + e[9] * z + e[13]) - half[1] + r, qz = abs(e[2] * x + e[6] * y + e[10] * z + e[14]) - half[2] + r;
+  const X = qx > 0 ? qx : 0, Y = qy > 0 ? qy : 0, Z = qz > 0 ? qz : 0, m = qx > qy ? (qx > qz ? qx : qz) : qy > qz ? qy : qz;
+  return m <= 0 ? m - r : Math.sqrt(X * X + Y * Y + Z * Z) - r;
+}
 export function openness(solids, x, y, z, nx, ny, nz, ground = true) {
-  let shut = 0;
-  for (const [h, w] of STEPS) {
-    const X = x + nx * h, Y = y + ny * h, Z = z + nz * h; let d = ground ? Y : 9;
-    for (const s of solids) { const v = distance(s, X, Y, Z); if (v < d) d = v; }
-    if (d < h) shut += w * min(1, (h - d) / h);
+  let shut = 0, n = 0;
+  for (let i = 0; i < solids.length; i++) { const v = distance(solids[i], x, y, z); if (v < 4.01) { close[n] = solids[i]; gap[n++] = v; } }
+  for (let k = 0; k < 4; k++) {
+    const h = STEPS[k][0], X = x + nx * h, Y = y + ny * h, Z = z + nz * h; let d = ground ? Y : 9;
+    for (let i = 0; i < n; i++) if (gap[i] < 2.01 * h) { const v = distance(close[i], X, Y, Z); if (v < d) d = v; }
+    if (d < h) shut += STEPS[k][1] * min(1, (h - d) / h);
   }
   return max(0.06, 1 - 1.12 * shut);
+}
+// What computeVertexNormals does, without a call for every number.
+export function smooth(g) {
+  const p = g.attributes.position.array, t = g.index.array, n = new Float32Array(p.length);
+  for (let i = 0; i < t.length; i += 3) {
+    const a = t[i] * 3, b = t[i + 1] * 3, c = t[i + 2] * 3, X = p[b], Y = p[b + 1], Z = p[b + 2], ux = p[c] - X, uy = p[c + 1] - Y, uz = p[c + 2] - Z, vx = p[a] - X, vy = p[a + 1] - Y, vz = p[a + 2] - Z, x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx;
+    n[a] += x; n[a + 1] += y; n[a + 2] += z; n[b] += x; n[b + 1] += y; n[b + 2] += z; n[c] += x; n[c + 1] += y; n[c + 2] += z;
+  }
+  for (let i = 0; i < n.length; i += 3) { const l = 1 / (Math.sqrt(n[i] * n[i] + n[i + 1] * n[i + 1] + n[i + 2] * n[i + 2]) || 1); n[i] *= l; n[i + 1] *= l; n[i + 2] *= l; }
+  g.setAttribute('normal', new THREE.BufferAttribute(n, 3)); return g;
 }
 
 export class Piece {
@@ -133,23 +147,22 @@ export class Piece {
     const out = {};
     for (const slot of new Set(this.parts.map((p) => p.slot))) {
       const parts = this.parts.filter((p) => p.slot === slot), wood = /wood|oak|walnut/.test(slot);
-      const count = parts.reduce((n, p) => n + p.g.attributes.position.count, 0), pos = new Float32Array(count * 3), nor = new Float32Array(count * 3), shade = new Float32Array(count * 3), idx = [], inks = parts.some((p) => p.ink) && new Float32Array(count * 3);
-      let o = 0; const p = V(), n = V();
+      const count = parts.reduce((n, p) => n + p.g.attributes.position.count, 0), pos = new Float32Array(count * 3), nor = new Float32Array(count * 3), shade = new Float32Array(count * 3), idx = new (count > 65535 ? Uint32Array : Uint16Array)(parts.reduce((n, p) => n + (p.g.index?.count ?? p.g.attributes.position.count), 0)), inks = parts.some((p) => p.ink) && new Float32Array(count * 3);
+      let o = 0, at = 0; const p = V(), n = V();
       for (const { g, axis, seed, mark, had, ink } of parts) {
-        const paint = ink && new THREE.Color(ink).toArray();
-        const P = g.attributes.position, M = g.attributes.normal;
-        for (let i = 0; i < P.count; i++) {
-          p.fromBufferAttribute(P, i); n.fromBufferAttribute(M, i); const k = (o + i) * 3;
-          pos.set([p.x, p.y, p.z], k); nor.set([n.x, n.y, n.z], k);
-          const m = wood ? [axis, seed] : mark?.(p, n) ?? (had ? [had.getX(i), had.getY(i)] : [0, 0]);
-          if (inks) inks.set(paint ?? [1, 1, 1], k);
-          shade.set([openness(this.solids, p.x, p.y, p.z, n.x, n.y, n.z, this.ground), m[0], m[1]], k);
+        const paint = ink && new THREE.Color(ink).toArray(), P = g.attributes.position.array, M = g.attributes.normal.array, count = P.length / 3;
+        for (let i = 0; i < count; i++) {
+          const q = i * 3, k = o * 3 + q, x = P[q], y = P[q + 1], z = P[q + 2], nx = M[q], ny = M[q + 1], nz = M[q + 2]; let creased = 0, worn = 0;
+          pos[k] = x; pos[k + 1] = y; pos[k + 2] = z; nor[k] = nx; nor[k + 1] = ny; nor[k + 2] = nz;
+          if (wood) { creased = axis; worn = seed; } else if (mark) [creased, worn] = mark(p.set(x, y, z), n.set(nx, ny, nz)); else if (had) { creased = had.array[i * 2]; worn = had.array[i * 2 + 1]; }
+          if (inks) { inks[k] = paint ? paint[0] : 1; inks[k + 1] = paint ? paint[1] : 1; inks[k + 2] = paint ? paint[2] : 1; }
+          shade[k] = openness(this.solids, x, y, z, nx, ny, nz, this.ground); shade[k + 1] = creased; shade[k + 2] = worn;
         }
-        if (g.index) for (const i of g.index.array) idx.push(i + o); else for (let i = 0; i < P.count; i++) idx.push(i + o);
-        o += P.count; g.dispose();
+        if (g.index) { const t = g.index.array; for (let i = 0; i < t.length; i++) idx[at++] = t[i] + o; } else for (let i = 0; i < count; i++) idx[at++] = i + o;
+        o += count; g.dispose();
       }
       const g = out[slot] = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('shade', new THREE.BufferAttribute(shade, 3)); g.setIndex(idx); if (inks) g.setAttribute('color', new THREE.BufferAttribute(inks, 3));
+      g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('shade', new THREE.BufferAttribute(shade, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1)); if (inks) g.setAttribute('color', new THREE.BufferAttribute(inks, 3));
       g.computeBoundingSphere(); g.computeBoundingBox();
     }
     return out;

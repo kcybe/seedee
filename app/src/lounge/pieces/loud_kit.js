@@ -1,7 +1,7 @@
 // What the loud pieces are made with, beyond shape.js and stuff.js: forms that melt into each other, limbs, leaves with veins,
 // corduroy, and light in colours.
 import * as THREE from 'three';
-import { V, lathe, noise, pad } from '../shape.js';
+import { V, lathe, noise, pad, smooth } from '../shape.js';
 import { made } from '../stuff.js';
 const { PI, sin, cos, abs, max, min, exp, hypot, sign, sqrt } = Math;
 
@@ -16,8 +16,10 @@ export const turned = (hex, by, l = 0, s = 0) => { const c = new THREE.Color(hex
 
 // ---------- forms ----------
 export const melted = (a, b, k) => { const h = max(k - abs(a - b), 0) / k; return min(a, b) - h * h * k / 4; };
-export const toCapsule = (x, y, z, a, b, r) => { const X = b[0] - a[0], Y = b[1] - a[1], Z = b[2] - a[2], t = clamp(((x - a[0]) * X + (y - a[1]) * Y + (z - a[2]) * Z) / (X * X + Y * Y + Z * Z || 1)); return hypot(x - a[0] - X * t, y - a[1] - Y * t, z - a[2] - Z * t) - r; };
-export const toEgg = (x, y, z, c, r) => { const X = (x - c[0]) / r[0], Y = (y - c[1]) / r[1], Z = (z - c[2]) / r[2], k = hypot(X, Y, Z); return (k - 1) * min(r[0], r[1], r[2]) * 0.6 + (k - 1) * 0.4 * hypot(r[0] * X, r[1] * Y, r[2] * Z) / (k || 1); };
+// `hypot` is careful about huge numbers, and slow for it; here it is asked a hundred thousand times
+export const far3 = (x, y, z) => sqrt(x * x + y * y + z * z);
+export const toCapsule = (x, y, z, a, b, r) => { const X = b[0] - a[0], Y = b[1] - a[1], Z = b[2] - a[2], t = clamp(((x - a[0]) * X + (y - a[1]) * Y + (z - a[2]) * Z) / (X * X + Y * Y + Z * Z || 1)); return far3(x - a[0] - X * t, y - a[1] - Y * t, z - a[2] - Z * t) - r; };
+export const toEgg = (x, y, z, c, r) => { const X = (x - c[0]) / r[0], Y = (y - c[1]) / r[1], Z = (z - c[2]) / r[2], k = far3(X, Y, Z); return (k - 1) * min(r[0], r[1], r[2]) * 0.6 + (k - 1) * 0.4 * far3(r[0] * X, r[1] * Y, r[2] * Z) / (k || 1); };
 // The skin of whatever `far` measures the distance to, between two corners: one point to each cell it goes through, pulled onto it.
 export function skin(far, [x0, y0, z0], [x1, y1, z1], step) {
   const nx = Math.ceil((x1 - x0) / step) + 1, ny = Math.ceil((y1 - y0) / step) + 1, nz = Math.ceil((z1 - z0) / step) + 1, at = (i, j, k) => i + nx * (j + ny * k);
@@ -34,7 +36,7 @@ export function skin(far, [x0, y0, z0], [x1, y1, z1], step) {
     if (same) continue;
     for (let a = 0; a < 3; a++) for (let c = 0; c < 4; c++) { const p = [0, 0, 0]; p[(a + 1) % 3] = c & 1; p[(a + 2) % 3] = c >> 1; const q = [...p]; q[a] = 1; const A = v[o + p[0] + nx * p[1] + nx * ny * p[2]], B = v[o + q[0] + nx * q[1] + nx * ny * q[2]]; if (A < 0 === B < 0) continue; const t = A / (A - B); p[a] = t; sx += p[0]; sy += p[1]; sz += p[2]; n++; }
     let x = x0 + (i + sx / n) * step, y = y0 + (j + sy / n) * step, z = z0 + (k + sz / n) * step, gx, gy, gz;
-    for (let r = 0; r < 2; r++) { const d = far(x, y, z); gx = far(x + E, y, z) - d; gy = far(x, y + E, z) - d; gz = far(x, y, z + E) - d; const l = hypot(gx, gy, gz) || 1; gx /= l; gy /= l; gz /= l; if (!r) { x -= gx * d; y -= gy * d; z -= gz * d; } }
+    for (let r = 0; r < 2; r++) { const d = far(x, y, z); gx = far(x + E, y, z) - d; gy = far(x, y + E, z) - d; gz = far(x, y, z + E) - d; const l = far3(gx, gy, gz) || 1; gx /= l; gy /= l; gz /= l; if (!r) { x -= gx * d; y -= gy * d; z -= gz * d; } }
     own[o] = pos.length / 3; pos.push(x, y, z); nor.push(gx, gy, gz);
   }
   const quad = (a, b, c, d, turn) => { if (min(a, b, c, d) < 0) return; if (turn) idx.push(a, c, b, b, c, d); else idx.push(a, b, c, b, d, c); };
@@ -55,7 +57,7 @@ export const full = (k, much, soft = 0.7) => (k.s < 1 && k.side > 0 ? much * (1 
 export function panel(h, wide, up, { nx = 12, ny = 32, edge = 0.3, deep = 0.2 } = {}) {
   const pos = [], mark = [], idx = [], row = nx + 1;
   for (let i = 0; i <= ny; i++) for (let j = 0; j <= nx; j++) { const v = i / ny, u = (j / nx) * 2 - 1, w = wide(v), y = (v - 0.5) * h, x = u * w, near = min(w - abs(x), h / 2 - abs(y)), e = sqrt(clamp(1 - (1 - min(1, near / edge)) ** 2)); pos.push(x, y, up(x, y, e) - deep * (1 - e)); mark.push(0.5 * (1 - e) + 0.05, 0); if (i && j) { const a = (i - 1) * row + j - 1; idx.push(a, a + 1, a + row, a + 1, a + row + 1, a + row); } }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('mark', new THREE.Float32BufferAttribute(mark, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('mark', new THREE.Float32BufferAttribute(mark, 2)); g.setIndex(idx); smooth(g); return g;
 }
 // Something long along `pts`: `r(t, a)` says how thick it is at each place and side. Where that is nothing at the ends, it is shut there.
 // `where` moves the rings along it, to have more of them where it is round.
@@ -63,7 +65,7 @@ export function limb(pts, r, { n = 24, m = 16, closed = false, where } = {}) {
   const curve = new THREE.CatmullRomCurve3(pts.map((p) => (p.isVector3 ? p : V(...p))), closed), fine = where ? 64 : n, f = curve.computeFrenetFrames(fine, closed), pos = [], idx = [], p = V();
   for (let i = 0; i <= n; i++) { const t = where ? where(i / n) : i / n, k = Math.round(t * fine); curve.getPointAt(t, p); for (let j = 0; j < m; j++) { const a = (j / m) * 2 * PI, d = r(t, a), N = f.normals[k], B = f.binormals[k]; pos.push(p.x + d * (cos(a) * N.x + sin(a) * B.x), p.y + d * (cos(a) * N.y + sin(a) * B.y), p.z + d * (cos(a) * N.z + sin(a) * B.z)); } }
   for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const a = i * m + j, b = i * m + ((j + 1) % m); idx.push(a, b, a + m, b, b + m, a + m); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); smooth(g); return g;
 }
 export const tipped = (t, much = 0.06) => sqrt(clamp(1 - (1 - min(1, t / much)) ** 2)) * sqrt(clamp(1 - (1 - min(1, (1 - t) / much)) ** 2)); // round at both ends, for limb
 export { slab as brick } from '../shape.js';
@@ -97,7 +99,7 @@ export function leaf({ long, wide, droop = 0.5, up = 0, cup = 0.25, wave = 0, tw
     }
     if (i) for (let j = 0; j < row - 1; j++) { const p = (i - 1) * row + j; idx.push(p, p + 1, p + row, p + 1, p + row + 1, p + row); }
   }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('mark', new THREE.Float32BufferAttribute(mark, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('mark', new THREE.Float32BufferAttribute(mark, 2)); g.setIndex(idx); smooth(g); return g;
 }
 export const STEM = () => [0.5, -1]; // the mark of what has no veins
 export const between = (a, b, t) => `#${new THREE.Color(a).lerp(new THREE.Color(b), t).getHexString()}`;
@@ -167,6 +169,23 @@ export const lacquer = (color, roughness = 0.3) => made(physical({ color, roughn
 export const boucle = (color) => made(physical({ color, roughness: 1, specularIntensity: 0.15, sheen: 0.7, sheenRoughness: 0.7, sheenColor: lighter(color, 0.2) }), { grain: ['wool', 0.95, 0.75], dirt: 0.36 });
 // Split cane, woven close.
 export const rattan = (color) => made(physical({ color, roughness: 0.62, clearcoat: 0.12, clearcoatRoughness: 0.5, side: THREE.DoubleSide }), { grain: ['weave', 0.17, 1.2], dirt: 0.6 });
+// Long wool. What each corner says of light is told by the thread instead: `shade.y` is the tuft and how far across it, `shade.z` how far along. Between the threads there is nothing.
+export function shaggy(color) {
+  const m = made(physical({ color, roughness: 1, specularIntensity: 0.12, sheen: 0.5, sheenRoughness: 0.8, sheenColor: lighter(color, 0.12), side: THREE.DoubleSide }), { grain: ['wool', 0.42, 0.25], dirt: 0.1 }), was = m.onBeforeCompile;
+  // soft edges without sorting: a thread covers as many samples of a pixel as it is wide there. What is behind it stays as solid as it was
+  Object.assign(m, { alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor });
+  m.onBeforeCompile = (s) => {
+    was(s); s.fragmentShader = s.fragmentShader.replace('uniform mat3 normalMatrix;', 'uniform mat3 normalMatrix; float by(float n) { return fract(sin(n * 12.9898) * 43758.5453); }')
+      .replace('diffuseColor.rgb *= 0.86 + 0.28 * gCloud;', `{ float tuft = floor(vShade.y * 0.5), along = vShade.z, across = vShade.y - 2.0 * tuft - 0.5, one = by(tuft + 0.31), two = by(tuft + 0.77);
+        // the threads of a tuft lean together towards its tip, and none is quite straight
+        across = (across + 0.16 * sin(along * (2.0 + 3.0 * one) + two * 6.0) * along) / (1.0 - 0.62 * along * along) + 0.5;
+        float at = across * 6.0, n = floor(at), own = by(n * 7.13 + tuft * 1.37), off = abs(fract(at + 0.22 * sin(along * 5.0 + own * 6.0)) - 0.5), wide = 0.56 - 0.34 * along * along, blur = max(fwidth(vShade.y) * 6.0 / (1.0 - 0.62 * along * along), 0.02);
+        diffuseColor.a = clamp((wide - off) / blur + 0.5, 0.0, 1.0) * clamp((0.70 + 0.30 * own - along) / max(fwidth(along), 0.02) + 0.5, 0.0, 1.0) * clamp((0.5 - abs(across - 0.5)) * 6.0 / blur + 0.5, 0.0, 1.0);
+        if (diffuseColor.a < 0.06) discard;
+        diffuseColor.rgb *= mix(0.50, 1.04, smoothstep(0.0, 0.75, along)) * (0.90 + 0.14 * own) * (0.88 + 0.20 * one) * (1.0 - 0.22 * smoothstep(0.4, 1.0, off / wide)); }`)
+      .replace(/\* faceDirection;/g, ';'); };
+  m.customProgramCacheKey = () => 'shaggy'; return m;
+}
 // A mirror shows no room of ours, only its light; so that it isn't grey, some of what mirrors do is drawn on it.
 export const mirror = (map) => new THREE.MeshStandardMaterial({ map, metalness: 0.75, roughness: 0.16 });
 // Parts of several colours that share one material: the slots named in `inks` are drawn into `slot`, each in its own.

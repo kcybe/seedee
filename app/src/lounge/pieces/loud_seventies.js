@@ -44,19 +44,20 @@ export function globechair() {
 }
 
 export const SHAG = [14.4, 10.2];
-// Every thread of it stands or lies as it likes.
+export const TUFTS = 1350;
+// Long wool: tufts that lie over one another, each cut into its threads by the stuff they are made of. Along the edge they fall outwards.
 export function shagrug() {
-  const c = new Piece(), [w, d] = SHAG, r = chance(311), o = rounded(w - 1.5, d - 1.5, [2.3, 2.3, 2.3, 2.3], 44, 2.2);
+  const c = new Piece(), [w, d] = SHAG, r = chance(311), o = rounded(w - 1.7, d - 1.7, [2.3, 2.3, 2.3, 2.3], 44, 2.2);
   c.add('rug', pad(o, 0.2, { r: 0.15, rb: 0.02, faces: 3, mids: 1, arc: 2, open: true, mark: () => [0, 0] }), { at: [0, 0.11, 0], turn: FLAT });
-  const N = 2700, pos = new Float32Array(N * 12), nor = new Float32Array(N * 12), dark = new Float32Array(N * 4), idx = [], a2 = (w - 1.2) / 2, b2 = (d - 1.2) / 2, R = 2.4;
+  const N = TUFTS, pos = new Float32Array(N * 18), nor = new Float32Array(N * 18), at = new Float32Array(N * 18), idx = [], a2 = (w - 1.5) / 2, b2 = (d - 1.5) / 2, R = 2.4;
   for (let i = 0; i < N; i++) {
     let x, z, edge; do { x = (r() * 2 - 1) * a2; z = (r() * 2 - 1) * b2; const X = abs(x) - a2 + R, Z = abs(z) - b2 + R; edge = R - (X > 0 && Z > 0 ? hypot(X, Z) : max(X, Z)); } while (edge < 0);
-    const out = clamp(1 - edge / 0.7), way = out > 0.2 ? Math.atan2(z / b2 ** 2, x / a2 ** 2) + (r() - 0.5) * 1.2 : noise(x * 0.3, z * 0.3, 5) * 4 + (r() - 0.5) * 3.4, long = 0.62 + 0.3 * r(), rise = mix(0.3 + 0.16 * r(), 0.1, out), lx = cos(way), lz = sin(way), wide = 0.15 + 0.07 * r();
-    [[0, 0.1, 0], [0.45, 0.14 + rise, 1], [0.45, 0.14 + rise, -1], [1, 0.14 + rise * (0.8 - 0.8 * out), 0]].forEach(([t, y, s], k) => { const q = (i * 4 + k) * 3; pos.set([x + lx * long * t - lz * wide * s, y, z + lz * long * t + lx * wide * s], q); nor.set([lx * (t - 0.4) * 0.35 - lz * s * 0.3, 0.9, lz * (t - 0.4) * 0.35 + lx * s * 0.3], q); dark[i * 4 + k] = t < 0.2 ? 0.66 : (t > 0.8 ? 1 : 0.85) * (0.78 + 0.22 * r()); });
-    const q = i * 4; idx.push(q, q + 1, q + 2, q + 1, q + 3, q + 2);
+    const out = clamp(1 - edge / 0.8), way = out > 0.2 ? Math.atan2(z / b2 ** 2, x / a2 ** 2) + (r() - 0.5) * 0.9 : noise(x * 0.22, z * 0.22, 5) * 5 + (r() - 0.5) * 2.2, long = 1.0 + 0.45 * r(), rise = mix(0.42 + 0.22 * r(), 0.16, out), lx = cos(way), lz = sin(way), wide = 0.5 + 0.16 * r();
+    [[-0.1, 0.14, 0.8], [0.45, 0.16 + rise, 1], [1, 0.12 + rise * 0.45, 1.1]].forEach(([t, y, k], row) => { for (const s of [0, 1]) { const q = (i * 6 + row * 2 + s) * 3, X = (s * 2 - 1) * wide * k; pos.set([x + lx * long * t - lz * X, y, z + lz * long * t + lx * X], q); nor.set([lx * (t - 0.3) * 0.7 - lz * (s - 0.5) * 0.5, 0.9, lz * (t - 0.3) * 0.7 + lx * (s - 0.5) * 0.5], q); at.set([1, i * 2 + s, row / 2], q); } });
+    for (const q of [i * 6, i * 6 + 2]) idx.push(q, q + 1, q + 2, q + 1, q + 3, q + 2);
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setIndex(idx); c.add('fringe', g, { mark: () => [0, 0] });
-  const out = c.done(), s = out.fringe.attributes.shade; for (let i = 0; i < s.count; i++) s.setX(i, dark[i]); const under = out.rug.attributes.shade; for (let i = 0; i < under.count; i++) under.setX(i, 0.7); return out;
+  const done = c.done(); done.fringe.attributes.shade.array.set(at); const under = done.rug.attributes.shade; for (let i = 0; i < under.count; i++) under.setX(i, 0.5); return done;
 }
 
 export function lavalamp() {

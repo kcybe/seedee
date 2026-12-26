@@ -1,13 +1,13 @@
 // Boho: cane, wool, clay, and everything that grows.
 import * as THREE from 'three';
-import { Piece, V, cord, ellipse, lathe, noise, pad, rounded } from '../shape.js';
+import { Piece, V, cord, ellipse, lathe, noise, pad, rounded, smooth } from '../shape.js';
 import { FLAT, STEM, between, board, bow, brick, bump, chance, clamp, drawn, leaf, limb, mat, mix, pot, sawn, spread, tipped } from './loud_kit.js';
 import { HANGING, KILIM } from './loud_prints.js';
 const { PI, sin, cos, abs, max, min, exp, hypot, sqrt } = Math;
 const soft = (k, a = 0.12) => [clamp(a + 0.55 * exp(-(1 - min(1, k.s)) * 5)), 0];
 
 // A surface from a function of two numbers between 0 and 1, seen from both sides.
-function sheetOf(f, nu, nv) { const pos = [], idx = []; for (let i = 0; i <= nv; i++) for (let j = 0; j <= nu; j++) { pos.push(...f(j / nu, i / nv)); if (i && j) { const a = (i - 1) * (nu + 1) + j - 1, b = a + nu + 1; idx.push(a, a + 1, b, a + 1, b + 1, b); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g; }
+function sheetOf(f, nu, nv) { const pos = [], idx = []; for (let i = 0; i <= nv; i++) for (let j = 0; j <= nu; j++) { pos.push(...f(j / nu, i / nv)); if (i && j) { const a = (i - 1) * (nu + 1) + j - 1, b = a + nu + 1; idx.push(a, a + 1, b, a + 1, b + 1, b); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); smooth(g); return g; }
 const along = (f, n) => Array.from({ length: n + 1 }, (_, i) => f(i / n));
 
 // The chair with a tail like a peacock's.
@@ -15,16 +15,16 @@ export function peacock() {
   const c = new Piece(), y0 = 4.35, base = [0, 0.1], hoop = (b) => [4.95 * sin(b), 4.95 + 4.75 * cos(b)], F = (u, v) => [u, y0 + v, -2.65 - 0.2 * v + 0.052 * u * u], P = (b, q) => { const [x, y] = hoop(b); return F(base[0] + (x - base[0]) * q, base[1] + (y - base[1]) * q); }, B = 2.78;
   c.solid(5.6, 0.5, 5.6, [0, y0 - 0.2, 0.3], 0.24).solid(3.4, 3.6, 3.4, [0, 1.9, 0.3], 1.2);
   // the hoop: two canes wound together
-  c.add('cane', cord(along((t) => P(mix(-B, B, t), 1), 40), 0.17, 6, 56)).add('cane', cord(along((t) => P(mix(-B, B, t), 0.945), 40), 0.09, 5, 48));
-  for (let i = 0; i < 27; i++) { const b = mix(-B, B, (i + 0.5) / 27); c.add('cane', cord([P(b, 0.42), P(b, 0.7), P(b, 0.99)], 0.048, 4, 3)); }
-  for (const q of [0.56, 0.78]) c.add('cane', cord(along((t) => P(mix(-B, B, t), q), 24), 0.065, 4, 36));
+  c.add('cane', cord(along((t) => P(mix(-B, B, t), 1), 40), 0.17, 6, 44)).add('cane', cord(along((t) => P(mix(-B, B, t), 0.945), 40), 0.09, 4, 36));
+  for (let i = 0; i < 27; i++) { const b = mix(-B, B, (i + 0.5) / 27); c.add('cane', cord([P(b, 0.42), P(b, 0.7), P(b, 0.99)], 0.052, 3, 2)); }
+  for (const q of [0.56, 0.78]) c.add('cane', cord(along((t) => P(mix(-B, B, t), q), 24), 0.068, 3, 30));
   // the scallops between the rings, and the close weave in the middle
-  for (const [lo, hi, n] of [[0.57, 0.68, 11], [0.79, 0.92, 15]]) c.add('cane', cord(along((t) => { const w = abs(sin(t * n * PI)); return P(mix(-B, B, t), lo + (hi - lo) * w ** 0.7); }, n * 10), 0.05, 3, n * 10));
+  for (const [lo, hi, n] of [[0.57, 0.68, 11], [0.79, 0.92, 15]]) c.add('cane', cord(along((t) => { const w = abs(sin(t * n * PI)); return P(mix(-B, B, t), lo + (hi - lo) * w ** 0.7); }, n * 8), 0.05, 3, n * 8));
   c.add('weave', sheetOf((u, v) => P(mix(-B, B, u), 0.04 + 0.42 * v), 26, 6)).add('cane', cord(along((t) => P(mix(-B, B, t), 0.46), 20), 0.1, 5, 30));
   // arms that come forward out of the hoop and go down to the front of the seat
   for (const s of [-1, 1]) {
     const from = P(s * 1.98, 1), arm = [from, [s * 4.75, y0 + 3.2, -0.6], [s * 4.35, y0 + 2.85, 1.4], [s * 3.25, y0 + 1.5, 2.65], [s * 2.12, y0 - 0.08, 2.5]], curve = new THREE.CatmullRomCurve3(arm.map((p) => V(...p)));
-    c.add('cane', cord(arm, 0.17, 6, 18)); for (let i = 0; i < 8; i++) { const p = curve.getPointAt(0.04 + 0.86 * (i / 7)), a = mix(2.6, 0.7, i / 7); c.add('cane', cord([p.toArray(), [s * 3.05 * sin(a) + s * 0.25, y0 + min(0.7, 0.3 * (p.y - y0)), 0.3 + 3.05 * cos(a)], [s * 3.05 * sin(a), y0, 0.3 + 3.05 * cos(a)]], 0.05, 4, 4)); }
+    c.add('cane', cord(arm, 0.17, 6, 18)); for (let i = 0; i < 8; i++) { const p = curve.getPointAt(0.04 + 0.86 * (i / 7)), a = mix(2.6, 0.7, i / 7); c.add('cane', cord([p.toArray(), [s * 3.05 * sin(a) + s * 0.25, y0 + min(0.7, 0.3 * (p.y - y0)), 0.3 + 3.05 * cos(a)], [s * 3.05 * sin(a), y0, 0.3 + 3.05 * cos(a)]], 0.053, 3, 3)); }
   }
   // the seat, and below it a waist
   c.add('weave', lathe([[0, y0 - 0.02], [3.05, y0 - 0.02]], 32), { at: [0, 0, 0.3] }).add('cane', new THREE.TorusGeometry(3.08, 0.17, 6, 36).rotateX(PI / 2), { at: [0, y0 - 0.05, 0.3] });
@@ -39,8 +39,8 @@ export const CEILING = 25;
 export function hangingchair() {
   const c = new Piece(), mid = [0, 8.4, 0], R = [4.15, 5.3, 3.9], reach = (f) => { const t = clamp((f + 0.9) / 0.95); return mix(PI, 1.72, t * (1.6 - 0.2 * t - 0.4 * t * t)) - 0.35 * clamp((f - 0.5) / 1.0); }, P = (u, f) => { const b = u * reach(f); return [mid[0] + R[0] * cos(f) * sin(b) * (1 - 0.12 * sin(f)), mid[1] + R[1] * sin(f), mid[2] - R[2] * cos(f) * cos(b) * (1 - 0.12 * sin(f))]; };
   c.solid(4.6, 1.2, 4.2, [0, 4.4, 0], 0.5);
-  for (let i = 1; i < 20; i++) { const u = (i / 20) * 2 - 1; c.add('cane', cord(along((t) => P(u, mix(-1.35, 1.5, t)), 12), 0.055, 4, 13)); }
-  for (let k = 0; k < 13; k++) { const f = -1.25 + k * 0.2; c.add('cane', cord(along((t) => P(t * 2 - 1, f), 22), k % 4 === 2 ? 0.075 : 0.05, 4, 26)); }
+  for (let i = 1; i < 20; i++) { const u = (i / 20) * 2 - 1; c.add('cane', cord(along((t) => P(u, mix(-1.35, 1.5, t)), 12), 0.058, 3, 10)); }
+  for (let k = 0; k < 13; k++) { const f = -1.25 + k * 0.2; c.add('cane', cord(along((t) => P(t * 2 - 1, f), 22), k % 4 === 2 ? 0.078 : 0.053, 3, 20)); }
   for (const s of [-1, 1]) c.add('cane', cord(along((t) => P(s, mix(-0.9, 1.5, t)), 14), 0.17, 6, 20)); c.add('cane', cord(along((t) => P(t * 2 - 1, -0.9), 30), 0.13, 5, 36));
   c.add('weave', lathe(along((t) => { const f = mix(-PI / 2, -0.92, t); return [R[0] * cos(f) * (1 - 0.12 * sin(f)), R[1] * sin(f)]; }, 6), 32), { at: mid, scale: [1, 1, R[2] / R[0]] });
   // the knot it hangs by, the rope, and the hook
@@ -63,7 +63,7 @@ export function pouf() {
   const c = new Piece(), N = 10, n = 18, m = N * 7, pos = [], idx = [], marks = []; c.solid(4.2, 2.4, 4.2, [0, 1.6, 0], 1.1);
   const line = new THREE.SplineCurve([[2.15, 0.02], [2.75, 0.35], [3.02, 1.3], [2.95, 2.1], [2.4, 2.95], [1.4, 3.35], [0.5, 3.36]].map((p) => new THREE.Vector2(...p))).getSpacedPoints(n);
   line.forEach((p, i) => { for (let j = 0; j < m; j++) { const g = (j / 7) % 1, e = min(g, 1 - g) * 2, a = (j / m) * 2 * PI, k = 1 - 0.055 * bump(e, 0.3) * clamp(i / 3) + 0.012 * noise(cos(a) * 3, p.y * 2, sin(a) * 3), y = p.y - 0.1 * bump(e, 0.3) * clamp((p.y - 2.2) / 0.8); pos.push(p.x * k * cos(a), y, p.x * k * sin(a)); marks.push(clamp(0.55 * bump(e, 0.45) + 0.3 * bump(p.y - 0.4, 0.5)), clamp(0.6 * bump(p.y - 2.7, 0.6) * (1 - bump(e, 0.3)))); } if (i) for (let j = 0; j < m; j++) { const a = (i - 1) * m + j, b = (i - 1) * m + ((j + 1) % m); idx.push(a, a + m, b, b, a + m, b + m); } });
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('mark', new THREE.Float32BufferAttribute(marks, 2)); g.setIndex(idx); g.computeVertexNormals(); c.add('leather', g);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('mark', new THREE.Float32BufferAttribute(marks, 2)); g.setIndex(idx); smooth(g); c.add('leather', g);
   c.add('leather', lathe([[0.62, 3.3], [0.6, 3.42], [0.4, 3.47], [0, 3.48]], 22), { mark: () => [0.2, 0.3] }).add('cord', new THREE.TorusGeometry(0.62, 0.035, 4, 28).rotateX(PI / 2), { at: [0, 3.39, 0] });
   // the thread: along both sides of every seam, and in points around the top
   for (let i = 0; i < N; i++) for (const s of [-1, 1]) { const a = (i / N) * 2 * PI + s * 0.075; c.add('cord', cord(line.slice(3).filter((_, k) => k % 2 === 0).map((p) => [p.x * 0.992 * cos(a), p.y, p.x * 0.992 * sin(a)]), 0.022, 3, 10)); }
@@ -100,7 +100,7 @@ export function pots() {
     const x = 1.55, z = -0.75; pot(c, [[0.8, 0], [1.15, 0.6], [1.3, 1.6], [1.05, 2.6], [1.12, 2.8]], { at: [x, 0, z], slot: 'two', n: 22 });
     for (let i = 0; i < 15; i++) { const a = i * 2.4 + r() * 0.3, long = 2.7 + 1.1 * r(), up = 1.35 - 0.75 * (i / 15), n = 13, w = 0.46, pos = [], mark = [], idx = []; let X = 0, Y = 0, b = up; const ink = between(GREENS[1], '#7fa04a', r());
       for (let k = 0; k <= n; k++) { const t = k / n, w1 = w * sin(PI * (0.12 + 0.86 * t)) ** 0.8; if (k) { X += cos(b) * long / n; Y += sin(b) * long / n; b -= 2.3 / n * (0.5 + t); } if (k < 1) continue; for (const s of [-1, 1]) { const q = pos.length / 3, nx = -sin(b), ny = cos(b), h = long / n * 0.40; for (const [d, v, l] of [[-h, 0, 0], [h, 0, 0], [h * 0.9, s * w1 * 0.6, 0.03], [h * 0.3 + 0.08, s * w1, -0.05 - 0.06 * t]]) { pos.push(X + cos(b) * d + nx * l, Y + sin(b) * d + ny * l, v); mark.push(0.5 + s * abs(v) / w * 0.5, -1); } if (s > 0) idx.push(q, q + 2, q + 1, q, q + 3, q + 2); else idx.push(q, q + 1, q + 2, q, q + 2, q + 3); } }
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('mark', new THREE.Float32BufferAttribute(mark, 2)); g.setIndex(idx); g.computeVertexNormals(); put(c, g, [x + cos(a) * 0.2, 2.45, z + sin(a) * 0.2], [0, -a, 0], ink); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('mark', new THREE.Float32BufferAttribute(mark, 2)); g.setIndex(idx); smooth(g); put(c, g, [x + cos(a) * 0.2, 2.45, z + sin(a) * 0.2], [0, -a, 0], ink); }
   }
   { // an aloe
     const x = 0.1, z = 1.35; pot(c, [[0.7, 0], [0.92, 0.35], [1.02, 1.0], [1.05, 1.25]], { at: [x, 0, z], slot: 'three', n: 22 });
@@ -137,7 +137,7 @@ export function fairylights() {
 export function weaving() {
   const c = new Piece({ ground: false }), r = chance(18), [w, h] = HANGING, top = 3.1; c.solid(w, h, 0.3, [0, top - 0.3 - h / 2, 0.15], 0.1);
   c.add('wood', cord([[-2.85, top, 0.26], [2.85, top, 0.26]], 0.13, 10, 1)).add('cord', cord([[-2.5, top + 0.1, 0.26], [0, top + 1.3, 0.04], [2.5, top + 0.1, 0.26]], 0.04, 4, 2)); for (const s of [-1, 1]) c.add('wood', new THREE.SphereGeometry(0.2, 12, 8), { at: [s * 2.88, top, 0.26] });
-  const g = new THREE.PlaneGeometry(w, h, 12, 10), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, 0.05 * noise(p.getX(i), p.getY(i), 2)); g.computeVertexNormals(); c.add('print', g, { at: [0, 0, 0.2], mark: () => [0, 0] });
+  const g = new THREE.PlaneGeometry(w, h, 12, 10), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, 0.05 * noise(p.getX(i), p.getY(i), 2)); smooth(g); c.add('print', g, { at: [0, 0, 0.2], mark: () => [0, 0] });
   for (let i = 0; i < 19; i++) { const x = (i / 18 - 0.5) * (w - 0.15); c.add('cord', cord([[x, h / 2 - 0.02, 0.2], [x, top + 0.02, 0.42], [x, top + 0.14, 0.26], [x, h / 2 - 0.02, 0.12]], 0.035, 3, 6)); }
   // two rows of thick wool, tied in, and long threads below
   for (const [y, n, l, k] of [[-0.62, 21, 1.15, 0], [-h / 2 + 0.05, 25, 2.5, 1]]) for (let i = 0; i < n; i++) { const x = (i / (n - 1) - 0.5) * (w - 0.2), L = l * (k ? 0.72 + 0.42 * (1 - abs(x) / (w / 2)) : 1 - 0.25 * abs(sin(i * 0.52))) + 0.1 * r(); c.add(k ? 'wool' : 'cord', limb([[x, y + 0.1, 0.26], [x + (r() - 0.5) * 0.05, y - L * 0.35, 0.36], [x + (r() - 0.5) * 0.16, y - L, 0.24 + 0.08 * r()]], (t) => (0.1 + 0.035 * sin(t * 3)) * (t > 0.96 ? 0.5 : 1), { n: 4, m: 5 }), { mark: () => [0, 0] }); if (!k) c.add('cord', new THREE.SphereGeometry(0.14, 6, 4), { at: [x, y + 0.08, 0.3], scale: [1, 0.8, 0.8] }); }
