@@ -37,7 +37,7 @@ export function peacock() {
 // Half an egg of cane, on a rope from the ceiling. It is measured from the floor.
 export const CEILING = 25;
 export function hangingchair() {
-  const c = new Piece(), mid = [0, 8.4, 0], R = [4.15, 5.3, 3.9], reach = (f) => mix(PI, 1.72, clamp((f + 0.95) / 0.55) ** 0.8) - 0.35 * clamp((f - 0.5) / 1.0), P = (u, f) => { const b = u * reach(f); return [mid[0] + R[0] * cos(f) * sin(b) * (1 - 0.12 * sin(f)), mid[1] + R[1] * sin(f), mid[2] - R[2] * cos(f) * cos(b) * (1 - 0.12 * sin(f))]; };
+  const c = new Piece(), mid = [0, 8.4, 0], R = [4.15, 5.3, 3.9], reach = (f) => { const t = clamp((f + 0.9) / 0.95); return mix(PI, 1.72, t * (1.6 - 0.2 * t - 0.4 * t * t)) - 0.35 * clamp((f - 0.5) / 1.0); }, P = (u, f) => { const b = u * reach(f); return [mid[0] + R[0] * cos(f) * sin(b) * (1 - 0.12 * sin(f)), mid[1] + R[1] * sin(f), mid[2] - R[2] * cos(f) * cos(b) * (1 - 0.12 * sin(f))]; };
   c.solid(4.6, 1.2, 4.2, [0, 4.4, 0], 0.5);
   for (let i = 1; i < 20; i++) { const u = (i / 20) * 2 - 1; c.add('cane', cord(along((t) => P(u, mix(-1.35, 1.5, t)), 12), 0.055, 4, 13)); }
   for (let k = 0; k < 13; k++) { const f = -1.25 + k * 0.2; c.add('cane', cord(along((t) => P(t * 2 - 1, f), 22), k % 4 === 2 ? 0.075 : 0.05, 4, 26)); }
