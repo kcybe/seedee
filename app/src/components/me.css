@@ -12,3 +12,4 @@
 /* beside *Done* in the sheet */
 .bar-end { grid-column: 3; justify-self: end; display: flex; align-items: center; gap: 20px; }
 @media (max-width: 760px) { .bar-end { gap: 14px; } }
+@media (max-height: 470px) { .menu.mine :is(a, button) { min-height: 36px; } .menu.mine { max-height: calc(100dvh - 60px); padding: 6px 8px; } .mine .who { padding: 4px 12px 6px; } .menu.mine > div + div { margin-top: 4px; padding-top: 4px; } } /* a phone held sideways: all of it is there at once */
