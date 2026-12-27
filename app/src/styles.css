@@ -333,6 +333,7 @@ section + .finds { margin-top: clamp(32px, 4vw, 48px); padding-top: clamp(32px, 
   .now { grid-row: 1; grid-column: 1; } .side { grid-row: 1; grid-column: 2; } .side svg, #vol { display: none; }
   .scrub { grid-row: 2; } .keys { grid-row: 3; grid-column: 1 / -1; justify-self: center; }
 }
+@media (max-width: 350px) { .top-right { gap: 9px; } } /* the name of the app needs the rest */
 @media (max-height: 620px) and (min-aspect-ratio: 1/1) { .sleeve { padding: 60px 0 150px; } }
 /* phone held sideways */
 @media (min-aspect-ratio: 1/1) and (max-width: 940px), (min-aspect-ratio: 1/1) and (max-height: 470px) {
