@@ -26,7 +26,9 @@ const at = (to) => `/session/${session}${to}`;
 export const js = (script, ...args) => ask('POST', at('/execute/sync'), { script, args });
 const element = async (using, value) => Object.values(await ask('POST', at('/element'), { using, value }))[0];
 export const find = (xpath) => until(xpath, () => element('xpath', xpath));
-export const click = async (xpath) => until(`a click on ${xpath}`, async () => { await ask('POST', at(`/element/${await find(xpath)}/click`), {}); return true; }, 20_000);
+// To a driver what stands behind the bar along the bottom is in the window already, so it doesn’t scroll to it. The page does, and stops short of the bar.
+const reach = (id) => js('arguments[0].scrollIntoView({ block: "nearest", behavior: "instant" })', { 'element-6066-11e4-a52e-4f735466cecf': id }); // the name every driver gives an element by
+export const click = async (xpath) => until(`a click on ${xpath}`, async () => { const id = await find(xpath); await reach(id); await ask('POST', at(`/element/${id}/click`), {}); return true; }, 20_000);
 export const type = async (xpath, text) => ask('POST', at(`/element/${await find(xpath)}/value`), { text });
 export const shot = async (file) => fs.writeFileSync(file, Buffer.from(await ask('GET', at('/screenshot')), 'base64'));
 export const room = () => until('the room', () => js('return document.body.dataset.view === "browse"'), 120_000);
