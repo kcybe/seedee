@@ -27,7 +27,7 @@ suite('what plays, over the shelf', (it) => [
     const a = await on({ as: await s.member('Ada'), calm: false }), { page } = a;
     await start(a); await become(a, 'running'); await until(async () => await alone(a) === 0);
     await page.locator('.top').getByRole('link', { name: 'Collection' }).click(); await become(a, 'paused');
-    await page.click('#store-close'); await a.closed(); await become(a, 'running');
+    await page.click('#store-home'); await a.closed(); await become(a, 'running');
     await page.click('#mini'); await a.view('playing'); await become(a, 'paused'); await pause(a);
     await page.click('#back'); await a.view('browse'); await become(a, 'paused'); await until(async () => await alone(a) === 0.5);
   }),

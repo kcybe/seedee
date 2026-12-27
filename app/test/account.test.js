@@ -40,7 +40,7 @@ suite('the account', (it) => [
 suite('hands on the shelf', (it) => [
   it('after Done, Enter plays the disc in front, and once more hurries it along', async ({ s, on }) => {
     const a = await on({ as: await s.member('Ada') }), { keyboard } = a.page, speed = () => a.page.evaluate(() => __cd.gsap.globalTimeline.getChildren(false).map((t) => t.timeScale()));
-    for (const leave of [() => a.page.click('#store-close'), () => keyboard.press('Escape')]) {
+    for (const leave of [() => a.page.click('#store-home'), () => keyboard.press('Escape')]) {
       await a.page.getByRole('link', { name: 'Store', exact: true }).focus(); await keyboard.press('Enter'); await a.page.getByRole('heading', { name: 'Artists you might like' }).waitFor();
       await leave(); await a.closed(); await a.page.waitForFunction(() => document.activeElement.id === 'browse');
     }

@@ -180,7 +180,7 @@ suite('discovery', (it) => [
     let go; const held = new Promise((ok) => { go = ok; }), asked = [];
     await page.route('**/api/store/album/**', async (r) => { asked.push(1); await held; return r.fallback(); });
     await page.locator('.feed').getByRole('button', { name: /^Play / }).click(); await until(() => asked.length);
-    await page.click('#store-close'); await change(a, bob); go(); await page.waitForTimeout(500);
+    await page.click('#store-home'); await change(a, bob); go(); await page.waitForTimeout(500);
     assert.deepEqual(await a.shelf(), ['Kid A']);
     await discover(); assert.deepEqual([await name(), await dislike.getAttribute('aria-pressed')], [first, 'false']);
   }),
@@ -209,7 +209,7 @@ suite('discovery', (it) => [
       await page.waitForFunction(() => window.sample && !sample.paused && sample.readyState > 2 && !__cd.deck.playing); const was = await name();
       await page.evaluate(() => { const el = sample; window.sample = null; for (let i = 0; i < 6; i++) __hear(5.1, el); }); await page.waitForFunction((t) => document.querySelector('.feed h1').textContent !== t, was);
     }
-    await page.click('#store-close'); await page.click('#mini'); await a.view('playing'); await hear(a, 10); await pause(a); await until(async () => (await ada.all()).ms === 50_000); await until(async () => !(await waiting(a)).length); // the device hears a moment later that the server has it
+    await page.click('#store-home'); await page.click('#mini'); await a.view('playing'); await hear(a, 10); await pause(a); await until(async () => (await ada.all()).ms === 50_000); await until(async () => !(await waiting(a)).length); // the device hears a moment later that the server has it
     const { plays, songs } = await ada.all();
     assert.deepEqual([plays, songs.map((x) => x.pick.title)], [1, ['Everything In Its Right Place']], 'only the disc, which waited meanwhile');
   }),
@@ -313,7 +313,7 @@ suite('songs to try', (it) => [
     f.net.bad = []; await f.listen(); await f.plays(5); await f.key('ArrowDown'); await f.plays(6);
   }),
   it('songs to try that come after the page has opened play, unless somebody has paused or left', async (t) => {
-    const f = await discover(t, 1), { page, net, songs } = f, close = () => page.click('#store-close'), store = () => page.getByRole('link', { name: 'Store', exact: true }).last().click(); let go;
+    const f = await discover(t, 1), { page, net, songs } = f, close = () => page.click('#store-home'), store = () => page.getByRole('link', { name: 'Store', exact: true }).last().click(); let go;
     await f.open(); await f.plays(0); await f.key('ArrowDown'); await f.over(); await f.is('all of them were heard', ({ on }) => !on.length);
     const back = async () => { go = null; net.more = () => new Promise((ok) => { go = ok; }); await store(); await f.open(); await f.over(); await until(() => go); net.more = () => []; };
     await close(); await back(); go(songs.slice(1, 2)); await f.plays(1);
@@ -326,7 +326,7 @@ suite('songs to try', (it) => [
     const f = await discover(t, 2), { page, net, songs } = f, first = (n) => f.is(`song ${n} plays first`, ({ at, sound, on }) => !at && sound === 'playing' && `${on}` === `${n}`); let go;
     const others = async (n) => { await until(() => go); await f.is('the one before is gone', ({ on, of }) => !of && !on.length); go(songs.slice(n, n + 2)); go = null; await first(n); };
     net.more = () => new Promise((ok) => { go = ok; }); await f.open(); await f.plays(0);
-    await page.click('#store-close'); await own({ page }, 'Account'); await page.getByRole('switch', { name: 'Don’t suggest artists made by AI' }).click();
+    await page.click('#store-home'); await own({ page }, 'Account'); await page.getByRole('switch', { name: 'Don’t suggest artists made by AI' }).click();
     await page.getByRole('link', { name: 'Store', exact: true }).last().click(); await f.open(); await others(2);
     // switched on another device, which this one may hear of while Discover is open and plays
     await page.evaluate(async () => { void (await import('/src/lib/feed.ts')).fillFeed('Ada, once more'); }); await others(4);
@@ -361,7 +361,7 @@ suite('songs to try', (it) => [
   it('the answer to “Not for me” goes on to the next song, but plays nothing once somebody has left or paused', async (t) => {
     const f = await discover(t), { page } = f; let go; await page.route('**/api/store/not-for-me', async (r) => { await new Promise((ok) => { go = ok; }); return r.fulfill({ json: {} }); });
     const refuse = async () => { go = null; await page.getByRole('button', { name: 'Not for me' }).click(); await until(() => go); };
-    await f.open(); await f.plays(0); await refuse(); await page.click('#store-close'); await f.is('it is closed', ({ on }) => !on.length); go();
+    await f.open(); await f.plays(0); await refuse(); await page.click('#store-home'); await f.is('it is closed', ({ on }) => !on.length); go();
     const { sound, on } = await f.is('the answer has come', ({ at }) => at === 1); assert.notEqual(sound, 'loading'); assert.deepEqual(on, []);
     await page.getByRole('link', { name: 'Store', exact: true }).last().click(); await f.open(); await f.plays(1);
     // paused before the answer: the line of the next one is at its beginning, and what still fades out leaves it there

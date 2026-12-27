@@ -53,7 +53,7 @@ suite('favourites', (it) => [
   it('the shelf shows all discs or the favourites, on this device, and the collection does too', async ({ s, on }) => {
     const ada = await reader(s, OK, DAMN, ODD), a = await on({ as: ada.person }), { page } = a, all = await a.shelf();
     await choose(a, /^Favourites/); await page.getByRole('heading', { name: 'Press the heart on a disc you love' }).waitFor(); assert.deepEqual(await a.shelf(), []);
-    await page.click('.top >> text=Collection'); await page.locator('.page').getByRole('heading', { name: 'Press the heart on a disc you love' }).waitFor(); await page.getByText('0 of 4 discs').waitFor(); await page.click('#store-close');
+    await page.click('.top >> text=Collection'); await page.locator('.page').getByRole('heading', { name: 'Press the heart on a disc you love' }).waitFor(); await page.getByText('0 of 4 discs').waitFor(); await page.click('#store-home');
     await page.locator('#b-none').getByRole('button', { name: 'Show all discs' }).click(); await shows(a, all); await page.waitForFunction(() => document.querySelector('#b-title'));
     for (const t of ['OK Computer', DAMNED]) { await front(a, all.indexOf(t)); await a.front(t); await heart(a).click(); await beats(a, true); }
     await until(async () => (await loved(ada)).length === 2);
@@ -62,11 +62,11 @@ suite('favourites', (it) => [
     await heart(a).click(); await beats(a, false); assert.equal((await a.shelf()).length, 2); await heart(a).click(); await beats(a, true); await heart(a).click(); await beats(a, false); await until(async () => (await loved(ada)).length === 1);
     await page.click('.top >> text=Collection'); await shows(a, ['OK Computer']); assert.deepEqual(await page.locator('.grid strong').allTextContents(), ['OK Computer']); assert.equal(await page.locator('.grid').getByRole('img', { name: 'Favourite' }).count(), 1);
     // the same choice on both, and only here
-    await choose(a, 'Title', '#store'); await choose(a, /^All discs 4$/, '#store'); assert.deepEqual(await page.locator('.grid strong').allTextContents(), [DAMNED, 'Kid A', 'OK Computer', ODDLY]); await page.click('#store-close'); await page.locator('.top').getByRole('button', { name: 'All discs, sorted by title' }).waitFor();
+    await choose(a, 'Title', '#store'); await choose(a, /^All discs 4$/, '#store'); assert.deepEqual(await page.locator('.grid strong').allTextContents(), [DAMNED, 'Kid A', 'OK Computer', ODDLY]); await page.click('#store-home'); await page.locator('.top').getByRole('button', { name: 'All discs, sorted by title' }).waitFor();
     await choose(a, /^Favourites/); await page.reload(); await a.view('browse'); assert.deepEqual([await a.shelf(), await page.evaluate(() => __cd.collection.view)], [['OK Computer'], { show: 'favourites', order: 'title' }]);
     assert.deepEqual(await (await on({ as: ada.person })).shelf(), all);
     // one that is added from the store shows, whatever is shown, and so does one that is chosen in the search
-    await page.evaluate(() => __cd.collection.remove(__cd.collection.discs.find((d) => d.title.startsWith('DAMN')))); await page.goto(`${home}/album/${DAMN}`); await page.getByRole('button', { name: 'Add to collection' }).click(); await page.getByRole('button', { name: 'Remove from collection' }).waitFor(); await page.click('#store-close'); await a.front(DAMNED);
+    await page.evaluate(() => __cd.collection.remove(__cd.collection.discs.find((d) => d.title.startsWith('DAMN')))); await page.goto(`${home}/album/${DAMN}`); await page.getByRole('button', { name: 'Add to collection' }).click(); await page.getByRole('button', { name: 'Remove from collection' }).waitFor(); await page.click('#store-home'); await a.front(DAMNED);
     await page.keyboard.press('/'); await page.fill('#find', 'kid'); await page.getByRole('link', { name: /^Kid A/ }).first().click(); await a.closed(); await a.front('Kid A'); await shows(a, ['Kid A', 'OK Computer']);
   }),
   it('the disc in the player stays, whatever is shown, and the music plays on', async ({ s, on }) => {
@@ -74,7 +74,7 @@ suite('favourites', (it) => [
     const a = await on({ as: ada.person }), { page } = a; s.yt.lasting(600); await front(a, (await a.shelf()).indexOf('Kid A')); await a.front('Kid A'); await page.click('#load'); await a.view('playing'); await a.playing(); await page.waitForFunction(() => !__cd.S.busy);
     await page.evaluate(() => { window.stops = 0; for (const e of ['pause', 'emptied']) __cd.deck.el.addEventListener(e, () => stops++); }); const plays = async () => assert.deepEqual(await page.evaluate(() => [stops, __cd.deck.playing, __cd.catalog[__cd.S.loaded].title, __cd.cases[__cd.S.loaded].album.title]), [0, true, 'Kid A', 'Kid A']);
     await page.click('#back'); await a.view('browse'); await choose(a, /^Favourites/); await shows(a, ['Kid A', 'OK Computer'].sort((x) => (x === 'OK Computer' ? -1 : 1))); await plays(); assert.equal(await page.locator('.grid strong').count(), 0);
-    await page.click('.top >> text=Collection'); assert.deepEqual(await page.locator('.grid strong').allTextContents(), ['OK Computer']); await page.click('#store-close'); await plays();
+    await page.click('.top >> text=Collection'); assert.deepEqual(await page.locator('.grid strong').allTextContents(), ['OK Computer']); await page.click('#store-home'); await plays();
     // another device takes away the last heart, and then the disc itself
     await ada.me(`/api/shelf/${OK}`, { method: 'PATCH', body: { favourite: false } }); const again = () => page.evaluate(async () => { const { getHome } = await import('/src/lib/api.ts'); __cd.collection.fill(await getHome()); }); await again(); assert.deepEqual(await a.shelf(), ['Kid A']); await plays();
     await ada.me('/api/shelf/kid-a', { method: 'DELETE' }); await again(); assert.deepEqual(await a.shelf(), ['Kid A']); await plays();

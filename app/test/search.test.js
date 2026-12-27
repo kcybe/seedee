@@ -38,7 +38,7 @@ suite('the search', (it) => [
 
     // while that one plays, the shelf comes back for another one, and the music goes on
     go(); await page.click('#back'); await type(a, 'damn'); await mine(a).getByRole('link', { name: /^DAMN/ }).waitFor();
-    await page.click('#store-close'); await a.closed(); await page.click('#mini'); await a.view('playing'); await page.goBack(); await mine(a).getByRole('link', { name: /^DAMN/ }).click();
+    await page.click('#store-home'); await a.closed(); await page.click('#mini'); await a.view('playing'); await page.goBack(); await mine(a).getByRole('link', { name: /^DAMN/ }).click();
     await a.closed(); await a.view('browse'); await a.front('DAMN. COLLECTORS EDITION.'); await settled(a);
     assert.deepEqual(await page.evaluate(() => [__cd.catalog[__cd.S.loaded].title, __cd.deck.playing, __cd.cases[__cd.S.loaded].k]), ['OK Computer', true, 0]);
     await type(a, 'ok comp'); await mine(a).getByRole('link', { name: /^OK/ }).click(); await a.closed(); await a.front('OK Computer'); assert.equal(await page.textContent('#load'), 'Back to player');
@@ -61,7 +61,7 @@ suite('the search', (it) => [
   }),
   it('stays when it is opened again as soon as it was closed', async ({ on }) => {
     const a = await on(), { page } = a, { keyboard } = page, now = () => page.evaluate(() => [document.querySelector('#store').open, location.pathname, document.activeElement.id]);
-    for (const close of [() => page.click('#store-close'), () => keyboard.press('Escape')]) {
+    for (const close of [() => page.click('#store-home'), () => keyboard.press('Escape')]) {
       await keyboard.press('Control+k'); await a.at('/store');
       // the key comes after the sheet has closed and before the browser tells of it, as it can on a busy computer
       await page.evaluate(() => { const d = document.querySelector('#store'); window.told = new Promise((ok) => d.addEventListener('close', ok, { once: true })); new MutationObserver((_, o) => { o.disconnect(); document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true, cancelable: true })); }).observe(d, { attributeFilter: ['open'] }); });

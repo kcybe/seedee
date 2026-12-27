@@ -58,7 +58,7 @@ suite('the small room on a profile', (it) => [
     await seen(s, 'Bea'); const a = await on({ as: await s.member('Ada'), at: '/people/bea' }), { page } = a; await ready(a); assert.ok(await page.evaluate(() => __cd.stage.lent > 0));
     await cube(a).click(); await inside(a); await page.locator('.bar .tabs a').first().click(); await a.at('/collection'); await page.waitForFunction(() => !__cd.stage.lent);
     assert.deepEqual(await page.evaluate(() => [document.body.dataset.lounge, document.querySelector('#page').getAttribute('style') || null, getComputedStyle(document.querySelector('#store')).backgroundColor === 'rgba(0, 0, 0, 0)']), [undefined, null, false]);
-    await page.click('#store-close'); await a.closed(); await a.view('browse');
+    await page.click('#store-home'); await a.closed(); await a.view('browse');
   }),
   it('shows only discs that are on the profile, also in one’s own as others see it', async ({ s, on }) => {
     const bea = await seen(s, 'Bea'), ada = await seen(s, 'Ada'); await s.call.as(bea)('/api/shelf', { method: 'POST', body: { id: 'MPREb_okcomp' } });
@@ -73,7 +73,7 @@ suite('the small room on a profile', (it) => [
     const drawn = () => page.waitForFunction(() => window.__visit.world && !window.__visit.world.gone && window.__visit.ready);
     await cube(a).click(); await page.waitForFunction(() => window.__visit.open > 0.2); await lose(); await inside(a); await drawn();
     await lose(); await drawn(); await page.mouse.move(400, 300); await page.keyboard.press('Escape'); await a.at('/people/bea'); await outside(a); await ready(a);
-    await page.click('#store-close'); await a.closed(); await page.waitForFunction(() => !__cd.stage.lent); await lose(); await page.waitForTimeout(500); assert.equal(await page.evaluate(() => !!__cd.stage.lent), false, 'the shelf keeps its canvas');
+    await page.click('#store-home'); await a.closed(); await page.waitForFunction(() => !__cd.stage.lent); await lose(); await page.waitForTimeout(500); assert.equal(await page.evaluate(() => !!__cd.stage.lent), false, 'the shelf keeps its canvas');
   }),
   it('stands on the page in the colour that has now, also when that changes meanwhile', async ({ s, on }) => {
     await seen(s, 'Bea'); const a = await on({ as: await s.member('Ada'), at: '/people/bea' }), { page } = a; await ready(a); const cut = () => page.evaluate(() => window.__visit.world.cube.ink.value.getHexString()), wear = (code) => page.evaluate(async (code) => { const [{ tryOn }, { readLook }] = await Promise.all([import('/src/lib/look.ts'), import('/src/lib/looks.ts')]); tryOn(readLook(code)); }, code);
@@ -82,7 +82,7 @@ suite('the small room on a profile', (it) => [
   }),
   it('is tried again with the next profile when its code didn’t come', async ({ s, on }) => {
     await seen(s, 'Bea'); await seen(s, 'Cat'); const a = await on({ as: await s.member('Ada') }), { page } = a, go = (to) => page.evaluate((to) => { history.pushState({}, '', to); dispatchEvent(new PopStateEvent('popstate')); }, to); let cut = true;
-    await page.route('**/lounge/visit.js*', (r) => (cut ? r.abort() : r.fallback())); await go('/people/bea'); await page.locator('.no-room').waitFor(); cut = false; await page.click('#store-close'); await a.closed(); await page.waitForTimeout(300); await go('/people/cat'); await ready(a);
+    await page.route('**/lounge/visit.js*', (r) => (cut ? r.abort() : r.fallback())); await go('/people/bea'); await page.locator('.no-room').waitFor(); cut = false; await page.click('#store-home'); await a.closed(); await page.waitForTimeout(300); await go('/people/cat'); await ready(a);
   }),
   it('lets the music play on', async ({ s, on }) => {
     await seen(s, 'Bea'); const a = await on({ as: await s.member('Ada'), at: '/album/MPREb_okcomp', calm: false }), { page } = a; await page.locator('.album').getByRole('button', { name: 'Play disc', exact: true }).click(); await a.playing();

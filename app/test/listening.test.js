@@ -67,7 +67,7 @@ suite('listening', (it) => [
     assert.equal((await ada.all()).plays, 0);
     assert.equal(await sw.isChecked(), true); await sw.click(); await until(async () => (await ada.me('/api/home')).data.preferences?.history === false || (await ada.me('/api/home')).data.user.preferences?.history === false);
     await a.page.getByRole('link', { name: 'Replay' }).click(); await a.page.getByRole('heading', { name: 'Your history is off' }).waitFor();
-    await a.page.click('#store-close'); await a.closed(); await start(s, a); await hear(a, 40); await pause(a);
+    await a.page.click('#store-home'); await a.closed(); await start(s, a); await hear(a, 40); await pause(a);
     assert.deepEqual([await waiting(a), (await ada.all()).plays], [[], 0]);
   }),
   it('Replay looks back, and everything in it leads somewhere', async ({ s, on }) => {

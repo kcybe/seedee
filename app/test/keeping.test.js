@@ -190,7 +190,7 @@ suite('discs on this device', (it) => [
     await until(async () => await song(b) === await song(a)); await me(b, 'Ada').waitFor();
     for (const d of [a, b]) { await d.page.goto(`${home}/album/MPREb_okcomp`); await there(d); await line(d, 'On this device'); }
     // one tab signs out, and the other one does the same without knowing
-    await a.page.click('#store-close'); await own(a, 'Account', 'Ada'); await out(a); await a.page.getByRole('button', { name: 'Sign out and remove 1 disc' }).click(); await a.page.getByRole('link', { name: 'Sign in' }).waitFor();
+    await a.page.click('#store-home'); await own(a, 'Account', 'Ada'); await out(a); await a.page.getByRole('button', { name: 'Sign out and remove 1 disc' }).click(); await a.page.getByRole('link', { name: 'Sign in' }).waitFor();
     await b.page.evaluate(async () => (await import('/src/lib/api.ts')).signOut());
     assert.deepEqual([await song(b), await b.page.evaluate(async () => { const { bytesHere, rows } = await import('/src/lib/kept.ts'); return [bytesHere(), rows.size]; })], ['/api/stream/x', [0, 0]], 'nothing of hers is left in its memory');
   }),

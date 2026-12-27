@@ -65,7 +65,7 @@ suite('words', (it) => [
     await page.evaluate(() => { __cd.openShelf(); settle(); }); const [was, page1] = [await ink(':root'), await ink('.store')];
     await page.getByRole('link', { name: 'Store' }).click(); await page.waitForFunction(() => document.querySelector('#store').open); await page.evaluate(() => { __cd.hold.go(0.1); window.__noDraw = false; wear('night'); __cd.hold.go(0.5); window.__noDraw = true; });
     assert.equal(await ink(':root'), was, 'the room is as it was, under the page'); assert.notEqual(await ink('.store'), page1, 'and the page has its new colours');
-    await page.click('#store-close'); await page.waitForFunction(() => !document.querySelector('#store').open);
+    await page.click('#store-home'); await page.waitForFunction(() => !document.querySelector('#store').open);
     readable(await page.evaluate(() => reads(1.1)), 'on the shelf, when the page is closed');
   }),
   it('somebody who doesn’t like to see things move has all of it at once', async ({ on }) => {

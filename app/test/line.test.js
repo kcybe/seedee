@@ -29,7 +29,7 @@ const start = async (on, { person, one }, how) => { const a = await on({ as: per
 const visit = async (a, title) => { if (await a.page.evaluate(() => document.body.dataset.view === 'playing')) { await a.page.click('#back'); await a.view('browse'); } await a.page.locator('.top').getByRole('link', { name: 'Collection' }).click(); await a.page.locator('a.tile', { hasText: title }).first().click(); await a.page.locator('.album h1', { hasText: title }).waitFor(); };
 const queue = async (a, name, how, within = '.album') => { await a.page.locator(within).getByRole('button', { name: `Put ${name} in line` }).click(); await a.page.getByRole('menuitem', { name: how }).click(); };
 // back to the player, from whatever page is over it
-const room = async (a) => { await a.page.click('#store-close'); await a.closed(); await a.page.click('#mini'); await a.view('playing'); };
+const room = async (a) => { await a.page.click('#store-home'); await a.closed(); await a.page.click('#mini'); await a.view('playing'); };
 const listed = (a) => a.page.evaluate(() => JSON.parse(localStorage.getItem('seedee.line') ?? '{}')).then((all) => Object.values(all).flat().map((w) => w.song?.title ?? w.album.title));
 const heard = (a) => a.page.evaluate(() => ({ title: __cd.deck.el && document.querySelector('#t-title').textContent, disc: document.querySelector('#s-title').textContent, current: [...document.querySelectorAll('#tracks [aria-current=true] span')].map((e) => e.textContent) }));
 const hears = (a, title) => a.page.waitForFunction((t) => document.querySelector('#t-title').textContent === t && __cd.deck.playing && __cd.deck.el.currentTime > 0.1, title, { timeout: 30_000 });

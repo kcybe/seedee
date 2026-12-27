@@ -177,8 +177,10 @@ dialog[open] { display: flex; }
 .store[open] { display: block; }
 .store > * { padding-left: max(var(--l), 50% - 620px); padding-right: max(var(--r), 50% - 620px); }
 .bar { position: sticky; top: 0; z-index: 3; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 20px; padding-top: calc(10px + env(safe-area-inset-top, 0px)); padding-bottom: 10px; background: color-mix(in srgb, var(--room) 82%, transparent); -webkit-backdrop-filter: saturate(1.6) blur(20px); backdrop-filter: saturate(1.6) blur(20px); }
-.bar .find { grid-column: 1; grid-row: 1; justify-self: start; } .bar:has(#store-back:not([hidden])) .find { margin-left: 44px; }
-.bar-btn { grid-column: 1; grid-row: 1; justify-self: start; width: 40px; height: 40px; margin-left: -10px; display: grid; place-items: center; border-radius: 50%; transition: background .2s; }
+/* The search keeps its width, so where the window is narrow the pages beside it leave the middle and nothing is cut off. It is the same on every page. */
+.bar-lead { display: flex; align-items: center; } .bar .find { flex: none; width: 280px; margin-left: 10px; } .bar .own { grid-column: 3; justify-self: end; }
+.bar-name { flex: none; display: grid; place-items: center; height: 40px; padding: 0 4px; border-radius: 8px; } .bar-name svg { width: 78px; } .bar-name:focus-visible { outline-offset: 0; }
+.bar-btn { flex: none; width: 40px; height: 40px; margin-left: -10px; display: grid; place-items: center; border-radius: 50%; transition: background .2s; }
 .bar-btn:hover { background: var(--fill); }
 .bar-btn svg { width: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .tabs, .sorter { display: flex; padding: 3px; border-radius: 999px; background: var(--fill); }
@@ -190,7 +192,6 @@ dialog[open] { display: flex; }
 .find:focus-within { outline: 2px solid var(--ink); }
 .find input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none; color: var(--ink); font: 500 16px/1 'Instrument Sans Variable', system-ui, sans-serif; user-select: text; -webkit-user-select: text; -webkit-appearance: none; appearance: none; }
 :is(.find, .to-disc) input::placeholder { color: var(--soft); opacity: 1; }
-#store-close { min-height: 40px; }
 .page { outline: 0; padding-top: clamp(20px, 4vw, 48px); padding-bottom: calc(96px + var(--b)); }
 .page h1 { font-size: clamp(36px, 5vw, 60px); font-weight: 600; letter-spacing: -.04em; line-height: 1.02; text-wrap: balance; overflow-wrap: anywhere; }
 .page h2 { font-size: clamp(22px, 2.2vw, 28px); margin-bottom: 20px; }
@@ -366,10 +367,12 @@ section + .finds { margin-top: clamp(32px, 4vw, 48px); padding-top: clamp(32px, 
   .keys button, #play { width: 40px; height: 40px; } .keys svg { width: 24px; } #play svg { width: 28px; } #vol { width: 70px; }
 }
 @media (max-width: 760px) {
-  .bar { grid-template-columns: 1fr auto 1fr; gap: 10px; } .bar .find, .bar:has(#store-back:not([hidden])) .find { grid-column: 1 / -1; grid-row: 2; width: 100%; margin: 0; }
+  .bar { grid-template-columns: auto 1fr auto auto; gap: 10px; } .bar-lead { display: contents; } .bar .find { grid-column: 1 / -1; grid-row: 2; width: 100%; margin: 0; }
+  .bar-name { justify-self: start; margin: 0 -4px 0 -10px; } .bar-name svg { width: 56px; } .bar .own { grid-column: 4; } .bar .tabs { grid-column: 3; }
   .tabs a { padding: 7px 13px; } .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px 18px; }
   .faces { gap: 16px; margin: 0 calc(var(--pad) * -1); padding: 6px var(--pad) !important; } .faces li { scroll-margin-left: var(--pad); } .face { width: 92px; font-size: 14px; }
   .artist { grid-template-columns: auto 1fr; } .artist > :is(.sorter, .cta) { grid-column: 1 / -1; justify-self: start; } .account p { font-size: 15px; }
   .album { grid-template-columns: minmax(0, 1fr); } .album > .case { position: relative; top: 0; width: min(74%, 340px); margin: 0 auto; translate: -8% 0; } .album h1, .by, .facts { text-align: center; } .buttons { justify-content: center; } .saved { justify-content: center; text-align: center; }
 }
+@media (max-width: 350px) { .bar { gap: 6px; } .bar .tabs a { padding: 7px 9px; font-size: 14px; } .bar-name { margin-left: -6px; } .bar-name svg { width: 46px; } }
 @media (prefers-reduced-motion: reduce) { *, .swap { transition-duration: 0s !important; /* and not a little: a colour would come to what is within something one frame later than to that */ animation: none !important; } }

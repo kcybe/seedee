@@ -80,8 +80,8 @@ suite('the slider', (it) => [
     await type('mband 05x'); assert.match(await artist(), /Mband 05\d/, 'what isn’t there leads nowhere');
     await page.waitForTimeout(1000); await page.keyboard.press('Shift+C'); assert.match(await artist(), /Cband/); await page.waitForTimeout(1000);
     for (const key of ['Control+m', 'Alt+m', 'Meta+m', 'Tab', '.', 'Shift']) await page.keyboard.press(key); assert.match(await artist(), /Cband/, 'a key with another one is something else');
-    await page.keyboard.press('/'); await page.waitForFunction(() => document.activeElement.id === 'find'); await page.keyboard.type('zband'); assert.match(await artist(), /Cband/, 'the search has its own letters'); assert.equal(await page.inputValue('#find'), 'zband'); await page.keyboard.press('Escape'); if (await S(a, () => document.querySelector('#store').open)) await page.click('#store-close'); await a.closed();
-    await page.keyboard.press('Control+k'); await page.waitForFunction(() => document.querySelector('#store').open); await page.click('#store-close'); await a.closed();
+    await page.keyboard.press('/'); await page.waitForFunction(() => document.activeElement.id === 'find'); await page.keyboard.type('zband'); assert.match(await artist(), /Cband/, 'the search has its own letters'); assert.equal(await page.inputValue('#find'), 'zband'); await page.keyboard.press('Escape'); if (await S(a, () => document.querySelector('#store').open)) await page.click('#store-home'); await a.closed();
+    await page.keyboard.press('Control+k'); await page.waitForFunction(() => document.querySelector('#store').open); await page.click('#store-home'); await a.closed();
     // a space within a name is part of it, and any other one is for the music
     await page.click('#load'); await a.view('playing'); await a.playing(); await page.keyboard.press('Escape'); await a.view('browse');
     await type('the d'); assert.match(await artist(), /Dband/); assert.equal(await S(a, () => __cd.deck.on), true); await page.waitForTimeout(1000); await page.keyboard.press(' '); await page.waitForFunction(() => !__cd.deck.playing);

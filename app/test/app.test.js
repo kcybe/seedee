@@ -103,7 +103,7 @@ suite('the app', (it) => [
     await a.page.getByRole('button', { name: 'Create account' }).click();
     await a.page.getByText('OK Computer is on your shelf').waitFor();
     assert.deepEqual(await a.shelf(), ['OK Computer', 'Kid A']);
-    await a.page.click('#store-close'); await a.front('OK Computer');
+    await a.page.click('#store-home'); await a.front('OK Computer');
     await own(a, 'Account', 'Grace Hopper');
     await a.page.getByText('2 discs, since').waitFor();
     await a.page.getByRole('button', { name: 'Sign out' }).click();
@@ -129,7 +129,7 @@ suite('the app', (it) => [
     await a.page.click('.top >> text=Store');
     await a.page.getByRole('button', { name: 'Add OK Computer to your collection' }).click();
     await a.page.getByText('OK Computer is on your shelf').waitFor();
-    await a.page.click('#store-close'); await a.front('OK Computer');
+    await a.page.click('#store-home'); await a.front('OK Computer');
     assert.deepEqual(await a.page.evaluate(() => [__cd.catalog.length, __cd.cases.length, __cd.cases.every((c, i) => c.album === __cd.catalog[i])]), [2, 2, true]);
     assert.match(await a.page.evaluate(() => __cd.catalog.find((d) => d.title === 'OK Computer').room), /^#[a-d]/, 'its red cover makes a red room');
     assert.deepEqual(await (await on({ as: bob })).shelf(), ['Kid A'], 'somebody else');
@@ -191,7 +191,7 @@ suite('the app', (it) => [
     const ada = await s.member('Ada'), a = await on({ as: ada, at: '/album/MPREb_damnce' }), { page } = a;
     let go; const held = new Promise((ok) => { go = ok; });
     await page.route('**/api/shelf', async (r) => { await held; return r.fallback(); });
-    await page.getByRole('button', { name: 'Add to collection' }).click(); await page.click('#store-close'); await a.front('Kid A');
+    await page.getByRole('button', { name: 'Add to collection' }).click(); await page.click('#store-home'); await a.front('Kid A');
     await page.click('#load'); await page.waitForFunction(() => __cd.S.hero !== null);
     go(); await page.waitForFunction(() => __cd.catalog.length === 2); await a.view('playing'); await a.playing();
     assert.deepEqual(await a.shelf(), ['DAMN. COLLECTORS EDITION.', 'Kid A'], 'it comes before the one that plays');
@@ -256,7 +256,7 @@ suite('the app', (it) => [
     let go, n = 0; const held = new Promise((ok) => { go = ok; });
     await page.route('**/api/music?*', async (r) => { if (++n > 1) await held; return r.fallback(); });
     await page.setInputFiles('input[type=file]', await Promise.all(['Geogaddi', 'Twoism', 'Hi Scores'].map(file))); await until(() => n > 2);
-    await page.click('#store-close'); await change(a, bob); go(); await until(async () => /signed out/.test(await page.textContent('#room-note')));
+    await page.click('#store-home'); await change(a, bob); go(); await until(async () => /signed out/.test(await page.textContent('#room-note')));
     assert.deepEqual([await a.shelf(), (await bob.me('/api/home')).data.own.added, n], [['Kid A'], [], 3]);
     assert.equal(await page.textContent('#room-note'), 'You signed out before the server answered.');
   }),
@@ -281,6 +281,7 @@ suite('the app', (it) => [
     await a.page.locator('.faces').getByRole('link', { name: 'Radiohead' }).click();
     await a.page.getByRole('button', { name: 'Add OK Computer to your collection' }).click();
     await a.page.getByText('OK Computer is on your shelf').waitFor();
+    for (const at of ['/search?q=radiohead', '/store']) { await a.page.keyboard.press('Escape'); await a.at(at); } // a page at a time
     await a.page.keyboard.press('Escape');
     await a.closed(); await a.front('OK Computer');
     await a.at('/');
@@ -314,7 +315,7 @@ suite('the app', (it) => [
     await a.page.fill('#find', 'live');
     await a.page.getByRole('button', { name: 'Add Live at Home to your collection' }).click();
     await a.page.waitForFunction(() => Object.keys(__cd.cases[__cd.S.focus].scans ?? {}).length === 4);
-    await a.page.click('#store-close');
+    await a.page.click('#store-home');
     await a.front('Live at Home');
     await a.page.click('#load'); await a.view('playing'); await a.playing();
     assert.ok(!(await a.page.evaluate(() => window.printed)).includes('null'), 'a disc without a year prints none');

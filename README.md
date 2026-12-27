@@ -125,6 +125,8 @@ On Windows, run `scripts/build-app.sh --bundles nsis` in Git Bash, then the inst
 | Mouse or touch | drag, scroll, click a case | the buttons on screen, or the keys on the player itself |
 | Keyboard | arrows, Enter, letters to jump, `/` or Ctrl/⌘ K to search | Space, ← → for tracks, Shift ← → for 10 seconds, ↑ ↓ for volume, M to mute, L to heart the song, S to shuffle, R to repeat, Esc for the shelf |
 
+On the pages, the arrow at the top and Esc both go back one step, and the name beside the arrow goes straight to the shelf.
+
 Media keys work too, and the app can take [three shortcuts](docs/how-it-works.md#in-the-app) from the whole computer. And if you've seen the disc go in often enough, click, or press Space or Enter, and it hurries up.
 
 ## Before you use it

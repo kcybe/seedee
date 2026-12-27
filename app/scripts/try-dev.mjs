@@ -90,7 +90,7 @@ try {
   await shot('added');
   step('a song is added, and its disc is on the shelf');
 
-  await page.locator('#store-close').click();
+  await page.locator('#store-home').click();
   await page.waitForFunction(() => !document.querySelector('#store').open);
   await page.waitForFunction(() => !__cd.S.busy);
   // to the disc, the way somebody with a keyboard goes: along the shelf until its title is in front

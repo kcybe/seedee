@@ -14,7 +14,7 @@ import { QueueButton } from './Line';
 import { Burned, SongRadio } from './discovery';
 import { Check, Heart as Shape, Minus, Play, Plus } from './icons';
 
-declare module '@tanstack/react-router' { interface HistoryState { disc?: Disc; cube?: true } }
+declare module '@tanstack/react-router' { interface HistoryState { disc?: Disc; cube?: true; find?: true } }
 
 export const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 export const artistLink = (a: Lead): LinkProps => (a.id ? { to: '/artist/$id', params: { id: a.id } } : { to: '/artist', search: { name: a.name } });

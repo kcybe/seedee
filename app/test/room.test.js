@@ -29,6 +29,19 @@ suite('a room', (it) => [
     const a = await on({ as: await seen(s, 'Ada') }), { page } = a; await page.getByRole('button', { name: 'Your account, Ada' }).click(); await page.getByRole('menuitem', { name: 'Your room' }).click();
     await a.at('/people/ada/room'); await inside(a); await page.goBack(); await a.closed(); await a.view('browse'); assert.equal(await page.evaluate(() => document.body.dataset.lounge), undefined);
   }),
+  it('is left by the arrow as by Escape: first what is open in it, then to where somebody came from', async ({ s, on }) => {
+    const bea = await seen(s, 'Bea'); await furnish(s, bea); const a = await on({ as: bea }), { page } = a, there = () => new URL(page.url()).pathname;
+    for (const step of [() => page.click('#store-back'), () => page.keyboard.press('Escape')]) {
+      await own(a, 'Your room'); await a.at('/people/bea/room'); await inside(a);
+      await button(a, 'Look through your discs').click(); await button(a, 'Back to the room').waitFor(); await step(); await button(a, 'Look through your discs').waitFor(); assert.equal(there(), '/people/bea/room');
+      await decorate(a); await step(); await button(a, 'Decorate').waitFor(); assert.equal(there(), '/people/bea/room');
+      await step(); await a.closed(); await a.at('/'); // it was opened from the shelf, and the profile was never there
+    }
+  }),
+  it('goes to whose it is by the arrow too when its address was opened, and from there to the shelf', async ({ s, on }) => {
+    await seen(s, 'Bea'); const a = await on({ as: await s.member('Ada'), at: '/people/bea/room' }), { page } = a; await inside(a);
+    await page.click('#store-back'); await a.at('/people/bea'); await page.getByRole('heading', { name: 'Bea', exact: true }).waitFor(); await page.click('#store-back'); await a.closed(); await a.at('/');
+  }),
   it('has their discs to look through, to play and to put on one’s own shelf', async ({ s, on }) => {
     const bea = await seen(s, 'Bea'); await s.call.as(bea)('/api/shelf', post({ id: 'MPREb_okcomp' })); const ada = await s.member('Ada'), a = await on({ as: ada, at: '/people/bea/room' }), { page } = a, { keyboard } = page, title = page.locator('.front strong');
     await inside(a); await button(a, 'Look through the discs').click(); await title.waitFor(); const all = (await s.call.as(ada)('/api/people/bea')).data.shelf.map((d) => d.title), first = await title.textContent(); assert.ok(all.includes(first));
@@ -70,7 +83,7 @@ suite('a room', (it) => [
   }),
   it('of one’s own is found by the address it had before, and is no longer somebody’s', async ({ s, on }) => {
     const ada = await seen(s, 'Ada'), a = await on({ as: ada }), { page } = a; await s.call.as(ada)('/api/profile', post({ handle: 'ada.two' }, 'PATCH')); // on another device
-    await page.getByRole('button', { name: 'Your account, Ada' }).click(); await page.getByRole('menuitem', { name: 'Your room' }).click(); await a.at('/people/ada.two/room'); await inside(a); await button(a, 'Decorate').waitFor(); await page.locator('#store-back').click(); await a.at('/people/ada.two'); // there is nothing behind it, so it goes to whose room it is
+    await page.getByRole('button', { name: 'Your account, Ada' }).click(); await page.getByRole('menuitem', { name: 'Your room' }).click(); await a.at('/people/ada.two/room'); await inside(a); await button(a, 'Decorate').waitFor(); await page.locator('#store-back').click(); await a.closed(); await a.at('/'); // the address it had before is no step
   }),
   it('never shows the address of who has not chosen one', async ({ s, on }) => {
     const hal = await s.member('Hal'), a = await on({ as: hal }), { page } = a; await page.getByRole('button', { name: 'Your account, Hal' }).click(); await page.getByRole('menuitem', { name: 'Your room' }).click(); await inside(a); await button(a, 'Decorate').waitFor();
@@ -97,6 +110,13 @@ suite('furnishing one’s own', (it) => [
   it('that isn’t saved yet is never saved as that of who signs in next', async ({ s, on }) => {
     const ada = await seen(s, 'Ada'), bob = await seen(s, 'Bob'); await furnish(s, ada); const a = await on({ as: ada, at: '/people/ada/room' }), sent = await puts(a); await inside(a); a.refuse = true; await decorate(a); await tile(a, 3); await until(() => sent.length); await a.page.locator('.deco-done').click();
     await change(a, { person: bob }); a.refuse = false; await a.page.waitForTimeout(5500); assert.equal(await saved(s, bob, 'bob'), null); assert.equal(await many(s, bob, 'ada'), 1);
+  }),
+  it('is saved as it is when the arrow or the name leads out of decorating', async ({ s, on }) => {
+    const ada = await seen(s, 'Ada'); await furnish(s, ada); const a = await on({ as: ada, at: '/people/ada/room' }), { page } = a; await inside(a);
+    // a colour that is still being tried counts, and so it does with *Done*
+    const paint = async (hue) => { await decorate(a); await button(a, 'Walls and floor').click(); await button(a, 'Any colour').click(); await page.locator('.deco-hue').evaluate((el, hue) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, hue); el.dispatchEvent(new Event('input', { bubbles: true })); }, hue); }, wall = async () => (await saved(s, ada, 'ada')).finish?.wall[1];
+    await paint(200); await page.click('#store-back'); await button(a, 'Decorate').waitFor(); assert.equal(new URL(page.url()).pathname, '/people/ada/room'); let first; await until(async () => (first = await wall()));
+    await paint(20); await page.click('#store-home'); await a.closed(); await a.at('/'); await until(async () => await wall() !== first);
   }),
   it('is saved when the window is closed right after a change', async ({ s, on }) => {
     const ada = await seen(s, 'Ada'); await furnish(s, ada); const a = await on({ as: ada, apart: true, first: () => { window.__TAURI_INTERNALS__ = { invoke: async () => null, transformCallback: () => 0 }; } });

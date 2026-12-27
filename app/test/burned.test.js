@@ -81,8 +81,8 @@ suite('discs somebody burns', (it) => [
       // one that is shut before the server has answered doesn't take the keyboard back once it has
       await page.unroute('**/api/discs'); let answer; const asked = new Promise((ok) => { void page.route('**/api/discs/*/songs', async (route) => { ok(); await new Promise((go) => { answer = go; }); await route.fallback(); }); });
       const other = rows.nth(viewport.width > 500 ? 2 : 4); await other.click(); await panel.getByRole('button', { name: /^Disc 12/ }).click(); await asked; await page.mouse.click(3, 3); await panel.waitFor({ state: 'detached' });
-      await page.locator('#store-close').focus(); answer(); await page.locator('#store-note', { hasText: 'is on Disc 12' }).waitFor();
-      assert.equal(await page.evaluate(() => document.activeElement.id), 'store-close');
+      await page.locator('#store-home').focus(); answer(); await page.locator('#store-note', { hasText: 'is on Disc 12' }).waitFor();
+      assert.equal(await page.evaluate(() => document.activeElement.id), 'store-home');
       // beside the player there is little room over and under it
       await page.locator('.album').getByRole('button', { name: 'Play disc', exact: true }).click(); await a.view('playing'); await a.playing();
       for (const n of [0, 3]) { const button = page.locator('#tracks .add:not(.queue)').nth(n); await button.click(); await panel.waitFor(); await page.mouse.move(1, 1); await atButton(a, button); await page.keyboard.press('Escape'); await panel.waitFor({ state: 'detached' }); }
@@ -124,7 +124,7 @@ suite('discs somebody burns', (it) => [
     await until(() => a.page.evaluate(() => __cd.catalog.find((d) => d.title === 'Home again')?.room === '#3f7d5f'));
     await until(() => a.page.evaluate(() => window.printed.includes('Home')));
 
-    await a.page.locator('#store-close').click(); await a.closed();
+    await a.page.locator('#store-home').click(); await a.closed();
     await a.page.click('#mini'); await a.view('playing'); await a.page.waitForFunction(() => !__cd.S.busy);
     const small = (mini) => a.page.evaluate(async (mini) => (await import('/src/lib/player.ts')).glass.set({ mini }), mini); // the desktop app's small window names it too
     await small(true); await a.page.locator('#mini-player strong', { hasText: names[1] }).waitFor(); await small(false);

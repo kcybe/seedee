@@ -86,7 +86,7 @@ suite('loved songs', (it) => [
     await until(async () => (await sleeve(a)).length === 4);
     assert.deepEqual(await sleeve(a), [names[5], names[2], names[1], names[0]]);
     assert.deepEqual([await at(a), await a.upload()], ['2,true', heard]);
-    await page.locator('#store-close').click(); await a.closed();
+    await page.locator('#store-home').click(); await a.closed();
 
     // the heart of what plays is taken away: it is heard to its end, and the one after it is next
     await page.click('#t-heart'); await holds(ada, names[5], names[2], names[0]);

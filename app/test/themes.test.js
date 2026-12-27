@@ -111,7 +111,7 @@ suite('looks', (it) => [
     await own(a, 'Account', 'Ada'); await page.getByRole('radio', { name: 'Your Walnut' }).waitFor(); await dressed(a, 'walnut-white');
     const ada = (await s.call('/api/sign-in', { method: 'POST', body: { email: 'ada@example.com', password: 'correct horse' } })).data;
     assert.equal((await s.call.as(ada)('/api/home')).data.user.preferences.translateTo, 'fr', 'with the rest of what they chose'); assert.equal(await keptBy(s, ada), 'walnut-white walnut-white');
-    await page.click('#store-close'); await out(); await dressed(a, 'studio'); assert.equal(await kept(), null);
+    await page.click('#store-home'); await out(); await dressed(a, 'studio'); assert.equal(await kept(), null);
     await signIn(a, bob); await dressed(a, 'studio'); await own(a, 'Account', 'Bob'); await page.getByRole('radio', { name: 'Studio', exact: true }).waitFor();
     assert.equal(await page.getByRole('radio', { name: /^Your / }).count(), 0); await pick(a, 'Rain'); await dressed(a, 'rain'); await until(async () => await keptBy(s, bob) === 'rain');
   }),
@@ -173,7 +173,7 @@ suite('looks', (it) => [
       await a.page.emulateMedia({ reducedMotion: 'no-preference' }); await a.page.reload(); await a.view('browse'); await dressed(a, look);
       await a.page.waitForFunction(() => __cd.stage.bg.uTime.value > 0.2);
       await a.page.click('text=Collection'); await a.page.waitForFunction(() => document.querySelector('#store').open); const t = await time(); await wait(); assert.equal(await time(), t, look);
-      await a.page.click('#store-close'); await a.closed(); await a.page.waitForFunction((t) => __cd.stage.bg.uTime.value > t, t);
+      await a.page.click('#store-home'); await a.closed(); await a.page.waitForFunction((t) => __cd.stage.bg.uTime.value > t, t);
     }
   }),
   it('in Soda the title beside the player comes up like a bubble, unless motion is unwanted', async ({ on }) => {
@@ -195,7 +195,7 @@ suite('looks', (it) => [
     await page.waitForSelector('[role=menu]', { state: 'attached' }); await page.evaluate(() => document.querySelector('[role=menuitem][href="/account"]').click()); // out of sight while a disc plays
     await pick(a, 'Walnut'); await dressed(a, 'walnut'); more(); await pick(a, 'Rain'); await page.waitForFunction((n) => __cd.catalog[__cd.S.loaded].tracks.length > n, n); await dressed(a, 'rain'); await pick(a, 'Jelly'); await dressed(a, 'jelly');
     assert.deepEqual([await a.shelf(), await a.title(), await page.evaluate(() => [__cd.deck.playing, window.stops])], [shelf, title, [true, 0]]);
-    await page.click('#store-close'); await a.closed(); await a.view('playing'); assert.equal(await page.locator('#tracks li').count(), await songs());
+    await page.click('#store-home'); await a.closed(); await a.view('playing'); assert.equal(await page.locator('#tracks li').count(), await songs());
     await page.click('#eject'); await a.view('browse'); await page.waitForFunction(() => !__cd.S.busy && __cd.S.loaded === null); assert.deepEqual(await a.shelf(), ['Kid A']);
   }),
   it('lyrics that wait, what is under them and the panel for languages can be read in every look', async ({ on }) => {

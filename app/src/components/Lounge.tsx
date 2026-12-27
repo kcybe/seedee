@@ -3,6 +3,7 @@
 // (lounge/visit.js, which also says how large the panel is).
 import { useNavigate, useRouter } from '@tanstack/react-router';
 import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
+import { inside } from '~/lib/back';
 import { idOf } from '~/lib/collection';
 import { useLive } from '~/lib/live';
 import { enter, keep, lounge, save, tell as visit } from '~/lib/lounge';
@@ -21,29 +22,28 @@ export function Lounge({ of }: { of: Profile }) {
   const { at, shelf, front, undrawn, trouble } = useLive(lounge), router = useRouter(), navigate = useNavigate(), here = at === 'room', [deco, setDeco] = useState<Room | null>(null), whose = of.me ? 'your' : 'their';
   const house = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => enter(of, house.current!), []);
-  useEffect(() => () => void save(), []);
   const collection = useCollection();
 
   const look = `Look through ${of.me ? 'your' : 'the'} discs`, home = () => { if (router.history.location.state.cube) router.history.back(); else void navigate({ to: '/people/$handle', params: { handle: of.handle }, replace: true }); };
-  const back = () => { if (lounge.now.shelf) visit((v) => v.reach(0)); else home(); };
+  const stay = () => visit((v) => v.reach(0)), done = () => setDeco(null);
+  // A step back is first out of what one does in here. What was changed is sent once Decorate is gone, which puts down what is still held.
+  useLayoutEffect(() => (deco ? inside(done) : shelf ? inside(stay) : undefined), [!deco, shelf]);
+  useEffect(() => { if (!deco) void save(); }, [!deco]);
+  useEffect(() => () => void save(), []);
   const play = async (d: Disc) => { touch(); await playDisc(collection, await wholeDisc(collection, d)); };
   const tryPlay = (d: Disc) => void play(d).catch((e: Error) => say(e.message));
 
-  const now = useRef({ back, tryPlay, front, deco }); now.current = { back, tryPlay, front, deco };
+  const now = useRef({ tryPlay, front, deco }); now.current = { tryPlay, front, deco };
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
-      const { back, tryPlay, front, deco } = now.current, on = e.target as HTMLElement; if (deco || e.metaKey || e.ctrlKey || e.altKey || on.closest?.('.bar')) return; // what is over the room has keys of its own
+      const { tryPlay, front, deco } = now.current, on = e.target as HTMLElement; if (deco || e.metaKey || e.ctrlKey || e.altKey || on.closest?.('.bar')) return; // what is over the room has keys of its own
       const own = () => { e.preventDefault(); e.stopPropagation(); }, way = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
-      if (e.key === 'Escape') { own(); back(); }
-      else if (way && lounge.now.at === 'room') { own(); visit((v) => (lounge.now.shelf ? way[0] && v.leaf(way[0]) : v.look(-way[0] * 0.09, way[1] * -0.09))); }
+      if (way && lounge.now.at === 'room') { own(); visit((v) => (lounge.now.shelf ? way[0] && v.leaf(way[0]) : v.look(-way[0] * 0.09, way[1] * -0.09))); }
       else if (on.closest?.('button, a')) return;
       else if (e.key === 'Enter' && lounge.now.at === 'room') { own(); if (!lounge.now.shelf) visit((v) => v.reach(1)); else if (front) tryPlay(front); }
       else if (e.key === ' ') { own(); tell((p) => p.press('play')); }
     };
-    // Where the key doesn't say so, the sheet does: it isn't shut from in here, but left.
-    const sheet = document.getElementById('store')!, stay = (e: Event) => { e.preventDefault(); if (!now.current.deco) now.current.back(); };
-    addEventListener('keydown', keys, true); sheet.addEventListener('cancel', stay);
-    return () => { removeEventListener('keydown', keys, true); sheet.removeEventListener('cancel', stay); };
+    addEventListener('keydown', keys, true); return () => removeEventListener('keydown', keys, true);
   }, []);
 
   // What was pressed is gone by now, and the keyboard goes on with what came instead.
@@ -53,18 +53,18 @@ export function Lounge({ of }: { of: Profile }) {
   if (undrawn || trouble) return <div className="lounge" ref={house} data-bare=""><div className="none"><h1>{undrawn ? 'This browser can’t draw rooms' : 'The room can’t be shown just now'}</h1><button type="button" className="cta" onClick={home}>Back to {whose} profile</button></div></div>;
   const world = here ? visit((v) => v.world) as World : null;
   return (
-    <div className="lounge" ref={house} data-there={here || undefined} data-deco={deco ? '' : undefined}>
+    <div className="lounge" ref={house} data-there={here || undefined}>
       <title>{`${of.me ? 'Your room' : `${of.name}’s room`} · Seedee`}</title>
       {deco && world ? (
         <Suspense>
-          <Decorate world={world} tray={(high) => visit((v) => v.tray(high))} doc={deco} mine={visit((v) => v.ids) ?? []} change={(room) => keep(of, room)} done={() => { void save(); setDeco(null); }} />
+          <Decorate world={world} tray={(high) => visit((v) => v.tray(high))} doc={deco} mine={visit((v) => v.ids) ?? []} change={(room) => keep(of, room)} done={done} />
         </Suspense>
       ) : (
         <>
           <Floor shelf={shelf} hint={look} press={(x, y) => { const on = visit((v) => v.press(x, y)); if (on?.front && front) tryPlay(front); }} />
           <header>
             <h1 className="sr">{of.me ? 'Your room' : `${of.name}’s room`}</h1>
-            {shelf ? <button type="button" className="chip leave" onClick={back}><Left /><span>Back to the room</span></button>
+            {shelf ? <button type="button" className="chip leave" onClick={stay}><Left /><span>Back to the room</span></button>
               : of.me ? <i /> : <button type="button" className="chip whose" title={`${of.name}’s profile`} onClick={home}><Avatar name={of.name} picture={of.picture} /><bdi>{of.name}</bdi></button>}
             {!shelf && <div>
               {of.shelf.length > 0 && <button type="button" className="chip wide" aria-label={look} title={look} onClick={() => visit((v) => v.reach(1))}>Discs</button>}

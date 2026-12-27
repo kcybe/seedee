@@ -116,7 +116,7 @@ suite('one song after another', (it) => [
     await page.click('#back'); await a.view('browse');
     await page.locator('.top').getByRole('link', { name: 'Collection' }).click(); await page.locator('a.tile', { hasText: 'Elsewhere' }).first().click();
     await page.getByRole('button', { name: 'Put Between 1 in line' }).click(); await page.getByRole('menuitem', { name: 'Play next' }).click();
-    await page.click('#store-close'); await a.closed(); await page.click('#mini'); await a.view('playing');
+    await page.click('#store-home'); await a.closed(); await page.click('#mini'); await a.view('playing');
     await page.evaluate(() => { window.went = []; __cd.deck.addEventListener('playing', () => went.push(document.querySelector('#t-title').textContent)); });
     await page.click('#play'); await a.playing(); await page.waitForTimeout(500); await listen(a);
     await page.waitForFunction(() => document.querySelector('#t-note').textContent.startsWith('End of disc'), null, { timeout: 40_000 });

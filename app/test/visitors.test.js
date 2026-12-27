@@ -27,7 +27,7 @@ suite('playing only visits', (it) => [
     // a disc with nothing on it isn't played, and what plays stays
     await page.evaluate(() => { history.pushState({}, '', '/album/MPREb_silent'); dispatchEvent(new PopStateEvent('popstate')); }); await page.getByRole('heading', { name: 'Silence' }).waitFor(); await press(a, 'Play disc');
     await page.waitForFunction(() => document.querySelector('#store-note').textContent === 'This one has no tracks to play'); assert.equal((await loaded(a)).title, 'OK Computer');
-    await page.click('#store-close'); await page.click('#mini'); await a.view('playing'); await eject(a); await a.front('Kid A'); assert.deepEqual(await a.shelf(), ['Kid A']);
+    await page.click('#store-home'); await page.click('#mini'); await a.view('playing'); await eject(a); await a.front('Kid A'); assert.deepEqual(await a.shelf(), ['Kid A']);
 
     // one's own, removed: it is still a disc that everybody has
     const play = (title, disc, h) => ({ at: Date.now() - h * 36e5, song: 'svwJTnZOaco', title, artist: 'Radiohead', album: 'Kid A', disc, ms: 240_000, heard: 240_000 });
@@ -43,7 +43,7 @@ suite('playing only visits', (it) => [
     await page.waitForFunction(() => Object.keys(__cd.cases[__cd.S.loaded].scans ?? {}).length === 2); assert.equal((await state()).jobs.MPREb_okcomp, undefined, 'a visitor is not saved');
     await page.evaluate(() => { window.stops = 0; __cd.deck.el.addEventListener('pause', () => stops++); __cd.deck.el.addEventListener('emptied', () => stops++); window.was = __cd.catalog[__cd.S.loaded]; });
     await page.goBack(); await press(a, 'Add to collection'); await page.locator('#where').getByRole('button', { name: 'Remove from collection' }).waitFor(); assert.deepEqual(await offers(a), ['Play disc', 'Start radio']);
-    await page.waitForFunction(() => /^(Play disc)$/.test(document.activeElement.textContent)); await page.click('#store-close'); await a.closed(); await a.view('playing');
+    await page.waitForFunction(() => /^(Play disc)$/.test(document.activeElement.textContent)); await page.click('#store-home'); await a.closed(); await a.view('playing');
     assert.deepEqual(await page.evaluate(() => [stops, __cd.deck.playing, __cd.catalog[__cd.S.loaded] === was, __cd.S.track, !!document.querySelector('.keep'), document.querySelectorAll('#scans button').length]), [0, true, true, 1, false, 2]);
     await until(async () => (await state()).jobs.MPREb_okcomp); // its turn never comes: songs this long are never sent whole here
     await hear(a, 40); await pause(a); await until(async () => (await ada.all()).discs.some((d) => d.id === 'MPREb_okcomp' && d.ms >= 80_000)); assert.equal((await ada.all()).plays, 1, 'one play, however it came to be there');

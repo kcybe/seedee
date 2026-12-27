@@ -1,0 +1,20 @@
+// One step back. The arrow in the bar, Escape and a phone's own Back all do this, so that they can't differ.
+import type { AnyRouter } from '@tanstack/react-router';
+
+let within: (() => void) | null = null, left: unknown;
+/** Something is open inside the page, and a step back only shuts that. Gives what ends it. */
+export function inside(out: () => void) { within = out; return () => { if (within === out) within = null; }; }
+
+/** Out of what is open inside the page, or else to the page somebody came from. Who came from none, as the address was opened by itself, gets to the shelf, and out of a room to whose it is. */
+export function stepBack(router: AnyRouter): void {
+  if (within) return within();
+  const { history } = router, now = history.location, at = location.href;
+  if (left === now || now.pathname === '/') return; // that step is on its way, and a second one could lead out of Seedee
+  left = now;
+  if (now.state.__TSR_index) { // kept with the history, so also after a reload
+    const done = history.subscribe(() => { done(); if (location.href === at) stepBack(router); }); // after signing in, or throwing a disc away, the same page is there twice in a row, and that would look as if nothing had happened
+    return history.back();
+  }
+  const [, handle] = /^\/people\/([^/]+)\/room$/.exec(now.pathname) ?? [];
+  void router.navigate(handle ? { to: '/people/$handle', params: { handle: decodeURIComponent(handle) }, replace: true } : { to: '/', replace: true }); // in its place, or Back would lead here again
+}

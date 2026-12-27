@@ -66,13 +66,13 @@ function SearchPage() {
   // The mine that belong to what is looked at. The burned ones are with the others' then.
   const shelf = !only ? mine : only === 'songs' ? mine.filter((f) => f.song !== undefined) : only === 'albums' ? mine.filter((f) => f.song === undefined && f.disc.kind !== 'Mix') : [];
 
-  const title = <title>{`${q} · Seedee`}</title>, choose = (k: Only | 'all') => void navigate({ to: '/search', search: { q, ...(k !== 'all' && { only: k }) }, replace: true });
+  const title = <title>{`${q} · Seedee`}</title>, choose = (k: Only | 'all') => void navigate({ to: '/search', search: { q, ...(k !== 'all' && { only: k }) }, state: true, replace: true });
   if (!mine.length && !busy && !only && nothing) return <>{title}{trouble ? <Trouble error={trouble} reset={() => {}} /> : <Empty title={`Nothing for “${q}”`} text={others ? 'Try the name of a song, an album, an artist or a person.' : 'Try the name of a song, an album or an artist.'} />}</>;
 
   // A few of a kind, and a way to all of them.
   const few = <T,>(k: Only, all: T[], most: number, show: (some: T[]) => ReactNode) => {
     const cut = !only && all.length > most;
-    return all.length > 0 && (!only || only === k) && <Section key={k} title={KINDS[k]}>{show(cut ? all.slice(0, most) : all)}{cut && <Link className="more" to="/search" search={{ q, only: k }} replace>All {n[k]} {many(k)}</Link>}</Section>;
+    return all.length > 0 && (!only || only === k) && <Section key={k} title={KINDS[k]}>{show(cut ? all.slice(0, most) : all)}{cut && <Link className="more" to="/search" search={{ q, only: k }} state replace>All {n[k]} {many(k)}</Link>}</Section>;
   };
   const whose = (d: Disc) => [d.of ? `by \u2068${d.of.name}\u2069` : 'Yours', d.artist]; // a <bdi> in letters: a name in the other direction leaves the rest where it is
   const music = [

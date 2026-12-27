@@ -32,7 +32,7 @@ suite('the menu of one’s own picture', (it) => [
     const tile = await page.locator('.tile').first().boundingBox(), at = [tile.x + 20, tile.y + 40];
     await me(a).click(); await menu.waitFor(); await page.mouse.click(...at); await menu.waitFor({ state: 'detached' }); await page.waitForTimeout(150); await a.at('/collection');
     await page.mouse.click(...at); await a.at('/album/kid-a');
-    await page.click('#store-close'); await a.closed(); await me(a).click(); await menu.waitFor(); await page.mouse.click(450, 300); await menu.waitFor({ state: 'detached' });
+    await page.click('#store-home'); await a.closed(); await me(a).click(); await menu.waitFor(); await page.mouse.click(450, 300); await menu.waitFor({ state: 'detached' });
     await page.waitForTimeout(150); assert.equal(await page.evaluate(() => document.body.dataset.view), 'browse', 'the disc behind it doesn’t play');
   }),
   it('a press beside it that is no click takes none from the keyboard', async ({ s, on }) => {
