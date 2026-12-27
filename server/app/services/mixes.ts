@@ -18,6 +18,8 @@ import { type Loved, type Song, offer, songKey, songsOf, tasteOf, who } from './
 
 const DAY = 864e5
 const FULL = 20, LEAST = 8 // songs on a mix
+const KNOWN = 10, ENOUGH = 5 // how many of them somebody knows, if they know as many, and how many it takes for a mix of its own
+const MOST = 5 // by one artist
 const AIR = 25, MORE = 15 // songs a radio begins with, and how many it gets at a time
 
 interface Row { id: string; day: string; no: number; body: string }
@@ -69,21 +71,42 @@ async function askAll<T, R>(list: T[], job: (t: T) => Promise<R>, wide = 3): Pro
 interface Ranked { s: Song; w: number }
 const ranked = (lists: Song[][]): Ranked[] => lists.flatMap((l) => l.map((s, i) => ({ s, w: 1 / (1 + i / 12) })))
 
-// Puts songs in an order, from the lists in turn: an artist comes back after three others if that can be,
-// and never right after themselves. Stops when the disc is full or nothing fits. What it takes goes into
-// `used`, and nothing in there is taken.
-function arrange(lists: Song[][], used: Set<string>, { songs = FULL, each = 3, ms = ROOM_ON_DISC, before = [] as Song[] } = {}): Song[] {
-  const out: Song[] = [], count = new Map<string, number>()
-  for (let n = 0; out.length < songs; n++) {
-    const next = (apart: number) => {
-      const near = new Set([...before, ...out].slice(-apart).map((s) => who(s.by))), fits = (s: Song) => !near.has(who(s.by)) && (count.get(who(s.by)) ?? 0) < each && s.ms <= ms && !used.has(songKey(s.by, s.title))
-      return lists.map((_, i) => lists[(n + i) % lists.length].find(fits)).find((s) => !!s)
+interface Room { songs?: number; first?: number; each?: number; ms?: number; before?: Song[] }
+// Puts songs in an order: an artist comes back after three others if that can be, and never right after
+// themselves, and has `each` at most. Of the first list there are to be `first`, spread over the whole disc; the
+// others fill it up, or it does when they can't. Stops when the disc is full or nothing fits. What it takes goes
+// into `used`, and nothing in there is taken.
+function arrange(lists: Song[][], used: Set<string>, { songs = FULL, first = 0, each = 3, ms = ROOM_ON_DISC, before = [] }: Room = {}): Song[] {
+  const all = lists.map((l, i) => l.map((s) => ({ s, by: who(s.by), key: songKey(s.by, s.title), own: !i })).filter((x) => !used.has(x.key))), others = all.toReversed()
+  type One = typeof all[0][0]
+  const own = (l: One[]) => l.filter((x) => x.own), had = (l: One[], by: string) => l.filter((x) => x.by === by).length, left = (l: One[]) => l.reduce((n, x) => n - x.s.ms, ms)
+  // songs of the first list only mind each other, and the rest by the same artist leaves them their places
+  const room = (l: One[], { own: mine, by }: One) => (mine ? had(own(l), by) < each : had(l, by) < each && had(l, by) - had(own(l), by) + Math.min(each, had(all[0], by)) < MOST)
+  const next = (out: One[], turn: One[][]) => {
+    const about = [...before.map((s) => who(s.by)), ...out.map((x) => x.by)], time = left(out)
+    const get = (apart: number) => {
+      const near = about.slice(-apart), fits = (x: One) => !near.includes(x.by) && x.s.ms <= time && !out.some((o) => o.key === x.key) && room(out, x)
+      return turn.map((l) => l.find(fits)).find((x) => !!x)
     }
-    const s = next(3) ?? next(1)
-    if (!s) break
-    out.push(s); used.add(songKey(s.by, s.title)); ms -= s.ms; count.set(who(s.by), (count.get(who(s.by)) ?? 0) + 1)
+    return get(3) ?? get(1)
   }
-  return out
+  // Long songs fill a disc before its places do. So ENOUGH of the first list, or as many as can be, are due by the
+  // time that is gone too, and nothing is taken that leaves no way to get them on, or makes too few for a disc.
+  let sure = Math.min(first, ENOUGH)
+  const soon = (out: One[]) => next(out, own(out).length < sure ? all : others)
+  const holds = (out: One[]) => {
+    for (let x; out.length < songs && (x = soon(out)); ) out = [...out, x]
+    return own(out).length >= sure && out.length >= LEAST
+  }
+  while (sure && !holds([])) sure--
+  const out: One[] = []
+  while (out.length < songs) {
+    let x = next(out, own(out).length <= Math.max(first * out.length / songs, sure * (1 - left(out) / ms)) ? all : others)
+    if (x && sure && !holds([...out, x])) x = soon(out)
+    if (!x) break
+    out.push(x); used.add(x.key)
+  }
+  return out.map((x) => x.s)
 }
 
 // ---------- the mixes of a day ----------
@@ -97,17 +120,26 @@ export async function mixesOf(user: User, day: string): Promise<Album[]> {
 }
 
 // The artists somebody loves in up to four groups, each around one of them: with the ones whose listeners
-// are the same people. The more artists there are the more groups.
-interface Corner { artists: { love: Loved; page: Artist }[] }
-export function cornersOf(found: { love: Loved; page: Artist }[]): Corner[] {
+// are the same people. The more artists there are the more groups, as long as there are ENOUGH songs in each.
+interface Near { love: Loved; page: Artist; names: string[]; songs: unknown[] } // `songs`: those of theirs that somebody knows
+interface Corner { artists: Near[] }
+export function cornersOf(found: Near[]): Corner[] {
   const about = new Map(found.map((f) => [f, new Set([f.page.id, ...f.page.related.map((r) => r.id)])]))
-  const near = (a: Corner['artists'][0], b: Corner['artists'][0]) => { const x = about.get(a)!, y = about.get(b)!; return x.intersection(y).size / x.union(y).size + (x.has(b.page.id) || y.has(a.page.id) ? 1 : 0) }
+  const near = (a: Near, b: Near) => { const x = about.get(a)!, y = about.get(b)!; return x.intersection(y).size / x.union(y).size + (x.has(b.page.id) || y.has(a.page.id) ? 1 : 0) }
   const groups: Corner[] = [], left = [...found]
   while (left.length && groups.length < Math.min(4, Math.ceil(found.length / 2))) {
     const worth = (f: typeof left[0]) => f.love.weight / (1 + 4 * Math.max(0, ...groups.map((g) => near(f, g.artists[0])))), next = left.reduce((a, b) => (worth(b) > worth(a) ? b : a))
     groups.push({ artists: [next] }); left.splice(left.indexOf(next), 1)
   }
-  for (const f of left) groups.reduce((a, b) => { const x = near(f, a.artists[0]), y = near(f, b.artists[0]); return y > x || (y === x && b.artists.length < a.artists.length) ? b : a }).artists.push(f)
+  const join = (f: Near) => groups.reduce((a, b) => { const x = near(f, a.artists[0]), y = near(f, b.artists[0]); return y > x || (y === x && b.artists.length < a.artists.length) ? b : a }).artists.push(f)
+  left.forEach(join)
+  // one with too few of them would be a radio rather than a mix of theirs, so its artists go to the others
+  const songs = (g: Corner) => new Set(g.artists.flatMap((f) => f.songs)).size
+  while (groups.length > 1) {
+    const least = groups.reduce((a, b) => (songs(b) <= songs(a) ? b : a))
+    if (songs(least) >= ENOUGH) break
+    groups.splice(groups.indexOf(least), 1); least.artists.forEach(join)
+  }
   return groups
 }
 
@@ -116,25 +148,33 @@ async function make(user: User, day: string): Promise<Album[]> {
   const before: Row[] = await db.from('mixes').where('user_id', user.id).where('no', '>', 0).where('at', '>', now - 3 * DAY), lately = new Set(before.flatMap((r) => read(r).tracks.map((t) => songKey(t.by!, t.title))))
   const rested = (key: string) => (lately.has(key) ? 0.2 : 1) * (now - (taste.known.get(key)?.last ?? 0) < 2 * DAY ? 0.3 : 1)
   const isNew = (s: Song) => !taste.known.has(songKey(s.by, s.title)) && taste.may(s)
+  const welcome = (a: { id: string; name: string }) => taste.may({ title: '', by: a.name, byId: a.id, ms: 0, yt: [] }) // an artist rather than a song
 
-  const pages = await askAll(taste.artists.slice(0, 12), async (love) => ({ love, page: await catalogue.artist(love.lead) }))
+  const mine = [...taste.known.values()].filter((k) => taste.may(k.song, true)), theirSongs = Map.groupBy(mine, (k) => who(k.song.by))
+  const pages = await askAll(taste.artists.slice(0, 12), async (love): Promise<Near> => {
+    const page = await catalogue.artist(love.lead), names = [...new Set([who(love.lead.name), who(page.name)])]
+    return { love, page, names, songs: names.flatMap((name) => theirSongs.get(name) ?? []) }
+  })
   const groups = cornersOf(pages), discs: Album[] = [], met: Song[] = []
   const add = (title: string, songs: Song[]) => {
     if (songs.length < LEAST) return songs.forEach((s) => used.delete(songKey(s.by, s.title))) // too few for a disc, so others may have them
     discs.push(mixDisc(newId(day), title, ROOMS[(Math.floor(Date.parse(day) / DAY) + discs.length) % ROOMS.length], songs))
   }
+  const taken = new Set(pages.flatMap((p) => p.names))
   const plans = groups.map(({ artists }) => {
-    const names = new Set(artists.flatMap((a) => [who(a.love.lead.name), who(a.page.name)]))
-    const known = draw(roll, [...taste.known.values()].filter((k) => names.has(who(k.song.by)) && taste.may(k.song, true)), 60, (k) => k.weight * rested(k.key)).map((k) => k.song)
-    return { artists, known }
+    // whatever else they know by artists close to these belongs here too, or only those twelve would ever come up
+    const names = new Set(artists.flatMap((a) => a.names)), close = new Set(artists.flatMap((a) => a.page.related).filter(welcome).map((r) => who(r.name)).filter((n) => !taken.has(n)))
+    const known = draw(roll, mine.filter((k) => names.has(who(k.song.by)) || close.has(who(k.song.by))), 60, (k) => k.weight * rested(k.key)).map((k) => k.song)
+    return { artists, known, seeds: seedsOf(known.filter((s) => names.has(who(s.by))), 3) }
   })
   const failed: unknown[] = []
-  for (const { artists, known } of plans) {
-    const lists = await (known.length ? askAll(seedsOf(known, 3), after) : askAll(artists.slice(0, 2), (a) => artistRadio(a.love.lead))).catch((e) => { failed.push(e); return [] })
+  for (const { artists, known, seeds } of plans) {
+    const lists = await (seeds.length ? askAll(seeds, after) : askAll(artists.slice(0, 2), (a) => artistRadio(a.love.lead))).catch((e) => { failed.push(e); return [] })
     const songs = ranked(lists).filter(({ s }) => isNew(s)).map(({ s, w }) => ({ s, w: w * rested(songKey(s.by, s.title)) }))
     met.push(...songs.map((x) => x.s))
-    const each = Math.min(5, Math.max(3, Math.ceil(10 / new Set(known.map((s) => who(s.by))).size)))
-    if (lists.length) add(`Daily Mix ${discs.length + 1}`, arrange([known, draw(roll, songs, 80, (x) => x.w).map((x) => x.s)], used, { each }))
+    const by = Map.groupBy(known.filter((s) => !used.has(songKey(s.by, s.title))), (s) => who(s.by)), each = Math.min(MOST, Math.max(3, Math.ceil(KNOWN / by.size)))
+    const first = Math.min(KNOWN, by.values().reduce((n, l) => n + Math.min(each, l.length), 0))
+    if (lists.length) add(`Daily Mix ${discs.length + 1}`, arrange([known, draw(roll, songs, 80, (x) => x.w).map((x) => x.s)], used, { first, each }))
   }
   if (failed.length && failed.length === plans.length) throw failed[0]
 
