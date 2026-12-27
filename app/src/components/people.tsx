@@ -2,7 +2,7 @@
 import { Link, useNavigate, useRouter } from '@tanstack/react-router';
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type MouseEvent, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
-import { changeProfile, putPicture, removePicture, rename } from '~/lib/api';
+import { changeProfile, former, putPicture, removePicture, rename } from '~/lib/api';
 import { idOf, text, who } from '~/lib/collection';
 import { usePopup } from '~/lib/popup';
 import { smaller } from '~/lib/portrait';
@@ -168,7 +168,7 @@ type Chosen = { src: string | null; get?(): Promise<Blob> }; // the picture ther
 
 // All that one says of oneself, in one dialog over the page, which stays as it is behind it. Nothing is changed before *Save*, the picture neither.
 function Editing({ of: p, at, close }: { of: Profile; at: Begin; close(): void }) {
-  const changed = useChanged(), nameless = NAMELESS.test(p.handle), id = useId(), box = useRef<HTMLDialogElement>(null), form = useRef<HTMLFormElement>(null), cover = useRef<HTMLButtonElement>(null), beside = useRef(false);
+  const changed = useChanged(), user = useUser(), nameless = NAMELESS.test(p.handle), id = useId(), box = useRef<HTMLDialogElement>(null), form = useRef<HTMLFormElement>(null), cover = useRef<HTMLButtonElement>(null), beside = useRef(false);
   const [chosen, setChosen] = useState<Chosen | null>(null), [picking, setPicking] = useState(false), [busy, setBusy] = useState(false), [trouble, setTrouble] = useState(''), [warned, setWarned] = useState(false);
   const was = useRef({ name: p.name, handle: nameless ? '' : p.handle, line: p.line }); // what the fields began with, or was saved from here since
   const covers = useMemo(() => p.shelf.filter((d) => d.art || d.slug).reverse(), [p]), picture = chosen ? chosen.src : p.picture, file = () => box.current!.querySelector<HTMLInputElement>('[type=file]')!;
@@ -191,10 +191,11 @@ function Editing({ of: p, at, close }: { of: Profile; at: Begin; close(): void }
     const said = (k: string) => String(f.get(k)).trim(), name = said('name'), handle = said('handle').replace(/^@/, '').toLowerCase(), line = said('line'), old = was.current;
     if (!name) throw new Error('Your name needs at least one letter');
     // Only what was changed here: the rest may be another by now, from another device or from this one, whose last picture took its time. And with nothing to change it still says what the handle is by now. And first what can be refused: a handle may be somebody else’s, and a file no picture.
+    const file = await chosen?.get?.(); // before anything is sent: a cover may not load
     let now = await changeProfile({ ...(line !== old.line && { line }), ...(handle !== old.handle && { handle }) });
-    Object.assign(old, { line, handle });
+    Object.assign(old, { line, handle }); if (user && now.handle !== p.handle) former.set(p.handle, user.id);
     try {
-      if (chosen) now = chosen.get ? await putPicture(await chosen.get()) : await removePicture();
+      if (chosen) now = file ? await putPicture(file) : await removePicture();
       if (name !== old.name) { await rename(name); old.name = name; }
     } catch (e) { if ((e as Refused).status) await changed(now); throw e; } // so that what got through shows, also if something after it was refused. Without a connection there would be no page to show it on, and what is in here would go with it
     await changed(now);

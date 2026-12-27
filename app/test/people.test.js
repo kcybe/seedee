@@ -133,10 +133,13 @@ suite('somebody’s page', (it) => [
     // the picture is refused, and the line that got through is put back
     await edit(); await field('One line about you').fill('Third.'); await file.setInputFiles({ name: 'me.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('no picture') }); await save(); await card.getByText('That picture can’t be read.').waitFor(); await motto('Third.');
     await field('One line about you').fill('Second.'); await upload(); await shut(); await motto('Second.'); assert.deepEqual(await now(), ['Ada Winter', 'Second.', true]);
+    // a cover that doesn't load leaves nothing half saved
+    const cover = async (r) => (r.request().resourceType() === 'fetch' ? r.fulfill({ status: 404, body: '' }) : r.fallback()); await page.route('**/art/kid-a.jpg', cover);
+    await edit(); await field('One line about you').fill('Never.'); await card.getByRole('button', { name: 'Use a cover' }).click(); await card.getByRole('button', { name: 'Kid A, Radiohead' }).click(); await save(); await card.getByText('That cover didn’t load.').waitFor(); assert.deepEqual(await now(), ['Ada Winter', 'Second.', true]); assert.equal(await field('One line about you').inputValue(), 'Never.'); await page.keyboard.press('Escape'); await shut(); await page.unroute('**/art/kid-a.jpg', cover);
     // it was shut while it was at it, and what was opened next knows nothing yet of what is saved then
     slow(); await edit(); await field('One line about you').fill('Fourth.'); await upload(); await page.keyboard.press('Escape'); await shut(); await edit(); await field('Name').fill('Ada Frost'); go(); await motto('Fourth.'); await save(); await shut(); await heading(a, 'Ada Frost').waitFor(); assert.deepEqual(await now(), ['Ada Frost', 'Fourth.', true]);
-    // and whoever has gone on to another page stays there
-    slow(); await edit(); await upload(); await page.keyboard.press('Escape'); await shut(); await page.locator('#store').getByRole('link', { name: 'Store', exact: true }).click(); await a.at('/store'); go(); await page.locator('#store-note', { hasText: 'Your profile is saved' }).waitFor(); await page.waitForTimeout(300); await a.at('/store'); await page.goBack(); await a.at('/people/ada');
+    // and whoever has gone on to another page stays there, and finds the way back, also when the address is another by then
+    slow(); await edit(); await card.getByLabel('Handle').fill('frost'); await upload(); await page.keyboard.press('Escape'); await shut(); await page.locator('#store').getByRole('link', { name: 'Store', exact: true }).click(); await a.at('/store'); go(); await page.locator('#store-note', { hasText: 'Your profile is saved' }).waitFor(); await page.waitForTimeout(300); await a.at('/store'); await page.goBack(); await a.at('/people/frost'); await heading(a, 'Ada Frost').waitFor();
   }),
   it('says who sees it, and shows what they see', async ({ s, on }) => {
     const ada = await s.member('Ada'), nora = await s.member('Nora Lind'), disc = await burn(s, ada, 'Night drive'); await burn(s, ada, 'Only mine'); const before = await handleOf(s, ada);

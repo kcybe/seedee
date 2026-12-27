@@ -56,6 +56,8 @@ export const getProfile = (handle: string) => ask<Profile>(`/api/people/${encode
 // What is changed of one's own. Each answers with the profile as others now see it.
 type Mine = Somebody & { seen: boolean };
 export const changeProfile = (change: ProfileChange) => post<Mine>('/api/profile', change, 'PATCH');
+/** The handles somebody gave up while this window was open, and whose they were. *Back* can still lead to them. */
+export const former = new Map<string, string>();
 export const putRoom = (doc: Room) => ask('/api/profile/room', { method: 'PUT', body: doc, keepalive: true });
 export const putPicture = (file: Blob) => ask<Mine>('/api/profile/picture', { method: 'PUT', file });
 export const removePicture = () => post<Mine>('/api/profile/picture', undefined, 'DELETE');
