@@ -161,6 +161,8 @@ jobs:
         if: always()
         with:
           name: screens-${{ matrix.system }}
-          path: shots/*.png
+          path: |
+            shots/*.png
+            shots/*.mov
           retention-days: 3
           if-no-files-found: ignore

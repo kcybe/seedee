@@ -115,6 +115,32 @@ for song in "First tone" "Second tone" "Third tone" "Fourth tone"; do
   shot "5-playing-$n"; n=$((n+1))
 done
 
+# one's own room: in through the small one beside the name, a sofa more in it, and out again. The way in is filmed.
+into() {
+  ax press "Your account, Ada"
+  ax press Profile
+  until_ "the profile does not show" says "Who can see your profile"
+  sleep 5; shot "$1-profile"
+  screencapture -v -V 6 "shots/$1-way.mov" & film=$!; sleep 2
+  ax press "Your room"
+  until_ "the room does not open" says Decorate
+  sleep 5; kill -INT $film 2>/dev/null || true; wait $film || echo "(no film of the way in)"
+  shot "$1-room"
+  ax press Decorate
+}
+sofa() { "$work/ax" text | grep -q "Chesterfield *, oxblood"; }
+ax press "All discs"
+into 6
+ax press Chesterfield
+until_ "there is no sofa" sofa
+sleep 2; shot 6-sofa
+ax press Done
+until_ "the decorating does not end" says Decorate
+sleep 2; shot 6-done
+ax press Back
+until_ "the profile does not come back" says "Who can see your profile"
+sleep 3; shot 6-back
+ok "the room has a sofa more, and one comes back out"
 close
 
 start
@@ -123,7 +149,10 @@ ok "the account is still signed in"
 ax press Collection
 until_ "the disc is gone" says "Test tones"
 ok "the disc is still on the shelf"
-shot 6-again
+shot 7-again
+into 7
+until_ "the sofa is gone" sofa
+ok "the sofa is still in the room"
 close
 else
 echo "::warning title=Window not tried::The web view on this runner has no usable WebGL, so the room cannot be drawn here. The app, the server packed in it and its files are tried, and that the window says so; the room is not."
