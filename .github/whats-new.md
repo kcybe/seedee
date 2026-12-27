@@ -1,7 +1,10 @@
-# 0.6.0
+# 0.7.0
 
-Seedee now updates itself, and can draw the room as pixel art.
+Everybody gets a profile, with a room of their own to furnish.
 
-- It tells you when there is a new version, and puts it in when you say so. If you have 0.5.0, install this one by hand, over the old one: that was the last time.
-- Pixels: a slider, under the looks in your account, draws the room in big pixels. A computer without a graphics card gets them by itself, and needs a fraction of the work.
-- Before a new version changes how your collection is stored, it keeps a copy.
+- Your picture at the top right leads to it. Press the small room beside your name, and you are in it. There are fifteen furnished rooms to begin with, from a whisky library to neon, and over a hundred pieces to put in them. Your discs stand on the shelf.
+- On a server with several people the search finds them too. Nobody else sees your profile until you allow it.
+- What plays is a button now, over the shelf, and leads back to the player.
+- A big collection is there in about half the time, and the app starts sooner.
+- More songs you know on the daily mixes. Discs of more than 20 songs play as loud as the others.
+- Discover no longer stays on “loading”, or goes on by itself after a pause.
