@@ -1,0 +1,18 @@
+# Starts "Try the downloads" for this branch with the run's own token, so that a Mac that isn't free mails nobody. Only
+# a change of this file does it. For as long as the profiles aren't on main; it goes before they are merged.
+name: Start the tries
+on:
+  push:
+    branches: [profiles]
+    paths: [.github/workflows/try-start.yml]
+permissions:
+  actions: write
+jobs:
+  start:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    continue-on-error: true
+    steps:
+      - run: gh workflow run try.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"
+        env:
+          GH_TOKEN: ${{ github.token }}
