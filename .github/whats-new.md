@@ -1,12 +1,10 @@
-# 0.7.1
+# 0.8.0
 
-Everybody gets a profile, with a room of their own to furnish.
+Everything is tidier, and what you need is where you press.
 
-- Your picture at the top right leads to it. Press the small room beside your name, and you are in it. There are fifteen furnished rooms to begin with, from a whisky library to neon, and over a hundred pieces to put in them. Your discs stand on the shelf.
-- On a server with several people the search finds them too. Nobody else sees your profile until you allow it.
-- What plays is a button now, over the shelf, and leads back to the player.
-- A big collection is there in about half the time, and the app starts sooner.
-- More songs you know on the daily mixes. Discs of more than 20 songs play as loud as the others.
-- Discover no longer stays on “loading”, or goes on by itself after a pause.
-
-0.7.0 was the same, but older versions could not update themselves to it.
+- What plays stays along the bottom of your collection, the store and the other pages, with its keys and the volume, so you can pause without leaving a page.
+- The tone control is an equalizer now, in your account, with five bands on a curve. What you had set still counts.
+- “Play next”, “Play later” and “Add to a disc” open right at the button.
+- Point at a disc to play it, add it or take it out, right on the cover. A small tick marks those you have.
+- Your picture, name, handle and line are changed in one window, and nothing changes until you press Save.
+- The rooms are free of labels and cards, and while you decorate the pieces stay at hand.
