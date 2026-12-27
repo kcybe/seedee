@@ -1,0 +1,6 @@
+/* What opens at a button (Pop.tsx). The window behind it stays as it is. The padding is how near it may come to the edge. */
+.pop { padding: max(12px, env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) max(12px, env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px)); overflow: hidden; background: none; transition: none; }
+.pop::backdrop { background: none; }
+.pop > [role=menu] { width: 168px; }
+.pop [role=menuitem] { display: flex; } .pop .menu button:focus-visible { outline-offset: -2px; }
+@media (pointer: coarse) { .pop .menu button { min-height: 46px; } }

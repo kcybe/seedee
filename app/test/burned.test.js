@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import starter from '../../server/resources/starter.json' with { type: 'json' };
 import { suite } from './device.js';
-import { collection, line, press, stored, until } from './steps.js';
+import { atButton, collection, line, press, stored, until } from './steps.js';
 
 const KID = starter[0].tracks, ids = KID.map((t) => t.yt[0]), names = KID.map((t) => t.title);
 const day = () => new Date(Date.now() - 4 * 36e5).toISOString().slice(0, 10);
@@ -49,6 +49,38 @@ suite('discs somebody burns', (it) => [
 
     const phone = await on({ as: ada, viewport: { width: 380, height: 780 } });
     assert.deepEqual((await phone.shelf()).sort(), ['Kid A', 'Night drive']);
+  }),
+  it('the list of discs is a small panel at its button, also with many of them and on a phone', async ({ s, on }) => {
+    const ada = await s.member('Ada'); s.yt.lasting(600); for (let n = 1; n <= 12; n++) await burnt(s, ada, `Disc ${n}`, 0);
+    await Promise.all([{ width: 900, height: 600 }, { width: 390, height: 844 }].map(async (viewport) => {
+      const a = await on({ as: ada, at: '/album/kid-a', viewport }), { page } = a, rows = page.locator('.album .list .add:not(.queue)'), panel = page.locator('.to-disc'), field = panel.getByRole('textbox', { name: 'New disc' });
+      for (const [button, full] of [[rows.first(), true], [rows.last(), false]]) { // the first song is on all of them
+        await button.evaluate((b) => b.scrollIntoView({ block: 'nearest' })); await button.click(); await panel.waitFor(); await page.mouse.move(1, 1);
+        await atButton(a, button);
+        assert.equal(await page.evaluate(() => document.activeElement.name ?? ''), full ? 'name' : ''); assert.equal(await page.evaluate(() => document.activeElement.textContent.startsWith('Disc 12')), !full, 'the keyboard is at the first disc the song can go on');
+        assert.ok(await panel.locator('ul').evaluate((ul) => ul.scrollHeight > ul.clientHeight + 40 && ul.clientHeight > 80), 'only the discs are scrolled');
+        await page.keyboard.press('Escape'); await panel.waitFor({ state: 'detached' });
+        assert.equal(await button.evaluate((b) => document.activeElement === b), true);
+      }
+      // what goes wrong is said in it, and what was written stays
+      const last = rows.last(); await last.click(); await field.fill('Mine');
+      await page.route('**/api/discs', (route) => route.fulfill({ status: 400, json: { error: 'No more discs' } }));
+      await panel.getByRole('button', { name: 'Burn' }).click(); await panel.getByRole('alert').getByText('No more discs').waitFor();
+      await atButton(a, last); assert.equal(await field.inputValue(), 'Mine');
+      // marking the words with the mouse and letting go outside isn't a press beside it
+      const f = await field.boundingBox(); await page.mouse.move(f.x + 40, f.y + 20); await page.mouse.down(); await page.mouse.move(3, 3); await page.mouse.up();
+      assert.equal(await field.inputValue(), 'Mine');
+      await page.mouse.click(3, 3); await panel.waitFor({ state: 'detached' });
+      assert.equal(new URL(page.url()).pathname, '/album/kid-a');
+      // one that is shut before the server has answered doesn't take the keyboard back once it has
+      await page.unroute('**/api/discs'); let answer; const asked = new Promise((ok) => { void page.route('**/api/discs/*/songs', async (route) => { ok(); await new Promise((go) => { answer = go; }); await route.fallback(); }); });
+      const other = rows.nth(viewport.width > 500 ? 2 : 4); await other.click(); await panel.getByRole('button', { name: /^Disc 12/ }).click(); await asked; await page.mouse.click(3, 3); await panel.waitFor({ state: 'detached' });
+      await page.locator('#store-close').focus(); answer(); await page.locator('#store-note', { hasText: 'is on Disc 12' }).waitFor();
+      assert.equal(await page.evaluate(() => document.activeElement.id), 'store-close');
+      // beside the player there is little room over and under it
+      await page.locator('.album').getByRole('button', { name: 'Play disc', exact: true }).click(); await a.view('playing'); await a.playing();
+      for (const n of [0, 3]) { const button = page.locator('#tracks .add:not(.queue)').nth(n); await button.click(); await panel.waitFor(); await page.mouse.move(1, 1); await atButton(a, button); await page.keyboard.press('Escape'); await panel.waitFor({ state: 'detached' }); }
+    }));
   }),
   it('a disc is changed on its page while it plays, and the music goes on', async ({ s, on }) => {
     const ada = await s.member('Ada'), disc = await burnt(s, ada, 'Road', 0, 1, 2, 3), a = await on({ as: ada, at: at(disc.id) });
@@ -142,11 +174,11 @@ suite('discs somebody burns', (it) => [
     await until(async () => (await streams()).join() === ids[1]);
     await a.page.getByRole('button', { name: 'Finish changing' }).click();
     await a.page.locator('.album').getByRole('button', { name: `Add ${names[1]} to a disc` }).click();
-    assert.match(await a.page.locator('.picker').textContent(), /Already on it/);
+    assert.match(await a.page.locator('.to-disc').textContent(), /Already on it/);
     await a.page.keyboard.press('Escape');
     await a.page.goto(`${new URL(a.page.url()).origin}/album/kid-a`);
     await a.page.locator('.album').getByRole('button', { name: `Add ${names[5]} to a disc` }).click();
-    await a.page.locator('.picker').getByRole('button', { name: /Road/ }).click();
+    await a.page.locator('.to-disc').getByRole('button', { name: /Road/ }).click();
     await until(async () => (await streams()).includes(ids[5]));
   }),
   it('a song from the search can be put on one, on a phone too', async ({ s, on }) => {

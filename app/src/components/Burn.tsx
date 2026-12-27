@@ -3,12 +3,13 @@ import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { addSong, burnDisc, editDisc, getAlbum, takeSong, type From } from '~/lib/api';
 import { today } from '~/lib/discovery';
-import { Live, useLive } from '~/lib/live';
+import { useLive } from '~/lib/live';
 import { link } from '~/lib/server';
 import type { Album, Track } from '~/lib/types';
 import { say, useCollection, useUser } from '~/lib/use';
 import { Job } from './discs';
 import { Cross, Down, ToDisc, Up } from './icons';
+import { asking, Pop, useOpener } from './Pop';
 import './burn.css';
 import { isBurned, ROOMS, ROOM_ON_DISC, SONGS, TITLE, taken } from '../../../server/app/services/cd.js';
 
@@ -16,57 +17,58 @@ export const roomLeft = (tracks: Track[]) => (tracks.length >= SONGS ? 'Full' : 
 
 // The song somebody wants on a disc.
 type Wanted = From & { title: string };
-const wanted = new Live({ song: null as Wanted | null });
+const wanted = asking<Wanted>();
 
 // Only for those with an account, and it is the server that burns.
 export function AddToDisc({ from }: { from: Wanted }) {
-  const user = useUser(), { up } = useLive(link);
+  const user = useUser(), { up } = useLive(link), opener = useOpener(wanted, 'dialog', from);
   if (!user || !up) return null;
-  return <button type="button" className="dot add" aria-label={`Add ${from.title} to a disc`} title="Add to a disc" onClick={() => wanted.set({ song: from })}><ToDisc /></button>;
+  return <button type="button" className="dot add" aria-label={`Add ${from.title} to a disc`} title="Add to a disc" {...opener}><ToDisc /></button>;
 }
 
-// One for the whole app, above whatever the song was on.
+// One for the whole app, at whichever button was pressed.
 export function Burner() {
-  const { song } = useLive(wanted);
-  return song && <Picker key={`${song.disc} ${song.song}`} song={song} />; // each has a dialog of its own: the one before may have shut and not be gone yet
+  const { what, n } = useLive(wanted);
+  return what && <Picker key={n} song={what} />;
 }
 
 function Picker({ song }: { song: Wanted }) {
-  const box = useRef<HTMLDialogElement>(null), collection = useCollection(), busy = useRef(false), [trouble, setTrouble] = useState('');
+  const collection = useCollection(), busy = useRef(false), [trouble, setTrouble] = useState('');
   const discs = collection.discs.filter(isBurned).sort((a, b) => (b.at ?? 0) - (a.at ?? 0));
-  useEffect(() => { if (!box.current!.open) box.current!.showModal(); }, []);
-  const close = () => box.current?.close();
 
-  async function put(job: () => Promise<Album>) {
+  async function put(job: () => Promise<Album>, shut: () => void) {
     if (busy.current) return;
     busy.current = true; setTrouble('');
     try {
       const disc = collection.put(await job());
-      close();
+      shut();
       say(`${song.title} is on ${disc.title}`);
     } catch (e) { setTrouble((e as Error).message); }
     busy.current = false;
   }
-  const burn = (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); const name = String(new FormData(e.currentTarget).get('name')); void put(() => burnDisc(name, song, today())); };
+  const burn = (e: FormEvent<HTMLFormElement>, shut: () => void) => { e.preventDefault(); const name = String(new FormData(e.currentTarget).get('name')); void put(() => burnDisc(name, song, today()), shut); };
 
   return (
-    <dialog className="picker" aria-labelledby="picker-title" ref={box} onClose={() => wanted.set({ song: null })} onClick={(e) => { if (e.target === box.current) close(); }}>
-      <div className="picker-card">
-        <h2 id="picker-title">Add {song.title} to a disc</h2>
-        {discs.length > 0 && <ul>
-          {discs.map((d) => {
-            const there = d.tracks.some((t) => t.yt.includes(song.song));
-            return <li key={d.id}><button type="button" disabled={there} onClick={() => void put(() => addSong(d.id!, song))}><span className="spot" style={{ '--c': d.room } as React.CSSProperties} /><span>{d.title}</span><small>{there ? 'Already on it' : roomLeft(d.tracks)}</small></button></li>;
-          })}
-        </ul>}
-        <form onSubmit={burn}>
-          <label>New disc<input name="name" required maxLength={TITLE} placeholder="Give it a title" autoComplete="off" /></label>
-          <button className="cta">Burn</button>
-        </form>
-        <p className="trouble" role="alert">{trouble}</p>
-        <button type="button" className="text-btn" onClick={close}>Cancel</button>
-      </div>
-    </dialog>
+    <Pop asked={wanted} className="to-disc" aria-labelledby="to-disc">
+      {(shut) => <>
+        <div>
+          <p id="to-disc">Add {song.title} to a disc</p>
+          {discs.length > 0 && <ul>
+            {discs.map((d) => {
+              const there = d.tracks.some((t) => t.yt.includes(song.song));
+              return <li key={d.id}><button type="button" disabled={there} onClick={() => void put(() => addSong(d.id!, song), shut)}><span className="spot" style={{ '--c': d.room } as React.CSSProperties} /><span>{d.title}</span><small>{there ? 'Already on it' : roomLeft(d.tracks)}</small></button></li>;
+            })}
+          </ul>}
+        </div>
+        <div>
+          <form onSubmit={(e) => burn(e, shut)}>
+            <label>New disc<input name="name" required maxLength={TITLE} placeholder="Give it a title" autoComplete="off" /></label>
+            <button className="cta">Burn</button>
+          </form>
+          <p className="trouble" role="alert">{trouble}</p>
+        </div>
+      </>}
+    </Pop>
   );
 }
 

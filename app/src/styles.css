@@ -187,7 +187,7 @@ dialog[open] { display: flex; }
 .find { display: flex; align-items: center; gap: 8px; width: min(100%, 280px); height: 40px; padding: 0 14px 0 12px; border-radius: 20px; background: var(--fill); color: var(--soft); }
 .find:focus-within { outline: 2px solid var(--ink); }
 .find input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none; color: var(--ink); font: 500 16px/1 'Instrument Sans Variable', system-ui, sans-serif; user-select: text; -webkit-user-select: text; -webkit-appearance: none; appearance: none; }
-.find input::placeholder { color: var(--soft); opacity: 1; }
+:is(.find, .to-disc) input::placeholder { color: var(--soft); opacity: 1; }
 #store-close { min-height: 40px; }
 .page { outline: 0; padding-top: clamp(20px, 4vw, 48px); padding-bottom: calc(96px + var(--b)); }
 .page h1 { font-size: clamp(36px, 5vw, 60px); font-weight: 600; letter-spacing: -.04em; line-height: 1.02; text-wrap: balance; overflow-wrap: anywhere; }

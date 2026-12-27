@@ -30,6 +30,18 @@ export async function cable(a) {
 export const gone = async (a, c) => { c.cut = true; await a.page.evaluate(() => { dispatchEvent(new Event('offline')); }); await until(() => a.page.evaluate(async () => !(await import('/src/lib/server.ts')).link.now.up)); };
 /** The computer is online again, and the app finds the server. */
 export const back = async (a) => { await a.page.evaluate(() => { dispatchEvent(new Event('online')); }); await until(() => a.page.evaluate(async () => (await import('/src/lib/server.ts')).link.now.up)); };
+/** What a button in a row has opened is right at it, wholly in the window and over everything else, with the window behind as it was. */
+export const atButton = async ({ page }, button) => {
+  const at = await button.evaluate(async (b) => {
+    await Promise.all(document.getAnimations().map((x) => x.finished.catch(() => {})));
+    const pop = document.querySelector('.pop[open]'), box = (e) => { const { left, right, top, bottom } = e.getBoundingClientRect(); return { left, right, top, bottom }; }, menu = pop.firstElementChild, m = box(menu), edge = 3, corners = [[m.left + 20, m.top + edge], [m.right - 20, m.top + edge], [m.left + 20, m.bottom - edge], [m.right - 20, m.bottom - edge]];
+    return { b: box(b), m, wide: innerWidth, high: innerHeight, over: corners.every(([x, y]) => menu.contains(document.elementFromPoint(x, y))), whole: menu.scrollHeight <= menu.clientHeight + 1, seen: getComputedStyle(b).opacity, open: b.ariaExpanded, all: document.querySelectorAll('.pop').length, others: document.querySelectorAll('.dot[aria-expanded=true]').length, dark: [getComputedStyle(pop).backgroundColor, getComputedStyle(pop, '::backdrop').backgroundColor] };
+  });
+  const { b, m, wide, high, ...how } = at, apart = Math.max(m.top - b.bottom, b.top - m.bottom, m.left - b.right, b.left - m.right);
+  assert.ok(Math.abs(apart - 8) < 1, `${apart} px from its button: ${JSON.stringify(at)}`);
+  assert.ok(m.left >= 12 && m.top >= 12 && m.right <= wide - 12 && m.bottom <= high - 12, `it leaves the window: ${JSON.stringify(at)}`);
+  assert.deepEqual(how, { over: true, whole: true, seen: '1', open: 'true', all: 1, others: 1, dark: ['rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)'] });
+};
 export const line = (a, text) => a.page.waitForFunction((text) => document.querySelector('#where')?.textContent.startsWith(text), text);
 export const press = (a, name) => a.page.locator('.album').getByRole('button', { name, exact: true }).click();
 export const collection = (s, person, id) => s.call.as(person)('/api/shelf', { method: 'POST', body: { id } });

@@ -1,44 +1,39 @@
 // What comes next (lib/line.ts): the button beside a song or a disc that puts it there, and the list beside
 // the player, where it is put in order and thinned out.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { idOf } from '~/lib/collection';
 import { clearLine, inLine, leave, move, useLine, type Waiting } from '~/lib/line';
-import { Live, useLive } from '~/lib/live';
+import { useLive } from '~/lib/live';
 import type { Disc } from '~/lib/types';
 import { say, useDiscs } from '~/lib/use';
 import { Cross, Down, Queue, Up } from './icons';
+import { asking, Pop, useOpener } from './Pop';
 import './line.css';
 
 /** A disc, or one song of it. `name` is what is said of it. */
 export interface Asked { disc: Disc; song?: { at: number } | { id: string; title: string }; name: string }
-const asked = new Live({ what: null as Asked | null });
+const asked = asking<Asked>();
 
 export function QueueButton(what: Asked) {
+  const opener = useOpener(asked, 'menu', what);
+  useEffect(() => { const at = opener.ref.current; return () => { if (asked.now.at === at) asked.set({ what: null, at: null }); }; }, [idOf(what.disc), what.name]); // another disc has gone in, and the row is another song's by now
   // Its name starts with neither “Play” nor “Next”, which the buttons beside it and on the player go by.
   // Beside a song it waits to be pointed at, as the other buttons of a row do; a disc's own stands with its heart
-  return <button type="button" className={what.song ? 'dot add queue' : 'dot queue'} aria-label={`Put ${what.name} in line`} title="Play next or later" onClick={() => asked.set({ what })}><Queue /></button>;
+  return <button type="button" className={what.song ? 'dot add queue' : 'dot queue'} aria-label={`Put ${what.name} in line`} title="Play next or later" {...opener}><Queue /></button>;
 }
 
-// One for the whole app, above whatever the button was on.
+// One for the whole app, at whichever button was pressed.
 export function Queuer() {
-  const { what } = useLive(asked);
-  return what && <Choice key={`${idOf(what.disc)} ${JSON.stringify(what.song)}`} {...what} />; // each has a dialog of its own: the one before may have shut and not be gone yet
-}
-
-function Choice({ disc, song, name }: Asked) {
-  const box = useRef<HTMLDialogElement>(null), { queue } = useDiscs();
-  useEffect(() => { if (!box.current!.open) box.current!.showModal(); }, []);
-  const close = () => box.current?.close();
-  const put = (next: boolean) => { close(); queue(disc, song, next).catch((e: Error) => say(e.message)); };
+  const { what, n } = useLive(asked), { queue } = useDiscs();
+  if (!what) return null;
+  const { disc, song, name } = what, put = (next: boolean) => { queue(disc, song, next).catch((e: Error) => say(e.message)); };
   return (
-    <dialog className="picker" aria-labelledby="queue-title" ref={box} onClose={() => asked.set({ what: null })} onClick={(e) => { if (e.target === box.current) close(); }}>
-      <div className="picker-card">
-        <h2 id="queue-title">{name}</h2>
-        <button type="button" className="cta" onClick={() => put(true)}>Play next</button>
-        <button type="button" className="cta quiet" onClick={() => put(false)}>Play later</button>
-        <button type="button" className="text-btn" onClick={close}>Cancel</button>
-      </div>
-    </dialog>
+    <Pop key={n} asked={asked} menu aria-label={`Put ${name} in line`}>
+      {(shut) => <>
+        <button type="button" role="menuitem" tabIndex={-1} onClick={() => { shut(); put(true); }}>Play next</button>
+        <button type="button" role="menuitem" tabIndex={-1} onClick={() => { shut(); put(false); }}>Play later</button>
+      </>}
+    </Pop>
   );
 }
 

@@ -1,11 +1,23 @@
 /* Burning a disc: the button beside a song, the list of discs it can go on, and changing one. */
-.dot.add { background: none; color: var(--soft); } .dot.add:hover { background: var(--fill); color: var(--ink); } .dot.add svg { stroke-width: 1.8; }
-.list .dot.add { width: 36px; min-height: 36px; padding: 0; margin-left: 8px; grid-template-columns: none; place-items: center; }
+.dot.add { background: none; color: var(--soft); } .dot.add:is(:hover, [aria-expanded=true]) { background: var(--fill); color: var(--ink); } .dot.add svg { stroke-width: 1.8; }
+.list .dot.add { width: 36px; min-height: 36px; padding: 0; margin-left: 8px; grid-template-columns: none; place-items: center; border-radius: 50%; } /* a list makes every button in it a row */
 .songs li > .add { margin-right: -8px; }
-/* As *Start radio* does, it waits until a row is pointed at, so that the titles stand by themselves. A finger can't point. */
-@media (hover: hover) { .dot.add:not(:focus-visible) { opacity: 0; transition: opacity .15s, background .2s; } li:is(:hover, :focus-within) > .dot.add { opacity: 1; } }
+/* As *Start radio* does, it waits until a row is pointed at, so that the titles stand by themselves, and it stays while what it opened is there. A finger can't point. */
+@media (hover: hover) { .dot.add:not(:focus-visible, [aria-expanded=true]) { opacity: 0; transition: opacity .15s, background .2s; } li:is(:hover, :focus-within) > .dot.add { opacity: 1; } }
 #tracks li { display: flex; align-items: center; } #tracks li > button:first-child { flex: 1; min-width: 0; }
-#tracks .dot.add { width: 32px; height: 32px; margin-right: 4px; }
+#tracks .dot.add { position: relative; width: 32px; height: 32px; margin-right: 4px; } #tracks .dot.add:is(:hover, [aria-expanded=true]) { background: color-mix(in srgb, var(--tint, var(--ink)) 13%, transparent); } #tracks { overflow-x: hidden; } /* the room for a thumb belongs to the button, or it stays behind when the list is scrolled and lies over another song's */
+
+/* The panel at that button (Pop.tsx): a .menu of discs, and under it the field for a new one. With many discs only the list moves. */
+.menu.to-disc { width: 324px; display: flex; flex-direction: column; overflow: hidden; } .to-disc > div:first-child { display: flex; flex-direction: column; min-height: 0; } .to-disc > div + div { flex: none; }
+.to-disc p { overflow-wrap: anywhere; } .to-disc ul { list-style: none; padding: 0; max-height: 230px; min-height: 46px; overflow-y: auto; overscroll-behavior: contain; }
+.to-disc li button { grid-template-columns: 24px minmax(0, 1fr) auto; } .to-disc li + li { margin-top: 2px; } .to-disc li span:nth-child(2) { padding: 6px 0; line-height: 1.3; overflow-wrap: anywhere; }
+.to-disc li button:disabled { cursor: default; background: none; color: var(--soft); }
+.to-disc > div:not(:has(ul)) + div { margin-top: 0; padding-top: 0; border-top: 0; }
+.to-disc form { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; padding: 6px 12px; }
+.to-disc label { display: grid; gap: 6px; font-weight: 600; } .to-disc label input { height: 44px; padding: 0 14px; background: var(--sheet-chosen, var(--fill)); }
+.to-disc .cta { width: auto; height: 44px; min-height: 0; display: inline-grid; grid-template-columns: none; place-items: center; padding: 0 18px; border-radius: 22px; } .to-disc .cta:hover { background: var(--ink); }
+.to-disc .trouble { padding: 2px 12px 6px; font-size: 14px; color: var(--alarm); }
+@media (pointer: coarse) { .to-disc ul { max-height: 262px; } } /* half a row more than fits, which says that there are others */
 
 .picker { align-items: center; background: rgb(0 0 0 / .45); }
 .picker-card { width: min(100%, 400px); max-height: 100%; display: flex; flex-direction: column; gap: 16px; padding: 24px; border-radius: 20px; background: var(--sheet-card, var(--raised)); }
@@ -13,12 +25,9 @@
 .picker ul { list-style: none; padding: 0; overflow-y: auto; overscroll-behavior: contain; min-height: 48px; }
 .picker li button { width: 100%; min-height: 48px; display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 0 8px; border-radius: 10px; font-weight: 600; text-align: left; }
 .picker li button:hover { background: var(--sheet-chosen, var(--fill)); } .picker li button:disabled { cursor: default; background: none; color: var(--soft); }
-.picker li span:nth-child(2) { padding: 6px 0; line-height: 1.3; overflow-wrap: anywhere; }
-.picker small, .picker li small { font-size: 14px; font-weight: 500; color: var(--soft); font-variant-numeric: tabular-nums; }
-.picker form { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 10px; }
 .picker label { display: grid; gap: 6px; font-weight: 600; font-size: 15px; }
-.picker input, .editing input[type=text] { width: 100%; min-width: 0; height: 48px; padding: 0 16px; border: 0; border-radius: 12px; background: var(--fill); color: var(--ink); font: 500 16px/1 'Instrument Sans Variable', system-ui, sans-serif; user-select: text; -webkit-user-select: text; -webkit-appearance: none; appearance: none; }
-.picker input:focus-visible, .editing input[type=text]:focus-visible { outline: 2px solid var(--ink); outline-offset: 0; }
+:is(.picker, .to-disc) input, .editing input[type=text] { width: 100%; min-width: 0; height: 48px; padding: 0 16px; border: 0; border-radius: 12px; background: var(--fill); color: var(--ink); font: 500 16px/1 'Instrument Sans Variable', system-ui, sans-serif; user-select: text; -webkit-user-select: text; -webkit-appearance: none; appearance: none; }
+:is(.picker, .to-disc) input:focus-visible, .editing input[type=text]:focus-visible { outline: 2px solid var(--ink); outline-offset: 0; }
 .picker .text-btn { align-self: flex-end; min-height: 40px; }
 /* the little round of a disc in its colour */
 .spot { width: 24px; height: 24px; border-radius: 50%; background: radial-gradient(circle, var(--sheet-card, var(--raised)) 0 3px, transparent 3.5px) var(--c); box-shadow: inset 0 0 0 1px var(--hair); }

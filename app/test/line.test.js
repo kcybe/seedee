@@ -1,7 +1,7 @@
 // What comes next, as somebody uses it: saying it of a song or a disc, the list beside the player, and what is heard.
 import assert from 'node:assert/strict';
 import { songFile } from '../../server/tests/youtube.js';
-import { change, collection, somebody, until } from './steps.js';
+import { atButton, change, collection, somebody, until } from './steps.js';
 import { suite } from './device.js';
 
 // A tone of its own for every song, which ends where it began.
@@ -27,7 +27,7 @@ const shelf = async (s, long) => { const ada = await somebody(s); return { ...ad
 const start = async (on, { person, one }, how) => { const a = await on({ as: person, at: `/album/${one}`, ...how }); await a.page.locator('.album').getByRole('button', { name: 'Play disc', exact: true }).click(); await a.view('playing'); await a.playing(); return a; };
 // to another record's page without leaving the app, so that the player goes on
 const visit = async (a, title) => { if (await a.page.evaluate(() => document.body.dataset.view === 'playing')) { await a.page.click('#back'); await a.view('browse'); } await a.page.locator('.top').getByRole('link', { name: 'Collection' }).click(); await a.page.locator('a.tile', { hasText: title }).first().click(); await a.page.locator('.album h1', { hasText: title }).waitFor(); };
-const queue = async (a, name, how, within = '.album') => { await a.page.locator(within).getByRole('button', { name: `Put ${name} in line` }).click(); await a.page.locator('.picker').getByRole('button', { name: how }).click(); };
+const queue = async (a, name, how, within = '.album') => { await a.page.locator(within).getByRole('button', { name: `Put ${name} in line` }).click(); await a.page.getByRole('menuitem', { name: how }).click(); };
 // back to the player, from whatever page is over it
 const room = async (a) => { await a.page.click('#store-close'); await a.closed(); await a.page.click('#mini'); await a.view('playing'); };
 const listed = (a) => a.page.evaluate(() => JSON.parse(localStorage.getItem('seedee.line') ?? '{}')).then((all) => Object.values(all).flat().map((w) => w.song?.title ?? w.album.title));
@@ -39,7 +39,61 @@ const watch = (a) => a.page.evaluate(() => { window.went = []; let was = __cd.de
 const list = (a) => a.page.locator('#queued li > span').evaluateAll((all) => all.map((e) => e.firstChild.textContent));
 const tab = (a) => a.page.locator('.panes').getByRole('button', { name: 'Next' });
 
+const menu = (a) => a.page.getByRole('menu', { name: /in line$/ }), focused = (a) => a.page.evaluate(() => document.activeElement.ariaLabel ?? document.activeElement.textContent);
+
 suite('what comes next', (it) => [
+  it('the choice is a small menu at the button that was pressed, wherever that is, and all of it can be pressed', async ({ s, on }) => {
+    const ada = await s.member('Ada'); s.yt.lasting(600); // the list goes along with the next song
+    await Promise.all([{ width: 900, height: 600 }, { width: 390, height: 844 }].map(async (viewport) => {
+      const a = await on({ as: ada, at: '/album/kid-a', viewport }), { page } = a;
+      const opens = async (button) => {
+        await button.evaluate((b) => b.scrollIntoView({ block: 'nearest' })); await button.click(); // which lands on this one, and not on the room for a thumb of another
+        await menu(a).waitFor(); await page.mouse.move(1, 1);
+        assert.deepEqual(await menu(a).getByRole('menuitem').allTextContents(), ['Play next', 'Play later']);
+        await atButton(a, button);
+        await page.keyboard.press('Escape'); await menu(a).waitFor({ state: 'detached' });
+        await until(async () => await button.getAttribute('aria-expanded') === 'false'); // the browser tells a moment later
+      };
+      await opens(page.locator('.album .buttons .queue'));
+      for (const row of ['first', 'last']) await opens(page.locator('.album .list .queue')[row]());
+      await page.locator('.album').getByRole('button', { name: 'Play disc', exact: true }).click(); await a.view('playing'); await a.playing();
+      for (const row of ['first', 'last']) await opens(page.locator('#tracks .queue')[row]());
+      await page.goto(new URL('/search?q=humble', page.url()).href); await opens(page.locator('.songs .queue').first());
+    }));
+  }),
+  it('the menu is worked with the keyboard, and a press beside it only shuts it', async ({ s, on }) => {
+    const ada = await shelf(s, 30), a = await start(on, ada), { page } = a;
+    await visit(a, 'Elsewhere');
+    const button = page.locator('.album').getByRole('button', { name: 'Put Side 1 in line' }), back = async () => { await menu(a).waitFor({ state: 'detached' }); assert.equal(await focused(a), 'Put Side 1 in line', 'the keyboard is back at the button'); };
+    assert.equal(await button.getAttribute('aria-haspopup'), 'menu');
+    await button.press('Enter'); await menu(a).waitFor();
+    assert.equal(await focused(a), 'Play next');
+    for (const [key, to] of [['ArrowDown', 'Play later'], ['ArrowDown', 'Play next'], ['ArrowUp', 'Play later'], ['Home', 'Play next'], ['End', 'Play later']]) { await page.keyboard.press(key); assert.equal(await focused(a), to, key); }
+    await page.keyboard.press('Escape'); await back();
+    assert.equal(await page.evaluate(() => document.querySelector('#store').open), true, 'and the page is still there');
+    await button.press('Enter'); await menu(a).waitFor(); await page.keyboard.press('Tab'); await menu(a).waitFor({ state: 'detached' });
+    assert.equal(await focused(a), 'Add Side 1 to a disc', 'Tab goes on from the button');
+    // where another song is, which would play
+    await button.click(); await menu(a).waitFor();
+    const { x, y, height } = await page.locator('.album .list li').nth(1).boundingBox(); await page.mouse.click(x + 60, y + height / 2); await back();
+    assert.deepEqual([await a.title(), await listed(a), new URL(page.url()).pathname], ['Part 1', [], `/album/${encodeURIComponent(ada.two)}`]);
+    await button.press('Enter'); await page.keyboard.press('End'); await page.keyboard.press('Enter'); await page.getByText('Side 1 is in line').waitFor(); await back();
+    assert.deepEqual(await listed(a), ['Side 1']);
+  }),
+  it('the menu stays at its button when the list or the window moves, and goes when that is out of sight', async ({ s, on }) => {
+    const ada = await s.member('Ada'), a = await on({ as: ada }), { page } = a; s.yt.lasting(600);
+    await page.click('#load'); await a.view('playing'); await a.playing(); await page.click('#play');
+    const button = page.locator('#tracks .queue').nth(3), roll = (by) => page.evaluate(async (by) => { document.querySelector('#tracks').scrollBy(0, by); await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))); }, by);
+    await button.click(); await menu(a).waitFor(); await atButton(a, button);
+    const { y } = await menu(a).boundingBox(); await roll(40); await atButton(a, button);
+    assert.equal(Math.round((await menu(a).boundingBox()).y - y), -40);
+    await page.setViewportSize({ width: 820, height: 500 }); await until(() => atButton(a, button).then(() => true, () => false));
+    await roll(400); await menu(a).waitFor({ state: 'detached' });
+    // and when the row has become another song's
+    await roll(-1000); await button.click(); await menu(a).waitFor();
+    await page.evaluate(() => { const [kid] = __cd.collection.discs; __cd.collection.put({ ...kid, tracks: [...kid.tracks].reverse() }); });
+    await page.locator('#tracks li > button:first-child span').first().getByText('Untitled').waitFor(); await menu(a).waitFor({ state: 'detached' });
+  }),
   it('a song from another record is met after this one, without its disc going in, and the disc goes on', async ({ s, on }) => {
     const ada = await shelf(s), a = await start(on, ada), { page } = a;
     await watch(a);
