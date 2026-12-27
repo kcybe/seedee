@@ -63,7 +63,7 @@ suite('pixels', (it) => [
     const said = [await s.getAttribute('aria-valuetext')], steps = [];
     for (let i = 0; i < 4; i++) { await page.keyboard.press('ArrowRight'); said.push(await s.getAttribute('aria-valuetext')); steps.push((await now(a)).block); }
     assert.deepEqual(said, ['Off', 'Small', 'Medium', 'Large', 'Huge']); assert.ok(steps.every((b, i) => b > (steps[i - 1] ?? 1)), String(steps));
-    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.querySelector('#pixels .tone-card').getBoundingClientRect().right <= innerWidth), true);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.querySelector('.pixels-card').getBoundingClientRect().right <= innerWidth), true);
     await page.keyboard.press('ArrowLeft'); await page.keyboard.press('Escape'); assert.equal(await page.locator('#pixels').evaluate((d) => d.open), false);
     const large = await now(a); assert.equal(large.kept, '4'); await again(a); assert.deepEqual(await now(a), large);
     await page.getByRole('button', { name: 'Pixels' }).click(); await page.keyboard.press('Home'); await page.getByRole('button', { name: 'Done' }).click();

@@ -14,9 +14,9 @@ export function Switch({ on, change, note, children }: { on: boolean; change(on:
   );
 }
 
-// Rows that open in place, one at a time.
+// Rows that open in place, one at a time, in whichever column (.rows) they are.
 const Open = createContext<[string, (title: string) => void]>(['', () => {}]);
-export function Rows({ children }: { children: ReactNode }) { return <div className="rows"><Open value={useState('')}>{children}</Open></div>; }
+export function Rows({ children }: { children: ReactNode }) { return <div className="settings"><Open value={useState('')}>{children}</Open></div>; }
 
 /** `now` is how it is, next to the name of the row. The keyboard goes in when it opens and back to the row when it closes. */
 export function Row({ title, now, children }: { title: string; now?: string; children(close: () => void): ReactNode }) {

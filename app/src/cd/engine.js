@@ -27,7 +27,7 @@ import { preferences } from '../lib/preferences.ts';
 import { levelFor, putIn } from '../lib/loudness.ts';
 import { tones } from '../lib/looks.ts';
 import { STEPS, known, pixels, suggest, tell } from '../lib/pixels.ts';
-import { tone } from '../lib/tone.ts';
+import { PRESETS, tone } from '../lib/tone.ts';
 import { hearing, listener } from '../lib/listening.ts';
 import { forgetPlace, keepPlace, placeOf } from '../lib/place.ts';
 import { keepVolume, muted, nudged } from '../lib/volume.ts';
@@ -55,7 +55,9 @@ export async function start(canvas, collection, ask) {
   player.display.modes(cd.now.shuffle, cd.now.repeat);
   const audible = () => { deck.sounds.on = preferences.now.sounds; };
   audible(); preferences.follow(audible);
-  deck.setTone(tone.now.gains); tone.follow(() => deck.setTone(tone.now.gains));
+  // Without an account there are no settings, so there the equalizer rests: nobody is left with a curve they can't change.
+  const shape = () => deck.setTone(preferences.now.whose ? tone.now.gains : PRESETS.Flat);
+  shape(); tone.follow(shape); preferences.follow(shape);
   let even = preferences.now.even; // switched on or off, it counts from the next song on
   preferences.follow(() => { if (even !== (even = preferences.now.even)) deck.renew(); });
 

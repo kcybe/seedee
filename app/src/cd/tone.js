@@ -1,4 +1,4 @@
-// The filters of the tone control (lib/tone.ts), once, behind where the two elements meet and before the volume.
+// The filters of the equalizer (lib/tone.ts), once, behind where the two elements meet and before the volume.
 // While every band is at zero there are none: the sound goes past, through a gain of one, and is what it was. What is
 // turned up would go past full scale, so the whole is first turned down by as much as the highest point of the curve.
 

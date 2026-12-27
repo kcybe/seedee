@@ -26,7 +26,6 @@ import { Playing } from './Playing';
 import { MiniButton } from './Mini';
 import { Note, openSearch } from './Sheet';
 import { Sign, Slider } from './Slider';
-import { ToneKey } from './Tone';
 import { Slip } from './Update';
 import { View } from './View';
 
@@ -223,7 +222,6 @@ function Transport() {
       <div className="side">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.6V5.4L7.5 9.5z" /><path d="M15.5 9a4.3 4.3 0 010 6M18 6.5a8 8 0 010 11" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" /></svg>
         <input id="vol" type="range" min="0" max="1" step="0.01" value={volume} style={filled(volume)} aria-label="Volume" aria-valuetext={`${Math.round(volume * 100)}%`} onChange={(e) => tell((p) => p.volume(+e.target.value))} />
-        <ToneKey />
         <MiniButton />
         <button id="eject" className="text-btn" onClick={() => tell((e) => e.press('eject'))}>Eject</button>
       </div>

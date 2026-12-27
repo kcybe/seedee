@@ -1,0 +1,17 @@
+/* The equalizer (components/Equalizer.tsx), open in its row in the settings. A window that is lower than all of it shows it from the row on, below the bar. */
+.rows > :has(> div > .equalizer) { scroll-margin-top: 70px; } @media (max-width: 760px) { .rows > :has(> div > .equalizer) { scroll-margin-top: 120px; } }
+.equalizer { display: grid; gap: 20px; }
+.presets { display: flex; flex-wrap: wrap; gap: 6px; }
+.presets button { height: 36px; padding: 0 14px; border-radius: 18px; font-size: 14px; font-weight: 600; background: var(--fill); transition: background .2s; }
+.presets button:hover { background: var(--pressed); } .presets button[aria-pressed=true] { background: var(--ink); color: var(--on-ink); }
+.bands { --tall: 170px; position: relative; display: grid; grid-template-columns: repeat(5, 1fr); text-align: center; font-size: 13px; line-height: 20px; font-variant-numeric: tabular-nums; }
+.bands :is(output, small) { display: block; } .bands small { font-size: 13px; color: var(--soft); }
+/* each slider is an ordinary one, stood on end. A knob is 14px, so its middle stays 7px away from both ends, and the line is drawn between those. */
+.bands span { display: block; position: relative; height: var(--tall); margin: 4px 0; }
+.bands input[type=range] { position: absolute; top: 50%; left: 50%; width: var(--tall); height: 40px; translate: -50% -50%; rotate: -90deg; touch-action: pan-y pinch-zoom; }
+.bands input[type=range]:focus-visible { outline: 2px solid var(--ink); outline-offset: 0; border-radius: 12px; }
+.bands input[type=range]::-webkit-slider-runnable-track { height: 2px; background: var(--hair); } .bands input[type=range]::-moz-range-track { height: 2px; background: var(--hair); }
+.bands input[type=range]::-webkit-slider-thumb { scale: 1; margin-top: -6px; }
+.bands svg { position: absolute; top: 31px; left: 0; width: 100%; height: calc(var(--tall) - 14px); overflow: visible; pointer-events: none; }
+.bands path { fill: none; stroke: var(--ink); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.bands .much { fill: color-mix(in srgb, var(--ink) 9%, transparent); stroke: none; } .bands .flat { stroke: var(--hair); stroke-width: 1; }

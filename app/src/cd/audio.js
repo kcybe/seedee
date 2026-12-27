@@ -56,7 +56,7 @@ export class Deck extends EventTarget {
   #trims = [];       // the gain nodes of the elements that have needed one
   #wait = null;      // until it is known how loud the song is that was cued, and it may be started
   #owed = false;     // play had to wait for that, and the element hasn't started since
-  #gains = [0, 0, 0, 0, 0]; // of the tone control
+  #gains = [0, 0, 0, 0, 0]; // of the equalizer
   #taps = null;      // on Linux, what takes each element's sound into the audio graph, and `sources` what goes on from it
   #seen = {};        // where the song was at the last look, since when, and how often it was loaded afresh
 

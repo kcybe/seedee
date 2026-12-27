@@ -12,7 +12,7 @@ suite('the account', (it) => [
     await a.page.locator('.row', { hasText: 'Password' }).focus(); await keyboard.press('Enter'); await focused(a, 'Current password');
     assert.deepEqual(await open(a), ['Password']); assert.equal(await a.page.locator('[autocomplete=username]').inputValue(), ada.email, 'for what keeps passwords');
     await keyboard.press('Escape'); await focused(a, 'Password'); assert.deepEqual([await open(a), await a.page.evaluate(() => document.querySelector('#store').open)], [[], true], 'the page stays');
-    await row(a, 'Name'); await focused(a, 'Your name'); await row(a, 'Clear history'); await focused(a, 'Keep it'); assert.deepEqual(await open(a), ['Clear history']);
+    await row(a, 'Equalizer'); await focused(a, 'Flat'); assert.deepEqual(await open(a), ['Equalizer']); await row(a, 'Name'); await focused(a, 'Your name'); await row(a, 'Clear history'); await focused(a, 'Keep it'); assert.deepEqual(await open(a), ['Clear history']);
     await keyboard.press('Enter'); await focused(a, 'Clear history'); assert.deepEqual(await open(a), []);
     await row(a, 'Name'); await a.page.getByLabel('Your name').fill('Ada Lovelace'); await keyboard.press('Enter'); await focused(a, 'Name Ada Lovelace'); assert.deepEqual(await open(a), []);
     await row(a, 'Delete account'); await row(a, 'Delete account'); await focused(a, 'Delete account'); assert.deepEqual(await open(a), []);
@@ -22,7 +22,7 @@ suite('the account', (it) => [
     const ada = await s.member('Ada'), bob = await s.member('Bob'), switches = (a) => a.page.getByRole('switch').evaluateAll((all) => all.map((e) => e.labels[0].textContent)), rows = (a) => a.page.locator('.rows .row').evaluateAll((all) => all.map((b) => b.textContent));
     const [a, b] = await Promise.all([on({ as: ada, at: '/account' }), on({ as: bob, at: '/account' })]), all = ['Keep my collection on this device', 'Sound effects', 'Even loudness', 'Remember what I play', 'Don’t suggest artists made by AI'];
     assert.deepEqual([await switches(a), await switches(b)], [[...all, 'Others can create an account'], all]);
-    assert.deepEqual(await rows(b), ['Name Bob', 'Password ', 'ListenBrainz ', 'Clear history ', 'Delete account ', `Sign out ${bob.email}`]);
+    assert.deepEqual(await rows(b), ['Equalizer Off', 'Name Bob', 'Password ', 'ListenBrainz ', 'Clear history ', 'Delete account ', `Sign out ${bob.email}`]);
     assert.equal(await b.page.getByRole('link', { name: 'Soul Over AI' }).getAttribute('href'), 'https://souloverai.com');
     await app(b, '/account'); await row(b, 'Server'); await focused(b, 'Use another server'); // the page of a server can't go to another one, the app can
     await b.page.getByRole('button', { name: 'Use another server' }).click(); await b.page.getByRole('heading', { name: 'Welcome' }).or(b.page.locator('.welcome h1')).first().waitFor();

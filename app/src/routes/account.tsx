@@ -2,6 +2,7 @@ import { Link, createFileRoute, redirect, useRouter } from '@tanstack/react-rout
 import { Avatar } from '~/components/Avatar';
 import { AppSwitches } from '~/components/Desktop';
 import { KeepAll, Space } from '~/components/Device';
+import { Equalizer } from '~/components/Equalizer';
 import { useDiscsHere } from '~/lib/keeping';
 import { Job, count } from '~/components/discs';
 import { Looks } from '~/components/Looks';
@@ -39,17 +40,18 @@ function AccountPage() {
         <Link className="cta" to="/replay">Replay</Link>
       </header>
       <Looks />
-      <div className="settings">
+      <Rows>
         <div className="rows">
           <KeepAll />
           {isApp && <AppSwitches />}
           <Switch on={sounds} change={(sounds) => prefer({ sounds })} note="As you move the shelf or change a disc">Sound effects</Switch>
           <Switch on={even} change={(even) => prefer({ even })} note="About as loud from one record to the next">Even loudness</Switch>
+          <Equalizer />
           <Switch on={history} change={async (history) => { if (!history) await settle(); await prefer({ history }); }} note={scrobbles ? 'For Replay, your mixes and scrobbling' : 'For Replay and your mixes'}>Remember what I play</Switch>
           <Switch on={skipAi} change={async (skipAi) => { await prefer({ skipAi }); await fresh(); }} note={<>As listed by <a href="https://souloverai.com" target="_blank" rel="noreferrer">Soul Over AI</a></>}>Don’t suggest artists made by AI</Switch>
           {user.owner && info && <Switch on={info.signups} change={async (yes) => { await letOthersIn(yes); await router.invalidate({ sync: true }); }}>Others can create an account</Switch>}
         </div>
-        <Rows>
+        <div className="rows">
           <Row title="Name" now={user.name}>{(close) => (
             <Form action="Save" done="Your name is saved" close={close} job={async (f) => { await rename(String(f.get('name')).trim()); await router.invalidate({ sync: true }); }}>
               <label><input name="name" aria-label="Your name" autoComplete="name" defaultValue={user.name} required maxLength={80} /></label>
@@ -81,8 +83,8 @@ function AccountPage() {
           {here
             ? <Row title="Sign out" now={user.email}>{(close) => <div className="buttons"><Job className="cta" job={goodbye}>Sign out and remove {count(here, 'disc')}</Job><button className="cta quiet" type="button" onClick={close}>Stay</button></div>}</Row>
             : <Job className="row" job={goodbye}>Sign out <span>{user.email}</span></Job>}
-        </Rows>
-      </div>
+        </div>
+      </Rows>
       {isApp && <p className="made"><Link to="/notices">Made with other people’s work</Link></p>}
     </>
   );

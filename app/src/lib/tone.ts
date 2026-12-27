@@ -1,8 +1,8 @@
-// The tone control: how much each of five bands is turned up or down, in decibels. It goes with what one listens
+// The equalizer: how much each of five bands is turned up or down, in decibels. It goes with what one listens
 // through, so it is kept on the device and not in the account.
 import { Live, useLive } from './live';
 
-/** From the bottom up, as they are named on the panel. */
+/** From the bottom up, as they are named under the sliders. */
 export const BANDS = [{ name: '60', said: '60 hertz' }, { name: '250', said: '250 hertz' }, { name: '1k', said: '1 kilohertz' }, { name: '4k', said: '4 kilohertz' }, { name: '12k', said: '12 kilohertz' }];
 export const MOST = 12; // dB, either way
 export const PRESETS = {

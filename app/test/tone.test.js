@@ -1,8 +1,8 @@
-// The tone control, by what comes out of it: a song of five tones, one for each band, and how much of each is left.
+// The equalizer, by what comes out of it: a song of five tones, one for each band, and how much of each is left.
 import assert from 'node:assert/strict';
 import { songFile } from '../../server/tests/youtube.js';
 import { suite } from './device.js';
-import { collection, press, somebody, there, until } from './steps.js';
+import { collection, own, press, signIn, somebody, there, until } from './steps.js';
 
 const RATE = 48_000, HZ = [60, 250, 1000, 4000, 12000], HIGH = 0.19; // together just under full scale
 function chord(long) {
@@ -12,7 +12,7 @@ function chord(long) {
   for (let i = 0; i < frames; i++) { const v = Math.round(32767 * HZ.reduce((s, hz) => s + HIGH * Math.sin((2 * Math.PI * hz * i) / RATE), 0)); b.writeInt16LE(v, 44 + i * 4); b.writeInt16LE(v, 46 + i * 4); }
   return b;
 }
-// Somebody with that song on a record, playing it. Even loudness is off, so that the tone control is all there is.
+// Somebody with that song on a record, playing it. Even loudness is off, so that the equalizer is all there is.
 async function playing({ s, on }, how) {
   const ada = await somebody(s), body = await songFile({ artist: 'Tone', album: 'Five', title: 'All five', trackNumber: 1, sound: chord(60) });
   const r = await fetch(`${s.url}/api/music?name=five.wav`, { method: 'POST', headers: { authorization: `Bearer ${ada.person.token}`, 'content-type': 'application/octet-stream' }, body });
@@ -48,13 +48,16 @@ const heard = async (a) => {
     look();
   }), HZ);
 };
-const open = (a) => a.page.getByRole('button', { name: 'Tone', exact: true }).click();
-const preset = (a, name) => a.page.getByRole('dialog', { name: 'Tone' }).getByRole('button', { name, exact: true }).click();
+// It is in the settings, and the music plays on while one goes there.
+const equalizer = (a) => a.page.getByRole('button', { name: /^Equalizer / });
+const settings = async (a) => { await a.page.click('#back'); await a.view('browse'); await own(a, 'Account'); await equalizer(a).waitFor(); };
+const open = async (a) => { await settings(a); await equalizer(a).click(); };
+const preset = (a, name) => a.page.getByRole('group', { name: 'Presets' }).getByRole('button', { name, exact: true }).click();
 const changed = async (a, flat) => (await heard(a)).db.map((v, i) => v - flat.db[i]);
 const within = (got, low, high, what) => assert.ok(got >= low && got <= high, `${what}: ${got.toFixed(2)} dB, not ${low} to ${high}`);
 const said = (v) => v.map((x) => x.toFixed(1)).join(', ');
 
-suite('the tone control', (it) => [
+suite('the equalizer', (it) => [
   it('flat leaves the sound as it is, and every curve does what its name says without going past full scale', async (t) => {
     const a = await playing(t), flat = await heard(a);
     for (const v of flat.db) within(v - 20 * Math.log10(HIGH), -0.05, 0.05, 'as it is in the file');
@@ -76,7 +79,7 @@ suite('the tone control', (it) => [
     [low, mid, , high] = await shape('Voice');
     within(low, -7, -4, 'voice, 60 Hz'); within(high, 1, 3.5, 'voice, 4 kHz');
     // everything all the way up is as loud as flat at most
-    for (let n = 0; n < 5; n++) { await a.page.getByRole('slider').and(a.page.locator('.tone-bands input')).nth(n).press('End'); }
+    for (let n = 0; n < 5; n++) { await a.page.getByRole('slider').and(a.page.locator('.bands input')).nth(n).press('End'); }
     const all = await heard(a);
     assert.ok(all.top <= 1 && Math.max(...all.db.map((v, i) => v - flat.db[i])) <= 0.1, `all the way up: ${said(all.db)}, highest ${all.top}`);
     await preset(a, 'Flat');
@@ -118,7 +121,7 @@ suite('the tone control', (it) => [
 
   it('a band goes by the keyboard while the music plays, and stays as it was left on this device', async (t) => {
     const a = await playing(t, { viewport: { width: 390, height: 844 } }), flat = await heard(a);
-    await a.page.getByRole('button', { name: 'Tone', exact: true }).focus(); await a.page.keyboard.press('Enter');
+    await settings(a); await equalizer(a).focus(); await a.page.keyboard.press('Enter');
     const slider = a.page.getByRole('slider', { name: '4 kilohertz' });
     await slider.focus(); for (let i = 0; i < 6; i++) await a.page.keyboard.press('ArrowDown');
     assert.equal(await slider.getAttribute('aria-valuetext'), 'minus 6 decibels');
@@ -127,12 +130,50 @@ suite('the tone control', (it) => [
     for (const n of [0, 1, 2]) within(d[n], -1, 0.1, `${HZ[n]} Hz is hardly touched`);
     assert.equal(await a.page.evaluate(() => __cd.deck.playing && !__cd.deck.el.paused), true);
     await a.page.keyboard.press('Escape');
-    await until(() => a.page.evaluate(() => document.activeElement?.id === 'tone'));
-    assert.deepEqual([await a.page.evaluate(() => localStorage.getItem('seedee.tone')), await a.page.getAttribute('#tone', 'data-on')], ['[0,0,0,-6,0]', 'true']);
+    await until(() => a.page.evaluate(() => document.activeElement?.textContent === 'Equalizer Custom' && document.activeElement.ariaExpanded === 'false'));
+    assert.equal(await a.page.evaluate(() => localStorage.getItem('seedee.tone')), '[0,0,0,-6,0]');
     // the next time it is so from the first sound
     await a.page.goto(a.album); await there(a);
     await press(a, 'Play disc'); await a.view('playing'); await a.playing(); await listen(a);
     const again = await changed(a, flat);
     within(again[3] - again[2], -6.5, -4.5, 'after a reload');
+  }),
+]);
+
+suite('the equalizer in the settings', (it) => [
+  it('says what is on, goes by a finger on its knob and by no other, and what plays along the bottom covers none of it', async (t) => {
+    const a = await playing(t, { viewport: { width: 390, height: 844 } }), { page } = a, now = () => equalizer(a).textContent();
+    await settings(a); assert.equal(await now(), 'Equalizer Off');
+    await equalizer(a).evaluate((row) => { document.querySelector('#store').scrollBy(0, row.getBoundingClientRect().bottom - document.querySelector('.dock').getBoundingClientRect().top); row.click(); }); // from right above the bar
+    assert.ok(await page.evaluate(() => document.querySelector('.equalizer').getBoundingClientRect().bottom <= document.querySelector('.dock').getBoundingClientRect().top), 'all of it is to be seen');
+    await preset(a, 'Voice'); assert.equal(await now(), 'Equalizer Voice');
+    // a finger on the knob at 1 kHz, which is at 2, and up past the top
+    const slider = page.getByRole('slider', { name: '1 kilohertz' }), b = await slider.boundingBox(), x = b.x + b.width / 2, cdp = await a.context.newCDPSession(page), finger = (type, ...ys) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: ys.map((y) => ({ x, y })) });
+    const knob = b.y + 7 + ((12 - 2) / 24) * (b.height - 14), step = (b.height - 14) / 24;
+    await finger('touchStart', knob); assert.equal(await slider.inputValue(), '2', 'it is taken where it is');
+    await finger('touchMove', knob - 3 * step); await until(async () => (await slider.inputValue()) === '5'); assert.equal(await now(), 'Equalizer Custom');
+    // the line goes through the middle of every knob
+    assert.deepEqual(await page.evaluate(() => { const line = document.querySelector('.bands path:last-of-type'), long = line.getTotalLength(), at = Array.from({ length: 4001 }, (_, i) => line.getPointAtLength((long * i) / 4000)); return [0, 1, 2, 3, 4].map((i) => Math.round(-at.reduce((best, p) => (Math.abs(p.x - i - 0.5) < Math.abs(best.x - i - 0.5) ? p : best)).y)); }), [-4, -2, 5, 4, 0]);
+    await finger('touchMove', knob - 40 * step); await until(async () => (await slider.inputValue()) === '12'); await finger('touchEnd');
+    assert.equal(await page.evaluate(() => localStorage.getItem('seedee.tone')), '[-4,-2,12,4,0]');
+    // from right beside a knob it goes along as well, by as much as the finger does
+    await finger('touchStart', knob - 10 * step + 18); await finger('touchMove', knob - 10 * step + 18 + 4 * step); await until(async () => (await slider.inputValue()) === '8'); await finger('touchEnd');
+    // but anywhere else a finger scrolls the page past all of them, also across a knob, and a tap or one that goes sideways moves nothing
+    await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true }); const left = '[-4,-2,8,4,0]', top = () => page.evaluate(() => document.querySelector('#store').scrollTop), from = knob + 10 * step, was = await top();
+    await finger('touchStart', from); for (let i = 1; i <= 10; i++) await finger('touchMove', from - i * 12); await until(async () => await top() > was + 60); await finger('touchEnd'); await until(async () => { const at = await top(); await page.waitForTimeout(100); return await top() === at; }); // it rolls on for a moment
+    assert.equal(await page.evaluate(() => localStorage.getItem('seedee.tone')), left); await slider.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+    const c = await slider.boundingBox(), low = c.y + c.height / 2 + 10 * step; await finger('touchStart', low); await finger('touchEnd'); await finger('touchStart', low); for (const dx of [10, 25, 40]) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + dx, y: low }] }); await finger('touchEnd'); await page.waitForTimeout(300);
+    assert.deepEqual([await page.evaluate(() => localStorage.getItem('seedee.tone')), await slider.inputValue()], [left, '8']);
+    // the mouse still has the whole track, and the keys go on from there
+    await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false }); await page.mouse.click(x, low); assert.equal(await slider.inputValue(), '-10'); await page.keyboard.press('ArrowUp'); assert.equal(await slider.inputValue(), '-9');
+    await preset(a, 'Flat'); assert.equal(await now(), 'Equalizer Off');
+  }),
+
+  it('rests where nobody is signed in, as it can’t be changed there, and is back with the account', async ({ s, on }) => {
+    const ada = await s.member('Ada'), a = await on({ first: `localStorage.setItem('seedee.tone', '[6,3,0,0,0]')` }), filters = () => a.page.evaluate(() => __cd.deck.tone.on);
+    await a.page.click('#load'); await a.view('playing'); await a.playing(); assert.equal(await filters(), false);
+    await a.page.click('#back'); await a.view('browse'); await signIn(a, ada); await until(filters);
+    await own(a, 'Account'); await until(async () => (await equalizer(a).textContent()) === 'Equalizer More bass');
+    await own(a, 'Sign out'); await until(async () => !(await filters()));
   }),
 ]);
