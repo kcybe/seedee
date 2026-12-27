@@ -217,11 +217,17 @@ section + .finds { margin-top: clamp(32px, 4vw, 48px); padding-top: clamp(32px, 
 .dot .check, .dot[aria-pressed=true] .plus { opacity: 0; scale: .5; } .dot[aria-pressed=true] .check { opacity: 1; scale: 1; }
 .dot[aria-pressed=true] { background: var(--ink); color: var(--on-ink); }
 .grid .dot { position: absolute; right: 0; bottom: 2px; }
-/* A mouse finds *Play* on the cover it points at, so that a page full of discs isn't one full of buttons too. For a finger it stays beside the name. */
+/* The button that puts a disc into the collection turns into a tick as soon as it is pressed, and pulses until the server has it. */
+.keep .minus, .keep[aria-busy] .plus { opacity: 0; scale: .5; } .keep[aria-busy] .check { opacity: 1; scale: 1; }
+/* A mouse finds *Play* and *Add* on the cover it points at, so that a page full of discs isn't one full of buttons too. For a finger they stay beside the name. */
 @media (hover: hover) {
-  .grid .dot.play { right: 10px; bottom: calc(23px + 1.35 * (1rem + 14px)); width: 40px; height: 40px; background: #fff; color: #1d1d1f; box-shadow: 0 6px 18px -4px rgb(0 0 0 / .5); transition: opacity .15s, translate .25s var(--ease), scale .25s var(--ease); } .grid .dot.play:hover { scale: 1.06; } .grid .dot.play:active { scale: .94; }
-  .grid li:not(:hover, :focus-within) > .dot.play:not([aria-busy]) { opacity: 0; translate: 0 6px; } .grid li:has(> .play) .tile :is(strong, span:last-child) { padding-right: 0; }
+  .grid .dot:is(.play, .keep) { right: 10px; bottom: calc(23px + 1.35 * (1rem + 14px)); width: 40px; height: 40px; background: #fff; color: #1d1d1f; box-shadow: 0 6px 18px -4px rgb(0 0 0 / .5); transition: opacity .15s, translate .25s var(--ease), scale .25s var(--ease); } .grid .dot:is(.play, .keep):hover { scale: 1.06; } .grid .dot:is(.play, .keep):active { scale: .94; } .grid .dot:is(.play, .keep):focus-visible { outline-offset: -5px; } /* on the white, as any colour may be around it */
+  .grid li:not(:hover, :has(:focus-visible)) > .dot:is(.play, .keep):not([aria-busy]) { opacity: 0; translate: 0 6px; } .grid li:has(> :is(.play, .keep)) > .tile > :is(strong, span:last-child) { padding-right: 0; }
+  /* one that is there can be taken out again */
+  .keep[aria-pressed=true]:not([data-fresh]) .check { opacity: 0; scale: .5; } .keep[aria-pressed=true]:not([data-fresh]) .minus { opacity: 1; scale: 1; }
 }
+/* By touch the button is the tick, where it was pressed, and the line doesn't need one of its own. */
+@media (hover: none) { .grid .keep[aria-pressed=true] { background: none; color: var(--soft); } .keep[aria-pressed=true] svg { width: 18px; } .tile > span:last-child > i { display: none; } }
 :is(.dot, .cta)[aria-busy] { animation: wait .6s ease-in-out infinite alternate; pointer-events: none; }
 @keyframes wait { to { opacity: .4; } }
 
@@ -261,7 +267,8 @@ section + .finds { margin-top: clamp(32px, 4vw, 48px); padding-top: clamp(32px, 
 .album h1 { font-size: clamp(32px, 4vw, 52px); min-height: 1em; }
 .by { margin-top: 12px; font-size: 20px; } .by a { text-decoration: none; } .by a:hover { text-decoration: underline; text-underline-offset: 4px; }
 .facts { margin-top: 4px; color: var(--soft); min-height: 1.35em; }
-.tile strong:has(i) { display: flex; align-items: center; gap: 6px; } .tile strong > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; } .tile strong i { flex: none; width: 15px; } .tile i svg { fill: var(--heart); }
+.tile > :is(strong, span:last-child):has(> i) { display: flex; align-items: center; gap: 6px; } .tile > :is(strong, span:last-child):has(> i) > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; } .tile > :is(strong, span:last-child) > i { flex: none; width: 15px; } .tile strong i svg { fill: var(--heart); }
+.tile > span:last-child > i { margin-left: -3px; } .tile > span:last-child > i svg { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .buttons .heart { align-self: center; margin-left: 6px; } .buttons { display: flex; flex-wrap: wrap; gap: 10px; margin: 24px 0 28px; } .cta.quiet { background: var(--fill); color: var(--ink); }
 .saved { display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; min-height: 44px; margin: -18px 0 10px; color: var(--soft); font-size: 14px; font-variant-numeric: tabular-nums; } .saved[data-late] { animation: late .4s 1s both; }
 .saved > :empty { margin-right: -18px; } .saved .text-btn { min-height: 44px; padding: 0; font-size: 14px; font-weight: 500; text-decoration: underline; text-underline-offset: 3px; } .saved .text-btn:hover { color: var(--ink); }

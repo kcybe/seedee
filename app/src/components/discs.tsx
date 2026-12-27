@@ -12,7 +12,7 @@ import { AddToDisc } from './Burn';
 import { Mark, useAway } from './Device';
 import { QueueButton } from './Line';
 import { Burned, SongRadio } from './discovery';
-import { Check, Heart as Shape, Play, Plus } from './icons';
+import { Check, Heart as Shape, Minus, Play, Plus } from './icons';
 
 declare module '@tanstack/react-router' { interface HistoryState { disc?: Disc; cube?: true } }
 
@@ -56,7 +56,8 @@ type Sub = (d: Disc) => (string | number | null | undefined | false)[];
 export const artistAndYear: Sub = (d) => [d.artist, d.year];
 const line = (parts: ReturnType<Sub>) => parts.filter(Boolean).join(' · ');
 
-export const Tile = ({ disc, sub }: { disc: Disc; sub: Sub }) => <Link className="tile" {...albumLink(disc)}><Jewel disc={disc} /><strong>{disc.title}</strong><span>{line(sub(disc))}</span></Link>;
+/** `own`: a small tick after its line says that one has it. */
+export const Tile = ({ disc, sub, own = false }: { disc: Disc; sub: Sub; own?: boolean }) => <Link className="tile" {...albumLink(disc)}><Jewel disc={disc} /><strong>{disc.title}</strong><span>{own ? <><span>{line(sub(disc))}</span><i role="img" aria-label="In your collection" title="In your collection"><Check /></i></> : line(sub(disc))}</span></Link>;
 
 // `each`: a tile and its button that are something else than the way to its page and into the collection.
 interface Tiles { discs: Disc[]; sub: Sub; each?(d: Disc, i: number): ReactNode }
@@ -64,9 +65,14 @@ export function Grid({ discs, sub, owned = false, each }: Tiles & { owned?: bool
   useEffect(() => { if (owned) void refreshDownloads(); }, [owned]);
   return (
     <ul className="grid">
-      {discs.map((d, i) => owned ? <Own key={idOf(d)} disc={d} sub={sub} /> : <li key={idOf(d)}>{each ? each(d, i) : <><Tile disc={d} sub={sub} /><AddButton disc={d} /></>}</li>)}
+      {discs.map((d, i) => owned ? <Own key={idOf(d)} disc={d} sub={sub} /> : each ? <li key={idOf(d)}>{each(d, i)}</li> : <Found key={idOf(d)} disc={d} sub={sub} />)}
     </ul>
   );
+}
+// One that may not be in the collection. `fresh`: it was put there just now, and until the pointer or the focus comes to it anew its button says that this worked, and not yet that it can go again.
+function Found({ disc, sub }: { disc: Disc; sub: Sub }) {
+  const own = useOwn((all) => !!all.find(disc)), [fresh, setFresh] = useState(false), anew = () => { if (own) setFresh(false); };
+  return <li onPointerEnter={anew} onFocus={anew}><Tile disc={disc} sub={sub} own={own} /><AddButton disc={disc} own={own} fresh={fresh} pressed={() => setFresh(!own)} /></li>;
 }
 // There can be hundreds, so each is drawn again only when something about it is another. What it says itself can be written over (`edits`).
 const Own = memo(function Own({ disc, sub }: { disc: Disc; sub: Sub }) { useOwn((own) => own.edits); return <li><OwnTile disc={disc} sub={sub} /><PlayButton disc={disc} /></li>; });
@@ -129,7 +135,7 @@ export function SongHeart({ song, from, id }: { song: Sung; from: From; id?: str
   if (!user) return null;
   return <button className="love" id={id} type="button" aria-label={`Love ${song.title}`} title={on ? 'Take the heart away' : 'Love this song'} aria-pressed={on} data-beat={(on && pressed === from.song) || undefined} onClick={() => { setPressed(from.song); loveSong(song, from, !on).catch((e: Error) => say(e.message)); }}><Shape /></button>;
 }
-function AddButton({ disc }: { disc: Disc }) {
-  const { toggle } = useDiscs(), own = useOwn((all) => !!all.find(disc));
-  return <Job className="dot" aria-pressed={own} aria-label={own ? `Remove ${disc.title} from your collection` : `Add ${disc.title} to your collection`} title={own ? 'In your collection' : 'Add to collection'} job={() => toggle(disc)}><Plus /><Check /></Job>;
+function AddButton({ disc, own, fresh, pressed }: { disc: Disc; own: boolean; fresh: boolean; pressed(): void }) {
+  const { toggle } = useDiscs();
+  return <Job className="dot keep" aria-pressed={own} data-fresh={fresh || undefined} aria-label={own ? `Remove ${disc.title} from your collection` : `Add ${disc.title} to your collection`} title={!own ? 'Add to collection' : fresh ? 'In your collection' : 'Remove from collection'} job={() => { pressed(); return toggle(disc); }}><Plus /><Check /><Minus /></Job>;
 }

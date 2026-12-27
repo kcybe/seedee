@@ -2,6 +2,7 @@ import { LETTERS, SIZE } from '~/lib/wordmark';
 
 const Icon = ({ d, name }: { d: string; name?: string }) => <svg className={name} viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg>;
 export const Plus = () => <Icon name="plus" d="M12 5.5v13M5.5 12h13" />;
+export const Minus = () => <Icon name="minus" d="M5.5 12h13" />;
 export const Check = () => <Icon name="check" d="M6 12.6l4 4 8-9" />;
 export const Play = () => <Icon name="solid" d="M8.5 5.8v12.4L18.6 12z" />;
 export const Here = () => <svg className="here" viewBox="0 0 24 24" aria-hidden="true"><path fillRule="evenodd" d="M12 2a10 10 0 100 20 10 10 0 000-20zm1.2 5v6.1l2.3-2.3 1.7 1.7-5.2 5.2-5.2-5.2 1.7-1.7 2.3 2.3V7z" /></svg>;

@@ -151,6 +151,31 @@ suite('the app', (it) => [
     await a.page.reload(); await a.view('browse');
     assert.deepEqual(await a.shelf(), ['Kid A']);
   }),
+  it('a disc in the store is added on its cover, where it shows at once, and taken out there too', async ({ s, on }) => {
+    const a = await on({ as: await s.member('Ada'), at: '/store' }), { page } = a, tile = page.locator('.grid li', { hasText: 'OK Computer' }).first(), button = tile.getByRole('button'), tick = tile.getByRole('img', { name: 'In your collection' });
+    // the sign on the button, and nothing while that can't be seen
+    const shows = (sign) => until(() => button.evaluate((b, sign) => (getComputedStyle(b).opacity > 0.9 || b.ariaBusy ? ['plus', 'check', 'minus'].filter((k) => getComputedStyle(b.querySelector(`.${k}`)).opacity > 0.5).join() : '') === sign, sign));
+    const places = () => tile.evaluate((li) => [li, ...li.querySelectorAll('.tile > *')].map((e) => { const { x, y, width, height } = e.getBoundingClientRect(); return [x, y - li.getBoundingClientRect().y, width, height]; })), away = () => page.mouse.move(1, 1);
+    await tile.waitFor(); await away(); await shows(''); const were = await places(); assert.equal(were[0][2], were[2][2]); assert.equal(await tile.locator('strong').evaluate((e) => getComputedStyle(e).paddingRight), '0px', 'the name has the whole width');
+    let go, fails = false; const held = new Promise((ok) => { go = ok; }); await page.route('**/api/shelf', async (r) => { if (fails) return r.fulfill({ status: 500, json: { error: 'Not today' } }); await held; return r.fallback(); });
+    await tile.hover(); await shows('plus'); await button.click(); await shows('check'); assert.equal(await button.getAttribute('aria-pressed'), 'false', 'the server hasn’t answered'); assert.equal(await tick.count(), 0);
+    go(); await tick.waitFor(); await page.getByRole('button', { name: 'Remove OK Computer from your collection', pressed: true }).first().waitFor(); await shows('check'); assert.deepEqual(await places(), were, 'nothing moves for it');
+    // only the tick stays, and whoever comes back can take the disc out
+    await away(); await shows(''); assert.ok(await tick.isVisible()); await tile.hover(); await shows('minus'); await button.click(); await shows('plus'); assert.equal(await tick.count(), 0); assert.deepEqual(await a.shelf(), ['Kid A']);
+    fails = true; await button.click(); await page.getByText('Not today').waitFor(); await shows('plus'); fails = false;
+    // the same with the keyboard
+    await away(); await shows(''); await button.focus(); await page.keyboard.press('Shift+Tab'); await shows('plus'); assert.equal(await page.evaluate(() => document.activeElement.className), 'tile'); await page.keyboard.press('Tab'); await page.keyboard.press('Enter'); await tick.waitFor(); await shows('check');
+    await page.keyboard.press('Shift+Tab'); await shows('minus'); await page.keyboard.press('Tab'); await page.keyboard.press('Enter'); await shows('plus'); assert.deepEqual(await a.shelf(), ['Kid A']);
+  }),
+  it('by touch the button stays beside the name, and is the tick itself', async ({ s, on }) => {
+    const a = await on({ as: await s.member('Ada'), at: '/store' }), { page } = a, tile = page.locator('.grid li', { hasText: 'OK Computer' }).first(), button = tile.getByRole('button'), cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true }); await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true }); await page.waitForFunction(() => matchMedia('(hover: none)').matches);
+    const look = () => button.evaluate((b) => { const { x, y } = b.getBoundingClientRect(), name = b.parentElement.querySelector('strong').getBoundingClientRect(), room = getComputedStyle(b, '::after'), li = b.parentElement.getBoundingClientRect(); return { at: [x - li.x, y - li.y], beside: y + 36 > name.y, room: Math.min(parseFloat(room.width), parseFloat(room.height)), seen: getComputedStyle(b).opacity, filled: getComputedStyle(b).backgroundColor !== 'rgba(0, 0, 0, 0)' }; });
+    await tile.waitFor(); const was = await look(); assert.ok(was.beside && was.filled && was.seen === '1' && was.room >= 44, JSON.stringify(was));
+    await button.click(); await page.getByRole('button', { name: 'Remove OK Computer from your collection', pressed: true }).first().waitFor(); await until(async () => !(await look()).filled); assert.deepEqual({ ...await look(), filled: true }, was, 'a bare tick in the same place');
+    assert.equal(await tile.locator('.tile i').isVisible(), false, 'one tick is enough'); assert.equal(await button.locator('.check').evaluate((e) => getComputedStyle(e).opacity), '1');
+    await button.click(); await page.getByRole('button', { name: 'Add OK Computer to your collection' }).first().waitFor(); assert.deepEqual(await a.shelf(), ['Kid A']);
+  }),
   it('a disc that comes to the shelf while another one goes into the player changes nothing about that', async ({ s, on }) => {
     const ada = await s.member('Ada'), a = await on({ as: ada, at: '/album/MPREb_damnce' }), { page } = a;
     let go; const held = new Promise((ok) => { go = ok; });
