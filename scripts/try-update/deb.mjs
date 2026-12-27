@@ -15,7 +15,7 @@ try {
   if (when === 'before') {
     await moveIn(tones);
     must(runs() === old, `${old} runs`);
-    await click('//dialog[@id="store"]//button[normalize-space()="Done"]');
+    await click('//a[@id="store-home"]');
     await click('//button[@class="slip-key"]');
     await until('the command', async () => (await js('return document.querySelector(".slip-card")?.innerText ?? ""')).includes(`sudo apt install ./Seedee-${fresh}-linux-x64.deb`));
     must(!(await js('return document.querySelector(".slip-card").innerText')).includes('Update now'), 'it gives the command, and doesn’t offer to do it itself');

@@ -229,7 +229,7 @@ export function Decorate({ world, doc, mine, change, done, tray }: { world: Worl
 
   useEffect(() => {
     world.deco = true; world.aim.deco = 1; world.show(w.doc, mine); world.choose(w.sel); world.wake?.(); floor.current?.focus({ preventScroll: true });
-    return () => { w.settle(); w.mixed(); world.deco = false; world.aim.deco = 0; world.choose(null); world.wake?.(); clearTimeout(hush.current); };
+    return () => { w.letGo(); w.settle(); w.mixed(); world.deco = false; world.aim.deco = 0; world.choose(null); world.wake?.(); clearTimeout(hush.current); };
   }, [world]);
   // It was changed somewhere else, on another device perhaps.
   useEffect(() => { const next = read(JSON.parse(JSON.stringify(doc))); if (next && JSON.stringify(next) !== w.given && !w.grip) { w.past = []; w.future = []; w.take(next); w.given = w.text; } }, [doc]);

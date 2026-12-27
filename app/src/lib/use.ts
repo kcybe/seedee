@@ -12,7 +12,7 @@ import { cd, play, show, touch } from './player';
 import { ask, isHere, link, source } from './server';
 import type { Album, Disc, Home, ServerInfo, User } from './types';
 
-const userIn = (s: AnyRouter['state']) => (s.matches[0]?.loaderData as Home | undefined)?.user ?? null;
+export const userIn = (s: AnyRouter['state']) => (s.matches[0]?.loaderData as Home | undefined)?.user ?? null;
 export const useUser = (): User | null => useRouterState({ select: userIn });
 /** Whether somebody else has an account on this server. An older one doesn't say, and knows no profiles. */
 export const useOthers = () => useRouterState({ select: (s) => !!(s.matches[0]?.loaderData as Home | undefined)?.others });

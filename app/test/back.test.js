@@ -40,8 +40,10 @@ suite('the way back', (it) => [
       await keyboard.press('/'); await keyboard.type('radio'); await a.at('/search?q=radio'); await page.fill('#find', ''); await a.at('/store'); await page.fill('#find', 'kid'); await a.at('/search?q=kid'); await step(); await out(a);
       await page.click('.top >> text=Store'); await store(a); await page.fill('#find', 'radiohead'); await a.at('/search?q=radiohead'); await step(); await a.at('/store'); await page.waitForFunction(() => !document.querySelector('#find').value);
       await page.fill('#find', 'radiohead'); await a.at('/search?q=radiohead'); await page.fill('#find', ''); await a.at('/store'); await store(a); await step(); await out(a); // the store is there twice in a row, which is one step
+      await page.click('.top >> text=Store'); await store(a); for (const q of ['radiohead', 'kid', 'radio']) { await page.fill('#find', q); await a.at(`/search?q=${q}`); await page.fill('#find', ''); await a.at('/store'); } await store(a); await step(); await out(a); // or four times
     }
-    await keyboard.press('/'); await a.at('/store'); await keyboard.type('rad'); await keyboard.press('Escape'); await out(a); await page.waitForTimeout(300); await out(a); // sooner than it was looked up, so it isn't any more
+    await keyboard.press('/'); await a.at('/store'); await keyboard.type('rad'); await keyboard.press('Escape'); await out(a); await page.waitForTimeout(300); await out(a); assert.equal(await page.inputValue('#find'), ''); // sooner than it was looked up, so it isn't any more
+    await keyboard.press('/'); await a.at('/store'); assert.equal(await page.evaluate(() => { const f = document.querySelector('#find'); f.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', isComposing: true, bubbles: true, cancelable: true })); return document.activeElement === f; }), true, 'it only ends what is being put together'); await a.at('/store');
   }),
   it('doesn’t lead to where one signed in, nor to the same page once more', async ({ on }) => {
     const a = await on(), { page } = a, email = 'grace@example.com', password = 'nanoseconds';
@@ -52,6 +54,10 @@ suite('the way back', (it) => [
     await own(a, 'Sign out'); await signIn(a, { email, password }); await me(a).waitFor(); await out(a); await own(a, 'Account'); await a.at('/account'); await page.keyboard.press('Escape'); await out(a);
     await own(a, 'Sign out'); await page.getByRole('link', { name: 'Sign in' }).waitFor(); await page.click('.top >> text=Store'); await page.waitForURL('**/sign-in?next=%2Fstore'); // it is only for who has an account by now
     await page.getByLabel('Email').fill(email); await page.getByLabel('Password').fill(password); await page.locator('.auth').getByRole('button', { name: 'Sign in' }).click(); await a.at('/store'); await store(a); await page.keyboard.press('Escape'); await out(a);
+    for (const step of ways(a)) { // and when the form is behind it twice
+      await own(a, 'Sign out'); await page.getByRole('link', { name: 'Sign in' }).click(); await a.at('/sign-in'); await page.click('.tabs >> text=Store'); await page.waitForURL('**/sign-in?next=%2Fstore');
+      await page.getByLabel('Email').fill(email); await page.getByLabel('Password').fill(password); await page.locator('.auth').getByRole('button', { name: 'Sign in' }).click(); await a.at('/store'); await store(a); await step(); await out(a);
+    }
   }),
   it('is one step for a key that is held and for a phone’s own Back', async ({ s, on }) => {
     const a = await on({ as: await s.member('Ada') }), { page } = a, { keyboard } = page, cancel = (on, bubbles = false) => page.evaluate(([on, bubbles]) => document.querySelector(on).dispatchEvent(new Event('cancel', { cancelable: true, bubbles })), [on, bubbles]);

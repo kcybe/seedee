@@ -1,5 +1,6 @@
 // One step back. The arrow in the bar, Escape and a phone's own Back all do this, so that they can't differ.
 import type { AnyRouter } from '@tanstack/react-router';
+import { userIn } from './use';
 
 let within: (() => void) | null = null, left: unknown;
 /** Something is open inside the page, and a step back only shuts that. Gives what ends it. */
@@ -12,7 +13,9 @@ export function stepBack(router: AnyRouter): void {
   if (left === now || now.pathname === '/') return; // that step is on its way, and a second one could lead out of Seedee
   left = now;
   if (now.state.__TSR_index) { // kept with the history, so also after a reload
-    const done = history.subscribe(() => { done(); if (location.href === at) stepBack(router); }); // after signing in, or throwing a disc away, the same page is there twice in a row, and that would look as if nothing had happened
+    // After signing in, or throwing a disc away, the same page is there more than once in a row, and that would look as if nothing had happened. Nor is there anything to do at the form
+    // for who is signed in. The next step waits until everybody has heard of this one.
+    const done = history.subscribe(() => { done(); if (location.href === at || (/^\/sign-(in|up)$/.test(location.pathname) && userIn(router.state))) queueMicrotask(() => stepBack(router)); });
     return history.back();
   }
   const [, handle] = /^\/people\/([^/]+)\/room$/.exec(now.pathname) ?? [];

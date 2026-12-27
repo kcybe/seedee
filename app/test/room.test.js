@@ -118,6 +118,13 @@ suite('furnishing one’s own', (it) => [
     await paint(200); await page.click('#store-back'); await button(a, 'Decorate').waitFor(); assert.equal(new URL(page.url()).pathname, '/people/ada/room'); let first; await until(async () => (first = await wall()));
     await paint(20); await page.click('#store-home'); await a.closed(); await a.at('/'); await until(async () => await wall() !== first);
   }),
+  it('keeps a thing where a finger holds it when that ends the decorating', async ({ s, on }) => {
+    const ada = await seen(s, 'Ada'); await furnish(s, ada); const a = await on({ as: ada, at: '/people/ada/room', viewport: { width: 1280, height: 820 } }), { page } = a, chair = async () => `${(await saved(s, ada, 'ada')).things.find((t) => t.is === 'armchair').at}`; await inside(a);
+    for (const [way, by] of [[() => page.evaluate(() => document.querySelector('#store').dispatchEvent(new Event('cancel', { cancelable: true }))), 60], [() => page.evaluate(() => document.querySelector('#store-home').click()), -60]]) { // a phone’s own Back, and another finger
+      if (new URL(page.url()).pathname === '/') { await own(a, 'Your room'); await inside(a); } await decorate(a); const was = await chair(), [[x, y]] = await still(a);
+      await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + by, y, { steps: 6 }); await way(); await page.locator('.deco').waitFor({ state: 'detached' }); await page.mouse.up(); await until(async () => await chair() !== was);
+    }
+  }),
   it('is saved when the window is closed right after a change', async ({ s, on }) => {
     const ada = await seen(s, 'Ada'); await furnish(s, ada); const a = await on({ as: ada, apart: true, first: () => { window.__TAURI_INTERNALS__ = { invoke: async () => null, transformCallback: () => 0 }; } });
     await go(a, '/people/ada/room'); await inside(a); await decorate(a); await tile(a, 3); await a.page.close(); await until(async () => await many(s, ada, 'ada') === 2, 5000);

@@ -89,7 +89,7 @@ function Find() {
         id="find" ref={field} type="search" enterKeyHint="search" placeholder={others ? 'Music and people' : 'Artists, albums, songs'} autoComplete="off" autoCapitalize="off" spellCheck={false} maxLength={80} aria-label={others ? 'Search artists, albums, songs and people' : 'Search artists, albums and songs'}
         value={text}
         onChange={(e) => { const v = e.target.value; setText(v); clearTimeout(timer.current); timer.current = setTimeout(() => go(v.trim()), 60); /* what is on the shelf is there at once, and the store waits for a pause (routes/search.tsx) */ }}
-        onKeyDown={(e) => { if (e.key === 'Escape') { clearTimeout(timer.current); e.currentTarget.blur(); /* the page that comes takes the keyboard */ } else if (e.key === 'ArrowDown') { e.preventDefault(); document.querySelector<HTMLElement>('#page :is(a[href], button)')?.focus(); } }}
+        onKeyDown={(e) => { if (e.key === 'Escape' && !e.nativeEvent.isComposing) { clearTimeout(timer.current); setText(asked); e.currentTarget.blur(); /* the page that comes takes the keyboard */ } else if (e.key === 'ArrowDown') { e.preventDefault(); document.querySelector<HTMLElement>('#page :is(a[href], button)')?.focus(); } }}
       />
       {user && up && canListen() && <Link className="mic" to="/store/listen" aria-label="Find the song that is playing here" title="Which song is this?"><Mic /></Link>}
     </form>
