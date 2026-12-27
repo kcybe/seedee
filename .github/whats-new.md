@@ -1,4 +1,4 @@
-# 0.7.0
+# 0.7.1
 
 Everybody gets a profile, with a room of their own to furnish.
 
@@ -8,3 +8,5 @@ Everybody gets a profile, with a room of their own to furnish.
 - A big collection is there in about half the time, and the app starts sooner.
 - More songs you know on the daily mixes. Discs of more than 20 songs play as loud as the others.
 - Discover no longer stays on “loading”, or goes on by itself after a pause.
+
+0.7.0 was the same, but older versions could not update themselves to it.
