@@ -27,7 +27,7 @@
 /* Where they are from, and in which languages */
 .lyrics .credit { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
 .languages { position: relative; flex: none; } .languages > .text-btn { padding: 4px 0; color: var(--ink); }
-.languages > div { position: absolute; right: -12px; bottom: calc(100% + 8px); width: 264px; display: grid; gap: 4px; padding: 10px 16px; border-radius: 16px; font-size: 15px; background: var(--panel, var(--room, #e8e8eb)); color: var(--ink); box-shadow: 0 0 0 1px var(--hair), 0 12px 32px -8px rgb(0 0 0 / .3); animation: swap .25s var(--ease); }
+.languages > div { position: absolute; right: -12px; bottom: calc(100% + 8px); width: 264px; display: grid; gap: 4px; padding: 10px 16px; font-size: 15px; background: var(--panel, var(--room, #e8e8eb)); color: var(--ink); animation: swap .25s var(--ease); }
 .languages label { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 36px; font-weight: 600; }
 .languages select { max-width: 140px; padding: 6px 0; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; font-weight: 500; text-align: right; text-align-last: right; cursor: pointer; } .languages option { color: var(--sheet-ink, #1d1d1f); background: var(--sheet-room, #fff); }
 .languages input { appearance: none; -webkit-appearance: none; flex: none; width: 40px; height: 24px; margin: 0; padding: 3px; border-radius: 12px; background: var(--hair); cursor: pointer; transition: background .25s; }

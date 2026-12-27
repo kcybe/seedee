@@ -38,9 +38,9 @@
 .both:hover { background: var(--pressed); } .both[aria-pressed=true] { background: var(--ink); color: var(--on-ink); } .both[aria-pressed=true] svg { display: block; }
 .why { margin: -14px 0 18px; font-size: 14px; } :is(.why, .none) { color: var(--soft); }
 
-/* One's own details: the picture beside what one says of oneself. They stand on the ground of the pages, and nothing in there has a frame of its own. */
+/* One's own details: the picture beside what one says of oneself. The ground is that of the menus, and a field has the colour that a row has there when it is pointed at. */
 .details { align-items: center; background: rgb(0 0 0 / .45); color: inherit; }
-.details > div { width: min(100%, 600px); max-height: 100%; overflow-y: auto; overscroll-behavior: contain; padding: 24px; border-radius: 20px; background: var(--room); box-shadow: 0 0 0 1px var(--hair), 0 24px 60px -20px rgb(0 0 0 / .5); }
+.details > div { width: min(100%, 600px); max-height: 100%; overflow-y: auto; overscroll-behavior: contain; padding: 24px; --room: var(--sheet-card, var(--raised)); --fill: var(--sheet-chosen, var(--sheet-fill, #e9e9ed)); }
 .details header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; } .page .details h2 { margin: 0; font-size: 22px; }
 .details header button { display: grid; place-items: center; width: 40px; height: 40px; margin: -8px -8px -8px 0; border-radius: 50%; transition: background .2s; } .details header button:hover { background: var(--fill); } .details header svg { width: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 .details form { grid-template-columns: 148px minmax(0, 1fr) auto; align-items: center; gap: 20px 28px; }

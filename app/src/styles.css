@@ -62,7 +62,9 @@ a { color: inherit; }
 :is(.chooser, .opener) > button::after { content: ''; position: absolute; inset: -5px 0; } /* room for a thumb */
 :is(.chooser, .opener) > button:is(:hover, [aria-expanded=true]) { background: color-mix(in srgb, var(--tint, var(--ink)) 15%, transparent); } :is(.chooser, .opener) > button[aria-busy] { animation: wait .6s .3s ease-in-out infinite alternate; }
 .chooser svg { flex: none; width: 16px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-.menu { position: absolute; z-index: 3; top: calc(100% + 8px); left: 0; width: 244px; max-height: calc(100dvh - 90px); overflow-y: auto; overscroll-behavior: contain; padding: 8px; border-radius: 18px; outline: 0; background: var(--sheet-card, var(--raised)); box-shadow: 0 0 0 1px var(--hair), 0 16px 40px -10px rgb(0 0 0 / .32); font-size: 15px; animation: swap .2s var(--ease); } .menu[data-end] { left: auto; right: 0; }
+/* Whatever opens over the rest, be it a menu, a panel or a dialog, has one shape and one shadow, and all but what lies in the room one ground. */
+:is(.menu, .slip-card, .pixels-card, .languages > div, .details > div) { border-radius: 18px; box-shadow: 0 0 0 1px var(--hair), 0 16px 40px -10px rgb(0 0 0 / .32); } :is(.menu, .slip-card, .details > div) { background: var(--sheet-card, var(--raised)); }
+.menu { position: absolute; z-index: 3; top: calc(100% + 8px); left: 0; width: 244px; max-height: calc(100dvh - 90px); overflow-y: auto; overscroll-behavior: contain; padding: 8px; outline: 0; font-size: 15px; animation: swap .2s var(--ease); } .menu[data-end] { left: auto; right: 0; }
 .menu > div > p { margin: 0; padding: 6px 12px 4px; font-size: 13px; color: var(--soft); } .menu > div + div { margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--hair); }
 .menu button { width: 100%; min-height: 40px; display: grid; grid-template-columns: 16px 1fr auto; align-items: center; gap: 12px; padding: 0 12px; border-radius: 10px; font-weight: 600; text-align: left; } .menu button + button { margin-top: 2px; }
 .menu small { font-size: 14px; font-weight: 500; color: var(--soft); font-variant-numeric: tabular-nums; } .menu button:not([aria-checked=true]) svg { visibility: hidden; }
@@ -269,7 +271,7 @@ section + .finds { margin-top: clamp(32px, 4vw, 48px); padding-top: clamp(32px, 
 .facts { margin-top: 4px; color: var(--soft); min-height: 1.35em; }
 .tile > :is(strong, span:last-child):has(> i) { display: flex; align-items: center; gap: 6px; } .tile > :is(strong, span:last-child):has(> i) > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; } .tile > :is(strong, span:last-child) > i { flex: none; width: 15px; } .tile strong i svg { fill: var(--heart); }
 .tile > span:last-child > i { margin-left: -3px; } .tile > span:last-child > i svg { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-.buttons .heart { align-self: center; margin-left: 6px; } .buttons { display: flex; flex-wrap: wrap; gap: 10px; margin: 24px 0 28px; } .cta.quiet { background: var(--fill); color: var(--ink); }
+.buttons .heart { margin-left: 6px; } .buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 24px 0 28px; } .cta.quiet { background: var(--fill); color: var(--ink); }
 .saved { display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; min-height: 44px; margin: -18px 0 10px; color: var(--soft); font-size: 14px; font-variant-numeric: tabular-nums; } .saved[data-late] { animation: late .4s 1s both; }
 .saved > :empty { margin-right: -18px; } .saved .text-btn { min-height: 44px; padding: 0; font-size: 14px; font-weight: 500; text-decoration: underline; text-underline-offset: 3px; } .saved .text-btn:hover { color: var(--ink); }
 .list { border-top: 1px solid var(--hair); } .list:empty { display: none; }
