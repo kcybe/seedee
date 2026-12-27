@@ -53,7 +53,7 @@ async function visit(at) {
   await room();
 }
 const room = () => page.waitForFunction(() => window.__cd && document.body.dataset.view === 'browse', null, { timeout: 120_000 });
-const signedIn = (who) => page.getByRole('link', { name: `Your account, ${who.name}` });
+const signedIn = (who) => page.getByRole('button', { name: `Your account, ${who.name}` }).first();
 async function signUp(who) {
   await page.getByRole('link', { name: 'Sign in', exact: true }).click();
   const heading = page.getByRole('heading', { name: 'Create an account' });
@@ -125,7 +125,7 @@ try {
   await shot('reloaded');
   step('after a reload, still signed in, the disc on the shelf');
 
-  await signedIn(ADA).click();
+  await signedIn(ADA).click(); await page.getByRole('menuitem', { name: 'Account', exact: true }).click();
   await page.getByRole('switch', { name: 'Others can create an account' }).click();
   const open = () => page.evaluate(async () => (await (await fetch('/api/server')).json()).signups);
   for (let i = 0; !(await open()); i++) { assert.ok(i < 100, 'the server still lets nobody else in'); await page.waitForTimeout(100); } // waitForFunction doesn't wait for a promise
