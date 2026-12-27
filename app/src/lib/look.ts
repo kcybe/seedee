@@ -56,9 +56,9 @@ function heart(room: string, ink: string) { return ['#e0243b', '#ff6b7d', '#a300
 function styles(look: Look, record: string | null): Styles {
   const { room, ink } = tones(look, record), out: Styles = { '--room': room, '--ink': ink, '--waiting': waiting(room, ink) }, red = heart(room, ink);
   if (red !== '#e0243b') out['--heart'] = red;
-  if (lum(ink) > 0.4) out['--lift'] = '#000000';
+  if (lum(ink) > 0.4) Object.assign(out, { '--lift': '#000000', '--on-ink': room }); // by what the room wears now, as a dark record makes a light one dark
   if (look.code === 'studio') return out;
-  if (lum(look.ink ?? inkFor(look.room)) > 0.4) Object.assign(out, { 'color-scheme': 'only dark', '--on-ink': room, '--alarm': contrast(room, '#ffa89e') > 4.5 ? '#ffa89e' : '#ffe1dc' });
+  if (lum(look.ink ?? inkFor(look.room)) > 0.4) Object.assign(out, { 'color-scheme': 'only dark', '--alarm': contrast(room, '#ffa89e') > 4.5 ? '#ffa89e' : '#ffe1dc' });
   for (const [k, v] of Object.entries(paper(look))) out[`--sheet-${k}`] = v;
   out['--panel'] = look.room; // of this room, not of the record
   if (look.heading) {

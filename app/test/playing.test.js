@@ -37,14 +37,14 @@ suite('what plays, over the shelf', (it) => [
     await start(a); assert.deepEqual([await notes(a), await alone(a)], [[], 1]);
     await a.page.click('#mini'); await a.view('playing'); await pause(a); await a.page.click('#back'); await a.view('browse'); assert.equal(await alone(a), 0.5);
   }),
-  it('it is never harder to read on than the room, in every look and beside every record', async ({ s, on }) => {
+  it('it is never harder to read on than the room, in every look and beside every record, and what is said over the room can be read', async ({ s, on }) => {
     const { page } = await on({ as: await s.member('Ada') });
     const all = await page.evaluate(async () => {
       const [{ worn }, { THEME_IDS, readLook }] = await Promise.all([import('/src/lib/look.ts'), import('/src/lib/looks.ts')]), root = getComputedStyle(document.documentElement), out = [];
-      for (const id of THEME_IDS) for (const record of [null, '#000000', '#ffffff', '#ff0000', '#0000ff', '#ffff00', '#808080', '#7f97ad']) { worn.set({ look: readLook(id), record }); out.push([`${id} with ${record}`, ...['--room', '--ink', '--lift'].map((n) => root.getPropertyValue(n).trim().replace(/^#fff$/, '#ffffff'))]); }
+      for (const id of THEME_IDS) for (const record of [null, '#000000', '#ffffff', '#ff0000', '#0000ff', '#ffff00', '#808080', '#7f97ad']) { worn.set({ look: readLook(id), record }); out.push([`${id} with ${record}`, ...['--room', '--ink', '--lift', '--on-ink'].map((n) => root.getPropertyValue(n).trim().replace(/^#fff$/, '#ffffff'))]); }
       return out;
     });
     assert.equal(all.length, 72);
-    for (const [name, room, ink, lift] of all) { const on = contrast(mix(lift, room, 0.3), ink); assert.ok(on >= 4.5 && on >= contrast(room, ink), `${name}: ${on.toFixed(2)}`); }
+    for (const [name, room, ink, lift, onInk] of all) { const on = contrast(mix(lift, room, 0.3), ink), said = contrast(ink, onInk); assert.ok(on >= 4.5 && on >= contrast(room, ink), `${name}: ${on.toFixed(2)}`); assert.ok(said >= 4.5, `a message over ${name}: ${said.toFixed(2)}`); }
   }),
 ]);
