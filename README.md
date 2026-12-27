@@ -43,7 +43,22 @@ It shows records you're missing by artists you have, artists their listeners als
 
 Playing something doesn't add it to your collection. The disc visits your shelf and leaves when you eject it.
 
-### Rooms
+### A room of your own
+
+<img src="docs/pictures/profile.webp" width="100%" alt="A profile: a picture, a name, a small room beside it, and the discs below">
+
+Everybody has a profile, with their discs and a room. Press the small room and you fly into it.
+
+<p align="center">
+  <img src="docs/pictures/room-evening.webp" width="49%" alt="A room in the evening, with a leather armchair, lamps and records on the wall">
+  <img src="docs/pictures/room-pop.webp" width="49%" alt="A pink room with a checked floor, a sofa in red and blue, a big cactus and a lamp like a mushroom">
+</p>
+
+Begin with one of fifteen, such as a whisky library, a tearoom, a loft or neon, or with an empty one. Then change the walls, the floor and the light, and move the furniture until it's yours. Your discs stand on the shelf, and visitors can look through them.
+
+On a server with more people the search finds them too, but only those who [let themselves be found](docs/how-it-works.md#profiles). At first nobody but you sees your profile.
+
+### Looks
 
 <p align="center">
   <img src="app/public/looks/studio.webp" width="32%" alt="Studio">
@@ -61,7 +76,7 @@ Playing something doesn't add it to your collection. The disc visits your shelf 
   <img src="app/public/looks/night.webp" width="32%" alt="Night">
 </p>
 
-Studio, Walnut, Jelly, Concrete, Rain, Daylight, Soda, Bubblegum and Night. You can change any of them until it's yours, then share it with a link.
+The room the shelf is in comes in nine: Studio, Walnut, Jelly, Concrete, Rain, Daylight, Soda, Bubblegum and Night. You can change any of them until it's yours, then share it with a link.
 
 ### And the rest
 
