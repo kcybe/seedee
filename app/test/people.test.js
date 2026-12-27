@@ -75,15 +75,52 @@ suite('somebody’s page', (it) => [
     await page.getByRole('button', { name: 'Edit', exact: true }).click(); await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Nobody'); await page.keyboard.press('Escape'); await heading(a, 'Ada Winter').waitFor(); await a.at('/people/ada.w'); // the page stays
     await page.goBack(); await page.waitForURL((u) => ![`/people/${before}`, '/people/ada.w'].includes(u.pathname), { timeout: 5000 }).catch(() => assert.fail('the old address is no step back'));
   }),
+  it('nothing on the page moves while it is changed, and the keyboard goes in, stays in and comes back', async ({ s, on }) => {
+    const ada = await s.member('Ada'); await profile(s, ada, { seen: true, line: 'Mostly winter records.' }); await seen(s, 'Nora Lind');
+    const a = await on({ as: ada, at: '/people/ada' }), { page } = a, { keyboard } = page, card = page.getByRole('dialog', { name: 'Profile details' }), field = (name) => card.getByRole('textbox', { name, exact: true }), button = (name) => page.getByRole('button', { name, exact: true }), shut = () => card.waitFor({ state: 'detached' });
+    const at = (l) => until(() => l.evaluate((e) => e === document.activeElement)), where = () => page.evaluate(() => JSON.stringify([document.querySelector('#store').scrollTop, ...[...document.querySelectorAll('.bar, .person, .person *, .page > section, .page > section *')].map((e) => { const { x, y, width, height } = e.getBoundingClientRect(); return [e.className, x, y, width, height]; })]));
+    await page.getByText('1 disc, since').waitFor(); await page.locator('.tile img.here').waitFor(); await at(page.locator('#page')); const still = await where();
+    // the name, the picture and the button all lead to it
+    for (const [from, to] of [['Edit', field('Name')], ['Ada', field('Name')], ['Add a picture', card.getByLabel('Choose a picture')]]) {
+      await button(from).focus(); await keyboard.press('Enter'); await at(to); assert.equal(await where(), still, from);
+      for (let i = 0; i < 12; i++) { await keyboard.press(i % 3 ? 'Tab' : 'Shift+Tab'); assert.ok(await page.evaluate(() => document.activeElement === document.body || !!document.activeElement.closest('.details')), 'the page behind it can’t be reached'); } // the body: a browser has buttons of its own after the last one
+      await keyboard.press('Escape'); await shut(); await at(button(from)); assert.equal(await where(), still, from); await a.at('/people/ada');
+    }
+    await heading(a, 'Ada').hover(); assert.equal(await button('Ada').getAttribute('title'), 'Edit your profile'); assert.equal(await where(), still);
+    // a press beside it takes nothing that was typed, nor does one that began in a field; the close button does what it says
+    const beside = () => page.mouse.click(8, 300); await button('Edit').click(); await beside(); await shut(); await at(button('Edit'));
+    await button('Edit').click(); await field('Name').fill('Ada Winter'); await beside(); await card.getByText('Press Save to keep what you changed.').waitFor(); assert.equal(await field('Name').inputValue(), 'Ada Winter'); await at(field('Name'));
+    await field('Name').fill('Ada'); const { x, y } = await field('Name').boundingBox(); await page.mouse.move(x + 40, y + 20); await page.mouse.down(); await page.mouse.move(8, 300); await page.mouse.up(); await page.waitForTimeout(100); assert.equal(await card.count(), 1);
+    await field('Name').fill('Nobody'); await card.getByRole('button', { name: 'Close' }).click(); await shut(); await heading(a, 'Ada').waitFor();
+    // and it finds the way back to what was pressed at another address too
+    await button('Ada').click(); await field('Name').fill('Ada Winter'); await card.getByLabel('Handle').fill('ada.winter'); await card.getByRole('button', { name: 'Save' }).click(); await shut(); await a.at('/people/ada.winter'); await at(button('Ada Winter')); await page.waitForTimeout(200); await at(button('Ada Winter'));
+  }),
+  it('it can be changed in a low window and on a phone', async ({ s, on }) => {
+    const ada = await s.member('Ada'), at = `/people/${await handleOf(s, ada)}`;
+    await Promise.all([[900, 600], [390, 844], [740, 340]].map(async ([width, height]) => {
+      const { page } = await on({ as: ada, at, viewport: { width, height } }), card = page.getByRole('dialog', { name: 'Profile details' }), save = card.getByRole('button', { name: 'Save' });
+      await page.getByRole('button', { name: 'Edit', exact: true }).click(); await save.scrollIntoViewIfNeeded(); const b = await save.boundingBox();
+      assert.ok(b.x > 0 && b.y > 0 && b.x + b.width < width && b.y + b.height < height, `${width}: ${JSON.stringify(b)}`); assert.ok(b.width < 120, 'as wide as its word');
+      assert.equal(await card.evaluate((e) => [e, e.firstElementChild].some((x) => x.scrollWidth > x.clientWidth)), false, `${width}`); await card.getByRole('button', { name: 'Close' }).click(); await card.waitFor({ state: 'detached' });
+    }));
+  }),
   it('its picture is a file, one of the covers, or the letter, and the menu has it at once', async ({ s, on }) => {
-    const ada = await s.member('Ada'), a = await on({ as: ada, at: `/people/${await handleOf(s, ada)}` }), { page } = a, shown = () => page.locator('.person .avatar > img.here'), menu = () => me(a).locator('img.here'), card = page.getByRole('dialog', { name: 'Your picture' });
+    const ada = await s.member('Ada'), a = await on({ as: ada, at: `/people/${await handleOf(s, ada)}` }), { page } = a, shown = () => page.locator('.person .avatar > img.here'), menu = () => me(a).locator('img.here'), card = page.getByRole('dialog', { name: 'Profile details' }), chosen = card.locator('.avatar > img.here'), save = async () => { await card.getByRole('button', { name: 'Save' }).click(); }, file = card.getByLabel('Choose a picture'), change = page.getByRole('button', { name: 'Change your picture' });
     const now = async () => (await s.call.as(ada)('/api/home')).data.user.picture;
-    const none = page.getByRole('button', { name: 'Add a picture' }); assert.deepEqual([await none.getAttribute('title'), await none.innerText()], ['Add a picture', 'A']); await none.click(); assert.equal(await card.getByRole('button', { name: 'Just the letter' }).count(), 0);
-    await card.getByLabel('Choose a file').setInputFiles({ name: 'me.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('<script>alert(1)</script>') }); await card.getByRole('alert').getByText('That picture can’t be read.').waitFor(); assert.equal(await now(), null);
-    const sent = page.waitForRequest((r) => r.method() === 'PUT'); await card.getByLabel('Choose a file').setInputFiles(PICTURE); assert.equal((await sent).postDataBuffer().subarray(0, 2).toString('hex'), 'ffd8');
+    const none = page.getByRole('button', { name: 'Add a picture' }); assert.deepEqual([await none.getAttribute('title'), await none.innerText()], ['Add a picture', 'A']); await none.click(); await card.waitFor(); assert.equal(await card.getByRole('button', { name: 'Remove picture' }).count(), 0); assert.equal(await page.locator('dialog[open]').count(), 2, 'the pages, and this over them');
+    await file.setInputFiles({ name: 'me.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('<script>alert(1)</script>') }); await card.getByRole('alert').getByText('This device can’t show that picture.').waitFor(); await save(); await card.getByRole('alert').getByText('That picture can’t be read.').waitFor(); assert.equal(await now(), null);
+    await file.setInputFiles(PICTURE); await chosen.waitFor(); assert.equal(await now(), null, 'it is only shown until it is saved'); const sent = page.waitForRequest((r) => r.method() === 'PUT'); await save(); assert.equal((await sent).postDataBuffer().subarray(0, 2).toString('hex'), 'ffd8');
     await card.waitFor({ state: 'detached' }); await shown().waitFor(); await menu().waitFor(); const first = await now(); assert.match(first, /^\/api\/portrait\/[0-9a-f]{32}$/);
-    await page.getByRole('button', { name: 'Change your picture' }).click(); await card.getByRole('button', { name: 'Kid A, Radiohead' }).click(); await card.waitFor({ state: 'detached' }); await until(async () => await now() !== first); await shown().waitFor();
-    await page.getByRole('button', { name: 'Change your picture' }).click(); await card.getByRole('button', { name: 'Just the letter' }).click(); await card.waitFor({ state: 'detached' }); assert.equal(await now(), null); assert.equal(await page.locator('.avatar img').count(), 0);
+    // the covers come where the fields are, and what was typed there is still in them after that
+    const cover = card.getByRole('button', { name: 'Use a cover' }), kid = card.getByRole('button', { name: 'Kid A, Radiohead' }), name = card.getByRole('textbox', { name: 'Name', exact: true });
+    await change.click(); await name.fill(''); await cover.click(); assert.equal(await name.isVisible(), false); await until(async () => await page.evaluate(() => document.activeElement.ariaLabel) === 'Kid A, Radiohead');
+    await page.keyboard.press('Escape'); await kid.waitFor({ state: 'detached' }); assert.equal(await focused(a), 'Use a cover'); assert.ok(await name.isVisible(), 'Escape goes one step back');
+    await cover.click(); await save(); await until(() => name.evaluate((e) => e === document.activeElement)); assert.equal(await kid.count(), 0, 'what is wrong is seen'); await name.fill('Ada Winter');
+    await cover.click(); await kid.click(); await until(async () => await chosen.getAttribute('src') === '/art/kid-a.jpg'); assert.equal(await now(), first); assert.equal(await name.inputValue(), 'Ada Winter');
+    await save(); await card.waitFor({ state: 'detached' }); assert.ok(![null, first].includes(await now())); await heading(a, 'Ada Winter').waitFor(); await shown().waitFor();
+    // one that is taken away is there until that is saved
+    const second = await now(); await change.click(); await card.getByRole('button', { name: 'Remove picture' }).click(); assert.equal(await card.locator('.avatar img').count(), 0); await page.keyboard.press('Escape'); await card.waitFor({ state: 'detached' }); assert.equal(await now(), second); await shown().waitFor();
+    await change.click(); await card.getByRole('button', { name: 'Remove picture' }).click(); await save(); await card.waitFor({ state: 'detached' }); assert.equal(await now(), null); assert.equal(await page.locator('.avatar img').count(), 0);
   }),
   it('says who sees it, and shows what they see', async ({ s, on }) => {
     const ada = await s.member('Ada'), nora = await s.member('Nora Lind'), disc = await burn(s, ada, 'Night drive'); await burn(s, ada, 'Only mine'); const before = await handleOf(s, ada);
