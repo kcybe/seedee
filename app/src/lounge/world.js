@@ -124,6 +124,14 @@ export class World {
   }
   // The colour of the page it lies on.
   on(colour) { const was = this.page.getHex(); this.page.set(colour); if (this.page.getHex() !== was && this.wall) this.cube.wear(this.shell, this.wall, this.page); }
+  // What one looks along, such as a floor, is kept sharp by a graphics card in passing. A processor that draws takes up to three hundred times as long for a floor that way (llvmpipe, half
+  // a minute for one picture), so there it is done without, for what is there already and for all that comes.
+  blunt() {
+    const { capabilities, extensions, properties, state } = this.renderer, gl = this.renderer.getContext(), by = extensions.get('EXT_texture_filter_anisotropic'), seen = new Set(); capabilities.getMaxAnisotropy = () => 1; if (!by) return;
+    this.scene.traverse((o) => { for (const m of [].concat(o.material ?? [])) for (const { value } of Object.values(properties.get(m).uniforms ?? {})) for (const t of [].concat(value)) if (t?.isTexture && t.anisotropy > 1 && !seen.has(t)) {
+      seen.add(t); const { __webglTexture: made } = properties.get(t); if (made) { state.bindTexture(gl.TEXTURE_2D, made); gl.texParameterf(gl.TEXTURE_2D, by.TEXTURE_MAX_ANISOTROPY_EXT, 1); }
+    } });
+  }
   // For as long as a room is drawn the renderer is as it needs it: its own lamps, the colours of its walls for what mirrors them, and the studio of its look around the
   // player and the cases. Some of those materials are the shelf's too.
   borrow(job) {

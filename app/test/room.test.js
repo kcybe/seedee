@@ -54,6 +54,10 @@ suite('a room', (it) => [
     assert.deepEqual(await here(a), ['armchair']); await button(a, 'Decorate').click(); await a.page.getByText('A newer Seedee furnished this room.').first().waitFor(); assert.equal(await a.page.locator('.deco-tiles').count(), 0);
     await a.page.keyboard.press('Escape'); await a.at('/people/ada'); assert.equal(sent.length, 0); assert.equal(await many(s, ada, 'ada'), 2);
   }),
+  it('makes way at once for what one decorates with, where drawing takes long', async ({ s, on }) => {
+    const ada = await seen(s, 'Ada'); await furnish(s, ada); const a = await on({ as: ada, at: '/people/ada/room', calm: false }); await inside(a);
+    const [quick, slow] = await a.page.evaluate(() => { const v = window.__visit, to = (slow, high) => { v.slow = slow; v.tray(high); return [v.low.is, v.low.t]; }; return [to(false, 120), to(true, 60)]; }); assert.deepEqual([quick, slow], [[0, 0], [60, 1]]);
+  }),
   it('keeps the discs that can’t be shown in it', async ({ s, on }) => {
     const ada = await seen(s, 'Ada'), wall = [{ is: 'frame', at: [20, 15], tint: 'oak', disc: 'MPREb_gone' }]; const r = await s.call.as(ada)('/api/profile/room', post({ ...ROOM, wall, ledge: ['MPREb_away', 'kid-a'] }, 'PUT')); assert.ok(r.status < 300, JSON.stringify(r.data));
     const before = await saved(s, ada, 'ada'), a = await on({ as: ada, at: '/people/ada/room' }), { page } = a, sent = await puts(a); await inside(a); await button(a, 'Decorate').click(); await page.locator('.deco-tiles button').nth(3).click(); await until(() => sent.length);

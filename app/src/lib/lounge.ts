@@ -20,7 +20,7 @@ export const lounge = new Live({
 /** What the pages use of it (lounge/visit.js). */
 interface Visit {
   world: unknown; of?: Profile; doc: Room; ids: string[]; slow?: boolean; newer?: boolean;
-  prepare(of: Profile): Promise<boolean>; stand(el: HTMLElement | null): void; still(): void; touch(x: number, y: number): void; let(): void;
+  prepare(of: Profile): Promise<boolean>; stand(el: HTMLElement | null, whose?: string): void; still(): void; touch(x: number, y: number): void; let(): void;
   go(goal: 0 | 1): Promise<boolean>; appear(): void; arrive(): void; lodge(house: HTMLElement | null): void; tray(high: number): void; reach(to: 0 | 1, id?: string): boolean; leaf(by: number): void;
   at(x: number, y: number): Spot | null; press(x: number, y: number): Spot | null; glance(x: number, y: number): void; look(dx: number, dy: number): void; nearer(by: number): void;
   changed(room: Room): Room; el: HTMLElement | null; house: HTMLElement | null; quit(): void; dispose(): void;
@@ -53,8 +53,8 @@ const newest = (of: Profile): Profile => {
 /** The cube of a profile is on the page, here. Gives what ends that. */
 export function stand(of: Profile, el: HTMLElement) {
   const leave = stay(); let on = true;
-  if (visit) visit.stand(el);
-  void begin().then((v) => { if (!on || !v) return; v.stand(el); return v.prepare(newest(of)); });
+  if (visit) visit.stand(el, of.handle);
+  void begin().then((v) => { if (!on || !v) return; v.stand(el, of.handle); return v.prepare(newest(of)); });
   return () => { on = false; visit?.stand(null); leave(); };
 }
 /** It is the same profile, asked for anew. */

@@ -88,20 +88,20 @@ export class Visit {
   #printed() { if (!this.fresh.size || this.flying) return; for (const id of this.fresh) this.world.printed(id); this.fresh.clear(); }
   // How long a picture takes here, all the way to the last pixel. With too many of them it gets fewer, and where even that is too slow nothing flies.
   #judge() {
-    const { world: w, stage } = this, gl = stage.renderer.getContext(), px = new Uint8Array(4), end = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px), cost = (job, n) => { let best = Infinity; for (let i = 0; i < n; i++) { end(); const t = performance.now(); job(); end(); best = Math.min(best, performance.now() - t); } return best; };
-    if (this.slow || (this.slow = byProcessor(gl) || cost(() => w.draw(true), 2) > 70)) { w.calm = true; return; }
+    const { world: w, stage } = this, gl = stage.renderer.getContext(), px = new Uint8Array(4), end = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px), cost = (job, n) => { let best = Infinity; for (let i = 0; i < n; i++) { end(); const t = performance.now(); job(); end(); best = Math.min(best, performance.now() - t); if (best > 500) break; } return best; };
+    if (this.slow || (this.slow = byProcessor(gl) || cost(() => w.draw(true), 2) > 70)) { w.calm = true; w.blunt(); return; }
     const at = w.open; w.open = 1;
     for (let n = 0; n < 3; n++) { const ms = cost(() => w.draw(), 3), now = stage.lent; if (ms <= MOST || now <= 0.75) { this.slow = ms > 45; break; } this.dpr = Math.max(0.75, Math.floor(now * Math.max(0.6, Math.sqrt(MOST / ms)) * 20) / 20); this.engine.lend(this.frame, this.dpr); w.dpr = stage.lent; }
-    w.calm = calm.matches || this.slow; if (w.shell.alive === 'pane' && !w.calm) { w.drawPane(); w.due = true; } // so that nothing has to be made for it later
+    w.calm = calm.matches || this.slow; if (this.slow) w.blunt(); if (w.shell.alive === 'pane' && !w.calm) { w.drawPane(); w.due = true; } // so that nothing has to be made for it later
     w.open = at;
   }
 
   // ---------- the cube ----------
   // Where it stands on the page is this element, or none for now. Its picture is laid on whole pixels of the screen, as the one of the canvas is.
-  stand(el) {
+  stand(el, whose) {
     this.el = el; this.over = false; if (!el) return;
     if (this.inside) { this.inside = false; this.#pose(this.open); void this.go(0); } // the page they came back to isn't to be seen before the room has shrunk to it
-    else if (!this.open) { const s = stills.get(this.#name()); if (s) this.#show(s); }
+    else if (!this.open && whose === this.of?.handle) { const s = stills.get(this.#name()); if (s) this.#show(s); } // of somebody else there is only the one that is still being made
   }
   #name() { const b = this.el.getBoundingClientRect(), { innerHeight: h, devicePixelRatio: r } = window; return [this.key, Math.round(b.width), Math.round(b.height), h, r, this.#colour()].join(); }
   #colour() { return shown(getComputedStyle(document.getElementById('store')).getPropertyValue('--room').trim() || '#f6f6f8'); }
@@ -160,7 +160,7 @@ export class Visit {
   // What lies over the room is in here, just as large.
   lodge(house) { this.house = house; if (house && this.world?.f.w > 1) this.#lay(this.world.f); }
   // What one decorates with is so high, and the room gets out of its way.
-  tray(high) { const l = this.low, to = high ? clamp(high, 0, Math.max(0, this.f.h - LOWEST)) : 0; if (to === l.to) return; Object.assign(l, { from: l.is, to, t: calm.matches ? 1 : 0 }); if (l.t) { l.is = to; this.#frame(); } }
+  tray(high) { const l = this.low, to = high ? clamp(high, 0, Math.max(0, this.f.h - LOWEST)) : 0; if (to === l.to) return; Object.assign(l, { from: l.is, to, t: calm.matches || this.slow ? 1 : 0 }); if (l.t) { l.is = to; this.#frame(); } }
   #fold(dt) { const l = this.low; if (l.t >= 1) return; l.t = Math.min(1, l.t + dt * 1000 / FOLDS); l.is = l.from + (l.to - l.from) * (1 - (1 - l.t) ** 3); this.#frame(); }
 
   // Once for each picture of the screen, from the engine.

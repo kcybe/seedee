@@ -49,6 +49,11 @@ suite('the small room on a profile', (it) => [
     assert.equal(await cube(a).textContent(), 'Hardly moved in yet'); await page.evaluate(() => { history.pushState({}, '', '/people/ada'); dispatchEvent(new PopStateEvent('popstate')); });
     await until(async () => await cube(a).textContent() === 'Decorate your room'); assert.equal(await cube(a).getAttribute('aria-label'), 'Your room. It is empty.');
   }),
+  it('never shows the room of who was looked at before', async ({ s, on }) => {
+    await seen(s, 'Bea'); await seen(s, 'Cat'); const a = await on({ as: await s.member('Ada') }), { page } = a, go = (to) => page.evaluate((to) => { history.pushState({}, '', to); dispatchEvent(new PopStateEvent('popstate')); }, to); page.setDefaultTimeout(60_000);
+    await page.evaluate(() => { window.__noDraw = false; }); await go('/people/bea'); await page.locator('.room-cube[data-drawn]').waitFor(); // drawn for once, or there would be no picture to mix up
+    await page.evaluate(() => { window.__visit.prepare = () => new Promise(() => {}); }); await go('/people/cat'); await until(async () => await cube(a).getAttribute('aria-label') === 'Cat’s room'); await page.waitForTimeout(200); assert.equal(await page.locator('.room-cube[data-drawn]').count(), 0);
+  }),
   it('gives the shelf its canvas back, and nothing is left on the page', async ({ s, on }) => {
     await seen(s, 'Bea'); const a = await on({ as: await s.member('Ada'), at: '/people/bea' }), { page } = a; await ready(a); assert.ok(await page.evaluate(() => __cd.stage.lent > 0));
     await cube(a).click(); await inside(a); await page.locator('.bar .tabs a').first().click(); await a.at('/collection'); await page.waitForFunction(() => !__cd.stage.lent);
