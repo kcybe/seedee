@@ -87,7 +87,7 @@ li > .love { width: 32px; height: 32px; color: var(--soft); } li > .love::after 
 .title { max-width: min(24.5vw, 470px); }
 h1, h2 { font-family: var(--heading, inherit); font-synthesis: none; }
 h2 { font-weight: var(--heading-weight, 600); letter-spacing: -.035em; line-height: var(--heading-line, 1.02); text-wrap: balance; }
-.title h2 { font-size: clamp(30px, 3.5vw, 58px); }
+.title h2 { font-size: clamp(28px, 3.1vw, 52px); }
 :is(.title, .sleeve) :is(h2, .maker p) { flex: none; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; } :is(.title, .sleeve) > h2 { padding: var(--heading-over, 0px) var(--heading-over, 0px) .08em 0; margin: calc(-1 * var(--heading-over, 0px)) calc(-1 * var(--heading-over, 0px)) -.08em 0; } /* for a g, and not enough to show the line after it; --heading-over is for an É and letters that lean */ :is(.title, .sleeve) .maker p { flex: 0 1 auto; min-width: 0; -webkit-line-clamp: 2; }
 .title .maker { margin-top: 10px; } .title p { font-size: 18px; color: var(--soft); }
 .swap { animation: swap .5s var(--ease); }
@@ -194,7 +194,7 @@ dialog[open] { display: flex; }
 .page h2 { font-size: clamp(22px, 2.2vw, 28px); margin-bottom: 20px; }
 .page section { margin-top: clamp(40px, 5vw, 64px); }
 .head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 20px; margin-bottom: 32px; }
-.tools { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; } .tools .cta { padding: 9px 18px; font-size: 14px; }
+.tools { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; } .tools .cta { height: 36px; padding: 0 16px; border-radius: 18px; } .store :is(.chooser, .opener) > button { background: var(--fill); } .store :is(.chooser, .opener) > button:is(:hover, [aria-expanded=true]) { background: var(--pressed); }
 :is(.head, .sr) + section { margin-top: 0; } .head p, .artist p { margin-top: 8px; color: var(--soft); font-size: 17px; }
 .page ul, .page ol { list-style: none; padding: 0; }
 /* What the store finds, under what is on the shelf. It stays, dimmed, while the next letters are looked up. */
@@ -217,6 +217,11 @@ section + .finds { margin-top: clamp(32px, 4vw, 48px); padding-top: clamp(32px, 
 .dot .check, .dot[aria-pressed=true] .plus { opacity: 0; scale: .5; } .dot[aria-pressed=true] .check { opacity: 1; scale: 1; }
 .dot[aria-pressed=true] { background: var(--ink); color: var(--on-ink); }
 .grid .dot { position: absolute; right: 0; bottom: 2px; }
+/* A mouse finds *Play* on the cover it points at, so that a page full of discs isn't one full of buttons too. For a finger it stays beside the name. */
+@media (hover: hover) {
+  .grid .dot.play { right: 10px; bottom: calc(23px + 1.35 * (1rem + 14px)); width: 40px; height: 40px; background: #fff; color: #1d1d1f; box-shadow: 0 6px 18px -4px rgb(0 0 0 / .5); transition: opacity .15s, translate .25s var(--ease), scale .25s var(--ease); } .grid .dot.play:hover { scale: 1.06; } .grid .dot.play:active { scale: .94; }
+  .grid li:not(:hover, :focus-within) > .dot.play:not([aria-busy]) { opacity: 0; translate: 0 6px; } .grid li:has(> .play) .tile :is(strong, span:last-child) { padding-right: 0; }
+}
 :is(.dot, .cta)[aria-busy] { animation: wait .6s ease-in-out infinite alternate; pointer-events: none; }
 @keyframes wait { to { opacity: .4; } }
 
@@ -264,6 +269,9 @@ section + .finds { margin-top: clamp(32px, 4vw, 48px); padding-top: clamp(32px, 
 .list li { border-bottom: 1px solid var(--hair); }
 .list button { width: 100%; min-height: 46px; display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; text-align: left; padding: 8px 4px; border-radius: 6px; transition: background .2s; }
 .list button:hover { background: var(--fill); } .list [aria-current=true] { font-weight: 700; background: var(--fill); }
+/* How long a song is stands at the end of its row, behind the buttons that come when it is pointed at. The row is one, so all of it is marked. */
+.list li:has(> .dot) { display: flex; align-items: center; border-radius: 6px; transition: background .2s; } .list li:has(> .dot) > button:first-of-type { flex: 1; min-width: 0; } .list li > time { flex: none; min-width: 52px; padding-right: 8px; text-align: right; }
+.list li:has(> .dot) > button:not(.dot):is(:hover, [aria-current=true]) { background: none; } .list li:has(> .dot):is(:hover, :has([aria-current=true])) { background: var(--fill); } .list li > .dot:is(.add, .tune):hover { background: var(--pressed); }
 .list i { font-style: normal; } .list i, .list time { color: var(--soft); font-variant-numeric: tabular-nums; font-size: 15px; }
 .more { display: block; margin: 32px auto 0; height: 44px; padding: 0 24px; border-radius: 22px; background: var(--fill); font-weight: 600; } .more:hover { background: var(--pressed); }
 .page .empty { display: grid; justify-items: center; gap: 14px; text-align: center; padding: 14vh 0; } .page .empty p { color: var(--soft); max-width: 40ch; } .page .empty .cta { margin-top: 10px; }

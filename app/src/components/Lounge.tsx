@@ -1,5 +1,6 @@
-// Somebody's room, a panel on the page: whose it is, the way back, the disc one looks at on their shelf, and what plays lie at its edges. The room itself is on the
-// canvas behind the sheet, which is clear for as long as this is here (lounge/visit.js, which also says how large the panel is).
+// Somebody's room, a panel on the page. What can be done lies in its upper corners and what plays in a lower one, so that nothing stands in the middle of the room; only
+// the disc one looks at on their shelf has its name below it. The room itself is on the canvas behind the sheet, which is clear for as long as this is here
+// (lounge/visit.js, which also says how large the panel is).
 import { useNavigate, useRouter } from '@tanstack/react-router';
 import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import { idOf } from '~/lib/collection';
@@ -8,9 +9,10 @@ import { enter, keep, lounge, save, tell as visit } from '~/lib/lounge';
 import { cd, tell, touch, type Key } from '~/lib/player';
 import type { Disc, Profile, Room } from '~/lib/types';
 import { playDisc, say, useCollection, useDiscs, useOwn, useSource, wholeDisc } from '~/lib/use';
+import { Avatar } from './Avatar';
 import type { World } from './Decorate';
 import { Job } from './discs';
-import { Left, Right } from './icons';
+import { Check, Left, Right } from './icons';
 import './lounge.css';
 
 const Decorate = lazy(() => import('./Decorate').then((m) => ({ default: m.Decorate })));
@@ -22,7 +24,7 @@ export function Lounge({ of }: { of: Profile }) {
   useEffect(() => () => void save(), []);
   const collection = useCollection();
 
-  const home = () => { if (router.history.location.state.cube) router.history.back(); else void navigate({ to: '/people/$handle', params: { handle: of.handle }, replace: true }); };
+  const look = `Look through ${of.me ? 'your' : 'the'} discs`, home = () => { if (router.history.location.state.cube) router.history.back(); else void navigate({ to: '/people/$handle', params: { handle: of.handle }, replace: true }); };
   const back = () => { if (lounge.now.shelf) visit((v) => v.reach(0)); else home(); };
   const play = async (d: Disc) => { touch(); await playDisc(collection, await wholeDisc(collection, d)); };
   const tryPlay = (d: Disc) => void play(d).catch((e: Error) => say(e.message));
@@ -46,7 +48,7 @@ export function Lounge({ of }: { of: Profile }) {
 
   // What was pressed is gone by now, and the keyboard goes on with what came instead.
   const from = useRef('');
-  useEffect(() => { if (deco) from.current = 'header .solid'; else if (shelf) from.current = 'footer .wide'; if (here && !deco && document.activeElement === document.body) house.current!.querySelector<HTMLElement>(shelf ? '.front .cta' : from.current || 'footer .wide')?.focus({ preventScroll: true }); }, [here, shelf, !front, !deco]);
+  useEffect(() => { if (deco) from.current = 'header .solid'; else if (shelf) from.current = 'header .wide'; if (here && !deco && document.activeElement === document.body) house.current!.querySelector<HTMLElement>(shelf ? '.front .cta' : from.current || 'header .wide')?.focus({ preventScroll: true }); }, [here, shelf, !front, !deco]);
 
   if (undrawn || trouble) return <div className="lounge" ref={house} data-bare=""><div className="none"><h1>{undrawn ? 'This browser can’t draw rooms' : 'The room can’t be shown just now'}</h1><button type="button" className="cta" onClick={home}>Back to {whose} profile</button></div></div>;
   const world = here ? visit((v) => v.world) as World : null;
@@ -59,15 +61,18 @@ export function Lounge({ of }: { of: Profile }) {
         </Suspense>
       ) : (
         <>
-          <Floor shelf={shelf} press={(x, y) => { const on = visit((v) => v.press(x, y)); if (on?.front && front) tryPlay(front); }} />
+          <Floor shelf={shelf} hint={look} press={(x, y) => { const on = visit((v) => v.press(x, y)); if (on?.front && front) tryPlay(front); }} />
           <header>
-            {shelf ? <button type="button" className="chip leave" onClick={back}><Left /><span>Back to the room</span></button> : <i />}{/* out of the room it is the arrow of the sheet */}
-            <h1>{of.me ? 'Your room' : <><bdi>{of.name}</bdi>’s room</>}</h1>
-            {of.me && !shelf && <button type="button" className="chip solid" onClick={() => (visit((v) => v.newer) ? say('A newer Seedee furnished this room. Update this one to change it.') : setDeco(visit((v) => v.doc) ?? null))} onPointerEnter={() => void import('./Decorate')}>Decorate</button>}
+            <h1 className="sr">{of.me ? 'Your room' : `${of.name}’s room`}</h1>
+            {shelf ? <button type="button" className="chip leave" onClick={back}><Left /><span>Back to the room</span></button>
+              : of.me ? <i /> : <button type="button" className="chip whose" title={`${of.name}’s profile`} onClick={home}><Avatar name={of.name} picture={of.picture} /><bdi>{of.name}</bdi></button>}
+            {!shelf && <div>
+              {of.shelf.length > 0 && <button type="button" className="chip wide" aria-label={look} title={look} onClick={() => visit((v) => v.reach(1))}>Discs</button>}
+              {of.me && <button type="button" className="chip solid" onClick={() => (visit((v) => v.newer) ? say('A newer Seedee furnished this room. Update this one to change it.') : setDeco(visit((v) => v.doc) ?? null))} onPointerEnter={() => void import('./Decorate')}>Decorate</button>}
+            </div>}
           </header>
           <footer>
-            {shelf ? front && <Front disc={front} mine={of.me} play={() => play(front)} />
-              : of.shelf.length > 0 && <button type="button" className="chip wide" onClick={() => visit((v) => v.reach(1))}>Look through {of.me ? 'your' : 'the'} discs</button>}
+            {shelf && front && <Front disc={front} mine={of.me} play={() => play(front)} />}
             <Playing />
           </footer>
         </>
@@ -81,14 +86,14 @@ function Front({ disc: d, mine, play }: { disc: Disc; mine: boolean; play(): Pro
   const { toggle } = useDiscs(), own = useOwn((own) => !!own.find(d)), key = useRef<HTMLButtonElement>(null);
   useEffect(() => { if (own && document.activeElement === document.body) key.current?.focus({ preventScroll: true }); }, [own]);
   return (
-    <div className="card front">
-      <button type="button" className="round" aria-label="Previous disc" onClick={() => visit((v) => v.leaf(-1))}><Left /></button>
+    <div className="front">
+      <p role="status"><strong>{d.title}</strong><span>{[d.artist, d.year].filter(Boolean).join(' · ')}</span></p>
       <div>
-        <p role="status"><strong>{d.title}</strong><span>{[d.artist, d.year].filter(Boolean).join(' · ')}</span></p>
+        <button type="button" className="chip" aria-label="Previous disc" onClick={() => visit((v) => v.leaf(-1))}><Left /></button>
         <Job className="cta" ref={key} job={play}>Play disc</Job>
-        {!mine && (own ? <span className="on">On your shelf</span> : <Job className="cta quiet" job={() => toggle(d)}>Add to your shelf</Job>)}
+        {!mine && (own ? <span className="on"><Check />On your shelf</span> : <Job className="chip" job={() => toggle(d)}>Add to your shelf</Job>)}
+        <button type="button" className="chip" aria-label="Next disc" onClick={() => visit((v) => v.leaf(1))}><Right /></button>
       </div>
-      <button type="button" className="round" aria-label="Next disc" onClick={() => visit((v) => v.leaf(1))}><Right /></button>
     </div>
   );
 }
@@ -98,7 +103,7 @@ function Playing() {
   const { sleeve, loaded, song, elsewhere, playing, note } = useLive(cd), a = loaded && sleeve && (elsewhere ?? sleeve);
   if (!a || !song) return null;
   return (
-    <div className="card playing" role="group" aria-label="Playback">
+    <div className="playing" role="group" aria-label="Playback">
       <Art key={idOf(a)} src={a.thumb ?? a.art ?? (a.slug ? `/art/${a.slug}.jpg` : '')} />
       <p><strong>{song.title}</strong><span role="status">{note || (song.by ?? a.artist)}</span></p>
       <button type="button" aria-label="Previous track" onClick={press('prev')}><Icon d="M15.5 8.200v15.600L4.6 16zM27 8.200v15.600L16.1 16z" /></button>
@@ -110,7 +115,7 @@ function Playing() {
 function Art({ src }: { src: string }) { const here = useSource(src), [gone, setGone] = useState(!src); return gone ? <i /> : <img src={here} alt="" draggable={false} onError={() => setGone(true)} />; }
 
 // All of the panel: a pointer looks about a little, a finger or a held button turns, and whatever is there can be pressed.
-function Floor({ shelf, press }: { shelf: boolean; press(x: number, y: number): void }) {
+function Floor({ shelf, hint, press }: { shelf: boolean; hint: string; press(x: number, y: number): void }) {
   const down = useRef(new Map<number, { x: number; y: number; x0: number; y0: number; far?: boolean }>()), looked = useRef(0), pinch = useRef(0), pulled = useRef(0), el = useRef<HTMLDivElement>(null);
   const apart = () => { const [a, b] = [...down.current.values()]; return Math.hypot(a!.x - b!.x, a!.y - b!.y); }, pull = (by: number, step: number) => { pulled.current += by; const n = Math.trunc(pulled.current / step); if (n) { pulled.current -= n * step; visit((v) => v.leaf(n)); } };
   useEffect(() => {
@@ -121,7 +126,7 @@ function Floor({ shelf, press }: { shelf: boolean; press(x: number, y: number): 
   const start = (e: PointerEvent<HTMLDivElement>) => { if (e.button) return; e.currentTarget.setPointerCapture(e.pointerId); const [x, y] = at(e); down.current.set(e.pointerId, { x, y, x0: x, y0: y }); pulled.current = 0; if (down.current.size === 2) pinch.current = apart(); };
   const move = (e: PointerEvent<HTMLDivElement>) => {
     const [x, y] = at(e), d = down.current.get(e.pointerId), t = performance.now();
-    if (!d) { if (e.pointerType !== 'mouse') return; { const { width, height } = e.currentTarget.getBoundingClientRect(); visit((v) => v.glance((x / width) * 2 - 1, (y / height) * 2 - 1)); } if (t - looked.current > 70) { looked.current = t; e.currentTarget.toggleAttribute('data-over', !!visit((v) => v.at(x, y))); } return; }
+    if (!d) { if (e.pointerType !== 'mouse') return; { const { width, height } = e.currentTarget.getBoundingClientRect(); visit((v) => v.glance((x / width) * 2 - 1, (y / height) * 2 - 1)); } if (t - looked.current > 70) { looked.current = t; const on = visit((v) => v.at(x, y)); e.currentTarget.toggleAttribute('data-over', !!on); e.currentTarget.title = on?.shelf ? hint : ''; } return; }
     const dx = x - d.x, dy = y - d.y; d.x = x; d.y = y; d.far ||= Math.hypot(x - d.x0, y - d.y0) > (e.pointerType === 'mouse' ? 4 : 9); if (!d.far) return;
     if (down.current.size === 2) { const is = apart(); visit((v) => v.nearer((is - pinch.current) / 260)); pinch.current = is; } else if (shelf) pull(-dx, 70); else { const { width, height } = e.currentTarget.getBoundingClientRect(); visit((v) => v.look(dx / width, dy / height)); }
   };

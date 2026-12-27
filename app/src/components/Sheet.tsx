@@ -7,6 +7,7 @@ import type { Only } from '~/routes/search';
 import { canListen } from '~/lib/listen';
 import { link } from '~/lib/server';
 import { toast, useOthers, useUser } from '~/lib/use';
+import { Dock } from './Dock';
 import { Glass, Left, Mic } from './icons';
 import { Me } from './Me';
 
@@ -53,6 +54,7 @@ export function Sheet({ children }: { children: ReactNode }) {
         <div className="bar-end">{open && <Me />}<button className="text-btn" id="store-close" onClick={close}>Done</button></div>
       </header>
       <main className="page" id="page" tabIndex={-1} ref={page}>{children}</main>
+      <Dock />
       <Note id="store-note" />
     </dialog>
   );

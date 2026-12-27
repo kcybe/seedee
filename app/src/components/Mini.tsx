@@ -80,7 +80,7 @@ export function Art({ src }: { src: string }) {
 }
 
 // How far the song is. The clock runs with every frame, so this writes to the page itself, as the transport does.
-function Far() {
+export function Far() {
   const bar = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const show = () => {

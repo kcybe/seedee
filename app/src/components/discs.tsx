@@ -115,7 +115,7 @@ export function Job({ job, children, ...props }: Omit<React.ComponentProps<'butt
 // `song`: the number of the one to begin with, if it isn't the first that somebody is after.
 export function PlayButton({ disc, song }: { disc: Disc | Album; song?: number }) {
   const { play } = useDiscs(), name = song !== undefined && 'tracks' in disc && disc.tracks[song]?.title;
-  return <Job className="dot" aria-label={name ? `Play ${name} from ${disc.title}` : `Play ${disc.title}`} title="Play" job={() => play(disc, song === undefined ? null : { at: song })}><Play /></Job>;
+  return <Job className="dot play" aria-label={name ? `Play ${name} from ${disc.title}` : `Play ${disc.title}`} title="Play" job={() => play(disc, song === undefined ? null : { at: song })}><Play /></Job>;
 }
 /** Whether somebody loves a disc. It shows at once, and goes back if the server doesn't take it. */
 export function Heart({ disc }: { disc: Disc }) {

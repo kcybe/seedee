@@ -1,0 +1,12 @@
+/* What plays, along the bottom of the pages (Dock.tsx): the bar at the top once more, and nearly solid, as a text that shines through is in the way of the one before it. */
+.dock { position: fixed; inset: auto 0 0; z-index: 3; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 24px; height: calc(68px + var(--b)); padding-bottom: var(--b); background: color-mix(in srgb, var(--room) 94%, transparent); -webkit-backdrop-filter: saturate(1.6) blur(20px); backdrop-filter: saturate(1.6) blur(20px); animation: swap .35s var(--ease); }
+.dock .far { inset: 0 0 auto; height: 2px; }
+.dock-now { justify-self: start; display: flex; align-items: center; gap: 12px; min-width: 0; max-width: 100%; margin-left: -8px; padding: 6px 14px 6px 8px; border-radius: 10px; text-align: left; transition: background .2s; } .dock-now > span:last-child { min-width: 0; } .dock-now :is(strong, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dock-now strong { font-weight: 600; letter-spacing: -.01em; } .dock-now small { font-size: 14px; color: var(--soft); min-height: 1.35em; }
+.dock-art { flex: none; width: 44px; height: 44px; border-radius: 6px; overflow: hidden; background: var(--blank); } .dock-art img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.dock-keys { display: flex; align-items: center; gap: 8px; } .dock-keys button { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; transition: background .2s, scale .2s var(--ease); } .dock-keys button:active { scale: .9; } .dock-keys svg { width: 24px; } .dock-keys [aria-label=Play] svg, .dock-keys [aria-label=Pause] svg { width: 30px; }
+.dock-loud { justify-self: end; display: flex; align-items: center; gap: 10px; } .dock-loud svg { flex: none; width: 20px; color: var(--soft); } .dock-loud input { width: 104px; }
+@media (hover: hover) { :is(.dock-now, .dock-keys button):hover { background: var(--fill); } }
+.store:has(.dock) .note { bottom: calc(84px + var(--b)); } .page:has(~ .dock) { padding-bottom: calc(128px + var(--b)); }
+[data-lounge]:not([data-lounge=page]) .dock { opacity: 0; } /* a room on its way back into its cube flies over the page */
+@media (max-width: 760px) { .dock { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; } .dock :is(.dock-loud, .dock-prev) { display: none; } .dock-keys { gap: 0; margin-right: -10px; } }

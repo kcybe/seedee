@@ -15,7 +15,7 @@ const way = (a) => a.page.evaluate(() => window.way.splice(0)), steps = (w) => w
 suite('the small room on a profile', (it) => [
   it('leads into the room, and each way back stands before its door again', async ({ s, on }) => {
     await seen(s, 'Bea'); const ada = await s.member('Ada'), a = await on({ as: ada, at: '/people/bea' }), { page } = a, { keyboard } = page;
-    await ready(a); assert.equal(await cube(a).getAttribute('aria-label'), 'Bea’s room'); const long = await page.evaluate(() => history.length), stands = () => until(() => page.evaluate(() => document.activeElement.className === 'room-cube'));
+    await ready(a); assert.equal(await cube(a).getAttribute('aria-label'), 'Bea’s room. Nobody has furnished it yet.'); const long = await page.evaluate(() => history.length), stands = () => until(() => page.evaluate(() => document.activeElement.className === 'room-cube'));
     await cube(a).focus(); await keyboard.press('Enter'); await a.at('/people/bea/room'); await inside(a); assert.equal(await page.locator('.lounge h1').textContent(), 'Bea’s room');
     await page.locator('#store-back').click(); await a.at('/people/bea'); await outside(a); await stands();
     await keyboard.press('Enter'); await inside(a); await keyboard.press('Escape'); await a.at('/people/bea'); await outside(a); await stands();
@@ -46,13 +46,13 @@ suite('the small room on a profile', (it) => [
   }),
   it('says that nobody has furnished it yet, and to whom it belongs how to begin', async ({ s, on }) => {
     await seen(s, 'Bea'); const ada = await seen(s, 'Ada'), a = await on({ as: ada, at: '/people/bea' }), { page } = a; await ready(a);
-    assert.equal(await cube(a).textContent(), 'Hardly moved in yet'); await page.evaluate(() => { history.pushState({}, '', '/people/ada'); dispatchEvent(new PopStateEvent('popstate')); });
+    assert.deepEqual([await cube(a).getAttribute('aria-label'), await cube(a).textContent()], ['Bea’s room. Nobody has furnished it yet.', ''], 'nothing is written on it'); await page.evaluate(() => { history.pushState({}, '', '/people/ada'); dispatchEvent(new PopStateEvent('popstate')); });
     await until(async () => await cube(a).textContent() === 'Decorate your room'); assert.equal(await cube(a).getAttribute('aria-label'), 'Your room. It is empty.');
   }),
   it('never shows the room of who was looked at before', async ({ s, on }) => {
     await seen(s, 'Bea'); await seen(s, 'Cat'); const a = await on({ as: await s.member('Ada') }), { page } = a, go = (to) => page.evaluate((to) => { history.pushState({}, '', to); dispatchEvent(new PopStateEvent('popstate')); }, to); page.setDefaultTimeout(60_000);
     await page.evaluate(() => { window.__noDraw = false; }); await go('/people/bea'); await page.locator('.room-cube[data-drawn]').waitFor(); // drawn for once, or there would be no picture to mix up
-    await page.evaluate(() => { window.__visit.prepare = () => new Promise(() => {}); }); await go('/people/cat'); await until(async () => await cube(a).getAttribute('aria-label') === 'Cat’s room'); await page.waitForTimeout(200); assert.equal(await page.locator('.room-cube[data-drawn]').count(), 0);
+    await page.evaluate(() => { window.__visit.prepare = () => new Promise(() => {}); }); await go('/people/cat'); await until(async () => await cube(a).getAttribute('aria-label') === 'Cat’s room. Nobody has furnished it yet.'); await page.waitForTimeout(200); assert.equal(await page.locator('.room-cube[data-drawn]').count(), 0);
   }),
   it('gives the shelf its canvas back, and nothing is left on the page', async ({ s, on }) => {
     await seen(s, 'Bea'); const a = await on({ as: await s.member('Ada'), at: '/people/bea' }), { page } = a; await ready(a); assert.ok(await page.evaluate(() => __cd.stage.lent > 0));
