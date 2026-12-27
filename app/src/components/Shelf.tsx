@@ -22,6 +22,7 @@ import { Lyrics } from './Lyrics';
 import { RepeatKey, ShuffleKey } from './Modes';
 import { Panes } from './Panes';
 import { Pixels, openPixels } from './Pixels';
+import { Playing } from './Playing';
 import { MiniButton } from './Mini';
 import { Note, openSearch } from './Sheet';
 import { Sign, Slider } from './Slider';
@@ -59,12 +60,12 @@ export function Shelf() {
 }
 
 function Top() {
-  const router = useRouter(), user = useUser(), { show } = useCollection().view, { loaded, playing, song } = useLive(cd);
+  const router = useRouter(), user = useUser(), { show } = useCollection().view;
   return (
     <header className="top">
       <div className="lead"><h1 className="mark"><Wordmark /></h1>{user ? <View /> : <div className="opener"><button type="button" aria-haspopup="dialog" onClick={openPixels}>Pixels</button></div> /* who has an account finds it with the looks */}</div>
       <button className="text-btn back" id="back" onClick={() => tell((e) => e.toShelf())}><Left />{SHOWS[user ? show : 'all']}</button>
-      <button className="mini" id="mini" hidden={!loaded} onClick={() => tell((e) => e.toPlayer())}><span>{loaded && `${playing ? 'Playing' : 'Paused'}: ${song?.title ?? ''}`}</span></button>
+      <Playing />
       <nav className="top-right" aria-label="Main">
         <Link className="text-btn" to="/collection">Collection</Link>
         <Link className="text-btn" to="/store">Store</Link>

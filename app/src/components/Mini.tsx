@@ -26,11 +26,11 @@ export function Mini() {
 
 function Small() {
   const box = useRef<HTMLDialogElement>(null), play = useRef<HTMLButtonElement>(null);
-  const { sleeve, loaded, song, track, elsewhere, playing, note, scans, said: changed } = useLive(cd), said = useLive(toast); // the store's line at the bottom can't be seen from here
+  const now = useLive(cd), { sleeve, loaded, song, track, elsewhere, playing, note, said: changed } = now, said = useLive(toast); // the store's line at the bottom can't be seen from here
   const a = loaded && sleeve, t = a ? song : null, of = a && (elsewhere ?? a); // the record of what plays, if it isn't the disc's own
   // modal, so that neither the keyboard nor a screen reader finds the room behind it; closing gives the focus back
   useLayoutEffect(() => { const el = box.current!; el.showModal(); play.current!.focus(); return () => el.close(); }, []);
-  const from = of && t ? recordOf(of, t) : null, art = (elsewhere ? null : scans.disc) ?? (from && (from.art ?? (of!.slug ? `/art/${of!.slug}.jpg` : null)));
+  const art = artOf(now);
   return (
     <dialog
       ref={box} className="mini-player" id="mini-player" aria-label="Mini player"
@@ -67,8 +67,14 @@ function Small() {
   );
 }
 
-// The scan of the disc where there is one, or else the cover, cut round.
-function Art({ src }: { src: string }) {
+/** What the disc in the player looks like: its scan where there is one, or else the cover of the record that the song is from. */
+export function artOf({ sleeve, loaded, song, elsewhere, scans }: typeof cd.now) {
+  const of = loaded && sleeve && (elsewhere ?? sleeve), from = of && song ? recordOf(of, song) : null;
+  return (elsewhere ? null : scans.disc) ?? (from && (from.art ?? (of!.slug ? `/art/${of!.slug}.jpg` : null)));
+}
+
+/** That, cut round (.spins in mini.css). */
+export function Art({ src }: { src: string }) {
   const [gone, setGone] = useState(false), here = useSource(src);
   return gone ? null : <img src={here} alt="" draggable={false} onError={() => setGone(true)} />;
 }

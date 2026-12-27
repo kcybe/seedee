@@ -10,6 +10,8 @@ The first account made on a server owns it. After that nobody else can sign up u
 
 The button at the top shows all your discs or only your favourites, and sorts them by artist, title, year, when you added them or how long you listened to them. Each device remembers its own choice, and the collection page follows it. Whatever is shown, the disc in the player stays on the shelf.
 
+While a disc is in the player, a button at the top shows it with the song that plays. Notes drift up from it for as long as you hear something. Press it to go back to the player, whichever disc is in front.
+
 The slider appears from twenty discs on. It shows the letter you're at, or the year, depending on how the shelf is sorted. You can also type letters, and typing more of them quickly narrows it down.
 
 To make a disc a favourite, press the heart by its title: on the shelf, on its page or while it plays. Hearts are kept on the server, so they're the same on every device. Nobody else sees them, and they don't change what is suggested to you. While the server is away they can't be changed.

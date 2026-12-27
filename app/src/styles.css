@@ -6,6 +6,7 @@
 :root {
   color-scheme: only light; /* a browser's own dark mode would turn the text white and leave the room as it is */
   --ink: #1d1d1f;
+  --lift: #fff;       /* the other way from the ink: what is filled with some of it is easier to read on than the room, and not harder */
   --pad: clamp(20px, 3.4vw, 52px);
   --l: max(var(--pad), env(safe-area-inset-left)); --r: max(var(--pad), env(safe-area-inset-right)); --b: env(safe-area-inset-bottom, 0px);
   --ease: cubic-bezier(.22, .8, .24, 1);
@@ -48,7 +49,6 @@ svg { fill: currentColor; display: block; }
 .mark svg { width: 78px; }
 .back { grid-column: 1; justify-self: start; } .back svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .top-right { grid-column: 3; justify-self: end; display: flex; align-items: center; gap: clamp(16px, 2vw, 30px); }
-.mini { grid-column: 2; max-width: min(40vw, 460px); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 a { color: inherit; }
 .text-btn { display: inline-flex; text-decoration: none; align-items: center; gap: 4px; padding: 8px 0; font-weight: 600; white-space: nowrap; }
 .text-btn svg { width: 20px; margin-left: -5px; }
