@@ -6,7 +6,7 @@ import { changeProfile, putPicture, removePicture, rename } from '~/lib/api';
 import { idOf, text, who } from '~/lib/collection';
 import { usePopup } from '~/lib/popup';
 import { smaller } from '~/lib/portrait';
-import { HERE, server, source } from '~/lib/server';
+import { HERE, server, source, type Refused } from '~/lib/server';
 import type { Disc, Profile, Somebody } from '~/lib/types';
 import { say, useCollection, useUser } from '~/lib/use';
 import { isBurned } from '../../../server/app/services/cd.js';
@@ -124,10 +124,10 @@ function OwnBurned({ of: p }: { of: Profile }) {
 }
 
 // ---------- one's own ----------
-/** After a change: the page is at another address if the handle is another now. */
+/** After a change: the page is at another address if the handle is another now. Somebody who has gone on to another page meanwhile stays there. */
 function useChanged() {
-  const router = useRouter(), navigate = useNavigate();
-  return async ({ handle }: { handle: string }) => { await navigate({ to: '/people/$handle', params: { handle }, replace: true }); await router.invalidate({ sync: true }); };
+  const router = useRouter(), navigate = useNavigate(), path = () => router.state.location.pathname, was = path();
+  return async ({ handle }: { handle: string }) => { if (path() === was) await navigate({ to: '/people/$handle', params: { handle }, replace: true }); await router.invalidate({ sync: true }); };
 }
 
 // Who can find it: a word on a button, and behind it the switch, with what they get and never get beside it before it is pressed.
@@ -170,6 +170,7 @@ type Chosen = { src: string | null; get?(): Promise<Blob> }; // the picture ther
 function Editing({ of: p, at, close }: { of: Profile; at: Begin; close(): void }) {
   const changed = useChanged(), nameless = NAMELESS.test(p.handle), id = useId(), box = useRef<HTMLDialogElement>(null), form = useRef<HTMLFormElement>(null), cover = useRef<HTMLButtonElement>(null), beside = useRef(false);
   const [chosen, setChosen] = useState<Chosen | null>(null), [picking, setPicking] = useState(false), [busy, setBusy] = useState(false), [trouble, setTrouble] = useState(''), [warned, setWarned] = useState(false);
+  const was = useRef({ name: p.name, handle: nameless ? '' : p.handle, line: p.line }); // what the fields began with, or was saved from here since
   const covers = useMemo(() => p.shelf.filter((d) => d.art || d.slug).reverse(), [p]), picture = chosen ? chosen.src : p.picture, file = () => box.current!.querySelector<HTMLInputElement>('[type=file]')!;
   useEffect(() => {
     if (!box.current!.open) box.current!.showModal();
@@ -187,14 +188,16 @@ function Editing({ of: p, at, close }: { of: Profile; at: Begin; close(): void }
   const from = (d: Disc) => async () => { const from = await source(d.art ?? `/art/${d.slug}.jpg`), r = await fetch(from.src).catch(() => null).finally(from.free); if (!r?.ok) throw new Error('That cover didn’t load. Try another one.'); return smaller(await r.blob()); };
 
   const save = async (f: FormData) => {
-    const said = (k: string) => String(f.get(k)).trim(), name = said('name'), handle = said('handle').replace(/^@/, '').toLowerCase() || (nameless ? p.handle : ''), line = said('line');
+    const said = (k: string) => String(f.get(k)).trim(), name = said('name'), handle = said('handle').replace(/^@/, '').toLowerCase(), line = said('line'), old = was.current;
     if (!name) throw new Error('Your name needs at least one letter');
-    // Only what is another now: the rest may have been changed on another device since, and with nothing to change it still says what the handle is by now. And first what can be refused: a handle may be somebody else’s, and a file no picture.
-    let now = await changeProfile({ ...(line !== p.line && { line }), ...(handle !== p.handle && { handle }) });
+    // Only what was changed here: the rest may be another by now, from another device or from this one, whose last picture took its time. And with nothing to change it still says what the handle is by now. And first what can be refused: a handle may be somebody else’s, and a file no picture.
+    let now = await changeProfile({ ...(line !== old.line && { line }), ...(handle !== old.handle && { handle }) });
+    Object.assign(old, { line, handle });
     try {
       if (chosen) now = chosen.get ? await putPicture(await chosen.get()) : await removePicture();
-      if (name !== p.name) await rename(name);
-    } finally { await changed(now); } // so that what got through shows, also if something after it was refused
+      if (name !== old.name) { await rename(name); old.name = name; }
+    } catch (e) { if ((e as Refused).status) await changed(now); throw e; } // so that what got through shows, also if something after it was refused. Without a connection there would be no page to show it on, and what is in here would go with it
+    await changed(now);
   };
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault(); if (busy) return;
@@ -209,7 +212,7 @@ function Editing({ of: p, at, close }: { of: Profile; at: Begin; close(): void }
     <dialog className="details" aria-labelledby={id} ref={box} onClose={close} onMouseDown={(e) => { beside.current = e.target === box.current; if (beside.current) e.preventDefault(); /* somebody who was typing goes on */ }} onClick={press} onKeyDown={(e) => { if (e.key === 'Escape' && picking) { e.preventDefault(); back(); } }}>
       <div>
         <header><h2 id={id}>Profile details</h2><button type="button" aria-label="Close" title="Close" onClick={() => box.current!.close()}><Cross /></button></header>
-        <form method="post" ref={form} aria-busy={busy || undefined} onSubmit={submit} onInvalidCapture={() => flushSync(() => setPicking(false)) /* what is wrong has to be seen */}>
+        <form method="post" ref={form} aria-busy={busy || undefined} onSubmit={submit} onInvalidCapture={() => { flushSync(() => setPicking(false)); form.current!.querySelector<HTMLElement>(':invalid')!.focus(); } /* what is wrong has to be seen, and an older Safari doesn’t go to what has only just come back */}>
           <div className="look-like">
             <label className="face-key"><Avatar name={p.name} picture={picture} /><Hint on={picture} /><input id={`${id}file`} type="file" accept="image/jpeg,image/png,image/webp,image/*" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void take(f); }} /></label>
             <div>
@@ -220,9 +223,9 @@ function Editing({ of: p, at, close }: { of: Profile; at: Begin; close(): void }
           </div>
           <div className="says" data-picking={picking || undefined}>
             <div>
-              <label>Name<input name="name" autoComplete="name" defaultValue={p.name} required maxLength={80} /></label>
-              <label>Handle<input name="handle" autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false} defaultValue={nameless ? '' : p.handle} required={!nameless} maxLength={25} /><small>3 to 24 letters from a to z, digits, dots and underscores. {nameless ? 'Leave it empty and you get one from your name when others can find you.' : 'Links to the old one stop working.'}</small></label>
-              <label>One line about you<input name="line" autoComplete="off" defaultValue={p.line} maxLength={160} /></label>
+              <label>Name<input name="name" autoComplete="name" defaultValue={was.current.name} required maxLength={80} /></label>
+              <label>Handle<input name="handle" autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false} defaultValue={was.current.handle} required={!nameless} maxLength={25} /><small>3 to 24 letters from a to z, digits, dots and underscores. {nameless ? 'Leave it empty and you get one from your name when others can find you.' : 'Links to the old one stop working.'}</small></label>
+              <label>One line about you<input name="line" autoComplete="off" defaultValue={was.current.line} maxLength={160} /></label>
             </div>
             {picking && <div className="covers">
               <button className="text-btn" type="button" onClick={back}><Left />Back</button>

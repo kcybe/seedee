@@ -29,10 +29,10 @@ export function AddToDisc({ from }: { from: Wanted }) {
 // One for the whole app, at whichever button was pressed.
 export function Burner() {
   const { what, n } = useLive(wanted);
-  return what && <Picker key={n} song={what} />;
+  return what && <Picker key={n} n={n} song={what} />;
 }
 
-function Picker({ song }: { song: Wanted }) {
+function Picker({ song, n }: { song: Wanted; n: number }) {
   const collection = useCollection(), busy = useRef(false), [trouble, setTrouble] = useState('');
   const discs = collection.discs.filter(isBurned).sort((a, b) => (b.at ?? 0) - (a.at ?? 0));
 
@@ -43,7 +43,7 @@ function Picker({ song }: { song: Wanted }) {
       const disc = collection.put(await job());
       shut();
       say(`${song.title} is on ${disc.title}`);
-    } catch (e) { setTrouble((e as Error).message); }
+    } catch (e) { const { message } = e as Error; if (wanted.now.what && wanted.now.n === n) setTrouble(message); else say(message); /* it was shut meanwhile */ }
     busy.current = false;
   }
   const burn = (e: FormEvent<HTMLFormElement>, shut: () => void) => { e.preventDefault(); const name = String(new FormData(e.currentTarget).get('name')); void put(() => burnDisc(name, song, today()), shut); };

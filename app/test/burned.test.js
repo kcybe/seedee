@@ -50,6 +50,12 @@ suite('discs somebody burns', (it) => [
     const phone = await on({ as: ada, viewport: { width: 380, height: 780 } });
     assert.deepEqual((await phone.shelf()).sort(), ['Kid A', 'Night drive']);
   }),
+  it('says that a song didn’t go on a disc, also when the panel was shut meanwhile', async ({ s, on }) => {
+    const a = await on({ as: await s.member('Ada'), at: '/album/kid-a' }), { page } = a, panel = page.locator('.to-disc'); let go; const held = new Promise((ok) => { go = ok; });
+    await page.route('**/api/discs', async (r) => { await held; return r.fulfill({ status: 500, json: { error: 'Not today' } }); });
+    await page.locator('.album').getByRole('button', { name: `Add ${names[7]} to a disc` }).click(); await panel.getByRole('textbox', { name: 'New disc' }).fill('Night drive'); const sent = page.waitForRequest('**/api/discs'); await page.keyboard.press('Enter'); await sent; await page.keyboard.press('Escape'); await panel.waitFor({ state: 'detached' });
+    go(); await page.locator('#store-note', { hasText: 'Not today' }).waitFor(); assert.deepEqual(await a.shelf(), ['Kid A']);
+  }),
   it('the list of discs is a small panel at its button, also with many of them and on a phone', async ({ s, on }) => {
     const ada = await s.member('Ada'); s.yt.lasting(600); for (let n = 1; n <= 12; n++) await burnt(s, ada, `Disc ${n}`, 0);
     await Promise.all([{ width: 900, height: 600 }, { width: 390, height: 844 }].map(async (viewport) => {

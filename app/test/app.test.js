@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { songFile } from '../../server/tests/youtube.js';
+import { launch } from './browser.js';
 import { home, suite } from './device.js';
 import { change, collection, me, own, row, somebody, until } from './steps.js';
 
@@ -175,6 +176,16 @@ suite('the app', (it) => [
     await button.click(); await page.getByRole('button', { name: 'Remove OK Computer from your collection', pressed: true }).first().waitFor(); await until(async () => !(await look()).filled); assert.deepEqual({ ...await look(), filled: true }, was, 'a bare tick in the same place');
     assert.equal(await tile.locator('.tile i').isVisible(), false, 'one tick is enough'); assert.equal(await button.locator('.check').evaluate((e) => getComputedStyle(e).opacity), '1');
     await button.click(); await page.getByRole('button', { name: 'Add OK Computer to your collection' }).first().waitFor(); assert.deepEqual(await a.shelf(), ['Kid A']);
+  }),
+  it('on a laptop with a touch screen a finger on a cover opens the disc, and presses nothing that can’t be seen', async ({ s, on }) => {
+    const ada = await s.member('Ada'), storageState = await (await on({ as: ada })).context.storageState(), laptop = await launch(['--blink-settings=availablePointerTypes=6']); // a mouse and a finger
+    try {
+      const a = await on({ at: '/store', context: await laptop.newContext({ viewport: { width: 900, height: 600 }, reducedMotion: 'reduce', storageState }) }), { page } = a, tile = page.locator('.grid li', { hasText: 'OK Computer' }).first(), cdp = await page.context().newCDPSession(page);
+      assert.deepEqual(await page.evaluate(() => ['(hover: hover)', '(any-pointer: coarse)'].map((q) => matchMedia(q).matches)), [true, true]);
+      await tile.waitFor(); await tile.scrollIntoViewIfNeeded(); assert.equal(await tile.getByRole('button').evaluate((b) => getComputedStyle(b).opacity), '1'); const { x, y, width, height } = await tile.locator('.case').boundingBox();
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x + width - 30, y: y + height - 30 }] }); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await a.at('/album/MPREb_okcomp'); assert.deepEqual(await a.shelf(), ['Kid A']);
+    } finally { await laptop.close(); }
   }),
   it('a disc that comes to the shelf while another one goes into the player changes nothing about that', async ({ s, on }) => {
     const ada = await s.member('Ada'), a = await on({ as: ada, at: '/album/MPREb_damnce' }), { page } = a;
