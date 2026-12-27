@@ -24,6 +24,7 @@ import { Panes } from './Panes';
 import { Pixels, openPixels } from './Pixels';
 import { Playing } from './Playing';
 import { MiniButton } from './Mini';
+import { Shut } from './Shut';
 import { Note, openSearch } from './Sheet';
 import { Sign, Slider } from './Slider';
 import { Slip } from './Update';
@@ -180,8 +181,8 @@ function BigScan({ src, name, of, onClose }: { src?: string | null; name: string
   return (
     <dialog className="scan" id="scan" aria-label="Case artwork" ref={box} onClose={() => { if (!box.current!.open) onClose(); } /* or another one was opened before the browser told */} onClick={(e) => { if (e.target === box.current) close(); }}>
       <figure>
-        {src && <ScanImage id="scan-full" src={src} alt={`${name} of ${of?.title}`} />}
-        <figcaption><span id="scan-caption">{name && `${name}, ${of?.title} by ${of?.artist}`}</span><button className="text-btn" id="scan-close" onClick={close}>Close</button></figcaption>
+        <div>{src && <ScanImage id="scan-full" src={src} alt={`${name} of ${of?.title}`} />}<Shut id="scan-close" shut={close} /></div>
+        <figcaption id="scan-caption">{name && `${name}, ${of?.title} by ${of?.artist}`}</figcaption>
       </figure>
     </dialog>
   );

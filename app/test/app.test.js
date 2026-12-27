@@ -326,6 +326,21 @@ suite('the app', (it) => [
     assert.equal(await a.page.evaluate(() => document.body.dataset.view), 'playing', 'Esc closes the scan, not the player');
     assert.equal(await a.page.evaluate(() => document.activeElement.parentElement.id), 'scans', 'focus goes back');
   }),
+  it('what only shows something is shut by a cross at its top right, by Escape and by a press beside it', async ({ s, on }) => {
+    const a = await on({ as: await s.member('Ada'), scans: ['disc', 'back'] }), { page } = a; await page.click('#load'); await a.view('playing'); await a.playing(); await page.locator('#scans button').nth(1).waitFor();
+    const scan = [page.locator('#scan'), () => page.locator('#scans button').first().click(), '#scan-full'], size = [page.locator('#pixels'), () => page.evaluate(async () => (await import('/src/components/Pixels.tsx')).openPixels()), '.pixels-card'];
+    for (const [width, height] of [[1280, 820], [390, 844]]) for (const [box, open, shown] of [scan, size]) {
+      await page.setViewportSize({ width, height }); const cross = box.getByRole('button', { name: 'Close', exact: true }), shut = () => box.evaluate(async (d) => { while (d.open) await new Promise(requestAnimationFrame); });
+      for (const how of [() => cross.click(), () => page.keyboard.press('Escape'), () => page.mouse.click(4, 4)]) {
+        await open(); await box.locator(shown).waitFor(); if (shown === '#scan-full') await page.waitForFunction(() => document.querySelector('#scan-full').naturalWidth);
+        const [k, of] = [await cross.boundingBox(), await box.locator(shown).boundingBox()]; assert.deepEqual([k.width, k.height], [40, 40]); assert.equal(await box.getByText('Done').count(), 0);
+        assert.ok(k.y >= of.y && k.y - of.y <= 16 && of.x + of.width - k.x - k.width >= 0 && of.x + of.width - k.x - k.width <= 16, `${shown} at ${width}: ${JSON.stringify([k, of])}`);
+        if (shown === '#scan-full') assert.ok(k.y + k.height <= (await box.locator('figcaption').boundingBox()).y, 'and not over the caption');
+        await cross.focus(); await page.keyboard.press('Shift+Tab'); await cross.focus(); assert.equal(await cross.evaluate((b) => getComputedStyle(b).outlineStyle), 'solid');
+        await how(); await shut();
+      }
+    }
+  }),
   it('what is pressed just after a dialog has shut opens, though the browser hasn’t told of that yet', async ({ s, on }) => {
     const a = await on({ as: await s.member('Ada'), scans: ['disc', 'back', 'tray', 'booklet'] }), { page } = a, press = (buttons, n) => page.evaluate(([buttons, n]) => document.querySelectorAll(buttons)[n].click(), [buttons, n]);
     await page.click('#load'); await a.view('playing'); await a.playing(); await page.waitForFunction(() => document.querySelectorAll('#scans button').length === 4);

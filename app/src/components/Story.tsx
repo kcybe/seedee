@@ -3,6 +3,7 @@
 // around the player.
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { Cross } from './icons';
 import './story.css';
 
 export interface Leaf { key: string; room: string; ink: string; view: ReactNode }
@@ -31,7 +32,7 @@ export function Story({ label, leaves, leave }: { label: string; leaves: Leaf[];
       <header>
         <ol aria-hidden="true">{leaves.map((l, i) => <li key={l.key} data-is={i < n ? 'past' : i === n ? 'now' : undefined}><i onAnimationEnd={() => go(1)} /></li>)}</ol>
         <button type="button" className="round pause" aria-label={still ? 'Go on' : 'Pause'} hidden={last} onClick={() => setStill(!still)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={still ? 'M8.5 5.8v12.4L18.6 12z' : 'M8 6.2v11.6M16 6.2v11.6'} /></svg></button>
-        <button type="button" className="round" aria-label="Close" onClick={() => box.current!.close()}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" /></svg></button>
+        <button type="button" className="round" aria-label="Close" title="Close" onClick={() => box.current!.close()}><Cross /></button>
       </header>
     </dialog>, document.body);
 }

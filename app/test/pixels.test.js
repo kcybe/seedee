@@ -66,7 +66,7 @@ suite('pixels', (it) => [
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.querySelector('.pixels-card').getBoundingClientRect().right <= innerWidth), true);
     await page.keyboard.press('ArrowLeft'); await page.keyboard.press('Escape'); assert.equal(await page.locator('#pixels').evaluate((d) => d.open), false);
     const large = await now(a); assert.equal(large.kept, '4'); await again(a); assert.deepEqual(await now(a), large);
-    await page.getByRole('button', { name: 'Pixels' }).click(); await page.keyboard.press('Home'); await page.getByRole('button', { name: 'Done' }).click();
+    await page.getByRole('button', { name: 'Pixels' }).click(); await page.keyboard.press('Home'); await page.locator('#pixels').getByRole('button', { name: 'Close', exact: true }).click();
     const off = await now(a); assert.deepEqual([off.block, off.wide, off.tall, off.how, off.kept], [1, 380, 700, '', '1']);
   }),
   it('every pixel is a whole number of those of the screen, and they cover the window', async ({ on }) => {

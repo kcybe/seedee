@@ -13,9 +13,10 @@ import { isBurned } from '../../../server/app/services/cd.js';
 import { NAMELESS } from '../../../server/app/services/ids.js';
 import { Avatar } from './Avatar';
 import { Grid, Job, PlayButton, Section, Some, Sorter, Tile, artistAndYear, count } from './discs';
-import { Camera, Check, Cross, Eye, Left, Lock, Plus } from './icons';
+import { Camera, Check, Eye, Left, Lock, Plus } from './icons';
 import { RoomCube } from './RoomCube';
 import { Switch } from './settings';
+import { Shut } from './Shut';
 import './people.css';
 
 export function Persons({ people }: { people: Somebody[] }) {
@@ -212,7 +213,7 @@ function Editing({ of: p, at, close }: { of: Profile; at: Begin; close(): void }
   return (
     <dialog className="details" aria-labelledby={id} ref={box} onClose={close} onMouseDown={(e) => { beside.current = e.target === box.current; if (beside.current) e.preventDefault(); /* somebody who was typing goes on */ }} onClick={press} onKeyDown={(e) => { if (e.key === 'Escape' && picking) { e.preventDefault(); back(); } }}>
       <div>
-        <header><h2 id={id}>Profile details</h2><button type="button" aria-label="Close" title="Close" onClick={() => box.current!.close()}><Cross /></button></header>
+        <header><h2 id={id}>Profile details</h2><Shut shut={() => box.current!.close()} /></header>
         <form method="post" ref={form} aria-busy={busy || undefined} onSubmit={submit} onInvalidCapture={() => { flushSync(() => setPicking(false)); form.current!.querySelector<HTMLElement>(':invalid')!.focus(); } /* what is wrong has to be seen, and an older Safari doesn’t go to what has only just come back */}>
           <div className="look-like">
             <label className="face-key"><Avatar name={p.name} picture={picture} /><Hint on={picture} /><input id={`${id}file`} type="file" accept="image/jpeg,image/png,image/webp,image/*" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void take(f); }} /></label>

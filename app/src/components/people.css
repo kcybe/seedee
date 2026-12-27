@@ -42,7 +42,6 @@
 .details { align-items: center; background: rgb(0 0 0 / .45); color: inherit; }
 .details > div { width: min(100%, 600px); max-height: 100%; overflow-y: auto; overscroll-behavior: contain; padding: 24px; --room: var(--sheet-card, var(--raised)); --fill: var(--sheet-chosen, var(--sheet-fill, #e9e9ed)); }
 .details header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; } .page .details h2 { margin: 0; font-size: 22px; }
-.details header button { display: grid; place-items: center; width: 40px; height: 40px; margin: -8px -8px -8px 0; border-radius: 50%; transition: background .2s; } .details header button:hover { background: var(--fill); } .details header svg { width: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 .details form { grid-template-columns: 148px minmax(0, 1fr) auto; align-items: center; gap: 20px 28px; }
 .look-like { align-self: start; padding-top: 8px; } .look-like .avatar { width: 148px; height: 148px; font-size: 62px; }
 .page .look-like label { display: block; font-size: 14px; cursor: pointer; } .page .look-like input { position: absolute; inset: 0; height: 100%; padding: 0; border-radius: 50%; opacity: 0; cursor: pointer; } .look-like .face-key:has(:focus-visible) { outline: 2px solid var(--ink); outline-offset: 3px; }

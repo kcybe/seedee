@@ -162,7 +162,13 @@ dialog[open] { display: flex; }
 .scan { align-items: center; background: color-mix(in srgb, var(--room, #888) 28%, #0d0d0f); color: #fff; }
 .scan figure { max-width: 100%; }
 .scan img { display: block; max-width: min(100%, 900px); max-height: 76vh; border-radius: 6px; }
-.scan figcaption { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-top: 12px; font-size: 14px; }
+.scan figure > div { position: relative; width: fit-content; min-width: 56px; min-height: 56px; margin: 0 auto; } .scan figcaption { margin-top: 12px; font-size: 14px; }
+
+/* The cross that shuts a window (Shut.tsx). On a picture it has a ground of its own, dark glass with a light edge, as what floats in a room. */
+.shut { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; transition: background .2s; } .shut:hover { background: var(--fill, color-mix(in srgb, var(--tint, var(--ink)) 9%, transparent)); }
+.shut svg { width: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; } header > .shut { margin: -8px -8px -8px 0; }
+.scan .shut { position: absolute; top: 8px; right: 8px; color: #fff; background: rgb(24 24 27 / .66); -webkit-backdrop-filter: blur(18px) saturate(1.5); backdrop-filter: blur(18px) saturate(1.5); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .3); } .scan .shut:hover { background: rgb(24 24 27 / .86); }
+.scan .shut:focus-visible { outline: 2px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 6px rgb(0 0 0 / .55); }
 
 /* Collection and store, and what opens over the room in their colours */
 .store, .menu, .slip-card {
