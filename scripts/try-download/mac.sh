@@ -7,10 +7,12 @@ dmg="$(ls download/*.dmg)"; work="$(mktemp -d)"; app=/Applications/Seedee.app
 data="$HOME/Library/Application Support/io.github.kcybe.seedee"
 mkdir -p shots
 ok() { echo "ok   $1"; }
-no() { echo "FAIL $1"; screencapture -x shots/failed.png || true; ps -Ao pcpu,rss,comm -r | head -8; "$work/ax" text | head -80 || true; tail -20 "$data/home/server.log" 2>/dev/null || true; exit 1; }
+no() { echo "FAIL $1"; screencapture -x shots/failed.png || true; ps -Ao pcpu,rss,comm -r | head -8 || true; "$work/ax" text | head -200 || true; tail -20 "$data/home/server.log" 2>/dev/null || true; exit 1; }
 shot() { screencapture -x "shots/$1.png" || echo "(no picture of the screen: $1)"; }
 # generous: the Intel runner has no graphics card to draw the room with
 until_() { local what="$1" end=$((SECONDS+300)); shift; while ((SECONDS < end)); do if "$@"; then return 0; fi; sleep .5; done; no "$what"; }
+# that a page is there says nothing of the picture behind it: on GitHub's macOS 26 none that WebGL draws gets to the screen
+drawn() { "$work/ax" drawn "shots/$1.png" || no "nothing is drawn in $1"; }
 says() { "$work/ax" text | grep -qF -- "$1"; }
 ax() { "$work/ax" "$@" || no "$1 ${2:-}"; }
 gone() { ! pgrep -x seedee >/dev/null && ! pgrep -f 'bin/server\.js' >/dev/null; }
@@ -79,7 +81,8 @@ drawn=0; "$work/ax" webgl || drawn=$?
 if ((drawn == 0)); then
 start "On this computer"
 until_ "the room does not show" says Collection
-shot 3-room
+sleep 8; shot 3-room; drawn 3-room
+ok "the player is to be seen"
 ax press "Sign in"
 sleep 1; says "Create an account" || no "there is no way to an account"
 "$work/ax" text | grep -qxF Name || "$work/ax" press "Create an account"
@@ -125,10 +128,10 @@ into() {
   ax press "Your room"
   until_ "the room does not open" says Decorate
   sleep 5; kill -INT $film 2>/dev/null || true; wait $film || echo "(no film of the way in)"
-  shot "$1-room"
+  shot "$1-room"; drawn "$1-room"
   ax press Decorate
 }
-sofa() { "$work/ax" text | grep -q "Chesterfield *, oxblood"; }
+sofa() { (($("$work/ax" text | grep -c Chesterfield) > 1)); } # once is the one there is to add
 ax press "All discs"
 into 6
 ax press Chesterfield

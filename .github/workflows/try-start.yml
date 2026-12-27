@@ -13,6 +13,6 @@ jobs:
     timeout-minutes: 5
     continue-on-error: true
     steps:
-      - run: gh workflow run try.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"
+      - run: gh workflow run try.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" -f only=mac-apple-silicon
         env:
           GH_TOKEN: ${{ github.token }}

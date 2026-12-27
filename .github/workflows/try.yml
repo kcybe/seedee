@@ -5,6 +5,9 @@ name: Try the downloads
 # release. The keys are made for the run, and what it builds looks for new versions on its own computer only.
 on:
   workflow_dispatch:
+    inputs:
+      only:
+        description: One system only, such as mac-apple-silicon
   pull_request:
     paths:
       - .github/actions/build/**
@@ -72,8 +75,10 @@ jobs:
       matrix:
         # GitHub often has no Mac with Apple silicon free, and a try it gives none ends red. So pull requests leave that
         # one out until February 2027, or until the shortage is over. Started by hand, all four are tried.
-        system: ${{ fromJSON(github.event_name == 'pull_request' && '["mac-intel","linux-x64","windows-x64"]' || '["mac-apple-silicon","mac-intel","linux-x64","windows-x64"]') }}
-    runs-on: ${{ fromJSON('{"mac-apple-silicon":"macos-26","mac-intel":"macos-26-intel","linux-x64":"ubuntu-22.04","windows-x64":"windows-2025"}')[matrix.system] }}
+        system: ${{ fromJSON(inputs.only && format('["{0}"]', inputs.only) || github.event_name == 'pull_request' && '["mac-intel","linux-x64","windows-x64"]' || '["mac-apple-silicon","mac-intel","linux-x64","windows-x64"]') }}
+    # On GitHub's macOS 26 with Apple silicon nothing that WebGL draws gets to the screen, not even one plain colour
+    # (seen 2026-12-27), so that one is tried on macOS 15.
+    runs-on: ${{ fromJSON('{"mac-apple-silicon":"macos-15","mac-intel":"macos-26-intel","linux-x64":"ubuntu-22.04","windows-x64":"windows-2025"}')[matrix.system] }}
     timeout-minutes: 100
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

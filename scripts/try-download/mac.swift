@@ -6,6 +6,7 @@
 //   ax keys <chord|words>…   cmd+shift+g, cmd+a, return; anything else is typed as it is
 //   ax close                 the red button of the window
 //   ax webgl                 whether a web view here can draw at all: 0 it can, 3 it can’t
+//   ax drawn <picture>       whether there is something in the middle of that picture of the screen, and not one colour only
 import AppKit
 import ApplicationServices
 import WebKit
@@ -100,6 +101,15 @@ case "webgl":
   while answer == nil && Date() < end { RunLoop.main.run(until: Date().addingTimeInterval(0.2)) }
   guard let can = answer else { fail("The web view did not answer.") }
   exit(can ? 0 : 3)
+case "drawn" where args.count == 2:
+  guard let data = FileManager.default.contents(atPath: args[1]), let picture = NSBitmapImageRep(data: data) else { fail("There is no picture \(args[1]).") }
+  var colours = Set<Int>()
+  for x in 0..<60 { for y in 0..<40 {
+    guard let c = picture.colorAt(x: picture.pixelsWide * (30 + x) / 120, y: picture.pixelsHigh * (30 + y) / 100)?.usingColorSpace(.deviceRGB) else { continue }
+    colours.insert(Int(c.redComponent * 15) << 8 | Int(c.greenComponent * 15) << 4 | Int(c.blueComponent * 15))
+  } }
+  print("\(colours.count) colours in the middle of \(args[1])")
+  if colours.count < 5 { fail("Nothing is drawn there.") }
 default:
-  fail("ax text | press <name> | type <name> <words> | keys <chord>… | close | webgl")
+  fail("ax text | press <name> | type <name> <words> | keys <chord>… | close | webgl | drawn <picture>")
 }
