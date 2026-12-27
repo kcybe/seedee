@@ -8,6 +8,7 @@ import test from 'node:test';
 import { RATE, peaksOf, signatureOf } from '../app/audio/fingerprint.js';
 import { bestPart } from '../app/services/best_part.js';
 import { dice, draw } from '../app/services/chance.ts';
+import starter from '../resources/starter.json' with { type: 'json' };
 import { ARTISTS, channel } from './discovery_world.js';
 import { services } from './lyrics.js';
 import { stack } from './stack.js';
@@ -96,7 +97,7 @@ test('discovery', { concurrency: 6 }, async (t) => {
       const daily = mixes.filter((m) => m.title.startsWith('Daily Mix')), strange = mixes.find((m) => m.title === 'New to you');
       assert.ok(daily.length >= 2 && daily.length <= 4, `${daily.length} daily mixes`);
       assert.deepEqual(daily.map((m) => m.title), daily.map((_, i) => `Daily Mix ${i + 1}`));
-      const all = mixes.flatMap((m) => m.tracks), shelf = (await me('/api/home')).data.own.added, known = new Set([...shelf.flatMap((a) => a.tracks.map((x) => `${a.artist}|${x.title}`)), ...['Everything In Its Right Place', 'Kid A', 'Idioteque'].map((x) => `Radiohead|${x}`)]);
+      const all = mixes.flatMap((m) => m.tracks), shelf = (await me('/api/home')).data.own.added, known = new Set([...starter, ...shelf].flatMap((a) => a.tracks.map((x) => `${a.artist}|${x.title}`)));
       assert.equal(new Set(all.map(key)).size, all.length, 'no song twice, on any of them');
       for (const m of mixes) {
         assert.equal(neighbours(artists(m)), false, `${m.title} has two songs by one artist after another`);
@@ -105,7 +106,7 @@ test('discovery', { concurrency: 6 }, async (t) => {
         assert.ok(m.tracks.every((x) => x.by && x.on.title && x.yt.length && x.title !== 'A film about it'), m.title);
         assert.match(m.room, /^#[0-9a-f]{6}$/); assert.equal(m.kind, 'Mix'); assert.equal(m.art, null);
       }
-      for (const m of daily) { const n = m.tracks.filter((x) => known.has(key(x))).length; assert.ok(n >= 3 && n <= m.tracks.length * 0.7, `${m.title}: ${n} known of ${m.tracks.length}`); }
+      for (const m of daily) { const n = m.tracks.filter((x) => known.has(key(x))).length; assert.ok(n >= 5 && n <= m.tracks.length * 0.7, `${m.title}: ${n} known of ${m.tracks.length}`); }
       const theirs = new Set(['Radiohead', ...shelf.map((a) => a.artist)]);
       assert.ok(strange, 'there is one with nobody they know');
       assert.deepEqual(strange.tracks.filter((x) => theirs.has(x.by)), []);
