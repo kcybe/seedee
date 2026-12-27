@@ -29,6 +29,13 @@ suite('the small room on a profile', (it) => [
     assert.ok(there[0][0] < 0.04, 'it begins where the small room stands'); assert.ok(took > 500 && took < 2500, `it took ${took} ms`); assert.ok(there.every(([p], i) => !i || p >= there[i - 1][0]), 'it only ever comes closer'); assert.ok(steps(there).at(-1) < 0.01); assert.ok(await page.evaluate(() => seen[0] < 0.5), 'and what there is to press comes softly');
     await page.keyboard.press('Escape'); await outside(a); const home = await way(a); assert.ok(home.every(([p], i) => !i || p <= home[i - 1][0]));
   }),
+  it('is flown into past the page, which gets larger but never lies over the bar', async ({ s, on }) => {
+    await seen(s, 'Bea'); const a = await on({ as: await s.member('Ada'), at: '/people/bea', calm: false }), { page } = a; await ready(a); await flies(a);
+    await page.evaluate(() => { const v = window.__visit, { tick } = v, at = document.querySelector('#page'); window.past = []; v.tick = function (now) { tick.call(this, now); if (!this.flying) return; const by = new DOMMatrix(getComputedStyle(at).transform).a, cut = +(/inset\((\d[\d.]*)px/.exec(at.style.clipPath)?.[1] ?? 0); window.past.push([this.open, by, at.getBoundingClientRect().top + cut * by - this.f.under, +at.style.opacity]); }; });
+    const past = () => page.evaluate(() => window.past.splice(0)), right = (w) => { assert.ok(w.length > 3); for (const [p, by, over, seen] of w) { assert.ok(by >= 1 && (p < 0.05 || by > 1), 'it only gets larger'); assert.ok(over > -1, `${over} px over the bar`); assert.ok(seen === 0 || by < 1.75, 'it is gone before it is large'); } };
+    await cube(a).click(); await inside(a); right(await past()); await page.keyboard.press('Escape'); await outside(a); right(await past());
+    assert.equal(await page.evaluate(() => { const { transform, clipPath, opacity } = document.querySelector('#page').style; return transform + clipPath + opacity; }), '', 'and it is as it was');
+  }),
   it('turns round on the way without a jump', async ({ s, on }) => {
     await seen(s, 'Bea'); const a = await on({ as: await s.member('Ada'), at: '/people/bea', calm: false }), { page } = a; await ready(a); await flies(a);
     await page.evaluate(() => { const v = window.__visit, { tick } = v; window.turns = [[0.3, () => dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))]]; v.tick = function (now) { tick.call(this, now); if (this.goal && window.turns.length && this.open > window.turns[0][0]) window.turns.shift()[1](); }; });

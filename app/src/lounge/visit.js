@@ -15,7 +15,7 @@ import { worn } from '../lib/look.ts';
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 // A moment in which nothing else goes on. What is made for a room is made in small pieces, or the page that is just opening would stand still.
 const idle = () => new Promise((ok) => (window.requestIdleCallback ? requestIdleCallback(ok, { timeout: 200 }) : setTimeout(ok, 12)));
-const QUICK = 8;      // how hard the flight is pulled to where it goes: it is off at once, and there after about 1.1 seconds
+const QUICK = 6.8;    // how hard the flight is pulled to where it goes: it is off at once, and there after about 1.5 seconds
 const FADE = 240;     // milliseconds, for who wants no movement, or has a computer that couldn't draw it
 const MOST = 12.5;    // milliseconds a picture of the room may take. With more, it gets fewer pixels.
 const WIDE = 256, FINE = 640; // of a cover on the wall, and of one that somebody holds
@@ -138,11 +138,15 @@ export class Visit {
   // There at once: whoever opens the address of a room comes from nowhere.
   appear() { this.open = this.goal = 1; this.v = 0; this.flying = false; this.world.open = 1; this.world.stir(); this.#in(); this.tell({ at: 'room' }); }
   #page() { return document.getElementById('page'); }
-  // The page goes back and away while the cube comes. Nothing of it is laid out again for that. The bar over it stays, but on a phone the search in it has to make room.
+  // One flies straight into the cube, so the page comes past on all sides of it, and is gone before it is large. Nothing of it is laid out again for that. The bar over it stays, but on a
+  // phone the search in it has to make room.
   #pose(p) {
     const page = this.#page(), sheet = page.parentElement;
     if (this.fading) { page.style.opacity = 1 - p; sheet.style.backgroundColor = p ? `color-mix(in srgb, var(--room) ${Math.round((1 - p) * 100)}%, transparent)` : ''; }
-    else { page.style.opacity = clamp(1 - p * 2.4); page.style.transform = `scale(${1 - 0.12 * Math.min(1, p * 1.6)})`; }
+    else {
+      const by = Math.exp(1.3 * p), { mid } = this; page.style.opacity = clamp(1 - p * 2.5); page.style.transform = `scale(${by})`;
+      if (mid) page.style.clipPath = `inset(${Math.max(0, mid.y + (mid.under - mid.y) / by)}px -100vw -100vh)`; // it gets larger, but not over the bar
+    }
     if (this.f.under > this.f.y + 1) sheet.querySelector('.find').style.opacity = clamp(1 - p * 3);
   }
   #clear() { const page = this.#page(), sheet = page.parentElement; for (const s of [page.style, sheet.style, sheet.querySelector('.find').style]) s.opacity = s.transform = s.transformOrigin = s.willChange = s.clipPath = s.backgroundColor = ''; }
@@ -176,7 +180,8 @@ export class Visit {
     const { world: w } = this;
     if (this.starts) { // where it stands is measured once, and then only the camera moves
       this.starts = false; this.over = false; document.body.dataset.lounge = this.fading ? 'fade' : 'going'; this.#measure(); if (this.el) this.#cube(); w.stir(); this.tell({ at: 'going' }); this.off = 3;
-      const page = this.#page(), sheet = page.parentElement, { top } = page.getBoundingClientRect(), hid = this.f.under - top; Object.assign(page.style, { willChange: 'transform, opacity', transformOrigin: `50% ${innerHeight / 2 - top}px`, clipPath: hid > 0 && !this.fading ? `inset(${hid}px -100vw -100vh)` : '' }); sheet.querySelector('.find').style.willChange = 'opacity';
+      const page = this.#page(), was = page.style.transform; page.style.transform = ''; const o = page.getBoundingClientRect(), b = (this.el ?? page).getBoundingClientRect(); page.style.transform = was;
+      const y = b.top + b.height / 2 - o.top; this.mid = this.fading ? null : { y, under: this.f.under - o.top }; Object.assign(page.style, { willChange: 'transform, opacity', transformOrigin: `${b.left + b.width / 2 - o.left}px ${y}px`, clipPath: '' }); page.parentElement.querySelector('.find').style.willChange = 'opacity';
     }
     if (this.off) { this.off--; dt = Math.min(dt, 0.017); } // the browser puts the page into a layer of its own now, which may take a picture longer. That is no step the camera has to make up for.
     if (this.fading) { this.open = clamp(this.open + Math.sign(this.goal - 0.5) * dt * 1000 / FADE); w.open = 1; if (!blind()) w.tick(now); }
@@ -186,7 +191,7 @@ export class Visit {
       w.open = this.open; w.stir(); w.tick(now);
     }
     this.#pose(this.open); if (this.open !== this.goal) return;
-    this.flying = false; this.v = 0; for (const k of ['az', 'el', 'up']) this.lean[k] = 0; Object.assign(w.lean, this.lean); this.let();
+    this.flying = false; this.v = 0; this.mid = null; for (const k of ['az', 'el', 'up']) this.lean[k] = 0; Object.assign(w.lean, this.lean); this.let();
     if (this.goal) this.#in(); else { w.open = 0; for (const k in w.aim) w.aim[k] = w.look[k] = 0; this.still(); this.#unpose(); }
     this.tell({ at: this.goal ? 'room' : 'page' }); for (const f of this.landing.splice(0)) f(true); if (!this.goal && this.later) { const of = this.later; this.later = null; void this.prepare(of); }
   }
@@ -233,7 +238,7 @@ export class Visit {
   // Nobody looks at it now, and the shelf has its canvas back. What was made stays a little, for who comes right back.
   quit() {
     this.let(); this.el = null; this.open = this.goal = this.v = 0; this.flying = false; for (const f of this.landing.splice(0)) f(false); if (!this.ready) this.key = null;
-    const w = this.world; if (w) { w.open = w.close = w.row.out = 0; w.way = null; w.choose(null); for (const k in w.aim) w.aim[k] = w.look[k] = 0; } this.told = this.later = null; this.inside = false; Object.assign(this.low, { is: 0, to: 0, t: 1 });
+    const w = this.world; if (w) { w.open = w.close = w.row.out = 0; w.way = null; w.choose(null); for (const k in w.aim) w.aim[k] = w.look[k] = 0; } this.told = this.later = this.mid = null; this.inside = false; Object.assign(this.low, { is: 0, to: 0, t: 1 });
     this.#unpose(); delete document.body.dataset.lounge; this.engine.lend(null); this.away = true; this.tell({ at: 'page', shelf: false, front: null });
   }
   dispose() { this.stop(); this.stage?.renderer.domElement.removeEventListener('webglcontextrestored', this.lost); this.world?.dispose(); this.world = null; this.key = null; covers.clear(); asked.clear(); }

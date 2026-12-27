@@ -291,6 +291,8 @@ export class World {
     const between = (a, b, k, turn) => { const h = a.h * (b.h / a.h) ** k, t = clamp((a.h - h) / Math.max(0.001, a.h - b.h), 0, 1); return { x: m(a.x, b.x, t), y: m(a.y, b.y, t), z: m(a.z, b.z, t), az: m(a.az, b.az, turn), el: m(a.el, b.el, turn), h, tan: m(a.tan, b.tan, turn) }; };
     let v = between(a, b, k, k * k * (3 - 2 * k)), x = 0, y = 0; const p = this.open;
     if (p < 1) { const from = this.boxView(), room = v.h; v = between(from, v, p, p); const u = clamp((1 / v.h - 1 / from.h) / (1 / room - 1 / from.h), 0, 1); x = from.sx * (1 - u); y = from.sy * (1 - u); } // on the screen it grows evenly to all sides out of where it was
+    // On the way the eye is wide open and gets low and close, so what stands in front comes near, and one feels how deep the room is.
+    if (p < 1) { const b = 6.75 * p * p * (1 - p); v.tan *= 1 + 2.1 * b; v.az += 12 * b * this.side; v.el -= 9 * b; }
     const { h } = v, dist = h / v.tan, az = v.az * DEG, el = v.el * DEG;
     c.position.set(v.x + dist * Math.sin(az) * Math.cos(el), v.y + dist * Math.sin(el), v.z + dist * Math.cos(az) * Math.cos(el)); c.lookAt(v.x, v.y, v.z); c.near = Math.max(0.3, dist * 0.12); c.far = dist + 60; c.fov = 2 * Math.atan(v.tan / 2) / DEG; this.dist = dist;
     const of = part ? this.rect : this.region; if (part || p < 1) c.setViewOffset(this.w, this.h, of.x - this.f.x - x, of.y - this.f.y - y, of.w, of.h); else if (c.view?.enabled) c.clearViewOffset(); else c.updateProjectionMatrix();
