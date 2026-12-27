@@ -1,18 +1,18 @@
 // What opens at a button that stands in every row, a menu or a small panel. There is one for the whole app instead of one for each row.
 // It has a dialog of its own, over everything and as large as the window: while the pages are open nothing outside their dialog can be
 // pressed, no list can cut it off in there, and a press beside it lands on that dialog and only shuts it.
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import { Live } from '~/lib/live';
 import './pop.css';
 
-/** What was asked for, and the button it was asked with. `n` counts, so that each has a dialog to itself: the one before may have shut and not be gone yet. */
-interface Asked<T> { what: T | null; at: HTMLButtonElement | null; n: number }
-export const asking = <T,>() => new Live<Asked<T>>({ what: null, at: null, n: 0 });
+/** What was asked for, and the button it was asked with. `n` counts, so that each has a dialog to itself: the one before may have shut and not be gone yet. `keys`: it was pressed with the keyboard. */
+interface Asked<T> { what: T | null; at: HTMLButtonElement | null; n: number; keys: boolean }
+export const asking = <T,>() => new Live<Asked<T>>({ what: null, at: null, n: 0, keys: false });
 
 /** What belongs on the button. In a page full of them only the one that is pressed is drawn again. */
 export function useOpener<T>(asked: Live<Asked<T>>, popup: 'menu' | 'dialog', what: T) {
   const ref = useRef<HTMLButtonElement>(null), open = useSyncExternalStore(asked.follow, () => !!ref.current && asked.now.at === ref.current);
-  return { ref, 'aria-haspopup': popup, 'aria-expanded': open, onClick: () => asked.set({ what, at: ref.current, n: asked.now.n + 1 }) } as const;
+  return { ref, 'aria-haspopup': popup, 'aria-expanded': open, onClick: (e: MouseEvent) => asked.set({ what, at: ref.current, n: asked.now.n + 1, keys: !e.detail }) } as const;
 }
 
 const GAP = 8, LOW = 250; // a panel that would have to be lower than this stands beside its button instead
@@ -34,13 +34,13 @@ function place(box: HTMLElement, panel: HTMLElement, at: HTMLElement) {
 
 /** `children` get what shuts it. A `menu` goes when its button is out of sight; a panel stays, since something may be written in it. */
 export function Pop<T>({ asked, menu = false, className = '', children, ...name }: { asked: Live<Asked<T>>; menu?: boolean; className?: string; 'aria-label'?: string; 'aria-labelledby'?: string; children(shut: () => void): ReactNode }) {
-  const box = useRef<HTMLDialogElement>(null), panel = useRef<HTMLDivElement>(null), beside = useRef(false), [{ at, n }] = useState(asked.now);
+  const box = useRef<HTMLDialogElement>(null), panel = useRef<HTMLDivElement>(null), beside = useRef(false), [{ at, n, keys: typed }] = useState(asked.now);
   const items = () => [...panel.current!.querySelectorAll<HTMLElement>('[role=menuitem]')];
-  const ring = () => ({ preventScroll: true, focusVisible: !!document.activeElement?.matches(':focus-visible') }); // WebKit would draw it for the mouse too
-  const shut = () => { if (!box.current?.open) return; /* what took a while is done, and somebody has gone on to something else */ const how = ring(); box.current.close(); if (!how.focusVisible) { at!.blur(); at!.focus(how); } };
+  const ring = (focusVisible: boolean) => ({ preventScroll: true, focusVisible }); // WebKit would draw it for the mouse too
+  const shut = () => { if (!box.current?.open) return; /* what took a while is done, and somebody has gone on to something else */ const how = ring(!!document.activeElement?.matches(':focus-visible')); box.current.close(); if (!how.focusVisible) { at!.blur(); at!.focus(how); } };
   useLayoutEffect(() => {
     if (box.current!.open) return;
-    const how = ring();
+    const how = ring(typed); // and not by what has the focus: after a click in Safari that is still the page, which a script gave it
     at!.focus(how); box.current!.showModal(); // a dialog that shuts takes the keyboard back to where it was, which in Safari isn't the button that was clicked
     panel.current!.querySelector<HTMLElement>('button:enabled, input')!.focus(how);
   }, []);

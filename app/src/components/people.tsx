@@ -37,12 +37,12 @@ type Moved = Pick<Somebody, 'handle'> & { seen: boolean };
 
 export function PersonPage({ of }: { of: Profile }) {
   const [moved, setMoved] = useState<Moved | null>(null), p = useMemo(() => (moved ? { ...of, ...moved } : of), [of, moved]); // see Seen
-  const [plain, setPlain] = useState(false), [editing, setEditing] = useState<{ at: Begin; n: number } | null>(null), own = p.me && !plain; // `plain`: one's own as others see it
+  const [plain, setPlain] = useState(false), [editing, setEditing] = useState<{ at: Begin; n: number; typed: boolean } | null>(null), own = p.me && !plain; // `plain`: one's own as others see it
   const back = useRef<HTMLButtonElement>(null), pressed = useRef<HTMLElement>(null), seen = useRef<HTMLButtonElement>(null), was = useRef(plain);
   const router = useRouter(), known = useUser()?.handle;
   useEffect(() => { if (of.me && known && known !== of.handle) void router.invalidate(); }, [of]); // it was changed on another device, and the menu still has the one before
   useEffect(() => { if (was.current !== plain) (plain ? back : seen).current?.focus(); was.current = plain; }, [plain]); // what was pressed is gone
-  const edit = (at: Begin) => (e: MouseEvent<HTMLElement>) => { pressed.current = e.currentTarget; setEditing((was) => ({ at, n: (was?.n ?? 0) + 1 })); }; // Safari doesn't give what is pressed the focus, so it wouldn't find the way back to it by itself
+  const edit = (at: Begin) => (e: MouseEvent<HTMLElement>) => { const typed = !e.detail; pressed.current = e.currentTarget; setEditing((was) => ({ at, n: (was?.n ?? 0) + 1, typed })); }; // Safari doesn't give what is pressed the focus, so it wouldn't find the way back to it by itself
   return (
     <>
       <title>{`${p.name} · Seedee`}</title>
@@ -63,7 +63,7 @@ export function PersonPage({ of }: { of: Profile }) {
       </header>
       {own ? <OwnBurned of={p} /> : p.burned.length > 0 && <Section title="Burned discs"><Grid discs={p.burned} sub={(d) => [d.artist]} each={(d) => <><Tile disc={d} sub={() => [d.artist]} /><PlayButton disc={d} /></>} /></Section>}
       <Shelf of={p} />
-      {editing && <Editing key={editing.n /* the one before may have shut and not be gone yet */} of={p} at={editing.at} close={() => { setEditing(null); pressed.current?.focus({ preventScroll: true }); }} />}
+      {editing && <Editing key={editing.n /* the one before may have shut and not be gone yet */} of={p} at={editing.at} close={() => { setEditing(null); pressed.current?.blur(); pressed.current?.focus({ preventScroll: true, focusVisible: editing.typed }); /* WebKit would draw the ring for the mouse too */ }} />}
     </>
   );
 }
