@@ -223,10 +223,19 @@ suite('looks', (it) => [
       await ada.me('/api/account/preferences', { method: 'PATCH', body: { look } }); await page.goto(`${home}/rewind/2025`); await dressed(a, look);
       await page.waitForSelector('.story'); const type = await page.evaluate(() => { const l = getComputedStyle(document.querySelector('.story')); return [getComputedStyle(document.querySelector('.story h2')).fontFamily, l.getPropertyValue('--room'), l.getPropertyValue('--ink')]; });
       while (!await page.locator('.card canvas').count()) await page.keyboard.press('ArrowRight');
-      await page.waitForFunction(() => { const c = document.querySelector('.card canvas'), [,,, there] = c.getContext('2d').getImageData(40, 40, 1, 1).data; return there; }); await page.waitForTimeout(300);
+      await page.waitForSelector('.words .cta:not([disabled])'); // it can be saved once it is drawn
       seen.push([...type, await page.evaluate(() => document.querySelector('.card canvas').toDataURL())]);
     }
-    assert.match(seen[0][0], /^"?Instrument Sans/); assert.deepEqual(seen[1], seen[0]); assert.deepEqual(seen[2], seen[0]);
+    // a graphics card does not draw the same edge twice to the last bit, so what counts is what can be seen
+    const apart = (one, other) => page.evaluate(async (both) => {
+      const [p, q] = await Promise.all(both.map(async (src) => { const i = Object.assign(new Image(), { src }); await i.decode(); const g = new OffscreenCanvas(i.width, i.height).getContext('2d', { willReadFrequently: true }); g.drawImage(i, 0, 0); return g.getImageData(0, 0, i.width, i.height).data; }));
+      return p.length === q.length ? p.reduce((most, v, i) => Math.max(most, Math.abs(v - q[i])), 0) : 255;
+    }, [one, other]);
+    const [[font, ...colours], card] = [seen[0].slice(0, 3), seen[0][3]]; assert.match(font, /^"?Instrument Sans/);
+    for (const [n, look] of [[1, 'walnut-dark'], [2, 'rain']]) {
+      assert.deepEqual(seen[n].slice(0, 3), [font, ...colours], look);
+      const most = await apart(card, seen[n][3]); assert.ok(most <= 4, `${look}: the card is ${most} of 255 away from the first`);
+    }
   }),
   it('the pages can be read in every look', async ({ on }) => {
     const { page } = await on(), looks = [...THEME_IDS, 'studio-dark', 'walnut-dark', 'night-light', 'jelly-dark', 'soda-dark', 'bubblegum-dark'].map((c) => [c, paper(readLook(c))]);
