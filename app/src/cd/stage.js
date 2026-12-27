@@ -21,7 +21,8 @@ export const MIRRORED = 2;
 
 // Softboxes, black flags and a wall around them: what the metal and plastic reflect.
 const tone = (v) => (typeof v === 'number' ? new THREE.Color(v, v, v) : new THREE.Color(v));
-export function surroundings(renderer, { walls: [low, high], boxes }) {
+// Who makes several gives what makes them, since getting that ready is most of the work.
+export function surroundings(renderer, { walls: [low, high], boxes }, by) {
   const s = new THREE.Scene();
   s.add(new THREE.Mesh(new THREE.SphereGeometry(20, 32, 16), new THREE.ShaderMaterial({
     side: THREE.BackSide, uniforms: { low: { value: tone(low) }, high: { value: tone(high) } },
@@ -32,8 +33,8 @@ export function surroundings(renderer, { walls: [low, high], boxes }) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: tone(colour).multiplyScalar(k), side: THREE.DoubleSide }));
     m.position.set(...pos); m.lookAt(0, 0, 0); s.add(m);
   }
-  const g = new THREE.PMREMGenerator(renderer), around = g.fromScene(s, 0.02);
-  g.dispose(); for (const m of s.children) { m.geometry.dispose(); m.material.dispose(); }
+  const g = by ?? new THREE.PMREMGenerator(renderer), around = g.fromScene(s, 0.02);
+  if (!by) g.dispose(); for (const m of s.children) { m.geometry.dispose(); m.material.dispose(); }
   return around;
 }
 const SHADOWS = 1024;

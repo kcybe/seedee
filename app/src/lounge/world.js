@@ -34,6 +34,7 @@ function deep(r, shadow, job) {
   try { job(); } finally { r.clear = clear; r.renderBufferDirect = direct; }
 }
 const OUT = new THREE.Matrix4().makeTranslation(0, H / 2, 0).scale(new THREE.Vector3(1 + 0.6 / W, 1 + 0.6 / H, 1 + 0.6 / D)).multiply(new THREE.Matrix4().makeTranslation(0, -H / 2, 0)), IN = OUT.clone().invert();
+const SLICE = 8; // milliseconds of getting ready between two pictures of the page
 const LIVES = { pane: 45, sun: 90, thing: 80 }; // milliseconds between two pictures of rain, of leaves in the sun, and of a fire
 
 function rendererOf(canvas) {
@@ -110,7 +111,7 @@ export class World {
       this.mirror ??= this.makeMirror();
       const shell = this.shell = buildShell(doc.shell, look, r, this.mirror, doc.finish, () => this.stir()); this.scene.add(shell.group); this.lookCode = doc.look;
       const S = shell.S; this.around?.dispose(); this.studio?.dispose();
-      this.around = surroundings(r, S.env); this.studio = surroundings(r, look); this.scene.environment = this.around.texture; this.scene.environmentIntensity = S.env.power;
+      const by = new THREE.PMREMGenerator(r); this.around = surroundings(r, S.env, by); this.studio = surroundings(r, look, by); by.dispose(); this.scene.environment = this.around.texture; this.scene.environmentIntensity = S.env.power;
       const k = S.key; this.key.position.set(...k.from); this.key.target.position.set(...k.to); this.key.angle = k.angle; this.key.penumbra = 0.4; this.key.color.set(k.colour); this.keyPower = k.power; this.key.intensity = k.power; this.key.shadow.radius = k.blur; this.key.map = shell.cookie.texture;
       const far = this.key.position.length(); this.key.shadow.camera.near = Math.max(4, far - 30); this.key.shadow.camera.far = far + 34;
       this.key.updateMatrixWorld(); this.key.target.updateMatrixWorld(); shell.shine(this.key); shell.live(); this.lived = shell.time.value;
@@ -391,6 +392,30 @@ export class World {
     const shown = []; scene.traverse((o) => { if (!o.visible && o !== this.ring) { o.visible = true; shown.push(o); } }); // also what is only there from close by
     if (shell.S.shine) { r.setRenderTarget(this.mirror.rt); r.compile(scene, this.camera); }
     const all = both(); for (const o of shown) o.visible = false; await Promise.all(all);
+  }
+  // A Mac gets a program ready for good only when something is first drawn with it, and that takes longer than a picture may. For a whole room these were seconds in which the page stood
+  // still. So one thing of each kind is drawn by itself before, onto a single pixel that nobody sees, and after whatever took a while the page has its turn: once it is drawn, and once the
+  // card is done with it, which holds up the page too. `rest` waits for that and says whether there is still a point to this.
+  async warm(rest) {
+    if (blind()) return true;
+    const r = this.renderer, gl = r.getContext(), px = new Uint8Array(4), kinds = new Map(), { scene, camera, shell } = this, spot = { x: 0, y: this.H - 1, w: 1, h: 1 };
+    for (const of of [scene, shell.pane]) of.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) { const kind = r.properties.get(m).currentProgram; if (kind && !kinds.has(kind)) kinds.set(kind, [of, o]); } });
+    let since = performance.now(); const turn = async () => { if (performance.now() - since < SLICE) return true; const on = await rest(); since = performance.now(); return on; };
+    this.see(true);
+    for (const [of, one] of kinds.values()) {
+      const jobs = [() => { r.setRenderTarget(null); this.within(spot, () => r.render(of, camera)); }]; if (of === scene && shell.S.shine) jobs.push(() => this.mirror.draw());
+      for (const job of jobs) {
+        this.alone(of, one, () => this.borrow(job)); gl.flush(); if (!await turn()) return false;
+        gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); if (!await turn()) return false;
+      }
+    }
+    return true;
+  }
+  // Does something while there is only this one thing in the scene, wherever it is and whether or not it is there just now.
+  alone(scene, one, job) {
+    const was = new Map(), put = (o, seen) => { if (!was.has(o)) was.set(o, o.visible); o.visible = seen; }, culled = one.frustumCulled;
+    scene.traverse((o) => { if (o.isMesh) put(o, false); }); for (let o = one; o; o = o.parent) put(o, true); one.frustumCulled = false;
+    try { job(); } finally { for (const [o, seen] of was) o.visible = seen; one.frustumCulled = culled; }
   }
   // Nobody is here any more. Whatever it made is let go, on the graphics card too.
   dispose() {

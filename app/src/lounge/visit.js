@@ -3,7 +3,7 @@
 // file when somebody opens a profile.
 import { burnedCover } from '../cd/burned.js';
 import { loadPicture, taken } from '../cd/pictures.js';
-import { byProcessor } from '../cd/pace.js';
+import { byProcessor, maybeProcessor } from '../cd/pace.js';
 import { LEDGE, known, readRoom } from './doc.js';
 import { shapeOf, shaped } from './pieces.js';
 import { stock } from './records.js';
@@ -68,7 +68,9 @@ export class Visit {
     if (blind()) { this.ready = true; this.tell({ ready: true, trouble: false }); return true; }
     await idle(); if (other()) return false;
     await w.ready(); if (other()) return false;
-    if (!this.#cube()) w.rect = { x: 0, y: 0, w: 300, h: 300 }; w.draw(true); await Promise.race([Promise.all(this.between), wait(2500)]); this.between = []; if (other()) return false; // that asked for the covers
+    if (!this.#cube()) w.rect = { x: 0, y: 0, w: 300, h: 300 }; const gl = stage.renderer.getContext();
+    if (!byProcessor(gl) && !maybeProcessor(gl) && !await w.warm(async () => { await idle(); return !other(); })) return false; // without a graphics card that would only be more to do
+    w.draw(true); await Promise.race([Promise.all(this.between), wait(2500)]); this.between = []; if (other()) return false; // that asked for the covers
     this.#printed(); this.#judge(); this.ready = true;
     this.still(); this.tell({ ready: true, trouble: false }); return true;
   }
