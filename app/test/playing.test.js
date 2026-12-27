@@ -47,4 +47,18 @@ suite('what plays, over the shelf', (it) => [
     assert.equal(all.length, 72);
     for (const [name, room, ink, lift, onInk] of all) { const on = contrast(mix(lift, room, 0.3), ink), said = contrast(ink, onInk); assert.ok(on >= 4.5 && on >= contrast(room, ink), `${name}: ${on.toFixed(2)}`); assert.ok(said >= 4.5, `a message over ${name}: ${said.toFixed(2)}`); }
   }),
+  it('goes along the bottom of the pages, but not into a room or where there is sound of its own', async ({ s, on }) => {
+    const ada = await s.member('Ada'), a = await on({ as: ada }), { page } = a, dock = page.locator('.dock'), go = (to) => page.evaluate((to) => { history.pushState({}, '', to); dispatchEvent(new PopStateEvent('popstate')); }, to);
+    await go('/collection'); await page.locator('.grid .tile').first().waitFor(); assert.equal(await dock.count(), 0, 'nothing plays yet');
+    await go('/'); await a.closed(); await page.click('#load'); await a.view('playing'); await a.playing(); await go('/collection'); await dock.waitFor();
+    assert.equal(await dock.locator('strong').textContent(), await a.title()); assert.equal(await dock.locator('small').textContent(), 'Radiohead');
+    await dock.getByRole('button', { name: 'Pause' }).click(); await page.waitForFunction(() => !__cd.deck.playing); await dock.getByRole('button', { name: 'Play', exact: true }).click(); await a.playing();
+    await dock.getByRole('button', { name: 'Next track' }).click(); await page.waitForFunction(() => __cd.S.track === 1); assert.equal(await dock.locator('strong').textContent(), await a.title());
+    await dock.getByRole('slider', { name: 'Volume' }).fill('0.3'); assert.equal(await page.evaluate(() => document.querySelector('#vol').value), '0.3');
+    // the last disc on the page can be scrolled out from under it
+    await page.evaluate(() => { const el = document.querySelector('#store'); el.scrollTop = el.scrollHeight; }); assert.ok(await page.evaluate(() => [...document.querySelectorAll('.grid li')].at(-1).getBoundingClientRect().bottom < document.querySelector('.dock').getBoundingClientRect().top));
+    for (const to of ['/store/feed', '/people/ada/room']) { await go(to); await dock.waitFor({ state: 'detached' }); } await go('/store'); await dock.waitFor();
+    await dock.locator('.dock-now').click(); await a.closed(); assert.equal(await page.evaluate(() => document.body.dataset.view), 'playing');
+    await page.click('#back'); await a.view('browse'); await page.waitForFunction(() => !__cd.S.busy); await go('/collection'); await dock.locator('.dock-now').click(); await a.closed(); await a.view('playing'); // also from the shelf
+  }),
 ]);

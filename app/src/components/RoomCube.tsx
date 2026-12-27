@@ -26,11 +26,11 @@ export function RoomCube({ of }: { of: Profile }) {
   return (
     <Link
       className="room-cube" ref={el} to="/people/$handle/room" params={{ handle: of.handle }} state={{ cube: true }} draggable={false}
-      aria-label={of.me ? (of.room ? 'Your room' : 'Your room. It is empty.') : `${of.name}’s room`} aria-busy={!ready || undefined}
+      aria-label={`${of.me ? 'Your room' : `${of.name}’s room`}${of.room ? '' : of.me ? '. It is empty.' : '. Nobody has furnished it yet.'}`} aria-busy={!ready || undefined}
       onPointerMove={lean} onPointerLeave={away} onFocus={(e) => { if (e.currentTarget.matches(':focus-visible')) tell((v) => v.touch(0, 0)); }} onBlur={away}
     >
       <canvas aria-hidden="true" />
-      <span aria-hidden="true" data-on={!of.room || undefined}>{of.me ? (of.room ? 'Your room' : 'Decorate your room') : of.room ? 'Come in' : 'Hardly moved in yet'}</span>
+      {of.me && !of.room && <span aria-hidden="true">Decorate your room</span>}{/* a room says by itself that one can go in; only an empty one of one's own needs a word */}
     </Link>
   );
 }

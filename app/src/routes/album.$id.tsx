@@ -73,7 +73,7 @@ function Page({ album: a, at = -1 }: { album: Disc & Partial<Pick<Album, 'tracks
         </div>
         {own && <Whereabouts disc={own}>{!isWritten(a) && <Job className="text-btn" job={add}>Remove from collection</Job>}</Whereabouts>}
         {changing ? <Changing disc={own} /> : <ol className={mix ? 'list mix' : 'list'}>
-          {tracks.map((t, n) => <li key={n}>{mix && <Origin mix={a as Album} track={t} />}<Job title="Play from here" aria-current={n === at} job={() => play(a, { at: n })}><i>{n + 1}</i><span>{t.title}{mix && <small>{t.by}</small>}</span>{t.ms > 0 && <time>{time(t.ms)}</time>}</Job><QueueButton disc={a} song={{ at: n }} name={t.title} /><AddToDisc from={{ disc: idOf(a), song: t.yt[0], title: t.title }} /><SongRadio from={{ song: t.yt[0], title: t.title, artist: t.by ?? a.artist }} /><SongHeart song={sung(a, t)} from={seenOn(a as Album, t)} /></li>)}
+          {tracks.map((t, n) => <li key={n}>{mix && <Origin mix={a as Album} track={t} />}<Job title="Play from here" aria-current={n === at} job={() => play(a, { at: n })}><i>{n + 1}</i><span>{t.title}{mix && <small>{t.by}</small>}</span></Job><QueueButton disc={a} song={{ at: n }} name={t.title} /><AddToDisc from={{ disc: idOf(a), song: t.yt[0], title: t.title }} /><SongRadio from={{ song: t.yt[0], title: t.title, artist: t.by ?? a.artist }} /><SongHeart song={sung(a, t)} from={seenOn(a as Album, t)} />{t.ms > 0 && <time>{time(t.ms)}</time>}</li>)}
         </ol>}
       </div>
     </article>

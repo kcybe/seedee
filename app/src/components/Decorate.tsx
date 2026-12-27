@@ -1,6 +1,8 @@
 // Furnishing one's lounge: the pieces to choose from, what the walls and the floor are of, the light, and whole rooms to begin with. Everything can be done with a
-// pointer, a finger or the keyboard. It lies over the room and draws nothing itself: `world` does that (lounge/world.js), so load this only once there is one.
-import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as Pointer, type ReactNode } from 'react';
+// pointer, a finger or the keyboard. What one chooses from lies below the room, on the page itself: a line for what it is about, one for what is asked of it, and the
+// pieces. They stay when a thing in the room is chosen, and only the lines over them turn to it. This draws no room: `world` does that (lounge/world.js), so load it
+// only once there is one.
+import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type PointerEvent as Pointer, type ReactNode } from 'react';
 import { LAMPS, LEDGE, MOST, PLACES, SPOT, boardAt, cellAt, findPlace, firstTrouble, hookAt, indoors, lampsIn, readRoom, standing, trouble } from '~/lounge/doc.js';
 import { FLOORS, WALLS } from '~/lounge/finishes.js';
 import { KINDS, PIECES } from '~/lounge/pieces.js';
@@ -8,7 +10,7 @@ import { byId, drawCover } from '~/lounge/records.js';
 import { ROOMS, begin } from '~/lounge/rooms.js';
 import { SHELLS } from '~/lounge/shells.js';
 import { hue, isColour } from '~/lounge/tints.js';
-import { Check, Cross, Glass } from './icons';
+import { Check, Down, Glass, Left } from './icons';
 import type { Room } from '../../../server/app/types.ts';
 import './decorate.css';
 
@@ -37,6 +39,7 @@ const PAINTS: [string, string][] = [['White', '#f4f2ec'], ['Chalk', '#dcd6c8'], 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v)), low = (s: string) => s[0].toLowerCase() + s.slice(1), its = (t: Thing) => `The ${low(defs[t.is].name)}`;
 const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const phone = matchMedia('(max-width: 700px)'), usePhone = () => useSyncExternalStore((f) => { phone.addEventListener('change', f); return () => phone.removeEventListener('change', f); }, () => phone.matches); // as in decorate.css
 const Icon = ({ d }: { d: string }) => <svg viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg>;
 const UNDO = 'M8.5 5L4.5 9l4 4M5 9h9a5 5 0 010 10h-4', REDO = 'M15.5 5l4 4-4 4M19 9h-9a5 5 0 000 10h4', CCW = 'M4.5 5v5h5M5 10a7.500 7.500 0 11-.5 4.500', CW = 'M19.500 5v5h-5M19 10a7.500 7.500 0 10.5 4.500', BIN = 'M4.500 7h15M9.500 7V4.500h5V7M6.500 7l.8 12.500h9.400L17.500 7M10.200 10.500v5.500M13.800 10.500v5.500';
 
@@ -48,7 +51,7 @@ class Work {
   grip: { t: Thing; before: string; state?: Map<Thing, Thing>; off: Point; isNew?: boolean; up?: boolean; why?: string | null } | null = null;
   trial: string | null = null; // how it was before a colour that is still being mixed
   given = '';
-  constructor(public doc: Doc, public world: World, public mine: string[], public tell: (s: string) => void, public again: () => void, public change: (doc: Room) => void) { this.given = this.text; }
+  constructor(public doc: Doc, public world: World, public mine: string[], public tell: (s: string, seen?: boolean) => void, public again: () => void, public change: (doc: Room) => void) { this.given = this.text; }
   get text() { return JSON.stringify(this.doc); }
   get all() { return [this.doc.board, ...this.doc.things, ...this.doc.wall]; }
   homeOf = (t: Thing) => (defs[t.is].wall ? this.doc.wall : this.doc.things);
@@ -68,7 +71,7 @@ class Work {
     if (this.sel && !this.all.includes(this.sel)) this.sel = null;
     this.world.show(this.doc, this.mine); this.world.choose(this.sel); this.again();
   }
-  back(from: string[], to: string[], said: string) { this.settle(); if (!from.length) return; to.push(this.text); this.clock = 0; this.take(read(from.pop()!)!); this.give(); this.tell(said); }
+  back(from: string[], to: string[], said: string) { this.settle(); if (!from.length) return; to.push(this.text); this.clock = 0; this.take(read(from.pop()!)!); this.give(); this.tell(said, true); }
   undo() { this.back(this.past, this.future, 'Undone'); }
   redo() { this.back(this.future, this.past, 'Done again'); }
 
@@ -98,7 +101,7 @@ class Work {
     const d = defs[is], { world, doc } = this; if (this.full(is)) return false; const mid = world.onFloor(world.w / 2, world.h * 0.55), t = this.make(is);
     const at = findPlace(doc, { ...t, at: d.wall ? hookAt(clamp(world.look.x, -10, 10), 14) : cellAt(mid?.x ?? 0, clamp(mid?.z ?? 0, -8, 8)) }) as [number, number] | null;
     if (!at) { this.tell(d.wall ? 'There’s no room left on the wall' : `There’s no room for ${d.lies ? 'another rug' : 'it'}`); return false; }
-    t.at = at; this.settle(); const before = this.text; this.homeOf(t).push(t); this.commit(before); world.place(); this.sel = t; world.choose(t); this.again(); this.tell(`${d.name} added`); return true;
+    t.at = at; this.settle(); const before = this.text; this.homeOf(t).push(t); this.commit(before); world.place(); this.sel = t; world.choose(t); this.again(); this.tell(`${d.name} added`, true); return true;
   }
   remove() {
     const t = this.sel; if (!t) return; if (t === this.doc.board) { this.tell('The sideboard stays. It can stand elsewhere.'); return; }
@@ -116,7 +119,7 @@ class Work {
     if (t === this.doc.board) { const p = shells[this.doc.shell].places, i = p.indexOf(t.place!) + (dx || dy); at = p[(i + p.length) % p.length]; }
     else at = defs[t.is].wall ? [clamp(t.at[0] + dx, 1, 31), clamp(t.at[1] - dy, 1, 24)] : [clamp(t.at[0] + dx, 0, 13), clamp(t.at[1] + dy, 0, 11)];
     const why = this.move(t, at); if (why) { this.tell(why); return; }
-    this.commit(this.good.before, true); this.good = null; this.again(); if (t === this.doc.board) this.tell(PLACES[t.place as keyof typeof PLACES][0] as string);
+    this.commit(this.good.before, true); this.good = null; this.again(); if (t === this.doc.board) this.tell(PLACES[t.place as keyof typeof PLACES][0] as string, true);
   }
   stand(p: string) { this.settle(); const before = this.text, old = this.state(), t = this.doc.board, why = this.move(t, p); if (why) { this.put(old); this.world.place(); this.world.choose(t); this.tell(why); } else this.commit(before); this.again(); }
 
@@ -134,7 +137,7 @@ class Work {
       if (at && moved < MOST) { t.at = at; moved++; } else { h.splice(h.indexOf(t), 1); gone++; }
     }
     this.take(next); this.commit(before); this.again();
-    this.tell(gone ? `${gone === 1 ? 'One thing' : `${gone} things`} didn’t fit there. Undo brings the room back.` : moved ? `${moved === 1 ? 'One thing' : `${moved} things`} had to move a little` : shells[shell].name);
+    this.tell(gone ? `${gone === 1 ? 'One thing' : `${gone} things`} didn’t fit there. Undo brings the room back.` : moved ? `${moved === 1 ? 'One thing' : `${moved} things`} had to move a little` : shells[shell].name, !gone && !moved);
   }
   furnish(name: string) { this.settle(); const before = this.text, next = read(begin(name, this.mine)); if (!next) return; this.sel = null; this.take(next); this.commit(before); this.again(); this.tell(this.text === before ? 'That’s the room you have' : 'Undo brings your room back'); }
 
@@ -150,7 +153,7 @@ class Work {
   }
   letGo() {
     const g = this.grip; this.grip = null; if (!g?.up) return false; const { t } = g;
-    if (g.why) { this.tell(g.why); if (g.isNew) { const h = this.homeOf(t); h.splice(h.indexOf(t), 1); this.sel = null; } else this.put(g.state!); } else { this.commit(g.before); if (g.isNew) this.tell(`${defs[t.is].name} added`); }
+    if (g.why) { this.tell(g.why); if (g.isNew) { const h = this.homeOf(t); h.splice(h.indexOf(t), 1); this.sel = null; } else this.put(g.state!); } else { this.commit(g.before); if (g.isNew) this.tell(`${defs[t.is].name} added`, true); }
     this.good = null; this.world.place(); this.world.choose(this.sel); this.again(); return true;
   }
 }
@@ -203,11 +206,11 @@ function Mixer({ colour, near, pick, shut, aside }: { colour: string; aside: str
 
 function Cover({ id }: { id: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  useEffect(() => { const c = canvas.current!, seen = new IntersectionObserver(([e]) => { if (!e.isIntersecting) return; seen.disconnect(); drawCover(c.getContext('2d'), records[id], 0, 0, 112); }); seen.observe(c); return () => seen.disconnect(); }, [id]);
-  return <canvas ref={canvas} width={112} height={112} aria-hidden="true" />;
+  useEffect(() => { const c = canvas.current!, seen = new IntersectionObserver(([e]) => { if (!e.isIntersecting) return; seen.disconnect(); drawCover(c.getContext('2d'), records[id], 0, 0, 192); }); seen.observe(c); return () => seen.disconnect(); }, [id]);
+  return <canvas ref={canvas} width={192} height={192} aria-hidden="true" />;
 }
-const Covers = ({ label, ids, on, pick }: { label: string; ids: string[]; on(id: string): boolean; pick(id: string): void }) => (
-  <Strip label={label} className="deco-covers">{ids.filter((id) => records[id]).map((id) => <button key={id} type="button" aria-label={`${records[id].title}, ${records[id].artist}`} title={records[id].title} aria-pressed={on(id)} onClick={() => pick(id)}><Cover id={id} /><Check /></button>)}</Strip>
+const Covers = ({ label, note, ids, on, pick }: { label: string; note: ReactNode; ids: string[]; on(id: string): boolean; pick(id: string): void }) => (
+  <Strip label={label} className="deco-tiles deco-covers"><p aria-hidden="true">{note}</p>{ids.filter((id) => records[id]).map((id) => <button key={id} type="button" aria-label={`${records[id].title}, ${records[id].artist}`} title={records[id].title} aria-pressed={on(id)} onClick={() => pick(id)}><Cover id={id} /><Check /></button>)}</Strip>
 );
 
 type Tab = 'pieces' | 'walls' | 'light' | 'rooms';
@@ -218,8 +221,9 @@ const TABS: Record<Tab, string> = { pieces: 'Pieces', walls: 'Walls and floor', 
 export function Decorate({ world, doc, mine, change, done, tray }: { world: World; doc: Room; mine: string[]; change(doc: Room): void; done(): void; tray?(high: number): void }) {
   const [, again] = useReducer((n: number) => n + 1, 0), [said, setSaid] = useState({ text: '', on: false }), [tab, setTab] = useState<Tab>('pieces'), [mixing, setMixing] = useState(false), [side, setSide] = useState<'wall' | 'floor'>('wall');
   const [kind, setKind] = useState(''), [style, setStyle] = useState(''), [words, setWords] = useState('');
-  const floor = useRef<HTMLDivElement>(null), list = useRef<HTMLDivElement>(null), foot = useRef<HTMLDivElement>(null), hush = useRef(0), out = useRef({ change, done }); out.current = { change, done };
-  const tell = (text: string) => { setSaid({ text, on: true }); clearTimeout(hush.current); hush.current = window.setTimeout(() => setSaid((s) => ({ ...s, on: false })), 2800); };
+  const floor = useRef<HTMLDivElement>(null), list = useRef<HTMLDivElement>(null), foot = useRef<HTMLDivElement>(null), hush = useRef(0), out = useRef({ change, done }), small = usePhone(); out.current = { change, done };
+  // What can be seen in the room is only said to whoever can't see it.
+  const tell = (text: string, seen = false) => { setSaid({ text, on: !seen }); clearTimeout(hush.current); hush.current = window.setTimeout(() => setSaid((s) => ({ ...s, on: false })), 2800); };
   const work = useRef<Work>(null); work.current ??= new Work(read(JSON.parse(JSON.stringify(doc)))!, world, mine, tell, again, (d) => out.current.change(d));
   const w = work.current, { sel } = w, def = sel && defs[sel.is], board = !!sel && sel === w.doc.board; w.mine = mine; w.world = world;
 
@@ -239,7 +243,7 @@ export function Decorate({ world, doc, mine, change, done, tray }: { world: Worl
   }, []);
 
   useEffect(() => { if (document.activeElement === document.body) floor.current?.focus({ preventScroll: true }); }); // what had the focus is gone
-  const focusThing = () => requestAnimationFrame(() => list.current?.querySelector<HTMLElement>('[aria-current=true]')?.focus({ preventScroll: true })), toTray = () => requestAnimationFrame(() => foot.current?.querySelector<HTMLElement>('.deco-tiles [tabindex="0"], .deco-tabs [aria-pressed=true]')?.focus({ preventScroll: true }));
+  const focusThing = () => requestAnimationFrame(() => list.current?.querySelector<HTMLElement>('[aria-current=true]')?.focus({ preventScroll: true })), toTray = () => requestAnimationFrame(() => foot.current?.querySelector<HTMLElement>('.deco-tabs [aria-pressed=true]')?.focus({ preventScroll: true }));
   const leave = () => { const inside = list.current?.contains(document.activeElement) || foot.current?.contains(document.activeElement); w.choose(null); if (inside) toTray(); };
   const bin = () => { const inList = list.current?.contains(document.activeElement), i = w.all.indexOf(sel!); w.remove(); if (w.sel) return; if (inList) requestAnimationFrame(() => list.current?.querySelectorAll('button')[Math.min(i, w.all.length - 1)]?.focus()); else toTray(); };
 
@@ -300,7 +304,7 @@ export function Decorate({ world, doc, mine, change, done, tray }: { world: Worl
       w.carry(...at(m));
     };
     const stop = () => { removeEventListener('pointermove', go); removeEventListener('pointerup', end); removeEventListener('pointercancel', end); b.removeEventListener('touchmove', steer); };
-    const end = (m: globalThis.PointerEvent) => { if (m.pointerId !== id) return; stop(); if (on) { if (m.type === 'pointercancel' && w.grip) w.grip.why ??= 'It slipped'; w.letGo(); w.grip = null; setTimeout(() => { pulled.current = false; }, 60); } };
+    const end = (m: globalThis.PointerEvent) => { if (m.pointerId !== id) return; stop(); if (on) { if (m.type === 'pointercancel' && w.grip) w.grip.why ??= 'It slipped'; w.letGo(); w.grip = null; floor.current?.focus({ preventScroll: true }); setTimeout(() => { pulled.current = false; }, 60); } };
     addEventListener('pointermove', go); addEventListener('pointerup', end); addEventListener('pointercancel', end); b.addEventListener('touchmove', steer, { passive: false });
   };
 
@@ -322,14 +326,18 @@ export function Decorate({ world, doc, mine, change, done, tray }: { world: Worl
   const tintNow = sel && (hue(def!.tints, sel.tint) as string), paintNow = now?.[1] ?? (side === 'wall' ? shell.wall : '#8a6a4c');
   const any = <button type="button" className="deco-any" aria-expanded={mixing} aria-label="Any colour" title="Any colour" onClick={() => { setMixing(!mixing); if (mixing) w.mixed(); }} />;
 
+  // A thing in the room is chosen: the lines over the pieces are about it, and the pieces make way only for covers.
+  const covers = !!def && mine.length > 0 && (board || !!def.holds), shown = sel ? 'pieces' : tab;
+  const ends = <>
+    <button type="button" className="deco-plain" aria-label="Undo" title="Undo" aria-disabled={!w.past.length} onClick={() => w.undo()}><Icon d={UNDO} /></button>
+    <button type="button" className="deco-plain" aria-label="Redo" title="Redo" aria-disabled={!w.future.length} onClick={() => w.redo()}><Icon d={REDO} /></button>
+    <button type="button" className="deco-done" onClick={() => { w.settle(); w.mixed(); done(); }}>Done</button>
+  </>;
+
   return (
     <div className="deco" data-holding={!!w.grip?.up || undefined}>
       <div ref={floor} className="deco-floor" tabIndex={0} role="application" aria-label={`Your room. ${w.doc.things.length + w.doc.wall.length} things in it.`} aria-describedby="deco-how" onPointerDown={press} onPointerMove={drag} onPointerUp={lift} onPointerCancel={lift} onContextMenu={(e) => e.preventDefault()} />
-      <div className="deco-top">
-        <button type="button" className="deco-round deco-card" aria-label="Undo" title="Undo" aria-disabled={!w.past.length} onClick={() => w.undo()}><Icon d={UNDO} /></button>
-        <button type="button" className="deco-round deco-card" aria-label="Redo" title="Redo" aria-disabled={!w.future.length} onClick={() => w.redo()}><Icon d={REDO} /></button>
-        <button type="button" className="deco-done" onClick={() => { w.settle(); w.mixed(); done(); }}>Done</button>
-      </div>
+      {small && <div className="deco-top">{ends}</div>}
       <div ref={list} className="deco-list deco-card" role="group" aria-label="Things in the room">
         <p id="deco-how">Arrows move, R turns, Delete removes, Escape leaves.</p>
         {w.all.map((t, i) => <button key={i} type="button" aria-current={t === sel || undefined} onFocus={() => { if (w.sel !== t && !w.grip) w.choose(t); }} onClick={() => w.choose(t)}>{defs[t.is].name}<span className="sr">, {isColour(t.tint) ? t.tint : low(defs[t.is].tints[t.tint][0])}</span></button>)}
@@ -339,47 +347,47 @@ export function Decorate({ world, doc, mine, change, done, tray }: { world: Worl
       <div className="deco-foot" ref={foot}>
         {mixing && sel && def!.any && <Mixer key="tint" colour={tintNow!} near={near()} aside={aside} pick={(c, trying) => w.alter(() => { sel.tint = c; }, trying)} shut={settled} />}
         {mixing && !sel && tab === 'walls' && <Mixer key={side} colour={paintNow} near={near()} aside={aside} pick={paint} shut={settled} />}
-        {sel && def ? (
-          <div className="deco-chosen deco-card" role="group" aria-label={def.name}>
-            <b>{def.name}</b>
-            {board ? <div className="deco-places" role="group" aria-label="Where it stands">{shell.places.map((p) => <button key={p} type="button" aria-pressed={sel.place === p} onClick={() => w.stand(p)}>{{ left: 'Back left', right: 'Back right', west: 'Left wall', east: 'Right wall' }[p]}</button>)}</div>
-              : !def.wall && <div role="group" aria-label="Turn"><button type="button" className="deco-plain" aria-label="Turn left" title="Turn left" onClick={() => w.turn(1)}><Icon d={CCW} /></button><button type="button" className="deco-plain" aria-label="Turn right" title="Turn right" onClick={() => w.turn(-1)}><Icon d={CW} /></button></div>}
-            <Strip label="Colour" className="deco-dots">{Object.entries(def.tints).map(([k, [name, c]]) => <Dot key={k} colour={c} name={name} on={sel.tint === k} pick={() => { setMixing(false); w.alter(() => { sel.tint = k; }); }} />)}{isColour(sel.tint) && <Dot colour={sel.tint} name={`Your colour, ${sel.tint}`} on pick={() => setMixing(true)} />}{def.any && any}</Strip>
-            <div className="deco-ends">{!board && <button type="button" className="deco-plain" aria-label="Remove" title="Remove" onClick={bin}><Icon d={BIN} /></button>}<button type="button" className="deco-plain" aria-label="Done with this" title="Done with this" onClick={leave}><Cross /></button></div>
-            {def.holds && mine.length > 0 && <Covers label="The cover in it" ids={mine} on={(id) => sel.disc === id} pick={(id) => w.alter(() => { sel.disc = id; })} />}
-            {board && mine.length > 0 && <Covers label={`Records on the wall, up to ${LEDGE}`} ids={mine} on={(id) => w.doc.ledge.includes(id)} pick={(id) => {
-              const on = w.doc.ledge.includes(id); if (!on && w.doc.ledge.length >= LEDGE) return tell(`The wall holds ${LEDGE}`);
-              const was = w.doc.ledge; w.doc.ledge = on ? was.filter((d) => d !== id) : [...was, id]; const f = firstTrouble(w.doc) as [Thing, string] | null, then = w.doc.ledge; w.doc.ledge = was; if (f) return tell(`${its(f[0])} is in the way`); w.alter(() => { w.doc.ledge = then; });
-            }} />}
-          </div>
-        ) : (
-          <div className="deco-tray deco-card">
-            <div className="deco-tabs sorter" role="group" aria-label="What to change">{(Object.entries(TABS) as [Tab, string][]).map(([k, text]) => <button key={k} type="button" aria-pressed={k === tab} onClick={() => setTab(k)}>{k === 'walls' ? <>Walls<span> and floor</span></> : text}</button>)}</div>
-            {tab === 'pieces' && <>
-              <div className="deco-find">
-                <label className="find"><Glass /><input type="search" placeholder="Find a piece" aria-label="Find a piece" autoComplete="off" spellCheck={false} value={words} onChange={(e) => setWords(e.target.value)} /></label>
-                {styles.length > 1 && <select aria-label="Style" value={style} onChange={(e) => setStyle(e.target.value)}><option value="">Any style</option>{styles.map((s) => <option key={s}>{s}</option>)}</select>}
-                <Strip label="Kind" className="deco-chips">{[['', 'All'], ...Object.entries(KINDS)].map(([k, text]) => <button key={k} type="button" aria-pressed={k === kind} onClick={() => setKind(k)}>{text}</button>)}</Strip>
+        <div className="deco-tray">
+          <div className="deco-head">
+            {sel && def ? (
+              <div key="chosen" className="deco-chosen" role="group" aria-label={def.name}>
+                <button type="button" className="deco-plain" aria-label="Done with this" title="Done with this" onClick={leave}><Left /></button>
+                <b>{def.name}</b>
+                {board ? <div className="deco-chips" role="group" aria-label="Where it stands">{shell.places.map((p) => <button key={p} type="button" aria-pressed={sel.place === p} onClick={() => w.stand(p)}>{{ left: 'Back left', right: 'Back right', west: 'Left wall', east: 'Right wall' }[p]}</button>)}</div>
+                  : !def.wall && <div role="group" aria-label="Turn"><button type="button" className="deco-plain" aria-label="Turn left" title="Turn left" onClick={() => w.turn(1)}><Icon d={CCW} /></button><button type="button" className="deco-plain" aria-label="Turn right" title="Turn right" onClick={() => w.turn(-1)}><Icon d={CW} /></button></div>}
+                {!board && <button type="button" className="deco-plain" aria-label="Remove" title="Remove" onClick={bin}><Icon d={BIN} /></button>}
               </div>
-              <Strip label="Pieces to add" className="deco-tiles">
-                {found.map(([is, d]) => <button key={is} type="button" onPointerDown={(e) => pull(e, is)} onClick={(e) => { if (pulled.current) { pulled.current = false; return; } if (w.add(is) && e.detail === 0) focusThing(); }}><Small of={is} /><span>{d.name}</span></button>)}
-                {!found.length && <p>Nothing like that here. <button type="button" onClick={() => { setWords(''); setKind(''); setStyle(''); }}>Show all</button></p>}
-              </Strip>
-            </>}
-            {tab === 'walls' && <>
-              <div className="deco-find">
-                <div className="sorter" role="group" aria-label="Which">{(['wall', 'floor'] as const).map((k) => <button key={k} type="button" aria-pressed={k === side} onClick={() => setSide(k)}>{k === 'wall' ? 'Walls' : 'Floor'}</button>)}</div>
-                <Strip label="Colour" className="deco-dots">{now && !PAINTS.some(([, c]) => c === now[1]) && <Dot colour={now[1]} name={now[1] === kinds[now[0]][1] ? 'As it comes' : `Your colour, ${now[1]}`} on pick={() => {}} />}{now && now[1] !== kinds[now[0]][1] && <Dot colour={kinds[now[0]][1]} name="As it comes" on={false} pick={() => paint(kinds[now[0]][1])} />}{PAINTS.map(([name, c]) => <Dot key={c} colour={c} name={name} on={now?.[1] === c} pick={() => { setMixing(false); paint(c); }} />)}{any}</Strip>
-              </div>
-              <Strip label={side === 'wall' ? 'What the walls are of' : 'What the floor is of'} className="deco-tiles">
-                <button type="button" aria-pressed={!now} onClick={() => dress(null)}><Small of={`light-${w.doc.shell}`} /><span>As it comes</span></button>
-                {Object.entries(kinds).map(([k, [name]]) => <button key={k} type="button" aria-pressed={now?.[0] === k} onClick={() => wear(k)}><Small of={`${side}-${k}`} /><span>{name}</span></button>)}
-              </Strip>
-            </>}
-            {tab === 'light' && <Strip label="Light" className="deco-tiles deco-wide">{Object.entries(shells).map(([k, s]) => <button key={k} type="button" aria-pressed={k === w.doc.shell} onClick={() => w.light(k)}><Small of={`light-${k}`} /><span>{s.name}</span></button>)}</Strip>}
-            {tab === 'rooms' && <Strip label="Furnished rooms" className="deco-tiles deco-big">{Object.entries(rooms).map(([k, r]) => <button key={k} type="button" onClick={() => w.furnish(k)}><Small of={`room-${k}`} /><span>{r.name}</span><small>{r.line}</small></button>)}</Strip>}
+            ) : <div key="tabs" className="deco-tabs sorter" role="group" aria-label="What to change">{(Object.entries(TABS) as [Tab, string][]).map(([k, text]) => <button key={k} type="button" aria-pressed={k === tab} onClick={() => setTab(k)}>{k === 'walls' ? <>Walls<span> and floor</span></> : text}</button>)}</div>}
+            {!small && <div className="deco-ends">{ends}</div>}
           </div>
-        )}
+
+          {sel && def && <Strip label="Colour" className="deco-dots">{Object.entries(def.tints).map(([k, [name, c]]) => <Dot key={k} colour={c} name={name} on={sel.tint === k} pick={() => { setMixing(false); w.alter(() => { sel.tint = k; }); }} />)}{isColour(sel.tint) && <Dot colour={sel.tint} name={`Your colour, ${sel.tint}`} on pick={() => setMixing(true)} />}{def.any && any}</Strip>}
+          {!sel && tab === 'pieces' && <div className="deco-find">
+            <Strip label="Kind" className="deco-chips">{[['', 'All'], ...Object.entries(KINDS)].map(([k, text]) => <button key={k} type="button" aria-pressed={k === kind} onClick={() => setKind(k)}>{text}</button>)}</Strip>
+            {styles.length > 1 && <span className="deco-style"><select aria-label="Style" value={style} onChange={(e) => setStyle(e.target.value)}><option value="">Any style</option>{styles.map((s) => <option key={s}>{s}</option>)}</select><Down /></span>}
+            <label className="find"><Glass /><input type="search" placeholder="Find a piece" aria-label="Find a piece" autoComplete="off" spellCheck={false} value={words} onChange={(e) => setWords(e.target.value)} /></label>
+          </div>}
+          {!sel && tab === 'walls' && <div className="deco-find">
+            <div className="deco-chips" role="group" aria-label="Which">{(['wall', 'floor'] as const).map((k) => <button key={k} type="button" aria-pressed={k === side} onClick={() => setSide(k)}>{k === 'wall' ? 'Walls' : 'Floor'}</button>)}</div>
+            <Strip label="Colour" className="deco-dots">{now && !PAINTS.some(([, c]) => c === now[1]) && <Dot colour={now[1]} name={now[1] === kinds[now[0]][1] ? 'As it comes' : `Your colour, ${now[1]}`} on pick={() => {}} />}{now && now[1] !== kinds[now[0]][1] && <Dot colour={kinds[now[0]][1]} name="As it comes" on={false} pick={() => paint(kinds[now[0]][1])} />}{PAINTS.map(([name, c]) => <Dot key={c} colour={c} name={name} on={now?.[1] === c} pick={() => { setMixing(false); paint(c); }} />)}{any}</Strip>
+          </div>}
+
+          {covers && !board && <Covers label="The cover in it" note="In the frame" ids={mine} on={(id) => sel!.disc === id} pick={(id) => w.alter(() => { sel!.disc = id; })} />}
+          {covers && board && <Covers label={`Records on the wall, up to ${LEDGE}`} note={<>On the wall<br />{w.doc.ledge.length} of {LEDGE}</>} ids={mine} on={(id) => w.doc.ledge.includes(id)} pick={(id) => {
+            const on = w.doc.ledge.includes(id); if (!on && w.doc.ledge.length >= LEDGE) return tell(`The wall holds ${LEDGE}`);
+            const was = w.doc.ledge; w.doc.ledge = on ? was.filter((d) => d !== id) : [...was, id]; const f = firstTrouble(w.doc) as [Thing, string] | null, then = w.doc.ledge; w.doc.ledge = was; if (f) return tell(`${its(f[0])} is in the way`); w.alter(() => { w.doc.ledge = then; });
+          }} />}
+          {!covers && shown === 'pieces' && <Strip label="Pieces to add" className="deco-tiles">
+            {found.map(([is, d]) => <button key={is} type="button" title={d.name} onPointerDown={(e) => pull(e, is)} onClick={(e) => { if (pulled.current) { pulled.current = false; return; } if (!w.add(is)) return; if (e.detail === 0) focusThing(); else floor.current?.focus({ preventScroll: true }); /* so that the arrows move it */ }}><Small of={is} /><span>{d.name}</span></button>)}
+            {!found.length && <p>Nothing like that here. <button type="button" onClick={() => { setWords(''); setKind(''); setStyle(''); }}>Show all</button></p>}
+          </Strip>}
+          {shown === 'walls' && <Strip label={side === 'wall' ? 'What the walls are of' : 'What the floor is of'} className="deco-tiles">
+            <button type="button" aria-pressed={!now} onClick={() => dress(null)}><Small of={`light-${w.doc.shell}`} /><span>As it comes</span></button>
+            {Object.entries(kinds).map(([k, [name]]) => <button key={k} type="button" aria-pressed={now?.[0] === k} onClick={() => wear(k)}><Small of={`${side}-${k}`} /><span>{name}</span></button>)}
+          </Strip>}
+          {shown === 'light' && <Strip label="Light" className="deco-tiles deco-big">{Object.entries(shells).map(([k, s]) => <button key={k} type="button" aria-pressed={k === w.doc.shell} onClick={() => w.light(k)}><Small of={`light-${k}`} /><span>{s.name}</span></button>)}</Strip>}
+          {shown === 'rooms' && <Strip label="Furnished rooms" className="deco-tiles deco-big">{Object.entries(rooms).map(([k, r]) => <button key={k} type="button" onClick={() => w.furnish(k)}><Small of={`room-${k}`} /><span>{r.name}</span><small>{r.line}</small></button>)}</Strip>}
+        </div>
       </div>
     </div>
   );

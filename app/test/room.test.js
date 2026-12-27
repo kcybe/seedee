@@ -110,7 +110,7 @@ suite('furnishing one’s own', (it) => [
   }),
   it('keeps the keyboard where one is, whatever comes and goes', async ({ s, on }) => {
     const ada = await seen(s, 'Ada'); await furnish(s, ada); const a = await on({ as: ada, at: '/people/ada/room' }), { page } = a, { keyboard } = page, press = async (name) => { await page.getByRole('button', { name, exact: true }).focus(); await keyboard.press('Enter'); }; await inside(a);
-    await press('Look through your discs'); await stands(a, '.front .cta'); await keyboard.press('Escape'); await stands(a, 'footer .wide'); await press('Decorate'); await page.locator('.deco-tiles button').first().waitFor(); await stands(a, '.deco *');
+    await press('Look through your discs'); await stands(a, '.front .cta'); await keyboard.press('Escape'); await stands(a, 'header .wide'); await press('Decorate'); await page.locator('.deco-tiles button').first().waitFor(); await stands(a, '.deco *');
     await press('Walls and floor'); await press('Any colour'); await press('Done with this colour'); await stands(a, '.deco-any'); await keyboard.press('Enter'); await page.locator('.deco-mixer').waitFor(); await page.getByRole('button', { name: 'Done with this colour' }).focus(); await keyboard.press('Escape'); await stands(a, '.deco-any');
     await page.locator('.deco-done').focus(); await keyboard.press('Enter'); await stands(a, 'header .solid');
   }),
@@ -125,5 +125,11 @@ suite('furnishing one’s own', (it) => [
     const [[X, Y], other] = await still(a), over = [X, Y + 30];
     await touch('touchStart', [x, y]); for (let i = 1; i < 6; i++) await touch('touchMove', [x, y - 40 * i]); await touch('touchMove', over); assert.deepEqual(await here(a), ['armchair', 'pouf', 'cushion']); // where it can’t stand
     await touch('touchStart', over, other); await touch('touchMove', over, [other[0] - 40, other[1] - 20]); assert.equal(await clash(a), true); await touch('touchEnd', over); await touch('touchEnd'); await until(async () => (await here(a)).length === 2); assert.equal(await clash(a), false, 'it goes back');
+  }),
+  it('keeps the pieces at hand while one in the room is chosen', async ({ s, on }) => {
+    const ada = await seen(s, 'Ada'); await furnish(s, ada); const a = await on({ as: ada, at: '/people/ada/room', viewport: { width: 1280, height: 820 } }), { page } = a, foot = () => page.locator('.deco-foot').evaluate((el) => el.offsetHeight), chosen = page.locator('.deco-chosen'); await inside(a); await decorate(a);
+    const high = await foot(), names = await page.locator('.deco-tiles button').allTextContents(); await tile(a, 3); await chosen.waitFor(); assert.equal(await chosen.locator('b').textContent(), names[3]); assert.deepEqual(await page.locator('.deco-tiles button').allTextContents(), names); assert.equal(await foot(), high, 'and the room stays as large as it is');
+    const at = () => page.evaluate(() => `${window.__visit.world.doc.things.at(-1).at}`), was = await at(); let moved; for (const key of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']) { await page.keyboard.press(key); if ((moved = await at()) !== was) break; } assert.notEqual(moved, was, 'the arrows move it, and don’t go along the pieces');
+    await tile(a, 5); assert.equal((await here(a)).length, 3, 'another one, without putting that one down first'); assert.equal(await chosen.locator('b').textContent(), names[5]); await page.keyboard.press('Escape'); await page.locator('.deco-tabs').waitFor(); assert.equal(await page.locator('.deco').count(), 1);
   }),
 ]);
