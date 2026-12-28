@@ -8,5 +8,6 @@ import frame from './frame.js';
 import monolith from './monolith.js';
 import tripod from './tripod.js';
 import valve from './valve.js';
+import sport from './sport.js';
 
-export const BUILD = { classic, atelier, turntable, suitcase, component, tripod, valve, frame, monolith };
+export const BUILD = { classic, atelier, turntable, suitcase, component, tripod, valve, frame, monolith, sport };

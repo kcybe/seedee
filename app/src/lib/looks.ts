@@ -17,6 +17,7 @@ export const MODELS = {
   valve: { name: 'Valve', finish: 'black' },
   frame: { name: 'Frame', finish: 'jelly' },
   monolith: { name: 'Monolith', finish: 'concrete' },
+  sport: { name: 'Sport', finish: 'yellow' },
 } satisfies Record<string, { name: string; finish: Finish }>;
 export type ModelId = keyof typeof MODELS;
 export const MODEL_IDS = Object.keys(MODELS) as ModelId[];
