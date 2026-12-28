@@ -11,7 +11,7 @@ export interface Eye { ray(x: number, y: number): [number[], number[]]; spot(p: 
 interface Place { at: Cell; deg?: number; side?: string; size?: string; on: Line[]; why: string | null; bad?: boolean }
 /** Whoever has the room and what was done to it (Work in Decorate.tsx). */
 export interface Desk {
-  doc: { board: Thing; things: Thing[]; shelf: { side: string; at: Cell } | null }; sel: Thing | null; readonly text: string;
+  doc: { board: Thing; things: Thing[]; shelf: Thing | null }; sel: Thing | null; readonly text: string;
   world: { eye: Eye; place(but?: { thing: unknown; lift: number } | null): void; choose(t: unknown, bad?: boolean): void; picks(x: number, y: number): { thing: Thing; part?: string }[]; wake?: () => void };
   state(): Map<Thing, Thing>; put(m: Map<Thing, Thing>): void; out(t: Thing): void; commit(before: string, same?: boolean): void; choose(t: Thing | null): void; again(): void; tell(s: string, seen?: boolean): void;
 }
