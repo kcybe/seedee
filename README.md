@@ -54,7 +54,7 @@ Everybody has a profile, with their discs and a room. Press the small room and y
   <img src="docs/pictures/room-pop.webp" width="49%" alt="A pink room with a checked floor, a sofa in red and blue, a big cactus and a lamp like a mushroom">
 </p>
 
-Begin with one of fifteen, such as a whisky library, a tearoom, a loft or neon, or with an empty one. Then change the walls, the floor and the light, and move the furniture until it's yours. Your discs stand on the shelf, and visitors can look through them.
+Begin with one of fifteen, such as a whisky library, a tearoom, a loft or neon, or with an empty one. Then change the walls, the floor and the light, and move the furniture until it's yours. Look for a piece by whatever you call it: *couch* finds the sofas. Your discs stand on the shelf, and visitors can look through them.
 
 On a server with more people the search finds them too, but only those who [let themselves be found](docs/how-it-works.md#profiles). At first nobody but you sees your profile.
 

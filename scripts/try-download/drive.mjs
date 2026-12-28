@@ -37,11 +37,11 @@ async function intoTheRoom() {
   await click('//button[normalize-space()="Decorate"]');
   await find('//button[contains(@class, "deco-done")]');
 }
-const SOFA = '//*[@aria-label="Things in the room"]/button[starts-with(normalize-space(), "Chesterfield")]';
+const SOFA = '//*[@aria-label="In this room"]//button[starts-with(normalize-space(), "Chesterfield")]';
 async function decorate() {
   await intoTheRoom();
   await click('//*[@aria-label="Pieces to add"]/button[normalize-space()="Chesterfield"]');
-  await find(SOFA);
+  await find('//*[contains(@class, "deco-chosen")]/b[normalize-space()="Chesterfield"]');
   await still('7-sofa');
   await click('//button[contains(@class, "deco-done")]');
   await find('//button[normalize-space()="Decorate"]');
@@ -84,6 +84,7 @@ async function again() {
   console.log('ok   the disc is still on the shelf, with its cover');
   await picture('4-again');
   await intoTheRoom();
+  await click('//button[normalize-space()="In this room"]');
   await find(SOFA);
   console.log('ok   the sofa is still in the room');
 }
