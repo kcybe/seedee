@@ -1,7 +1,7 @@
 // How a lounge is written down, the furnished rooms, and what every piece has to keep to. Nothing is drawn here.
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
 import { LAMPS, LEDGE, MOST, carry, findPlace, firstTrouble, lampsIn, nearest, readRoom, standing, trouble, writeRoom, known } from '../src/lounge/doc.js'; import { PLACES, trouble as before } from '../src/lounge/grid.js';
-import { Box3 } from 'three'; import { FLOORS, WALLS } from '../src/lounge/finishes.js'; import { KINDS, PIECES, build, shapeOf } from '../src/lounge/pieces.js'; import { stock } from '../src/lounge/records.js'; import { ROOMS, begin } from '../src/lounge/rooms.js'; import { SHELLS } from '../src/lounge/shells.js'; import { whenScanned } from '../src/lounge/stuff.js'; import { isColour, tintFor } from '../src/lounge/tints.js'; import { readLook } from '../src/lib/looks.ts';
+import { Box3 } from 'three'; import { FLOORS, WALLS } from '../src/lounge/finishes.js'; import { WINDOWS } from '../src/lounge/windows.js'; import { KINDS, PIECES, build, shapeOf } from '../src/lounge/pieces.js'; import { stock } from '../src/lounge/records.js'; import { ROOMS, begin } from '../src/lounge/rooms.js'; import { SHELLS } from '../src/lounge/shells.js'; import { whenScanned } from '../src/lounge/stuff.js'; import { isColour, tintFor } from '../src/lounge/tints.js'; import { readLook } from '../src/lib/looks.ts';
 
 const DISCS = Array.from({ length: 30 }, (_, i) => ({ id: `disc-${i}`, title: `Record ${i}`, artist: 'Nobody', theme: {} })), ids = DISCS.map((d) => d.id); stock(DISCS, () => {});
 const room = (more = {}) => ({ v: 1, look: SHELLS.studio.look, shell: 'studio', board: { place: 'left', tint: Object.keys(PIECES.sideboard.tints)[0] }, things: [], wall: [], ledge: [], ...more }), chair = { is: 'armchair', at: [9, 6], turn: 1, tint: 'cognac' }, again = (o) => writeRoom(readRoom(o));
@@ -101,5 +101,5 @@ test('calendars all show today, also those that hung there before midnight, and 
   const c = hang(); assert.equal(sheet(c), map); assert.equal(said.join(' '), '0 6 March', 'a room that is opened days later'); c.userData.dispose();
 });
 test('everything one can choose for a room has its small picture', () => {
-  const there = fs.readdirSync(new URL('../src/lounge/small/', import.meta.url)).sort(); assert.deepEqual(there, [...Object.keys(PIECES), ...Object.entries({ room: ROOMS, light: SHELLS, wall: WALLS, floor: FLOORS }).flatMap(([of, all]) => Object.keys(all).map((k) => `${of}-${k}`))].map((n) => `${n}.webp`).sort());
+  const there = fs.readdirSync(new URL('../src/lounge/small/', import.meta.url)).sort(); assert.deepEqual(there, [...Object.keys(PIECES), ...Object.entries({ room: ROOMS, light: SHELLS, wall: WALLS, floor: FLOORS, window: WINDOWS }).flatMap(([of, all]) => Object.keys(all).map((k) => `${of}-${k}`))].map((n) => `${n}.webp`).sort());
 });

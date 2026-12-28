@@ -3,7 +3,6 @@
 import * as THREE from 'three';
 import { DEEP, arch, outline, panes } from './openings.js';
 import { Piece, lathe, slab } from './shape.js';
-import { stuff } from './stuff.js';
 
 const { PI, cos, sin, hypot, abs, min } = Math, OVER = 0.3, IN = 0.2; // how far the frame lies on the wall, and in the hole
 // A moulding along a way: `profile` is its cut, as [inwards, out of the wall], with its body on the left. Where the way bends a little it goes round, and at a corner it is mitred.
@@ -89,7 +88,7 @@ const MAKE = {
     f.bar([0, y0 + 0.06], [0, ys - 0.1], 0.13, 0.08, z + 0.08, { r: 0.03 });
     if (rise > 0.8) { const k = 0.42, n = spokes + 1; for (let i = 1; i < n; i++) { const t = (i * PI) / n, c = cos(t), s = sin(t); f.bar([c * x * k, ys + s * rise * k], [c * (x - 0.05), ys + s * (rise - 0.05)], 0.085, 0.14, z - 0.05, { r: 0.03 }); } const ring = Array.from({ length: 17 }, (_, i) => [cos((i / 16) * PI) * x * k, ys + sin((i / 16) * PI) * rise * k]); f.run(ring, batten(-0.045, 0.045, z - 0.2, z - 0.045, 0.02), { closed: false }); }
     // the bolt, with its knobs, and the handle
-    const at = min(-h / 2 + 9.4, (y0 + ys) / 2 + 1); f.add('metal', lathe([[0, y0 + 0.5], [0.045, y0 + 0.5], [0.045, ys - 0.5], [0, ys - 0.5]], 8), { at: [0, 0, z + 0.16] }); for (const Y of [y0 + 0.9, at + 2.6, ys - 0.9]) f.add('metal', slab(0.2, 0.13, 0.13, 0.03), { at: [0, Y, z + 0.14] });
+    if (ys - y0 < 7) return; const at = min(-h / 2 + 9.4, (y0 + ys) / 2 + 1); f.add('metal', lathe([[0, y0 + 0.5], [0.045, y0 + 0.5], [0.045, ys - 0.5], [0, ys - 0.5]], 8), { at: [0, 0, z + 0.16] }); for (const Y of [y0 + 0.9, at + 2.6, ys - 0.9]) f.add('metal', slab(0.2, 0.13, 0.13, 0.03), { at: [0, Y, z + 0.14] });
     f.add('metal', slab(0.24, 1.0, 0.05, 0.025), { at: [0, at, z + 0.11] }).knob(0, at, z + 0.1, ROSE).add('metal', slab(0.82, 0.11, 0.09, 0.04), { at: [0.33, at, z + 0.34] });
   },
   // A ring, turned in steps, and in it a wheel.

@@ -7,7 +7,7 @@ import { ROOM } from './stuff.js';
 import { DEEP, arch, inRoom, outline, panes } from './openings.js';
 import { PANES } from './places.js';
 
-const { w: W, d: D, h: H } = ROOM, f = (v) => v.toFixed(3), FAR = 30, SOFT = 0.3; // so far away it is, and so much of how it moves up and down is to be seen: from above, as a small box, a window would only show the street
+const { w: W, d: D, h: H } = ROOM, f = (v) => v.toFixed(3), FAR = 30, EYE = 8.5, SOFT = 0.3; // so far away it is, and from where one looks at it. Of how much higher one is only so much counts: from far above, as a small box, a window would only show the street
 const VERTEX = 'attribute vec4 on; varying vec3 vP; varying vec4 vOn; void main() { vP = (modelMatrix * vec4(position, 1.0)).xyz; vOn = on; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0); }';
 const BEYOND = /* glsl */`
   varying vec3 vP; varying vec4 vOn; // where on the glass, from its middle, and half of how large that is
@@ -16,7 +16,7 @@ const BEYOND = /* glsl */`
   // Where one looks at behind this point: along the walls of that large room, from the middle of the one at the back, and up. And how far that is.
   vec3 beyond() {
     vec3 d = normalize(vP - cameraPosition); vec2 t = (vec2(sign(d.x) * AWAY.x, -AWAY.y) - vP.xz) / vec2(abs(d.x) < 1e-5 ? 1e-5 : d.x, min(d.z, -1e-5)); float k = min(t.x, t.y); vec3 p = vP + d * k;
-    return vec3(t.y <= t.x ? p.x : sign(d.x) * (AWAY.x + p.z + AWAY.y), vP.y + d.y * k * ${f(SOFT)}, k);
+    return vec3(t.y <= t.x ? p.x : sign(d.x) * (AWAY.x + p.z + AWAY.y), vP.y + (vP.y - mix(${f(EYE)}, cameraPosition.y, ${f(SOFT)})) * k / length(vP - cameraPosition), k);
   }
   // Glass: darker towards the frame, and the flatter one looks at it the more of the room is in it.
   vec3 glass(vec3 c) {
@@ -54,10 +54,28 @@ const STREET = /* glsl */`
     c = mix(c, vec3(0.020, 0.019, 0.022) + vec3(0.05, 0.03, 0.016) * exp(-abs(fract(p.x / 15.0) - 0.5) * 9.0), smoothstep(0.55, 0.45, p.y));
     if (uSigns > 0.5) for (float i = 0.0; i < 7.0; i++) {
       float a = hash(vec2(i, 21.0)), b = hash(vec2(i, 22.0)); vec2 at = vec2(4.5 + i * 8.4 + 3.0 * a, 5.6 + 8.5 * b), s = a > 0.45 ? vec2(0.42, 1.5 + 1.2 * b) : vec2(1.7, 0.5), e = abs(p - at) - s; float d = length(max(e, 0.0)) + min(max(e.x, e.y), 0.0);
-      vec3 ink = mod(i, 2.0) < 0.5 ? uTubeA : uTubeB; c = mix(c, vec3(0.012), step(d, 0.12)); float bits = a > 0.45 ? step(0.32, fract((p.y - at.y) / 0.72)) * step(abs(p.x - at.x), 0.22) : step(0.3, fract((p.x - at.x) / 0.62)) * step(abs(p.y - at.y), 0.28); c += mix(ink, vec3(1.0), 0.18) * (0.75 * smoothstep(0.07, 0.02, abs(d)) + 0.55 * bits) + ink * 0.16 * exp(-max(d, 0.0) * 0.9);
+      vec3 ink = mod(i, 2.0) < 0.5 ? uTubeA : uTubeB; c = mix(c, vec3(0.012), step(d, 0.12)); float bits = a > 0.45 ? step(0.32, fract((p.y - at.y) / 0.72)) * step(abs(p.x - at.x), 0.22) : step(0.3, fract((p.x - at.x) / 0.62)) * step(abs(p.y - at.y), 0.28); c += mix(ink, vec3(1.0), 0.18) * (0.75 * smoothstep(0.07, 0.02, abs(d)) + 0.55 * bits * step(d, -0.1)) + ink * 0.16 * exp(-max(d, 0.0) * 0.9);
     }
     for (float i = 0.0; i < 4.0; i++) { vec2 at = vec2(7.5 + 15.0 * i, 5.2); float d = length(p - at); c = mix(c, vec3(0.008), box(p, vec2(at.x - 0.07, 0.4), vec2(at.x + 0.07, 5.0), 0.02)); c += vec3(1.0, 0.72, 0.40) * (0.9 * (1.0 - smoothstep(0.26, 0.38, d)) + 0.22 * exp(-d * 0.75)); }
     gl_FragColor = vec4(pow(max(c, 0.0), vec3(1.0 / 2.2)), 1.0);
+  }`;
+// A garden in the sun, far out of focus: trees, a hedge with something in bloom, and twigs of what is close, all of it round spots of light, as a lens makes them. Painted once.
+const GARDEN = /* glsl */`
+  varying vec2 u; ${HASH}
+  float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + 1.0), f.x), f.y); }
+  float trees(vec2 p) { return max(smoothstep(3.0, -3.0, p.y - 8.0 - 9.0 * noise(vec2(p.x * 0.13, 3.0)) - 2.5 * noise(p * 0.45)), 0.85 * smoothstep(0.0, 6.0, p.y - 25.0 + 11.0 * noise(vec2(p.x * 0.17, 11.0)))); }
+  void main() {
+    vec2 p = vec2(u.x * 60.0, u.y * 30.0); vec3 c = mix(vec3(0.985, 0.985, 0.95), vec3(0.79, 0.89, 0.975), smoothstep(6.0, 24.0, p.y));
+    c = mix(c, mix(vec3(0.55, 0.68, 0.45), vec3(0.76, 0.84, 0.60), noise(p * 0.22 + 5.0)), 0.9 * trees(p)); float low = smoothstep(6.5, 3.5, p.y + 1.6 * noise(vec2(p.x * 0.3, 7.0))); c = mix(c, mix(vec3(0.34, 0.48, 0.30), vec3(0.50, 0.63, 0.38), noise(p * 0.4)), 0.85 * low);
+    for (float l = 0.0; l < 4.0; l++) {
+      float r = 1.15 - 0.2 * l, gap = r * 1.25; vec2 at = p / gap + l * 17.3, id = floor(at);
+      for (float x = -1.0; x < 1.5; x++) for (float y = -1.0; y < 1.5; y++) {
+        vec2 k = id + vec2(x, y); float a = hash(k + 0.7 * l), b = hash(k + 31.0); vec2 mid = (k + vec2(a, b) - l * 17.3) * gap; float s = r * (0.55 + 0.45 * hash(k + 57.0)), d = length(p - mid), on = smoothstep(s, s * 0.86, d) * (0.82 + 0.18 * smoothstep(s * 0.5, s, d)), t = trees(mid), h = smoothstep(5.8, 4.0, mid.y); if (on <= 0.0) continue;
+        vec3 ink = b < 0.36 ? vec3(0.45, 0.60, 0.35) : b < 0.72 ? vec3(0.67, 0.79, 0.47) : b < 0.9 ? vec3(0.88, 0.92, 0.63) : vec3(0.99, 0.985, 0.90); ink = mix(ink, a < 0.10 ? vec3(0.97, 0.74, 0.78) : a < 0.17 ? vec3(0.99, 0.95, 0.90) : ink * 0.72, h);
+        c = mix(c, ink, on * max(t * 0.42 * step(0.3, a), h * 0.45));
+      }
+    }
+    gl_FragColor = vec4(mix(c, vec3(1.0, 0.99, 0.94), 0.16), 1.0);
   }`;
 const LIGHT = 'vec3 light(vec3 c) { return pow(max(c, 0.0), vec3(2.2)); } vec3 shown(vec3 c) { return pow(max(c, 0.0), vec3(1.0 / 2.2)) + (hash(gl_FragCoord.xy) - 0.5) / 160.0; }';
 
@@ -69,21 +87,23 @@ const KINDS = {
     const own = ROOMS.city.draw, drops = own.slice(own.indexOf('// Drops that sit'), own.indexOf('// dark and polished')).replace('0.4, wet)', '4.4, wet)');
     return { rt, made: [lights], live: () => paintInto(renderer, rt, lights), pars: /* glsl */`varying vec2 u; ${HASH} ${LIGHT} vec2 gFar; float under(float most) { return 1.0; }
       vec3 city(vec2 q, float blur) { q += gFar; return light(textureLod(uMap, vec2(q.x / 0.72 * 0.125 + 0.5, (q.y / 0.72 + 1.7) * 0.25), blur - 0.7).rgb); }
-      ${drops}`, paint: /* glsl */`vec2 q = vec2(on / 1.95, (vP.y - 3.2) / 4.6 - 1.7) * 0.72; gFar = vec2((o.x - 11.0) / 2.9, (o.y - 2.6) / 4.6 - 1.7) * 0.72 - q; gl_FragColor = vec4(shown(glass(pane(q) * 1.35)), 1.0);` };
+      ${drops}`, paint: /* glsl */`vec2 q = vec2(on / 1.95, (vP.y - 3.2) / 3.4 - 1.7) * 0.72; gFar = vec2((o.x - 2.0) / 4.6, (o.y - 0.7) / 6.1 - 1.7) * 0.72 - q; gl_FragColor = vec4(shown(glass(pane(q) * 1.35)), 1.0);` };
   },
   dusk: () => ({ pars: `${HASH} ${LIGHT} uniform sampler2D uClouds; uniform float uSun; float hill(float x, float a, float b) { return a * sin(x * 0.31 + b) + 0.5 * a * sin(x * 0.83 + b * 2.1) + 0.12 * a * sin(x * 3.1 + b); }`, uniforms: { uClouds: tile.clouds }, paint: /* glsl */`
-      float x = (o.x - uSun) * 0.72 + 3.4, y = o.y, up = clamp((y - 6.0) / 15.0, 0.0, 1.0); vec3 c = mix(vec3(1.0, 0.66, 0.33), mix(vec3(0.96, 0.52, 0.42), vec3(0.46, 0.40, 0.60), smoothstep(0.35, 1.0, up)), smoothstep(0.0, 0.45, up));
+      float x = (o.x - uSun) * 0.72 + 3.4, y = 8.6 + (o.y - 8.6) * 0.72, up = clamp((y - 6.0) / 15.0, 0.0, 1.0); vec3 c = mix(vec3(1.0, 0.66, 0.33), mix(vec3(0.96, 0.52, 0.42), vec3(0.46, 0.40, 0.60), smoothstep(0.35, 1.0, up)), smoothstep(0.0, 0.45, up));
       float cl = texture2D(uClouds, vec2(x * 0.010, y * 0.055)).b * 0.65 + texture2D(uClouds, vec2(x * 0.031 + 0.3, y * 0.14)).b * 0.35; c = mix(c, vec3(1.0, 0.80, 0.58), smoothstep(0.52, 0.66, cl) * 0.55 * (1.0 - 0.4 * up));
       float d = length(vec2(x - 3.4, y - 8.6)); c += vec3(1.0, 0.62, 0.26) * 0.55 * exp(-d * 0.28); c = mix(c, vec3(1.0, 0.95, 0.80), 1.0 - smoothstep(1.25, 1.38, d));
       c = mix(c, vec3(0.62, 0.36, 0.38), smoothstep(0.03, -0.03, y - 7.3 - hill(x, 0.55, 1.2))); c = mix(c, vec3(0.36, 0.21, 0.27), smoothstep(0.03, -0.03, y - 6.0 - hill(x, 0.7, 4.0))); c = mix(c, vec3(0.17, 0.10, 0.15), smoothstep(0.03, -0.03, y - 4.5 - hill(x, 0.5, 2.6)));
       gl_FragColor = vec4(shown(glass(light(min(c, 1.0)))), 1.0);` }),
-  // A garden in the sun, far out of focus
-  garden: ({ renderer }) => { const rt = leaves(renderer); return { rt, leaves: true, pars: `${HASH} ${LIGHT}`, paint: /* glsl */`
-      vec2 q = o.xy * vec2(0.72, 0.9), wind = vec2(sin(uTime * 0.31), 0.6 * sin(uTime * 0.23 + 1.0)); float a = textureLod(uMap, q * 0.05 + wind * 0.002, 3.2).r, b = textureLod(uMap, q.yx * vec2(-0.09, 0.09) + 0.37 + wind.yx * 0.002, 2.6).r, up = smoothstep(4.0, 21.0, o.y);
-      vec3 sky = mix(vec3(0.96, 0.97, 0.94), vec3(0.86, 0.93, 0.99), up), leaf = mix(vec3(0.62, 0.72, 0.50), vec3(0.42, 0.55, 0.36), b); vec3 c = mix(leaf, sky, clamp(0.25 + a * 0.55 + b * 0.35, 0.0, 1.0)); c = mix(c, vec3(1.0, 0.99, 0.95), 0.42); gl_FragColor = vec4(shown(glass(light(c))), 1.0);` }; },
+  // The leaves whose shade is in the sun move a little, and so do those in the garden.
+  garden: ({ renderer }) => {
+    const rt = leaves(renderer), far = target(1024, 512, { wrapS: THREE.MirroredRepeatWrapping, wrapT: THREE.ClampToEdgeWrapping }), m = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, vertexShader: FLAT, fragmentShader: GARDEN });
+    return { rt, leaves: true, made: [far, m], once: () => paintInto(renderer, far, m), uniforms: { uGarden: { value: far.texture } }, pars: `${HASH} ${LIGHT} uniform sampler2D uGarden;`, paint: /* glsl */`
+      vec2 wind = vec2(sin(uTime * 0.31 + o.x * 0.2), 0.6 * sin(uTime * 0.23 + 1.0 + o.x * 0.13)) * smoothstep(2.0, 16.0, o.y) * 0.12; gl_FragColor = vec4(shown(glass(light(textureLod(uGarden, vec2((o.x * 0.8 + wind.x + 30.0) / 60.0, (o.y * 0.8 + wind.y + 2.0) / 30.0), 0.0).rgb))), 1.0);` };
+  },
   street: ({ renderer, tubes, signs }) => {
     const rt = target(2048, 1024, { wrapS: THREE.MirroredRepeatWrapping, wrapT: THREE.ClampToEdgeWrapping }), m = new THREE.ShaderMaterial({ uniforms: { uTubeA: tubes[0], uTubeB: tubes[1], uSigns: { value: signs ? 1 : 0 } }, depthTest: false, depthWrite: false, vertexShader: FLAT, fragmentShader: STREET });
-    return { rt, made: [m], once: () => paintInto(renderer, rt, m), pars: `${HASH} ${LIGHT}`, paint: 'gl_FragColor = vec4(shown(glass(light(textureLod(uMap, vec2((o.x + 14.0) / 60.0, (o.y + 1.0) / 30.0), 1.1).rgb) * 1.15)), 1.0);' };
+    return { rt, made: [m], once: () => paintInto(renderer, rt, m), pars: `${HASH} ${LIGHT}`, paint: 'vec3 c = light(textureLod(uMap, vec2((o.x * 0.9 + 30.0) / 60.0, (o.y * 0.9 + 1.5) / 30.0), 0.9).rgb); c *= mix(0.42, 1.25, smoothstep(0.03, 0.30, max(c.r, max(c.g, c.b)))); gl_FragColor = vec4(shown(glass(c)), 1.0);' };
   },
   sky: () => ({ pars: `${HASH} ${LIGHT} uniform sampler2D uClouds;`, uniforms: { uClouds: tile.clouds }, paint: /* glsl */`
       float up = clamp(o.y / 24.0, 0.0, 1.0), cl = texture2D(uClouds, vec2(o.x * 0.006, o.y * 0.017)).b * 0.6 + texture2D(uClouds, vec2(o.x * 0.019 + 0.4, o.y * 0.05)).b * 0.4; vec3 c = mix(vec3(0.95, 0.965, 0.975), vec3(0.73, 0.845, 0.955), smoothstep(0.1, 1.0, up)); c = mix(c, vec3(1.0), smoothstep(0.44, 0.66, cl) * 0.75);

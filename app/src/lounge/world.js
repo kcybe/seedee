@@ -43,7 +43,7 @@ const SLICE = 8; // milliseconds of getting ready between two pictures of the pa
 const LIVES = { pane: 45, sun: 90, thing: 80, song: 80 }, SLOW = 2000; // milliseconds between two pictures of rain, of leaves in the sun, of a fire, and of a disc that turns on the other side of the room; and between two of the player from close by where the processor draws
 
 // The windows somebody has put in, as far as they are known, or null where a room has the one of its light.
-const windowsIn = (doc) => (Array.isArray(doc.windows) ? doc.windows.filter((q) => WINDOWS[q?.is]) : null);
+const isWindow = (q) => typeof q?.is === 'string' && Object.hasOwn(WINDOWS, q.is), windowsIn = (doc) => (Array.isArray(doc.windows) ? doc.windows.filter(isWindow) : null);
 
 function rendererOf(canvas) {
   const r = new THREE.WebGLRenderer({ canvas, failIfMajorPerformanceCaveat: false, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true });
@@ -146,7 +146,7 @@ export class World {
   // While a window is moved, for every move of the pointer: the hole goes along with it, and the glass and the frame. Where it can't be (`bad`) there is no hole, and its frame is held before the wall. It may be one that isn't in
   // the document yet. The light stays as it was.
   slide(q, bad = false) {
-    const all = windowsIn(this.doc) ?? [], own = !this.shell.theirs; this.shell.hang(all.includes(q) || !WINDOWS[q?.is] ? all : [...all, q], bad ? q : null); this.letKept(); if (own) this.paper(); this.choose(q, bad);
+    const all = windowsIn(this.doc) ?? [], own = !this.shell.theirs; this.shell.hang(all.includes(q) || !isWindow(q) ? all : [...all, q], bad ? q : null); this.letKept(); if (own) this.paper(); this.choose(q, bad);
   }
   // When it is let go, and whenever else the windows are others than before: holes, light, shadows and what mirrors itself, all as the document has it now.
   glaze() {
@@ -182,10 +182,11 @@ export class World {
     if (this.wall) { const c = this.wall; air.value.copy(c); lampTint.value.copy(this.lamp); roomTint.value.copy(c).multiplyScalar(0.92 / Math.max(c.r, c.g, c.b, 0.35)).lerp(new THREE.Color(1, 1, 1), 0.12); }
     sm.needsUpdate = false; info.autoReset = false; r.autoClear = false;
     // three.js puts walls and floor into the shadow maps too, and the blur mixes one wall with the next, which drew a dotted line down every corner. In the maps they are a little further out.
-    const { render } = sm, shell = this.shell?.group.children ?? [], put = (by) => { for (const o of shell) o.matrixWorld.premultiply(by); };
+    const { render } = sm, shell = this.shell?.group.children ?? [], frames = this.shell && !this.shell.S.through ? this.shell.frames : [], put = (by) => { for (const o of shell) o.matrixWorld.premultiply(by); };
+    const show = (on) => { for (const o of frames) o.visible = on; }; // a lamp somewhere over us isn't in the way of windows, though it may be beyond their wall
     sm.render = (lights, scene, camera) => {
       if (!sm.needsUpdate) return; put(OUT);
-      for (const l of lights) if (l.shadow.needsUpdate) { const { at } = l.userData, m = l.shadow.matrix; sm.needsUpdate = true; this.among(at && ((b) => { const { min, max } = local.copy(b).applyMatrix4(m); return min.x <= at[2] && max.x >= at[0] && min.y <= at[3] && max.y >= at[1]; }), () => deep(r, l.shadow, () => render.call(sm, [l], scene, camera))); }
+      for (const l of lights) if (l.shadow.needsUpdate) { if (l === this.key) show(false); const { at } = l.userData, m = l.shadow.matrix; sm.needsUpdate = true; this.among(at && ((b) => { const { min, max } = local.copy(b).applyMatrix4(m); return min.x <= at[2] && max.x >= at[0] && min.y <= at[3] && max.y >= at[1]; }), () => deep(r, l.shadow, () => render.call(sm, [l], scene, camera))); if (l === this.key) show(true); }
       sm.needsUpdate = false; put(IN);
     };
     try { return lamplit(job); } finally { sm.render = render; for (const [m, [map, power]] of worn) { m.envMap = map; m.envMapIntensity = power; } sm.needsUpdate = was.due; info.autoReset = was.reset; r.autoClear = autoClear; r.setClearColor(was.colour, was.alpha); }
@@ -288,7 +289,7 @@ export class World {
     // whoever looked up for a picture, or down for what stands in front, looks straight on again once it's about something else
     if (t !== this.chosen) { const { up } = this.aim; if (up && (!t || (t.side ? up < 0 : up > 0))) { this.aim.up = 0; this.wake?.(); } this.chosen = t; }
     const m = this.ring; this.bad(t, bad); if (!t) { if (m.visible) this.stir(); m.visible = false; return; }
-    if (WINDOWS[t.is]) { const u = m.material.uniforms, [x, y, z] = inRoom(t.side, ...t.at, 0.75); u.uSize.value.set(t.size[0] + 1, t.size[1] + 1, t.is === 'round' ? 1 : 0); u.uInk.value.set(this.shell.S.dark ? '#ffffff' : '#1d1d1f'); u.uBad.value = bad ? 1 : 0; m.position.set(x, y, z); m.rotation.set(0, { back: 0, left: 90, right: -90 }[t.side] * DEG, 0); m.visible = true; this.stir(); return; }
+    if (isWindow(t)) { const u = m.material.uniforms, [x, y, z] = inRoom(t.side, ...t.at, 0.75); u.uSize.value.set(t.size[0] + 1, t.size[1] + 1, t.is === 'round' ? 1 : 0); u.uInk.value.set(this.shell.S.dark ? '#ffffff' : '#1d1d1f'); u.uBad.value = bad ? 1 : 0; m.position.set(x, y, z); m.rotation.set(0, { back: 0, left: 90, right: -90 }[t.side] * DEG, 0); m.visible = true; this.stir(); return; }
     const q = t.is ? t : shelfBox(this.doc); if (!q) { m.visible = false; return; } // the records on the wall are one thing, and there may be none
     const def = PIECES[t.is] ?? { wall: true }, u = m.material.uniforms, p = def.wall ? null : t === this.doc.board ? { ...boardAt(this.doc), y: 0 } : standing(this.doc, t);
     u.uSize.value.set(...sizeOf(q), def.round ? 1 : 0); u.uInk.value.set(this.shell.S.dark ? '#ffffff' : '#1d1d1f'); u.uBad.value = bad ? 1 : 0;

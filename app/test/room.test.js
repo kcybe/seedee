@@ -165,4 +165,18 @@ suite('furnishing one’s own', (it) => [
     const at = () => page.evaluate(() => `${window.__visit.world.doc.things.at(-1).at}`), was = await at(); let moved; for (const key of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']) { await page.keyboard.press(key); if ((moved = await at()) !== was) break; } assert.notEqual(moved, was, 'the arrows move it, and don’t go along the pieces');
     await tile(a, 5); assert.equal((await here(a)).length, 3, 'another one, without putting that one down first'); assert.equal(await chosen.locator('b').textContent(), names[5]); await page.keyboard.press('Escape'); await page.locator('.deco-tabs').waitFor(); assert.equal(await page.locator('.deco').count(), 1);
   }),
+  it('has the windows that are put into its walls, and only those', async ({ s, on }) => {
+    const ada = await seen(s, 'Ada'), q = { is: 'picture', side: 'back', at: [12, 14], size: [12, 9] }, poster = { is: 'poster', side: 'left', exact: [12, 13], tint: 'sun' }; await furnish(s, ada, { ...ROOM, things: [], more: [poster], windows: [], finish: { needs: 2 } });
+    const a = await on({ as: ada, at: '/people/ada/room', viewport: { width: 480, height: 360 } }); await inside(a);
+    const r = await a.page.evaluate((q) => {
+      const { world: w } = window.__visit, r = w.renderer, gl = r.getContext(), v = w.camera.position.clone(), at = (q) => { w.see(); return w.screen(v.set(q.at[0] - 16.25, q.at[1], -13.75)); }, got = {}, hangs = (o) => [...w.furniture.values()][0].visible;
+      const ink = () => { const [x, y] = at(q), b = new Uint8Array(4), k = r.getPixelRatio(); window.__noDraw = false; w.stir(true); w.draw(); gl.readPixels((x + w.f.x) * k, (w.H - y - w.f.y) * k, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, b); window.__noDraw = true; return [...b]; };
+      got.wall = ink(); got.none = [w.shell.frames.length, w.shell.pane.children.length, w.windowAt(...at(q))]; w.slide(q, true); got.held = [w.shell.frames.length, w.shell.pane.children.length]; w.slide(q); got.cut = [w.shell.pane.children.length, w.doc.windows.length];
+      w.doc.windows = [q]; w.glaze(); w.choose(null); got.glass = ink(); got.there = w.windowAt(...at(q)) === q; got.side = w.wallAt(...at(q)).side; w.show({ ...w.doc, windows: [] }, w.ids); got.again = ink(); got.left = w.shell.frames.length;
+      w.show({ ...w.doc, windows: [q, null, { is: 'constructor' }, { is: 'porthole', side: 'back' }] }, w.ids); got.known = w.shell.frames.length === got.held[0]; w.show({ ...w.doc, windows: null }, w.ids); got.own = w.shell.theirs;
+      got.inside = hangs(); const { open } = w; w.open = 0; w.rect = { x: 0, y: 0, w: 300, h: 300 }; w.see(true); got.outside = hangs(); w.open = open; w.see(); return got;
+    }, q), apart = (a, b) => Math.max(...a.map((v, i) => Math.abs(v - b[i])));
+    assert.deepEqual(r.none, [0, 0, null]); assert.ok(r.held[0] > 0 && r.held[1] === 0, 'where it can’t be there is a frame and no hole'); assert.deepEqual(r.cut, [1, 0], 'moved, it isn’t in the room yet'); assert.ok(apart(r.wall, r.glass) > 12, `${r.wall} and ${r.glass}`); assert.ok(r.there); assert.equal(r.side, 'back');
+    assert.deepEqual(r.again, r.wall, 'without it the wall is as it was'); assert.equal(r.left, 0); assert.ok(r.known, 'what isn’t known is left out'); assert.equal(r.own, false); assert.deepEqual([r.inside, r.outside], [true, false], 'what hangs on the wall that is cut away goes with it');
+  }),
 ]);
