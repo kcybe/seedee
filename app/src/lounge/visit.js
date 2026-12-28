@@ -20,7 +20,7 @@ const FADE = 240;     // milliseconds, for who wants no movement, or has a compu
 const MOST = 12.5;    // milliseconds a picture of the room may take. With more, it gets fewer pixels.
 const WIDE = 256, FINE = 640; // of a cover on the wall, and of one that somebody holds
 const STILLS = 6;
-const LOWEST = 320, FOLDS = 300; // pixels: a room isn't made lower than that for what one decorates with. And in how many milliseconds it is.
+const LOWEST = 320, LOW = 200, FOLDS = 300; // pixels: a room isn't made lower than that for what one decorates with, nor than the second when most of that lies beside it. And in how many milliseconds it is.
 const calm = matchMedia('(prefers-reduced-motion: reduce)'), stills = new Map();
 
 // A colour of the page as it comes out on the screen. A look may say its own in ways three.js can't read.
@@ -162,7 +162,7 @@ export class Visit {
   // What lies over the room is in here, just as large.
   lodge(house) { this.house = house; if (house && this.world?.f.w > 1) this.#lay(this.world.f); }
   // What one decorates with is so high, and what lies beside the room so wide, and the room gets out of its way.
-  tray(high, wide = 0) { const l = this.low, to = high ? clamp(high, 0, Math.max(0, this.f.h - LOWEST)) : 0, less = clamp(wide, 0, Math.max(0, this.f.w - LOWEST)); if (to === l.to && less === l.less) return; Object.assign(l, { from: l.is, to, was: l.wide, less, t: calm.matches || this.slow ? 1 : 0 }); if (l.t) { l.is = to; l.wide = less; this.#frame(); } }
+  tray(high, wide = 0) { const l = this.low, to = high ? clamp(high, 0, Math.max(0, this.f.h - (wide ? LOW : LOWEST))) : 0, less = clamp(wide, 0, Math.max(0, this.f.w - LOWEST)); if (to === l.to && less === l.less) return; Object.assign(l, { from: l.is, to, was: l.wide, less, t: calm.matches || this.slow ? 1 : 0 }); if (l.t) { l.is = to; l.wide = less; this.#frame(); } }
   #fold(dt) { const l = this.low; if (l.t >= 1) return; l.t = Math.min(1, l.t + dt * 1000 / FOLDS); const k = 1 - (1 - l.t) ** 3; l.is = l.from + (l.to - l.from) * k; l.wide = l.was + (l.less - l.was) * k; this.#frame(); }
 
   // Once for each picture of the screen, from the engine.
