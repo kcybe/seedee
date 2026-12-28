@@ -9,6 +9,7 @@ export const FINISHES: Record<Finish, string> = { aluminium: 'Aluminium', black:
 // The players, each with the finish it is at its best in. What they look like is in cd/models. A name here is a part of codes, so it is of plain letters, and no finish has it.
 export const MODELS = {
   classic: { name: 'Classic', finish: 'aluminium' },
+  atelier: { name: 'Atelier', finish: 'white' },
 } satisfies Record<string, { name: string; finish: Finish }>;
 export type ModelId = keyof typeof MODELS;
 export const MODEL_IDS = Object.keys(MODELS) as ModelId[];
