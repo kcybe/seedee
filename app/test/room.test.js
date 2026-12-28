@@ -166,7 +166,7 @@ suite('furnishing one’s own', (it) => [
     await tile(a, 5); assert.equal((await here(a)).length, 3, 'another one, without putting that one down first'); assert.equal(await chosen.locator('b').textContent(), names[5]); await page.keyboard.press('Escape'); await page.locator('.deco-tabs').waitFor(); assert.equal(await page.locator('.deco').count(), 1);
   }),
   it('has the windows that are put into its walls, and only those', async ({ s, on }) => {
-    const ada = await seen(s, 'Ada'), q = { is: 'picture', side: 'back', at: [12, 14], size: [12, 9] }, poster = { is: 'poster', side: 'left', exact: [12, 13], tint: 'sun' }; await furnish(s, ada, { ...ROOM, things: [], more: [poster], windows: [], finish: { needs: 2 } });
+    const ada = await seen(s, 'Ada'), q = { is: 'picture', side: 'back', at: [12, 14], size: [12, 9] }, poster = { is: 'poster', side: 'right', exact: [12, 13], tint: 'sun' }; await furnish(s, ada, { ...ROOM, things: [], more: [poster], windows: [], finish: { needs: 2 } });
     const a = await on({ as: ada, at: '/people/ada/room', viewport: { width: 480, height: 360 } }); await inside(a);
     const r = await a.page.evaluate((q) => {
       const { world: w } = window.__visit, r = w.renderer, gl = r.getContext(), v = w.camera.position.clone(), at = (q) => { w.see(); return w.screen(v.set(q.at[0] - 16.25, q.at[1], -13.75)); }, got = {}, hangs = (o) => [...w.furniture.values()][0].visible;

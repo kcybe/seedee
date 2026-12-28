@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { DEEP, arch, outline, panes } from './openings.js';
 import { Piece, lathe, slab } from './shape.js';
 
+// A moulding slopes down to the wall: a side that stands square on it is thinner than a dot from the other end of the room, and then a broken line.
 const { PI, cos, sin, hypot, abs, min } = Math, OVER = 0.3, IN = 0.2; // how far the frame lies on the wall, and in the hole
 // A moulding along a way: `profile` is its cut, as [inwards, out of the wall], with its body on the left. Where the way bends a little it goes round, and at a corner it is mitred.
 function moulding(way, profile, { closed = true, open = false } = {}) {
@@ -49,7 +50,7 @@ const MAKE = {
   // Two sashes, one before the other, that slide up and down. They meet in the middle, where the catch is.
   sash(f) {
     const { w, h, q } = f, { across, down } = panes(q), y0 = -h / 2 + 0.18, x = w / 2 - IN, y = h / 2 - IN, mid = (y0 + y) / 2;
-    f.line().run([[w / 2, -h / 2 + 0.2], [w / 2, h / 2], [-w / 2, h / 2], [-w / 2, -h / 2 + 0.2]], [[-OVER, 0], [-OVER, 0.17], [-0.26, 0.21], [-0.2, 0.21], [-0.16, 0.16], [-0.12, 0.115], [0.09, 0.1], [0.12, 0.14], [0.18, 0.14], [0.22, 0.1], [0.22, 0]].reverse(), { closed: false, open: true });
+    f.line().run([[w / 2, -h / 2 + 0.2], [w / 2, h / 2], [-w / 2, h / 2], [-w / 2, -h / 2 + 0.2]], [[-OVER, 0], [-0.25, 0.15], [-0.22, 0.2], [-0.19, 0.2], [-0.16, 0.16], [-0.12, 0.115], [0.09, 0.1], [0.12, 0.14], [0.18, 0.14], [0.22, 0.1], [0.22, 0]].reverse(), { closed: false, open: true });
     f.sill(); for (const s of [-1, 1]) { f.bar([s * (x - 0.05), y0], [s * (x - 0.05), y], 0.12, 0.12, -0.26); f.bar([s * (x - 0.05), y0], [s * (x - 0.05), y], 0.1, 0.1, -0.56); } f.bar([-x, y - 0.05], [x, y - 0.05], 0.12, 0.12, -0.26);
     for (const [from, to, z] of [[y0, mid + 0.14, -0.3], [mid - 0.14, y, -0.6]]) {
       const low = from === y0, foot = low ? 0.5 : 0.28, head = low ? 0.28 : 0.38, side = 0.36, a = x - side, b0 = from + foot, b1 = to - head;
@@ -64,7 +65,7 @@ const MAKE = {
   // One large pane in a box of boards that stands out of the wall a little. A wide one has two narrow wings that open.
   picture(f) {
     const { w, h, q } = f, { post } = panes(q), x = w / 2 - 0.1, y = h / 2 - 0.1, z = -0.62;
-    f.line(0.2).run(outline(q), [[-0.24, 0], [-0.24, 0.3], [-0.21, 0.34], [IN - 0.03, 0.34], [IN, 0.31], [IN, 0]].reverse(), { open: true });
+    f.line(0.2).run(outline(q), [[-OVER, 0], [-0.21, 0.27], [-0.16, 0.34], [IN - 0.03, 0.34], [IN, 0.31], [IN, 0]].reverse(), { open: true });
     f.add('wood', slab(w - 2 * IN + 0.02, 0.14, 1.3, 0.05), { at: [0, -h / 2 + IN + 0.05, -0.1], seed: 0.61 });
     f.run(rect(-x, -y, x, y), batten(0, 0.34, z - 0.4, z, 0.05)); f.run(rect(-x + 0.34, -y + 0.34, x - 0.34, y - 0.34), [[-0.02, z - 0.3], [-0.02, z - 0.1], [0.07, z - 0.16], [0.07, z - 0.3]].reverse());
     if (!post) return; for (const s of [-1, 1]) {
@@ -76,7 +77,7 @@ const MAKE = {
   tall(f) {
     const { w, h, q } = f, { across, down, spokes } = panes(q), up = arch(q), x = w / 2 - IN, y0 = -h / 2 + 0.16, ys = h / 2 - up, z = -0.66, kick = min(2.1, (ys - y0) * 0.2), rise = up - IN;
     const way = outline(q, 0, 16), over = way.slice(1, -1); f.line();
-    f.run([[w / 2, -h / 2], ...over, [-w / 2, -h / 2]], [[-OVER, 0], [-OVER, 0.12], [-0.27, 0.16], [-0.2, 0.16], [-0.17, 0.1], [-0.05, 0.085], [0.0, 0.13], [0.05, 0.21], [0.17, 0.21], [0.22, 0.17], [0.22, 0]].reverse(), { closed: false, open: true });
+    f.run([[w / 2, -h / 2], ...over, [-w / 2, -h / 2]], [[-OVER, 0], [-0.25, 0.13], [-0.21, 0.16], [-0.18, 0.16], [-0.17, 0.1], [-0.05, 0.085], [0.0, 0.13], [0.05, 0.21], [0.17, 0.21], [0.22, 0.17], [0.22, 0]].reverse(), { closed: false, open: true });
     for (const s of [-1, 1]) f.add('wood', slab(0.62, 0.75, 0.27, 0.05), { at: [s * (w / 2 + 0.02), -h / 2 + 0.375, 0.135], seed: 0.4 }); f.add('wood', slab(w, 0.18, 1.25, 0.05), { at: [0, -h / 2 + 0.09, -0.4], seed: 0.61 });
     f.run(outline(q, 0.16, 16), batten(0, 0.22, z - 0.3, z)); f.bar([-x, ys], [x, ys], 0.26, 0.34, z + 0.03);
     for (const s of [-1, 1]) {
@@ -94,7 +95,7 @@ const MAKE = {
   // A ring, turned in steps, and in it a wheel.
   round(f) {
     const { w, h, q } = f, { spokes, ring } = panes(q), z = -0.56, a = w / 2 - 0.44, b = h / 2 - 0.44, way = outline(q, 0, 12), hub = min(a, b) * ring;
-    f.line().run(way, [[-OVER, 0], [-OVER, 0.13], [-0.27, 0.18], [-0.2, 0.2], [-0.13, 0.18], [-0.1, 0.13], [-0.04, 0.13], [0, 0.22], [0.05, 0.29], [0.12, 0.31], [0.18, 0.29], [0.22, 0.22], [0.22, 0]].reverse(), { open: true });
+    f.line().run(way, [[-OVER, 0], [-0.25, 0.14], [-0.21, 0.19], [-0.17, 0.2], [-0.13, 0.18], [-0.1, 0.13], [-0.04, 0.13], [0, 0.22], [0.05, 0.29], [0.12, 0.31], [0.18, 0.29], [0.22, 0.22], [0.22, 0]].reverse(), { open: true });
     f.run(way, [[0.18, z - 0.34], [0.18, z - 0.04], [0.21, z], [0.36, z], [0.4, z - 0.03], [0.46, z - 0.13], [0.46, z - 0.34]].reverse());
     const wide = min(w, h) > 6 ? 0.13 : 0.12; for (let i = 0; i < spokes / 2; i++) { const t = (i / spokes) * 2 * PI, c = cos(t), s = sin(t); if (!hub) f.bar([-c * a, -s * b], [c * a, s * b], wide, 0.2, z - 0.06 - i * 0.002, { r: 0.05 }); else for (const k of [-1, 1]) f.bar([k * c * hub, k * s * hub], [k * c * a, k * s * b], wide, 0.2, z - 0.06, { r: 0.05 }); }
     if (hub) f.run(Array.from({ length: 32 }, (_, i) => [cos((i / 16) * PI) * hub, sin((i / 16) * PI) * hub]), batten(-0.08, 0.08, z - 0.26, z - 0.04, 0.045)); else f.knob(0, 0, z - 0.07, [[0, 0.1], [0.12, 0.08], [0.2, 0.02], [0.2, 0]].reverse());

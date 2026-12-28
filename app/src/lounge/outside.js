@@ -15,8 +15,8 @@ const BEYOND = /* glsl */`
   const vec2 AWAY = vec2(${f(W / 2 + FAR)}, ${f(D / 2 + FAR)});
   // Where one looks at behind this point: along the walls of that large room, from the middle of the one at the back, and up. And how far that is.
   vec3 beyond() {
-    vec3 d = normalize(vP - cameraPosition); vec2 t = (vec2(sign(d.x) * AWAY.x, -AWAY.y) - vP.xz) / vec2(abs(d.x) < 1e-5 ? 1e-5 : d.x, min(d.z, -1e-5)); float k = min(t.x, t.y); vec3 p = vP + d * k;
-    return vec3(t.y <= t.x ? p.x : sign(d.x) * (AWAY.x + p.z + AWAY.y), vP.y + (vP.y - mix(${f(EYE)}, cameraPosition.y, ${f(SOFT)})) * k / length(vP - cameraPosition), k);
+    vec3 d = normalize(vP - cameraPosition); float s = d.x < 0.0 ? -1.0 : 1.0; vec2 t = vec2((AWAY.x - s * vP.x) / max(abs(d.x), 1e-5), (AWAY.y + vP.z) / max(-d.z, 1e-5)); float k = min(t.x, t.y); vec3 p = vP + d * k;
+    return vec3(t.y <= t.x ? p.x : s * (AWAY.x + p.z + AWAY.y), vP.y + (vP.y - mix(${f(EYE)}, cameraPosition.y, ${f(SOFT)})) * k / length(vP - cameraPosition), k);
   }
   // Glass: darker towards the frame, and the flatter one looks at it the more of the room is in it.
   vec3 glass(vec3 c) {
