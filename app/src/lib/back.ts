@@ -2,13 +2,13 @@
 import type { AnyRouter } from '@tanstack/react-router';
 import { userIn } from './use';
 
-let within: (() => void) | null = null, left: unknown;
-/** Something is open inside the page, and a step back only shuts that. Gives what ends it. */
-export function inside(out: () => void) { within = out; return () => { if (within === out) within = null; }; }
+const within: (() => void)[] = []; let left: unknown;
+/** Something is open inside the page, and a step back only shuts that, or first what was opened in it. Gives what ends it. */
+export function inside(out: () => void) { within.push(out); return () => { const at = within.lastIndexOf(out); if (at >= 0) within.splice(at, 1); }; }
 
 /** Out of what is open inside the page, or else to the page somebody came from. Who came from none, as the address was opened by itself, gets to the shelf, and out of a room to whose it is. */
 export function stepBack(router: AnyRouter): void {
-  if (within) return within();
+  if (within.length) return within.at(-1)!();
   const { history } = router, now = history.location, at = location.href;
   if (left === now || now.pathname === '/') return; // that step is on its way, and a second one could lead out of Seedee
   left = now;

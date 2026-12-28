@@ -39,7 +39,7 @@ export class Visit {
   // `engine` lends the canvas, `on` hears what happens: `tell` a few words about how things are (lib/lounge.ts)
   constructor(engine, tell) {
     this.engine = engine; this.tell = tell; this.frame = (now) => this.tick(now); this.open = this.v = this.goal = 0; this.el = null; this.last = 0; this.over = false; this.lean = { az: 0, el: 0, up: 0 }; this.to = { az: 0, el: 0 };
-    this.dpr = undefined; this.fresh = new Set(); this.landing = []; this.between = []; this.house = null; this.low = { is: 0, from: 0, to: 0, t: 1 };
+    this.dpr = undefined; this.fresh = new Set(); this.landing = []; this.between = []; this.house = null; this.low = { is: 0, from: 0, to: 0, t: 1, wide: 0, was: 0, less: 0 };
     this.stop = worn.follow(() => { this.dyed = true; }); // the page may have another colour now
     // The graphics card lost all there was. Whoever is there gets it anew, as it is by now, and goes on from where they are; on the shelf that can wait until the next visit.
     this.lost = () => { this.ready = false; this.key = null; stills.clear(); try { this.world?.dispose(); } catch { /* it is gone with all there was */ } if (this.of && !this.away) { this.tell({ ready: false }); void this.#begin(); } };
@@ -157,13 +157,13 @@ export class Visit {
 
   // ---------- its frame ----------
   #measure() { this.f = frame(); this.world.under = this.f.under; this.world.on(this.#colour()); this.#frame(); }
-  #frame() { const { x, y, w, h, round } = this.f, r = window.devicePixelRatio || 1, f = { x, y, w, h: Math.round((h - this.low.is) * r) / r, round }; this.world.frame(f, this.stage.w, this.stage.h); this.#lay(f); }
-  #lay({ x, y, w, h }) { if (this.house) Object.assign(this.house.style, { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px` }); }
+  #frame() { const { x, y, w, h, round } = this.f, r = window.devicePixelRatio || 1, f = { x, y, w: Math.round((w - this.low.wide) * r) / r, h: Math.round((h - this.low.is) * r) / r, round }; this.world.frame(f, this.stage.w, this.stage.h); this.#lay(f); }
+  #lay({ x, y, w, h }) { if (this.house) { Object.assign(this.house.style, { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px` }); this.house.style.setProperty('--top', `${y}px`); } }
   // What lies over the room is in here, just as large.
   lodge(house) { this.house = house; if (house && this.world?.f.w > 1) this.#lay(this.world.f); }
-  // What one decorates with is so high, and the room gets out of its way.
-  tray(high) { const l = this.low, to = high ? clamp(high, 0, Math.max(0, this.f.h - LOWEST)) : 0; if (to === l.to) return; Object.assign(l, { from: l.is, to, t: calm.matches || this.slow ? 1 : 0 }); if (l.t) { l.is = to; this.#frame(); } }
-  #fold(dt) { const l = this.low; if (l.t >= 1) return; l.t = Math.min(1, l.t + dt * 1000 / FOLDS); l.is = l.from + (l.to - l.from) * (1 - (1 - l.t) ** 3); this.#frame(); }
+  // What one decorates with is so high, and what lies beside the room so wide, and the room gets out of its way.
+  tray(high, wide = 0) { const l = this.low, to = high ? clamp(high, 0, Math.max(0, this.f.h - LOWEST)) : 0, less = clamp(wide, 0, Math.max(0, this.f.w - LOWEST)); if (to === l.to && less === l.less) return; Object.assign(l, { from: l.is, to, was: l.wide, less, t: calm.matches || this.slow ? 1 : 0 }); if (l.t) { l.is = to; l.wide = less; this.#frame(); } }
+  #fold(dt) { const l = this.low; if (l.t >= 1) return; l.t = Math.min(1, l.t + dt * 1000 / FOLDS); const k = 1 - (1 - l.t) ** 3; l.is = l.from + (l.to - l.from) * k; l.wide = l.was + (l.less - l.was) * k; this.#frame(); }
 
   // Once for each picture of the screen, from the engine.
   tick(now) {
@@ -240,7 +240,7 @@ export class Visit {
   // Nobody looks at it now, and the shelf has its canvas back. What was made stays a little, for who comes right back.
   quit() {
     this.let(); this.el = null; this.open = this.goal = this.v = 0; this.flying = false; for (const f of this.landing.splice(0)) f(false); if (!this.ready) this.key = null;
-    const w = this.world; if (w) { w.open = w.close = w.row.out = 0; w.way = null; w.choose(null); for (const k in w.aim) w.aim[k] = w.look[k] = 0; } this.told = this.later = this.mid = null; this.inside = false; Object.assign(this.low, { is: 0, to: 0, t: 1 });
+    const w = this.world; if (w) { w.open = w.close = w.row.out = 0; w.way = null; w.choose(null); for (const k in w.aim) w.aim[k] = w.look[k] = 0; } this.told = this.later = this.mid = null; this.inside = false; Object.assign(this.low, { is: 0, to: 0, t: 1, wide: 0, less: 0 });
     this.#unpose(); delete document.body.dataset.lounge; this.engine.lend(null); this.away = true; this.tell({ at: 'page', shelf: false, front: null });
   }
   dispose() { this.stop(); this.stage?.renderer.domElement.removeEventListener('webglcontextrestored', this.lost); this.world?.dispose(); this.world = null; this.key = null; covers.clear(); asked.clear(); }

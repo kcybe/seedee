@@ -271,6 +271,28 @@ export class World {
     const v = this.roomView(), wide = v.h * this.w / this.h, loose = clamp((32 - wide) / 2, 0, 9) + 7 * this.aim.near, a = this.aim, k = loose > 1 ? 0.35 : 1;
     a.az = clamp(a.az - dx * 34 * k, -13, 13); a.el = clamp(a.el + dy * 16, -5, 8); a.x = clamp(a.x - dx * wide * 0.9, -loose, loose); this.wake?.();
   }
+  // Turns the eye as little as it takes for a thing to be in sight, or as near the middle as it gets, and steps back if one had come too close for that. Gives how much of it can be seen then.
+  seek(t, middle = false) {
+    const o = t === this.doc.board ? this.board : this.furniture.get(t); if (!o) return 0; const { look, aim } = this, was = { ...look }, from = { ...aim }, def = PIECES[t.is], b = new THREE.Box3().setFromObject(o); if (def.wall) { b.min.set(o.position.x - def.size[0] / 2, o.position.y - def.size[1] / 2, BACK); b.max.set(b.min.x + def.size[0], b.min.y + def.size[1], BACK + 1); } else if (def.hangs) b.max.y = Math.min(b.max.y, def.hangs + def.high / 2); // without what it throws on the wall, or hangs by
+    const corners = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => new THREE.Vector3(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z)); let best = null;
+    const part = (at, size) => { const a = Math.min(...at) / size, b = Math.max(...at) / size; return clamp((Math.min(b, 0.98) - Math.max(a, 0.02)) / Math.min(0.96, Math.max(0.001, b - a)), 0, 1); }; // how much of it is within the picture
+    const test = (to) => {
+      Object.assign(look, aim, to); this.see(false); const at = corners.map((c) => this.screen(c)), xs = at.map((p) => p[0]), all = part(xs, this.w) * part(at.map((p) => p[1]), this.h), off = Math.abs(Math.min(...xs) + Math.max(...xs) - this.w) / this.w;
+      const cost = Math.max(0, 0.97 - all) * 100 + (middle ? off * 3 : 0) + Math.abs(to.x - from.x) * 0.05 + (Math.abs(to.az - from.az) + Math.abs(to.el - from.el)) * 0.03; if (!best || cost < best.cost) best = { cost, all, to };
+    };
+    for (const near of from.near ? [from.near, from.near / 2, 0] : [0]) {
+      look.near = near; test({ ...from, near }); if (best.all < 0.97 || middle) { const wide = clamp((32 - this.roomView().h * this.w / this.h) / 2, 0, 9) + 7 * near; for (const el of [from.el, 0, 6]) for (const az of [from.az, -12, -6, 0, 6, 12]) for (const k of [-1, -0.67, -0.33, 0, 0.33, 0.67, 1]) test({ x: wide * k, az, el, near }); }
+      if (best.all >= 0.97) break;
+    }
+    Object.assign(aim, best.to, { sway: 0, rise: 0 }); Object.assign(look, aim); this.see(false); const free = this.free(o, b); Object.assign(look, was); this.see(false); this.stir(); return best.all * free;
+  }
+  // How much of what fills the box `b` nothing stands in front of, going by the boxes of the others.
+  free(o, b) {
+    const eye = this.camera.position, others = [...this.furniture].filter(([t, f]) => f !== o && !PIECES[t.is].lies && !PIECES[t.is].wall).map(([, f]) => f.userData.box); if (o !== this.board) others.push(new THREE.Box3().setFromObject(this.body));
+    const ray = new THREE.Ray(eye), at = new THREE.Vector3(), hit = new THREE.Vector3(); let n = 0;
+    for (const x of [0.15, 0.5, 0.85]) for (const y of [0.3, 0.6, 0.95]) { at.set(b.min.x + (b.max.x - b.min.x) * x, b.min.y + (b.max.y - b.min.y) * y, (b.min.z + b.max.z) / 2); const far = eye.distanceTo(at); ray.lookAt(at); if (!others.some((k) => ray.intersectBox(k, hit) && hit.distanceTo(eye) < far - 0.5)) n++; }
+    return n / 9;
+  }
   nearer(by) { this.aim.near = clamp(this.aim.near + by, 0, 1); this.turn(0, 0); }
   shelfView() {
     const tall = this.w < this.h * 0.95, b = boardAt(this.doc), v = tall ? { y: 0.62, z: -0.9, el: 16, h: 4.3, w: 2.15 } : { y: 0.40, z: -0.9, el: 15.5, h: 3.3, w: 3.7 }, c = Math.cos(b.ry), s = Math.sin(b.ry), px = SPOT.player[0], pz = SPOT.player[1] + v.z;

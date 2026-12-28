@@ -6,11 +6,11 @@
   --ink: var(--sheet-ink, #1d1d1f); --room: var(--sheet-room, #f6f6f8); --soft: var(--sheet-soft, #5c5c62); --hair: var(--sheet-hair, #dcdce1); --fill: var(--sheet-fill, #e9e9ed); --on-ink: var(--sheet-on-ink, #fff);
   --raised: var(--sheet-raised, #fff); --pressed: var(--sheet-pressed, #dadae0); --blank: var(--sheet-blank, #d8d8dd); color-scheme: var(--sheet-scheme, only light); color: var(--ink);
 }
-.deco-card { background: color-mix(in srgb, var(--room) 96%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 9%, transparent), 0 14px 40px -12px rgb(0 0 0 / .4); } /* only what comes up over the room for a moment: the colours, and the list for the keyboard */
+.deco-card { background: color-mix(in srgb, var(--room) 96%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 9%, transparent), 0 14px 40px -12px rgb(0 0 0 / .4); } /* only what comes up over the room for a moment: the colours */
 .deco-floor { position: absolute; inset: 0; touch-action: none; outline: 0; -webkit-touch-callout: none; } .deco-floor[data-over] { cursor: grab; } .deco[data-holding], .deco[data-holding] .deco-floor { cursor: grabbing; }
 .deco-floor:focus-visible { box-shadow: inset 0 0 0 3px #fff, inset 0 0 0 5px #1d1d1f; border-radius: var(--round, 0); }
 .deco svg { width: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
-.deco :focus-visible { outline-offset: 2px; } :is(.deco-strip, .deco-list, .deco-head) :focus-visible { outline-offset: -2px; }
+.deco :focus-visible { outline-offset: 2px; } :is(.deco-strip, .deco-head) :focus-visible { outline-offset: -2px; }
 
 /* As far as the edges of the window: a row of pieces that goes on is cut off there, and not at an edge nobody can see */
 .deco-foot { position: fixed; inset: auto 0 var(--below); padding: 0 var(--right) 0 var(--left); --off: 14px; animation: deco .35s var(--ease); } @keyframes deco { from { opacity: 0; translate: 0 10px; } }
@@ -38,7 +38,7 @@
 .deco-tiles p { align-self: center; margin: 0 auto; color: var(--soft); } .deco-tiles p button { min-height: 40px; font-weight: 600; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 .deco-covers { align-items: center; gap: 10px; padding-left: var(--left); } .deco-covers p { flex: none; width: 88px; margin: 0; font-size: 14px; line-height: 1.35; font-variant-numeric: tabular-nums; } .deco-covers > button { position: relative; width: calc(var(--tile) + 8px); height: calc(var(--tile) + 8px); padding: 0; border-radius: 6px; } .deco-covers canvas { display: block; width: 100%; height: 100%; border-radius: 6px; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .15); background: var(--blank); }
 .deco-covers [aria-pressed=true] canvas { box-shadow: 0 0 0 2px var(--room), 0 0 0 4px var(--ink); } .deco .deco-covers svg { position: absolute; right: 6px; bottom: 6px; width: 22px; padding: 3px; border-radius: 50%; background: var(--ink); color: var(--on-ink); stroke-width: 3; } .deco-covers button:not([aria-pressed=true]) svg { display: none; }
-@media (hover: hover) { :is(.deco-tiles > button, .deco-plain:not([aria-disabled=true]), .deco-list button):hover { background: var(--fill); } .deco-chips button:hover { color: var(--ink); } }
+@media (hover: hover) { :is(.deco-tiles > button, .deco-plain:not([aria-disabled=true])):hover { background: var(--fill); } .deco-chips button:hover { color: var(--ink); } }
 
 .deco-dots { align-items: center; margin-left: -6px; } :is(.deco-dot, .deco-any) { flex: none; position: relative; width: 38px; height: 40px; border-radius: 12px; } .deco-find .deco-dots { margin-left: 8px; }
 :is(.deco-dot, .deco-any)::before { content: ''; position: absolute; inset: 7px 6px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 22%, transparent); }
@@ -56,20 +56,18 @@
 
 @media (min-width: 900px) { .deco-mixer[data-aside=right] { left: auto; right: calc(var(--right) + var(--gap)); } }
 
-/* For the keyboard: it shows while it is in there */
-.deco-list { position: absolute; left: var(--gap); top: var(--gap); width: 236px; max-height: max(120px, 100% - 280px); padding: 10px 6px; border-radius: 20px; overflow: auto; scrollbar-width: none; transition: opacity .15s; } .deco-list::-webkit-scrollbar { display: none; } .deco-list:not(:focus-within) { opacity: 0; pointer-events: none !important; }
-.deco-list p { padding: 0 12px 8px; font-size: 13px; color: var(--soft); } .deco-list button { display: block; width: 100%; padding: 8px 12px; border-radius: 10px; text-align: left; } .deco-list [aria-current] { background: var(--fill); font-weight: 600; }
-
 /* What lies on the room is dark glass, as everything there (lounge.css) */
-.deco-say, .deco-top .deco-plain { background: rgb(24 24 27 / .72); -webkit-backdrop-filter: blur(18px) saturate(1.5); backdrop-filter: blur(18px) saturate(1.5); color: #fff; }
+:is(.deco-say, .deco-how), .deco-top .deco-plain { background: rgb(24 24 27 / .72); -webkit-backdrop-filter: blur(18px) saturate(1.5); backdrop-filter: blur(18px) saturate(1.5); color: #fff; }
 .deco-say { position: absolute; left: 50%; top: var(--gap); min-height: 40px; display: grid; place-items: center; max-width: calc(100% - 32px); width: max-content; padding: 6px 18px; border-radius: 20px; font-weight: 600; font-size: 14px; line-height: 1.25; text-align: center; text-wrap: balance; translate: -50% -8px; opacity: 0; pointer-events: none !important; transition: opacity .25s, translate .35s var(--ease); } .deco-say[data-on] { opacity: 1; translate: -50% 0; } .deco-say:empty { visibility: hidden; }
+
+.deco-how { position: absolute; left: var(--gap); bottom: var(--gap); max-width: calc(100% - 2 * var(--gap)); padding: 8px 16px; border-radius: 18px; font-size: 13px; line-height: 1.35; opacity: 0; pointer-events: none !important; transition: opacity .15s; } .deco-floor:focus-visible ~ .deco-how { opacity: 1; } /* for the keyboard, while it is in the room */
 
 @media (min-height: 1000px) and (min-width: 701px) { .deco { --tile: 104px; } }
 @media (max-width: 700px) {
   .deco { --gap: 8px; --tile: 72px; } .deco-foot { --off: 10px; } .deco-tray { gap: 8px; }
   .deco-top { position: absolute; inset: var(--gap) var(--gap) auto; display: flex; gap: 8px; } .deco-top .deco-plain[aria-disabled=true] { opacity: 1; color: rgb(255 255 255 / .45); } .deco-top .deco-done { height: 40px; margin-left: auto; border-radius: 20px; background: #fff; color: #1d1d1f; } .deco-top :focus-visible { outline: 2px solid #fff; box-shadow: 0 0 0 6px rgb(0 0 0 / .55); }
   .deco-tabs { flex: 1; } .deco-tabs button { flex: 1; } .deco .deco-tabs button { padding: 5px 4px; } .deco-tabs span { display: none; }
-  .deco-find:has(.find) { flex-wrap: wrap; height: auto; } .deco-find .find { flex: 1; order: -2; } .deco-style { order: -1; } .deco-find > .deco-strip.deco-chips { flex: 1 0 100%; } .deco-find .deco-dots { margin-left: 0; }
+  .deco-find .deco-dots { margin-left: 0; }
   .deco-chosen { flex: 1; } .deco-chosen b { flex: 1; } .deco-chosen > .deco-chips { overflow-x: auto; scrollbar-width: none; } .deco-chosen:has(.deco-chips) b { flex: none; }
   .deco-big { height: calc(var(--tile) + 140px); } .deco-big > button { width: 172px; } .deco-big :is(img, i) { height: 108px; } .deco-covers p { width: 74px; }
   .deco-say { top: calc(var(--gap) + 48px); } .deco-pad { height: 116px; }

@@ -21,7 +21,7 @@ export const lounge = new Live({
 interface Visit {
   world: unknown; of?: Profile; doc: Room; ids: string[]; slow?: boolean; newer?: boolean;
   prepare(of: Profile): Promise<boolean>; stand(el: HTMLElement | null, whose?: string): void; still(): void; touch(x: number, y: number): void; let(): void;
-  go(goal: 0 | 1): Promise<boolean>; appear(): void; arrive(): void; lodge(house: HTMLElement | null): void; tray(high: number): void; reach(to: 0 | 1, id?: string): boolean; leaf(by: number): void;
+  go(goal: 0 | 1): Promise<boolean>; appear(): void; arrive(): void; lodge(house: HTMLElement | null): void; tray(high: number, wide?: number): void; reach(to: 0 | 1, id?: string): boolean; leaf(by: number): void;
   at(x: number, y: number): Spot | null; press(x: number, y: number): Spot | null; glance(x: number, y: number): void; look(dx: number, dy: number): void; nearer(by: number): void;
   changed(room: Room): Room | null; el: HTMLElement | null; house: HTMLElement | null; quit(): void; dispose(): void;
 }

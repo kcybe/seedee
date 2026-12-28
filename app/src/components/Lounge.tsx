@@ -57,7 +57,7 @@ export function Lounge({ of }: { of: Profile }) {
       <title>{`${of.me ? 'Your room' : `${of.name}’s room`} · Seedee`}</title>
       {deco && world ? (
         <Suspense>
-          <Decorate world={world} tray={(high) => visit((v) => v.tray(high))} doc={deco} mine={visit((v) => v.ids) ?? []} change={(room) => keep(of, room)} done={done} />
+          <Decorate world={world} tray={(high, wide) => visit((v) => v.tray(high, wide))} doc={deco} mine={visit((v) => v.ids) ?? []} change={(room) => keep(of, room)} done={done} />
         </Suspense>
       ) : (
         <>
