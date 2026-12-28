@@ -86,10 +86,11 @@ li > .love { width: 32px; height: 32px; color: var(--soft); } li > .love::after 
 /* Shelf */
 .browse { inset: auto 0 0; padding: 0 var(--r) calc(var(--pad) + var(--b)) var(--l); display: flex; justify-content: space-between; align-items: end; gap: 24px; pointer-events: none; translate: 0 14px; }
 .browse > * { pointer-events: auto; } .browse { outline: 0; }
-.title { max-width: min(24.5vw, 470px); }
+/* Not over the player (cd/engine.js), and where there is less room the letters are smaller too, or a long word would be cut off. */
+.title { --space: calc(var(--beside, 100vw) - var(--l) - 4px); max-width: min(24.5vw, 470px, var(--space)); }
 h1, h2 { font-family: var(--heading, inherit); font-synthesis: none; }
 h2 { font-weight: var(--heading-weight, 600); letter-spacing: -.035em; line-height: var(--heading-line, 1.02); text-wrap: balance; }
-.title h2 { font-size: clamp(28px, 3.1vw, 52px); }
+.title h2 { font-size: min(clamp(28px, 3.1vw, 52px), var(--space) / 7.9); }
 :is(.title, .sleeve) :is(h2, .maker p) { flex: none; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; } :is(.title, .sleeve) > h2 { padding: var(--heading-over, 0px) var(--heading-over, 0px) .08em 0; margin: calc(-1 * var(--heading-over, 0px)) calc(-1 * var(--heading-over, 0px)) -.08em 0; } /* for a g, and not enough to show the line after it; --heading-over is for an É and letters that lean */ :is(.title, .sleeve) .maker p { flex: 0 1 auto; min-width: 0; -webkit-line-clamp: 2; }
 .title .maker { margin-top: 10px; } .title p { font-size: 18px; color: var(--soft); }
 .swap { animation: swap .5s var(--ease); }
@@ -349,7 +350,7 @@ section + .finds { margin-top: clamp(32px, 4vw, 48px); padding-top: clamp(32px, 
   .lead { display: contents; } .mark, .back, .top-right { grid-column: 1 / -1; } .mark { grid-row: 1; justify-self: start; } :is(.chooser, .opener) { grid-area: 2 / 1; }
   .mini { grid-area: 2 / 2; justify-self: end; max-width: 100%; } .lead:not(:has(.chooser, .opener)) ~ .mini { grid-column: 1 / -1; justify-self: start; }
   .browse { flex-direction: column; align-items: center; text-align: center; gap: 20px; }
-  .title { max-width: 100%; } .title .maker { justify-content: center; } .title .maker p { -webkit-line-clamp: 1; }
+  .title { --space: 100vw; max-width: 100%; } .title .maker { justify-content: center; } .title .maker p { -webkit-line-clamp: 1; }
   .sleeve { left: var(--pad); width: auto; top: 45%; padding: 0; bottom: calc(178px + var(--b)); justify-content: flex-start; translate: 0 18px; }
   .sleeve h2 { font-size: 22px; -webkit-line-clamp: 2; } .sleeve .maker { margin: 3px 0 4px; } .sleeve #s-artist { -webkit-line-clamp: 1; }
   #tracks li > button:first-child { padding: 8px 12px; } .credit { margin-top: 2px; } .credit span { display: none; }
@@ -360,14 +361,15 @@ section + .finds { margin-top: clamp(32px, 4vw, 48px); padding-top: clamp(32px, 
 }
 @media (max-width: 350px) { .top-right { gap: 9px; } } /* the name of the app needs the rest */
 @media (max-height: 620px) and (min-aspect-ratio: 1/1) { .sleeve { padding: 60px 0 150px; } }
+@media (min-aspect-ratio: 1/1) and (max-width: 1240px) { .pick { gap: 6px; } .pick .round { width: 40px; } .pick .cta { padding: 0 16px; } } /* or they would reach the player */
 /* phone held sideways */
 @media (min-aspect-ratio: 1/1) and (max-width: 940px), (min-aspect-ratio: 1/1) and (max-height: 470px) {
   :root { font-size: 14px; --pad: 20px; }
   .top { padding-top: calc(8px + env(safe-area-inset-top, 0px)); padding-bottom: 8px; gap: 12px; }
   .mark svg { width: 64px; }
   .top-right { gap: 10px; }
-  .title h2 { font-size: 24px; } .title { max-width: 25vw; } .title p { font-size: 14px; } .title .maker { margin-top: 4px; }
-  .pick { gap: 4px; } .round, .cta { height: 40px; } .round { width: 40px; } .cta { padding: 0 18px; }
+  .title h2 { font-size: min(24px, var(--space) / 9); } .title { max-width: min(25vw, var(--space)); } .title p { font-size: 14px; } .title .maker { margin-top: 4px; }
+  .pick { gap: 2px; } .round, .cta { height: 40px; } .round { width: 40px; } .cta { padding: 0 18px; } .pick .round { width: 36px; } .pick .cta { padding: 0 12px; }
   .sleeve { width: 31vw; padding: 44px 0 104px; } .sleeve h2 { font-size: 20px; -webkit-line-clamp: 2; } .sleeve .maker { margin: 2px 0 4px; }
   #tracks li > button:first-child { padding: 6px 12px; } .credit { font-size: 11px; margin-top: 4px; }
   .transport { bottom: calc(8px + var(--b)); row-gap: 0; } .now { font-size: 14px; } .keys { gap: 10px; }

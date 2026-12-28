@@ -76,7 +76,7 @@ On a server with more people the search finds them too, but only those who [let 
   <img src="app/public/looks/night.webp" width="32%" alt="Night">
 </p>
 
-The room the shelf is in comes in nine: Studio, Walnut, Jelly, Concrete, Rain, Daylight, Soda, Bubblegum and Night. You can change any of them until it's yours, then share it with a link.
+The room the shelf is in comes in nine: Studio, Walnut, Jelly, Concrete, Rain, Daylight, Soda, Bubblegum and Night, each with a CD player of its own. There are twenty-one players, from a record player to a boombox. You can change any of them until it's yours, then share it with a link.
 
 ### And the rest
 

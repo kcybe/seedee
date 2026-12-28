@@ -27,12 +27,24 @@ test('which player it is is a part of the code, and one that is chosen brings wh
   try {
     const { code, model, finish } = readLook('night-other'); assert.deepEqual([code, model, finish], ['night-other', 'other', 'black'], 'by itself it changes nothing else');
     assert.equal(readLook('night-light-dffb347-walnut-other-r7a3b2c').code, 'night-r7a3b2c-other-walnut-dffb347-light');
-    assert.equal(readLook('night-classic').code, 'night'); assert.equal(readLook('night-walnut').model, 'classic', 'as in every code there was before');
+    assert.equal(readLook('studio-classic').code, 'studio'); assert.equal(readLook('night-valve').code, 'night');
     for (const bad of ['other', 'night-other-other', 'night-other-classic', 'night-Other', 'night-others', 'night-model']) assert.equal(readLook(bad), null, bad);
     const then = (from, model) => { const l = readLook(from); return codeOf(l.theme, { ...l.changes, ...withModel(l, model) }); };
-    assert.equal(then('night', 'other'), 'night-other-ivory'); assert.equal(then('night-other-ivory', 'classic'), 'night', 'and back');
+    assert.equal(then('night', 'other'), 'night-other-ivory'); assert.equal(then('night-other-ivory', 'valve'), 'night', 'and back'); assert.equal(then('night-other-ivory', 'classic'), 'night-classic', 'which comes in what the room has');
     assert.equal(then('night-walnut', 'other'), 'night-other-walnut', 'what somebody chose stays'); assert.equal(then('night-other-walnut', 'classic'), 'night-walnut');
   } finally { delete MODELS.other; }
+});
+
+test('every theme has a player of its own, and what somebody made before that keeps the one it was made with', () => {
+  assert.equal(new Set(THEME_IDS.map((id) => THEMES[id].model)).size, THEME_IDS.length);
+  for (const id of THEME_IDS) {
+    const { model } = THEMES[id], other = THEMES[id].finish === 'red' ? 'mint' : 'red';
+    assert.equal(readLook(id).model, model);
+    for (const code of [`${id}-${other}`, `${id}-r7a3b2c`, `${id}-d00ff00`, `${id}-${THEMES[id].dark ? 'light' : 'dark'}`]) { const l = readLook(code); assert.deepEqual([l.model, l.code], ['classic', code]); assert.equal(codeOf(id, l.changes), code); }
+    // one that is made now says which it is, unless that is the classic one
+    const code = codeOf(id, { finish: other }), l = readLook(code); assert.deepEqual([l.model, l.finish, l.code], [model, other, code]);
+    assert.equal(codeOf(id, { ...l.changes, finish: THEMES[id].finish }), id, 'and back');
+  }
 });
 
 test('light letters have a plate behind them on whatever is light or coloured', () => {
@@ -137,15 +149,15 @@ suite('looks', (it) => [
     const ada = await s.member('Ada'), a = await on({ as: ada, at: '/settings' }), save = a.page.getByRole('button', { name: 'Save', exact: true });
     await pick(a, 'Walnut'); await a.page.click('text=Make your own');
     await a.page.getByLabel('Room', { exact: true }).fill('#2244aa'); await pick(a, 'White'); await a.page.getByLabel('Display', { exact: true }).fill('#66ffcc'); await a.page.click('.making >> text=Dark');
-    const code = 'walnut-r2244aa-white-d66ffcc-dark';
+    const code = 'walnut-r2244aa-turntable-white-d66ffcc-dark';
     await dressed(a, code); assert.equal(await css(a, 'color-scheme', '.store'), 'dark only');
     await a.page.click('.making >> text=Cancel'); await dressed(a, 'walnut'); assert.equal(await keptBy(s, ada), 'walnut', 'it was only tried');
     await a.page.waitForFunction(() => document.activeElement.value === 'walnut'); // the keyboard goes on from there
     await a.page.click('text=Make your own'); await pick(a, 'White'); await save.click();
-    await a.page.getByRole('radio', { name: 'Your Walnut' }).waitFor(); assert.equal(await keptBy(s, ada), 'walnut-white walnut-white');
-    await pick(a, 'Rain'); await dressed(a, 'rain'); await pick(a, 'Your Walnut'); await dressed(a, 'walnut-white');
-    await a.page.reload(); await a.view('browse'); await dressed(a, 'walnut-white'); await inSight(a, 'Your Walnut'); // further on in the row than fits
-    await a.page.click('text=Change'); await pick(a, 'Black'); await save.click(); await dressed(a, 'walnut-black'); await a.page.getByRole('radio', { name: 'Your Walnut' }).waitFor();
+    await a.page.getByRole('radio', { name: 'Your Walnut' }).waitFor(); assert.equal(await keptBy(s, ada), 'walnut-turntable-white walnut-turntable-white');
+    await pick(a, 'Rain'); await dressed(a, 'rain'); await pick(a, 'Your Walnut'); await dressed(a, 'walnut-turntable-white');
+    await a.page.reload(); await a.view('browse'); await dressed(a, 'walnut-turntable-white'); await inSight(a, 'Your Walnut'); // further on in the row than fits
+    await a.page.click('text=Change'); await pick(a, 'Black'); await save.click(); await dressed(a, 'walnut-turntable-black'); await a.page.getByRole('radio', { name: 'Your Walnut' }).waitFor();
     assert.equal(await a.page.getByRole('radio', { name: 'Your Walnut' }).count(), 1);
     await a.page.click('text=Change'); await a.page.click('text=Remove'); await dressed(a, 'walnut'); assert.equal(await a.page.getByRole('radio', { name: 'Your Walnut' }).count(), 0);
   }),
@@ -177,17 +189,17 @@ suite('looks', (it) => [
   it('one is passed on, and seen before it is taken', async ({ s, on }) => {
     const ada = await s.member('Ada'), a = await on({ as: ada, at: '/settings' });
     await a.context.grantPermissions(['clipboard-read', 'clipboard-write']);
-    await pick(a, 'Jelly'); await a.page.click('text=Make your own'); await a.page.getByLabel('Room', { exact: true }).fill('#cc3355'); await a.page.getByRole('button', { name: 'Save', exact: true }).click(); await dressed(a, 'jelly-rcc3355');
+    await pick(a, 'Jelly'); await a.page.click('text=Make your own'); await a.page.getByLabel('Room', { exact: true }).fill('#cc3355'); await a.page.getByRole('button', { name: 'Save', exact: true }).click(); await dressed(a, 'jelly-rcc3355-frame');
     await a.page.getByRole('button', { name: 'Share this look' }).click(); await a.page.getByText('Link copied').waitFor();
-    const link = await a.page.evaluate(() => navigator.clipboard.readText()); assert.equal(link, `${home}/look/jelly-rcc3355`);
-    const b = await on({ at: link.slice(home.length) }); await dressed(b, 'jelly-rcc3355');
+    const link = await a.page.evaluate(() => navigator.clipboard.readText()); assert.equal(link, `${home}/look/jelly-rcc3355-frame`);
+    const b = await on({ at: link.slice(home.length) }); await dressed(b, 'jelly-rcc3355-frame');
     assert.equal(await b.page.evaluate(() => localStorage.getItem('seedee.look')), null);
     await b.page.click('text=Not now'); await b.closed(); await dressed(b, 'studio');
-    await b.page.goto(link); await b.page.click('text=Use this look'); await b.closed(); await dressed(b, 'jelly-rcc3355');
-    await b.page.reload(); await b.view('browse'); await dressed(b, 'jelly-rcc3355');
+    await b.page.goto(link); await b.page.click('text=Use this look'); await b.closed(); await dressed(b, 'jelly-rcc3355-frame');
+    await b.page.reload(); await b.view('browse'); await dressed(b, 'jelly-rcc3355-frame');
     // in the app by its code, which is where one's own are made; it can be changed like any other
     await a.page.click('text=Make your own'); assert.equal(await a.page.getByLabel('Shared look').count(), 0, 'a page has links for that'); await app(a, '/settings'); await a.page.click('text=Make your own'); await a.page.getByLabel('Shared look').fill(' night-walnut '); await dressed(a, 'night-walnut'); await a.page.click('.making >> text=Light');
-    await a.page.getByRole('button', { name: 'Save', exact: true }).click(); await a.page.getByRole('radio', { name: 'Your Night' }).waitFor(); assert.equal(await keptBy(s, ada), 'night-walnut-light night-walnut-light jelly-rcc3355');
+    await a.page.getByRole('button', { name: 'Save', exact: true }).click(); await a.page.getByRole('radio', { name: 'Your Night' }).waitFor(); assert.equal(await keptBy(s, ada), 'night-walnut-light night-walnut-light jelly-rcc3355-frame');
     // what can't copy by itself says what there is to copy
     await a.page.evaluate(() => { Object.defineProperty(navigator, 'clipboard', { value: undefined }); }); await a.page.getByRole('button', { name: 'Share this look' }).click(); assert.equal(await a.page.getByLabel('Copy this').inputValue(), 'night-walnut-light');
   }),

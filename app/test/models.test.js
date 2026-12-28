@@ -2,8 +2,23 @@
 import assert from 'node:assert/strict';
 import { FINISHES, MODELS, MODEL_IDS, THEMES, THEME_IDS } from '../src/lib/looks.ts';
 import { suite } from './device.js';
+import { fillUp, somebody } from './steps.js';
 
 const seen = (a, job, arg) => a.page.evaluate(job, arg);
+// In the page: what lies over the player beside which it should be, by where every point of it is drawn.
+const measure = () => {
+  window.beside = async (what) => {
+    const { stage, player } = __cd, v = stage.camera.position.clone(), wrong = []; let left = Infinity, right = 0;
+    for (let n = 0, was; n < 100; n++) { const at = `${stage.view.w} ${stage.view.az}`; if (at === was) break; was = at; await new Promise((r) => setTimeout(r, 60)); } // the camera may be on its way
+    stage.frame(); stage.scene.updateMatrixWorld(true);
+    for (const o of player.kit.all()) if (o.isMesh && o !== player.glow && o !== player.core && o.material.visible !== false) { const { position } = o.geometry.attributes; for (let i = 0; i < position.count; i++) { const x = (v.fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld).project(stage.camera).x + 1) / 2 * innerWidth; left = Math.min(left, x); right = Math.max(right, x); } }
+    const title = document.querySelector('.title').getBoundingClientRect(), buttons = [...document.querySelectorAll('.pick button')].map((b) => b.getBoundingClientRect()), rows = new Set(buttons.map((r) => Math.round(r.top + r.height / 2)));
+    if (title.right > left + 1) wrong.push(`${what}: the title ends at ${Math.round(title.right)}, the player begins at ${Math.round(left)}`);
+    const arrow = buttons[0].left + (buttons[0].width - 18) / 2; if (arrow < right - 1) wrong.push(`${what}: the player ends at ${Math.round(right)}, the arrow is at ${Math.round(arrow)}`);
+    if (rows.size > 1) wrong.push(`${what}: the buttons are in ${rows.size} rows`);
+    return wrong;
+  };
+};
 
 suite('models', (it) => [
   it('every one has its keys and its display, stays where nothing passes by, and can be made of anything', async ({ on }) => {
@@ -55,6 +70,32 @@ suite('models', (it) => [
       player.wear(was, () => {}); player.light = light; return other;
     }, MODEL_IDS);
     assert.deepEqual(other, []);
+  }),
+  it('on the shelf nothing is written over it, however wide it is and whatever shape the window has', async ({ s, on }) => {
+    const { person } = await somebody(s), a = await on({ as: person }), wrong = []; await fillUp(a, 30); await a.page.locator('.slide').waitFor();
+    await a.page.evaluate(measure);
+    for (const [width, height] of [[740, 400], [900, 640], [1024, 700], [1440, 900]]) {
+      await a.page.setViewportSize({ width, height });
+      wrong.push(...await seen(a, async (codes) => {
+        const { stage, player } = __cd, { readLook } = await import('/src/lib/looks.ts'), { tryOn } = await import('/src/lib/look.ts'), wrong = [], title = document.querySelector('#b-title'), load = document.querySelector('#load');
+        for (const code of codes) {
+          const look = readLook(code); tryOn(look);
+          for (let n = 0; n < 200 && (stage.look !== look || player.model !== look.model); n++) await new Promise((r) => setTimeout(r, 20));
+          if (innerWidth > 740) dispatchEvent(new Event('resize')); // the camera is there at once, which otherwise takes its time
+          title.textContent = 'A long title goes on until there is no more room for it'; load.textContent = 'Back to player'; // so both are as wide as they may be
+          wrong.push(...await beside(code));
+          for (const word of ['Superunknown', 'Communication']) { title.textContent = word; if (title.scrollWidth > title.clientWidth + 1) wrong.push(`${code}: ${word} is cut off`); }
+        }
+        tryOn(null); return wrong;
+      }, ['studio', 'night', 'daylight', 'walnut', 'bubblegum', 'studio-puck']).then((all) => all.map((w) => `${width}x${height} ${w}`)));
+    }
+    assert.deepEqual(wrong, []);
+  }),
+  it('nor when it was chosen on a page, where its picture was taken first', async ({ s, on }) => {
+    const ada = await s.member('Ada'), a = await on({ as: ada, at: '/settings', viewport: { width: 1024, height: 700 } }), { page } = a; await page.evaluate(measure);
+    await page.click('text=Make your own'); await page.getByRole('radio', { name: 'Booth', exact: true }).check(); await page.locator('.making canvas[data-on]').waitFor();
+    await page.getByRole('button', { name: 'Save', exact: true }).click(); await page.getByRole('radio', { name: 'Your Studio' }).waitFor(); await page.click('#store-home'); await a.closed();
+    assert.deepEqual(await page.evaluate(() => { document.querySelector('#b-title').textContent = 'A long title goes on until there is no more room for it'; return beside(__cd.player.model); }), []);
   }),
   it('its name and what it is at its best in are known, and every look has one', async () => {
     for (const [id, { name, finish }] of Object.entries(MODELS)) { assert.match(id, /^[a-z]{3,12}$/); assert.ok(name && Object.hasOwn(FINISHES, finish), id); assert.ok(!Object.hasOwn(FINISHES, id) && !Object.hasOwn(THEMES, id) && !/^[rd][0-9a-f]{6}$|^dark$|^light$/.test(id), `${id} could be taken for something else`); }

@@ -92,7 +92,8 @@ export async function start(canvas, collection, ask) {
   const size = () => (stage.art ? [stage.w, stage.h] : [canvas.clientWidth, canvas.clientHeight]);
   const tall = () => { const [w, h] = size(); return w < h; };
   const shots = {
-    browse: () => tall() ? { x: 0, y: 0.6, z: -0.9, az: 0, el: 16, h: 4.4, w: 2.1, sx: 0, sy: 0.03 } : { x: 0, y: 0.62, z: -0.9, az: 0, el: 15.5, h: 2.78, w: 3.4, sx: 0, sy: 0.0 },
+    // beside the player are a title and buttons, and a wide one leaves them their place by standing further away, where the window is no wider than that
+    browse: () => tall() ? { x: 0, y: 0.6, z: -0.9, az: 0, el: 16, h: 4.4, w: 2.1, sx: 0, sy: 0.03 } : { x: 0, y: 0.62, z: -0.9, az: 0, el: 15.5, h: 2.78, w: Math.max(3.4, 5.2 * player.kit.reach[0][0]), sx: 0, sy: 0.0 },
     open: () => tall() ? { x: 0, y: 1.05, z: 0.4, az: 0, el: 9, h: 3.4, w: 3.1, sx: 0, sy: 0 } : { x: 0, y: 0.98, z: 0.4, az: -5, el: 9, h: 2.5, w: 3.3, sx: 0, sy: 0 },
     load: () => tall() ? { x: 0, y: 0.6, z: 0, az: 12, el: 27, h: 2.9, w: 2.1, sx: 0, sy: 0 } : { x: 0, y: 0.58, z: 0, az: 14, el: 27, h: 2.15, w: 2.6, sx: 0, sy: 0 },
     playing: () => tall() ? { x: 0, y: 0.62, z: -0.3, az: -14, el: 27, h: 4.9, w: 2.4, sx: 0, sy: 0.285 } : { x: 0, y: 0.6, z: -0.3, az: -20, el: 24, h: 2.8, w: 4.0, sx: 0.15, sy: 0.085 },
@@ -106,7 +107,19 @@ export async function start(canvas, collection, ask) {
     const from = { ...stage.view }, to = shots[name](), pace = { ...going }, how = gsap.parseEase(ease), real = duration / (running?.timeScale() ?? 1);
     gsap.to(stage.view, { duration, ease: 'none', overwrite: true, onUpdate() { const t = this.progress(); for (const key in to) stage.view[key] = from[key] + (to[key] - from[key]) * how(t) + carry((pace[key] ?? 0) * real, t); } });
   }
+  // What the page has to know of that: how much of the window is free at either side of the player, and how far over the middle the disc in front goes.
+  function besides() {
+    const v = shots.browse(), [w, h] = size(), { style } = document.body, near = Math.cos(v.el * Math.PI / 180), far = Math.max(...player.kit.reach.map(([x, z]) => stage.pixels(v, x, (v.z - z) * near)));
+    style.setProperty('--beside', `${Math.floor(w / 2 - far / stage.maxDpr)}px`); style.setProperty('--over-middle', `${Math.round(0.792 * h / Math.max(v.h, v.w * h / w))}px`);
+  }
   function stand() { gsap.killTweensOf(stage.view); for (const [key, v] of Object.entries(shots[shot]())) { stage.view[key] = seen[key] = v; going[key] = 0; } } // there at once
+  // Another player may be wider, or not as wide. It can come in more ways than one, so this goes by which one is there. What is under way ends first.
+  let framed = null;
+  function fit(covered) {
+    if (framed === player.model || S.busy) return;
+    framed = player.model; besides(); dress();
+    if (shot === 'browse') { if (covered) stand(); else shoot('browse', 1.2); }
+  }
 
   // ---------- shelf ----------
   // The shelf opens where the case is that comes out of it. The others keep to their side until it is shut again.
@@ -1045,7 +1058,7 @@ export async function start(canvas, collection, ask) {
       if (stage.render()) idle = 0; else idle++;
     } else if (tenant) { if (!asleep()) tenant(now); }
     else for (const [to, one] of wanted) if (one.ready) { wanted.delete(to); photograph(to, one); break; }
-    words();
+    fit(hidden); words();
     if (!nothingDrawn && !pixels.now.own && pixels.now.step < STEPS.at(-1) && pace.tooSlow(now, !hidden, idle < 10, nap)) relieve();
     nap = !stage.art ? 0 : turns ? MOVES : TURNS;
     // drop resolution before dropping frames
@@ -1055,7 +1068,7 @@ export async function start(canvas, collection, ask) {
   }
   // A sequence goes on when the window changes, unless it is a phone that is turned: then the shot it is in is another one.
   function measure() { const { style } = canvas, was = [style.width, style.height]; style.width = style.height = ''; const now = [canvas.clientWidth, canvas.clientHeight]; [style.width, style.height] = was; return now; }
-  function resize() { if (asleep()) return; arrived(); stage.resize(...measure()); dress(); if (!S.busy || tall() !== upright) stand(); upright = tall(); }
+  function resize() { if (asleep()) return; arrived(); stage.resize(...measure()); dress(); besides(); if (!S.busy || tall() !== upright) { stand(); framed = player.model; } upright = tall(); }
   let slept = false;
   glass.follow(() => {
     if (glass.now.away) setTimeout(finish);

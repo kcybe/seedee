@@ -255,6 +255,16 @@ export class Kit {
   }
 
   // ---------- once it is together ----------
+  /** How far it reaches to the side with all that is on it, [x, z], for every slice of it, the widest first. */
+  get reach() {
+    const { glow, core } = this.player, far = new Map(), v = new THREE.Vector3();
+    if (!this.reached) for (const o of this.all()) if (o.isMesh && o !== glow && o !== core && o.material.visible !== false) {
+      const { position } = o.geometry.attributes; o.updateWorldMatrix(true, false);
+      for (let i = 0; i < position.count; i++) { const { x, z } = v.fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld), at = Math.ceil(z * 25) / 25; if (!(far.get(at) >= Math.abs(x))) far.set(at, Math.abs(x)); }
+    }
+    return (this.reached ??= [...far].map(([z, x]) => [x, z]).sort(([a], [b]) => b - a));
+  }
+
   /** What it stands on: from the middle to its sides, and how round its corners are. `fills`: how much of that an outline with hollow sides covers, for the soft shadow under it. */
   get foot() { const pts = this.outline(true), { round, fills = 1 } = this.outline, far = (k) => pts.reduce((m, p) => Math.max(m, Math.abs(p[k])), 0) * fills; return { x: far(0), z: far(1), round }; }
   // The parts every model has and none has to think of, and then everything that doesn't move by itself is worked out once.

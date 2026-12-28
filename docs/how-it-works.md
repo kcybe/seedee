@@ -141,7 +141,7 @@ What can't be sent waits on the server, also across restarts, and is tried again
 
 ## Looks
 
-Choose how the room looks in the settings, or change a look until it's yours: the colour of the room, which player stands in it and what that is made of, the letters on its display, and whether the pages are light or dark. Another player comes in the material that suits it best, unless you chose one yourself. A link shares it with somebody else.
+Choose how the room looks in the settings, or change a look until it's yours: the colour of the room, which player stands in it and what that is made of, the letters on its display, and whether the pages are light or dark. Every look has a player of its own, and there are twenty-one to choose from. Another player comes in the material that suits it best, unless you chose one yourself. Looks you made before there was a choice keep the player they had. A link shares it with somebody else.
 
 ## Pixels
 

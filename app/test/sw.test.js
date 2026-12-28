@@ -25,7 +25,7 @@ test('the web page opens and plays without a connection, and a new version comes
     const page = await context.newPage(), errors = [], names = () => page.evaluate(async () => Object.fromEntries(await Promise.all((await caches.keys()).map(async (n) => [n, (await (await caches.open(n)).keys()).map((r) => new URL(r.url).pathname)]))));
     page.setDefaultTimeout(30_000); page.on('pageerror', (e) => errors.push(e.message));
     await s.call.as(ada)('/api/shelf', { method: 'POST', body: { id: 'MPREb_okcomp' } });
-    await s.call.as(ada)('/api/account/preferences', { method: 'PATCH', body: { look: 'walnut' } });
+    await s.call.as(ada)('/api/account/preferences', { method: 'PATCH', body: { look: 'walnut-dffb348' } }); // with the classic player, as its lid is heard too
     await page.goto(`${home}/album/MPREb_okcomp`);
     await page.locator('.album').getByRole('button', { name: 'Keep on this device' }).click();
     await page.waitForFunction(() => document.querySelector('#where')?.textContent.startsWith('On this device'));
