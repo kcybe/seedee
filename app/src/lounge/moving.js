@@ -46,17 +46,17 @@ function over([x, z], b, [w, d], round) {
   return lo <= hi ? [lo, hi] : null;
 }
 // Something small goes onto the table one points at. Before the front of a table it is the edge of it that is meant, or the floor before it, whichever is nearer. And whoever points at a sofa means the
-// floor before it: behind it nobody would find the thing again.
-function under(room, t, ray) {
+// floor before it: behind it nobody would find the thing again. If that floor is hidden too, it is the table before it that is meant.
+function under(room, t, ray, again = false) {
   const down = cut(ray, 1, 0) ?? cut(ray, 2, 0); let best = null; if (!down) return null; const [from] = ray, off = (p) => Math.hypot(p[0] - from[0], p[1] - from[1], p[2] - from[2]), at = (p, k) => p.map((v, i) => v + (down[i] - v) * k);
-  const x = down[0] - from[0], z = down[2] - from[2], far = Math.hypot(x, z) || 1, half = Math.max(...sizeOf(t)) / 2, before = (q, by) => [q[0] + x * by / far, q[2] + z * by / far], take = (q, to) => { if (!best || off(q) < best.off) best = { off: off(q), at: to }; };
+  const x = down[0] - from[0], z = down[2] - from[2], far = Math.hypot(x, z) || 1, half = Math.max(...sizeOf(t)) / 2, before = (q, by) => [q[0] + x * by / far, q[2] + z * by / far], take = (q, to, solid) => { if (!best || off(q) < best.off) best = { off: off(q), at: to, solid }; };
   for (const o of [room.board, ...room.things]) {
     const { top, round, high } = PIECES[o.is], half_ = sizeOf(o).map((v) => v / 2); if (o === t || o.side) continue; const b = inOf(o, down[0], down[2]);
-    if (!top) { const k = large(o) && !defOf(o).lies && over(inOf(o, from[0], from[2]), b, half_, round); if (k && k[0] > 0 && at(from, k[1])[1] <= high) take(at(from, k[0] + (k[1] - k[0]) * clamp((at(from, k[0])[1] - high) / (at(from, k[0])[1] - at(from, k[1])[1] || 1), 0, 1)), before(at(from, k[0]), -half)); continue; }
+    if (!top) { const k = large(o) && !defOf(o).lies && over(inOf(o, from[0], from[2]), b, half_, round); if (k && k[0] > 0 && at(from, k[1])[1] <= high) take(at(from, k[0] + (k[1] - k[0]) * clamp((at(from, k[0])[1] - high) / (at(from, k[0])[1] - at(from, k[1])[1] || 1), 0, 1)), before(at(from, k[0]), -half), true); continue; }
     const p = cut(ray, 1, top); if (!p) continue; const k = over(inOf(o, p[0], p[2]), b, half_, round); if (!k) continue; // from over it down to the floor: where that goes in under the top
     if (k[0] <= 0) take(p, [p[0], p[2]]); else { const q = at(p, k[0]); take(q, before(q, q[1] > top / 2 ? 0.02 : -half)); }
   }
-  return best?.at ?? flat(ray, 0);
+  if (best?.solid && !again) return under(room, t, [from, [best.at[0] - from[0], -from[1], best.at[1] - from[2]]], true); return best?.at ?? flat(ray, 0);
 }
 // The wall one points at. It stays the one it is until another is clearly meant.
 const onto = { back: (ray) => { const p = cut(ray, 2, 0); return p && [p[0], p[1]]; }, left: (ray) => { const p = cut(ray, 0, 0); return p && [D - p[2], p[1]]; }, right: (ray) => { const p = cut(ray, 0, W); return p && [p[2], p[1]]; } };
