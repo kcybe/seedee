@@ -3,18 +3,28 @@
 // the shelf there is room for it, and here the other discs stand there, so it goes back to its place among them once the disc is out.
 import * as THREE from 'three';
 import { Case } from '../cd/case.js';
-import { casing, cover, flip, hand, landing, LIFTED, SEATED, travel, UNPACKED } from '../cd/moves.js';
+import { casing, cover, flip, hand, landing, LIFTED, SEATED, track, UNPACKED } from '../cd/moves.js';
 import { watch } from '../cd/watch.js';
 
-// On the same clock as an unpacking on the shelf: the case is in front by then, sets off to its place among the others, and is there.
-const SET = 1.2, GOES = 2.35, HOME = UNPACKED;
-const SIDE = [4.4, 1.5, 1.2, 0, -0.5]; // one that isn't of this shelf comes from here, and goes there
-const part = (v, a, b) => Math.min(1, Math.max(0, (v - a) / (b - a))), turned = new THREE.Euler(0, 0, 0, 'YXZ');
-/** Where a case is, whose disc has been unpacked for so long, `k` of the way out of the shelf. `r` is its place there, `d` discs from the front, or none if it has no place. */
-export function way(t, k, r, d, out = []) {
-  const to = casing(t), much = t > SET ? 1 - hand(part(t, GOES, HOME)) : k; // by SET it is in front, or it was never on its way there
-  return r ? travel(r, d, to, much, out) : SIDE.map((v, i) => v + (to[i] - v) * much);
+// Things of one's own stand to both sides of the player and before it (KEPT in places.js), so a case keeps to a narrow lane: it is lifted out of the row, goes along above it, and comes
+// down over the player. Once the disc is out it turns its edge to the front, slips back right beside the player, and is let down into its place from above. All on the same clock as on the shelf.
+const TURNS = 1.25, OVER = 1.96, HOME = UNPACKED; // from here on it is another way than on the shelf; how high its middle is above the row, clear of the ones that stand there
+const back = track([TURNS, 0.62, 1.2, 0.75, -0.05, 0], [1.7, 0.74, 1.24, 0.55, -0.03, -0.62], [2.2, 1.04, 1.4, 0, 0, -1.45], [2.8, 1.08, 1.72, -0.85, 0, -1.55], [3.3, 1.02, OVER, -2.25, 0, -1.45], [HOME, 0.9, OVER, -2.65, 0, -1.2]);
+const shuts = track([1.5, 1], [2.3, 0]);
+const AWAY = 6; // one that isn't of this shelf comes from up there, and goes there: to the sides anything may stand
+const part = (v, a, b) => Math.min(1, Math.max(0, (v - a) / (b - a))), mix = (a, b, k) => a + (b - a) * k, turned = new THREE.Euler(0, 0, 0, 'YXZ');
+/** Where a case is, whose disc has been unpacked for so long, `k` of the way out of the shelf. `r` is its place there, or none if it has no place. */
+export function way(t, k, r, out = []) {
+  if (t > TURNS) {
+    const at = back(t), over = hand(part(t, 3.1, 4.05)), down = hand(part(t, 3.8, HOME)); if (!r) { at[1] += (AWAY - at[1]) * hand(part(t, 2.5, HOME)); return at; }
+    out[0] = mix(at[0], r.x, over); out[1] = mix(at[1], r.y, down); out[2] = mix(at[2], r.z, over); out[3] = at[3]; out[4] = mix(at[4], r.ry, over); return out;
+  }
+  const to = casing(t); if (!r) { to[1] += (AWAY - to[1]) * (1 - k); return to; }
+  const up = hand(part(k, 0, 0.42)), along = hand(part(k, 0.2, 0.7)), on = hand(part(k, 0.42, 1)), low = hand(part(k, 0.56, 1));
+  out[0] = mix(r.x, to[0], along); out[1] = mix(r.y, OVER, up) + (to[1] - OVER) * low; out[2] = mix(r.z, to[2], on); out[3] = to[3] * low; out[4] = mix(r.ry, to[4], along); return out;
 }
+/** How far its cover is open. */
+export const opens = (t) => (t > TURNS ? shuts(t) : cover(t))[0];
 export const isOut = (c) => c.k > 0 && c.t < HOME;
 const idOf = (a) => a.id ?? a.slug;
 
@@ -44,7 +54,7 @@ export class Twin {
     for (const o of porters) if (o.of && !flying.includes(o.of)) { o.wear(null); o.group.visible = false; moved = true; }
     for (const c of flying) {
       const o = porters.find((o) => o.of === c) ?? porters.find((o) => !o.of); o.wear(c); o.group.visible = true;
-      const i = row.cases.findIndex((r) => r.album.id === idOf(c.album)), to = i < 0 ? null : row.stands(i), [x, y, z, lean, ry] = way(c.t, Math.min(1, c.k), to, i - row.cursor); [o.open] = cover(c.t); o.at = i;
+      const i = row.cases.findIndex((r) => r.album.id === idOf(c.album)), to = i < 0 ? null : row.stands(i), [x, y, z, lean, ry] = way(c.t, Math.min(1, c.k), to); o.open = opens(c.t); o.at = i;
       if (o.place(x, y, z, turned.set(lean, ry, 0))) moved = true;
     }
     for (const [i, c] of row.cases.entries()) if (c.group) c.group.visible = c.near && !porters.some((o) => o.of && o.at === i);

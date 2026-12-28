@@ -52,7 +52,7 @@ test('wherever one drags, it ends where it may be, and as near to the pointer as
     const room = k % 3 ? readRoom(begin(names[k % names.length], [])) : furnished(d, 30), eye = d.pick(EYES), t = d.chance(0.12) ? room.board : d.pick([...room.things, room.board]), way = Array.from({ length: 3 }, () => [d.up(eye.w), d.up(eye.h)]), free = d.chance(0.5), was = trouble(room, t);
     drag(room, t, eye, way, { free, finger: d.chance(0.4), sides: Object.keys(LONG), each: (got, hold, [x, y]) => {
       assert.ok(got.at.every(Number.isFinite)); if (got.bad) return; const why = trouble(room, t, undefined, hold.on); assert.equal(why, null, `${t.is} at ${t.at}, ${was}`); n++;
-      const w = hold.wish(x, y); if (!free) { felt += got.on.length; return; } const [lo, hi, up, down] = boxOf(room, t, { side: w.side }), to = [Math.min(hi, Math.max(lo, w.at[0])), Math.min(down, Math.max(up, w.at[1]))], best = nearest(room, t, { ...w, at: to }, 40, hold.on);
+      const w = hold.wish(x, y); if (!w) return; /* it points at nothing there, and all stays */ if (!free) { felt += got.on.length; return; } const [lo, hi, up, down] = boxOf(room, t, { side: w.side }), to = [Math.min(hi, Math.max(lo, w.at[0])), Math.min(down, Math.max(up, w.at[1]))], best = nearest(room, t, { ...w, at: to }, 40, hold.on);
       if (best && lo <= hi && up <= down) assert.ok(off(got.at, to) <= off(best, to) + 0.1, `${t.is} is ${off(got.at, to)} from the pointer, and could be ${off(best, to)}`);
     } });
     assert.equal(trouble(room, t), null); assert.ok(known(writeRoom(room)));

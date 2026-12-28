@@ -16,8 +16,13 @@ const { w: W, d: D, h: H } = ROOM, L = -W / 2, BACK = -D / 2, EPS = 1e-9;
 export const LONG = { back: W, left: D, right: D }; // the walls. There is no fourth
 export const SIZES = { s: 0.7, m: 1, l: 1.4, xl: 1.75 }, sizesOf = (is) => (PIECES[is].lies ? ['s', 'm', 'l', 'xl'] : PIECES[is].wall ? ['s', 'm', 'l'] : ['m']);
 export const MOST = 60, PANES = 6, ON_TOP = 8, DEEP = 3; // things in all, windows, things on one table, rugs on each other
-// On the sideboard: where the player and the rack stand, where there is room for something small, and what is kept for the first two, from where to where along it.
-export const SPOT = { player: [0, 0.75], rack: -5.6, top: [5.35, 0.15], kept: [[-2.3, 2.3, 'The player is in the way'], [-7.8, -3.4, 'Your records are in the way']] };
+// On the sideboard: where the player and the rack stand, and the spot in the rooms of before for something small.
+export const SPOT = { player: [0, 0.75], rack: -5.6, top: [5.35, 0.15] };
+// What is kept there, as seen from its middle: from where to where along it and to the front, from which height on, and why. All else is for whatever one likes to put there, also right beside the player. It is
+// as much as any of the players takes with its lid open, the row when it is leafed through, and a case on its way (twin.js). test/lane.test.js measures them against this, so run it after changing a number.
+const TIGHT = 'It’s too high there: the discs go past';
+export const KEPT = [[-0.9, 0.9, -0.35, 1.65, 0, 'The player is in the way'], [-7.8, -3.4, -9, 0.95, 0, 'Your records are in the way'], [-3.7, 3.7, -9, -0.9, 0, 'Your records are in the way'],
+  [-0.95, 1.4, -0.9, 0.85, 0.58, TIGHT], [-1.55, 1.4, 0.85, 9, 0.55, TIGHT]];
 const FRONT = 1.3;  // where the floor ends towards us there is no wall, and things may stand over it by so much
 const SKIRTING = 1; // how high it is
 const SLACK = 0.05; // so much of a thing doesn't count, because sizes are a little generous. What is put somewhere by `nearest` keeps clear by all of it wherever it can,
@@ -174,7 +179,7 @@ function surface(room, t, to, less, see, lean, { of, shape: top }) {
   const ex = reach(whole, 1, 0) - lean, ez = reach(whole, 0, 1) - lean, x0 = Math.max(0, ex), z0 = Math.max(0, ez), x1 = W - x0, z1 = Math.min(D, D + FRONT - ez), out = (x, z) => !(x >= x0 - EPS && x <= x1 + EPS && z >= z0 - EPS && z <= z1 + EPS);
   // in its way is what stands there too, and what is higher than this table, beside it or on another one
   const same = see.stands.filter((s) => s.of === of), others = [...same, ...see.stands.filter((s) => s.of !== of && s.t !== of && meet(me, s))].filter((s) => reaches(see, m, (s.s = shapeOf(s.t, less)))), says = others.map((s) => blocks(s.t)), shapes = others.map((s) => s.s);
-  if (of === room.board) for (const [a, b, say] of SPOT.kept) { const [x, z] = turned([(a + b) / 2, 0], radians(degrees(of.deg))); shapes.push(shape(top.x + x, top.z + z, degrees(of.deg), [b - a, top.d * 2], false, less)); says.push(say); }
+  if (of === room.board) for (const [a, b, c, d, from, say] of KEPT) if (def.high > from) { const by = radians(degrees(of.deg)), z0 = Math.max(c, -top.d - 1), z1 = Math.min(d, top.d + 1), [x, z] = turned([(a + b) / 2, (z0 + z1) / 2], by); shapes.push(shape(top.x + x, top.z + z, degrees(of.deg), [b - a, z1 - z0], false, less)); says.push(say); }
   const full = same.length >= ON_TOP && `No more fits on the ${name}`, hit = first(shapes, (o, x, z) => { m.x = x; m.z = z; return !apart(m, o); });
   return { lines: full ? [] : [frame(x0, x1, z0, z1), around(edge, { round: true, w: 0 }), ...shapes.map((o) => around(o, m))],
     why: (x, z) => { if (full) return full; if (!within(edge, x, z)) return `It doesn’t fit on the ${name} there`; if (out(x, z)) return 'The wall is in the way'; const o = hit(x, z); return o ? says[shapes.indexOf(o)] : null; } };

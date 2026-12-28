@@ -34,6 +34,9 @@ suite('models', (it) => [
         const { kit, keys, hits, caps, display, disc } = player, box = { x: [0, 0], y: [0, 0], z: [0, 0] };
         for (const o of kit.all()) if (o.isMesh && o !== player.glow && o.material.visible !== false) { const { position } = o.geometry.attributes; for (let i = 0; i < position.count; i++) { player.group.worldToLocal(v.fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld)); for (const k in box) { box[k][0] = Math.min(box[k][0], v[k]); box[k][1] = Math.max(box[k][1], v[k]); } } }
         if (box.x[0] < -0.861 || box.x[1] > 0.861 || box.z[0] < -0.841 || box.z[1] > 0.861 || box.y[0] < -0.001) no(`it is too big: ${JSON.stringify(box)}`);
+        // nor does its lid go farther back, or higher, than a room keeps free for it (KEPT in lounge/places.js, the way of a case in lounge/twin.js)
+        kit.open(1); player.group.updateMatrixWorld(true); let back = 0, high = 0; player.hinge.traverse((o) => { if (!o.isMesh || o.material.visible === false) return; const { position } = o.geometry.attributes; for (let i = 0; i < position.count; i++) { player.group.worldToLocal(v.fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld)); back = Math.min(back, v.z); high = Math.max(high, v.y); } }); kit.open(player.lid); player.group.updateMatrixWorld(true);
+        if (back < -1.06 || high > 1.84) no(`its lid opens to ${back.toFixed(2)}, ${high.toFixed(2)}`);
         if (!(disc >= 0.17 && disc <= 0.4)) no(`its disc lies at ${disc}`);
         if (Object.keys(keys).sort().join() !== 'eject,next,play,prev,repeat,shuffle' || caps.length !== 6) no(`it has ${caps.length} keys`);
         // a finger that comes straight at a key meets that key, and nothing that is in front of it

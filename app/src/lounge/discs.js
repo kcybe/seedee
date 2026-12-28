@@ -79,8 +79,8 @@ export class Row {
   go(to) { this.aim = Math.min(this.cases.length - 1, Math.max(0, to)); this.stir(); }
   // Its picture is there now, or a better one.
   again(id) { const c = this.cases.find((o) => o.album.id === id); if (c?.group) { c.drawn = false; this.stir(); } }
-  // Where a case stands that nobody has taken: in the row, or as far out of the rack as they are by now.
-  stands(i) { const d = i - this.cursor, r = row(d, {}), late = Math.min(1, Math.max(0, this.out * 1.9 - (d + SIDE) * 0.085)), k = 1 - (1 - late) ** 3; return Object.assign(r, { x: r.x + (-5.4 - r.x) * (1 - k), y: r.y + 0.9 * Math.sin(k * Math.PI) * (1 - k * 0.4), z: r.z + (0.5 - r.z) * (1 - k) * 0.4, ry: r.ry + (Math.PI / 2 - r.ry) * (1 - k), k }); }
+  // Where a case stands that nobody has taken: in the row, or as far out of the rack as they are by now. They come out behind it and stay in the strip that is theirs (KEPT in places.js).
+  stands(i) { const d = i - this.cursor, r = row(d, {}), late = Math.min(1, Math.max(0, this.out * 1.9 - (d + SIDE) * 0.085)), k = 1 - (1 - late) ** 3; return Object.assign(r, { x: r.x + (-5.4 - r.x) * (1 - k), y: r.y + 0.9 * Math.sin(k * Math.PI) * (1 - k * 0.4), z: r.z - (d > -1 && d < 1 ? 0.75 * (1 - Math.abs(d)) * (1 - k) : 0), ry: r.ry + (Math.PI / 2 - r.ry) * (1 - k), k }); }
   /** Whether there is anything of it to be seen or moved. */
   get busy() { return this.out > 0 || this.cursor !== this.aim || this.cases.some((c) => c.group?.parent); }
   get front() { return this.cases[Math.round(this.aim)]?.album ?? null; }
