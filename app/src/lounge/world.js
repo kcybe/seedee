@@ -201,7 +201,7 @@ export class World {
     o.position.y = y; const fringe = o.children.find((m) => m.name === 'fringe'); if (fringe && t.is !== 'shagrug') fringe.position.y = on.length ? Math.max(0, ...on.map((r) => r.position.y + top(r) + 0.01 - y)) : 0;
   }
   // One looks a little to the side where the records are, but not before what one holds is put down.
-  facing() { this.facesTo = { left: -2.2, right: 2.2 }[shelfOf(this.doc).side] ?? 0; if (!this.deco) this.faces = this.facesTo; }
+  facing() { this.facesTo = { left: -2.2, right: 2.2 }[shelfOf(this.doc).side] ?? 0; if (!this.deco || this.faces === undefined) this.faces = this.facesTo; }
   // What hangs from the ceiling ends there. As a small box the room has none, and a cord would go on into the page.
   trim(o, top) { for (const { geometry: g } of o.children) { const p = g.attributes.position; if (g.userData.trimmed) continue; g.userData.trimmed = true; for (let i = 0; i < p.count; i++) if (p.getY(i) > top) p.setY(i, top); p.needsUpdate = true; g.boundingBox = null; g.computeBoundingSphere(); } }
   // Little parts aren't worth drawing a second time in the shine of the floor.

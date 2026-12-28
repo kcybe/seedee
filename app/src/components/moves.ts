@@ -1,0 +1,128 @@
+// What moves the things in a room that is being furnished: a pointer that holds one, a tap where it should go, arrows, turning, and the size of a rug. How it feels is in lounge/moving.js and what
+// is allowed in lounge/places.js; this keeps the two and the room that is drawn together. After every one of these the room is as it may be, so it can always be saved.
+import { FEEL, Hold, angleAt, eighth, nudge, pullTurn, turnTo, whereIs } from '~/lounge/moving.js';
+import { carry, degrees, nearest, riders, shelfOf, standing, trouble } from '~/lounge/places.js';
+
+export type Cell = [number, number];
+/** A thing in the room, as lounge/places.js has it. The records on the wall are one too, without an `is`. */
+export type Thing = { is: string; at: Cell; deg?: number; side?: string; tint: string; size?: string; disc?: string | null; cell?: Cell; low?: boolean };
+export type Line = { at: number; how: string };
+export interface Eye { ray(x: number, y: number): [number[], number[]]; spot(p: number[]): Cell }
+interface Place { at: Cell; deg?: number; side?: string; size?: string; on: Line[]; why: string | null; bad?: boolean }
+/** Whoever has the room and what was done to it (Work in Decorate.tsx). */
+export interface Desk {
+  doc: { board: Thing; things: Thing[]; shelf: { side: string; at: Cell } | null }; sel: Thing | null; readonly text: string;
+  world: { eye: Eye; place(but?: { thing: unknown; lift: number } | null): void; choose(t: unknown, bad?: boolean): void; picks(x: number, y: number): { thing: Thing; part?: string }[]; wake?: () => void };
+  state(): Map<Thing, Thing>; put(m: Map<Thing, Thing>): void; out(t: Thing): void; commit(before: string, same?: boolean): void; choose(t: Thing | null): void; again(): void; tell(s: string, seen?: boolean): void;
+}
+interface Defs { [is: string]: { name: string; wall?: boolean; lies?: boolean; tops?: boolean; top?: number } }
+
+/** What lounge/moving.js gives for it. */
+interface Held { on: unknown[]; above: number; to(x: number, y: number, how?: { free?: boolean }): Place | null; drop(): Place | null }
+const hold = (...a: unknown[]) => new (Hold as unknown as new (...a: unknown[]) => Held)(...a);
+const same = (a: Cell, b: Cell) => a[0] === b[0] && a[1] === b[1], SIDES = ['back', 'left', 'right'], NEAR = 22, SPOT = 12; // pixels: a finger means a small thing this near, and the same spot again
+type Turned = { at: Cell; deg: number; why: string | null };
+type Was = { before: string; state: Map<Thing, Thing>; shelf: Desk['doc']['shelf'] };
+
+export class Moves {
+  held: Was & { t: Thing; from: Cell; finger: boolean; isNew: boolean; hold?: Held; to?: [number, number, boolean]; got?: Place; why?: string | null; up?: boolean } | null = null;
+  spin: Was & { t: Thing; at: Cell; off: number; to?: [number, number, boolean]; why?: string | null; up?: boolean } | null = null;
+  private spun: { t: Thing; at: Cell; to: Cell } | null = null; // where it stood before it was pushed aside by turning it or by growing, so that it comes back there
+  private stuck: { t: Thing; way: string } | null = null; private quiet = 0; private tapped: Cell | null = null; private deep = false;
+  constructor(private w: Desk, private defs: Defs) {}
+
+  get lines(): Line[] { return this.held?.got && !this.held.got.bad ? this.held.got.on : []; }
+  /** A finger holds it up a little, and one should see where it stands. */
+  get lifted() { return !!this.held?.up && this.held.hold!.above > 0; }
+  private was(): Was { const { shelf } = this.w.doc; return { before: this.w.text, state: this.w.state(), shelf: shelf && { ...shelf, at: [...shelf.at] } }; }
+  private undo({ state, shelf }: Was) { const { doc } = this.w; this.w.put(state); if (!shelf) doc.shelf = null; else if (doc.shelf) Object.assign(doc.shelf, shelf); }
+  private set(t: Thing, to: { at: Cell; deg?: number; side?: string; size?: string }, on?: unknown) { carry(this.w.doc, t, to, on as undefined); }
+  private origin(t: Thing): Cell { const s = this.spun; return s?.t === t && same(s.to, t.at) ? s.at : [...t.at]; }
+  private show() { this.w.world.place(); this.w.world.choose(this.w.sel); this.w.again(); }
+  // Where it went, for whoever doesn't see it, once it stays there.
+  private speak(t: Thing) { clearTimeout(this.quiet); this.quiet = window.setTimeout(() => { if (this.w.sel === t && !this.held) this.w.tell(whereIs(this.w.doc, t), true); }, 700); }
+  end() { clearTimeout(this.quiet); }
+
+  // ---------- held by a pointer ----------
+  /** All that a pointer may mean, first what it means. */
+  under(x: number, y: number, finger: boolean): Thing[] {
+    const { doc, world } = this.w, { board, things } = doc, all = world.picks(x, y).map((k) => (k.part === 'ledge' ? this.records : k.thing)), first = all[0]; if (!finger || first && this.defs[first.is]?.tops) return all;
+    // a small thing before what it stands on, if a finger is near the middle of it
+    const small = things.filter((t) => this.defs[t.is].tops).map((t) => { const { y: h, of } = standing(doc, t) as { y: number; of?: Thing }, [a, b] = world.eye.spot([t.at[0], h + 1, t.at[1]]); return { t, off: Math.hypot(a - x, b - y), of: of ?? null }; });
+    const best = small.filter((s) => s.off < NEAR && (!first || s.of === first || this.defs[first.is]?.lies && first !== board)).sort((a, b) => a.off - b.off)[0]; return best ? [best.t, ...all] : all;
+  }
+  /** The records on the wall. As long as nobody moves them they go with the sideboard. */
+  get records(): Thing { const { sel, doc } = this.w; if (doc.shelf) return doc.shelf as Thing; const now = shelfOf(doc) as Thing; return sel && !sel.is ? Object.assign(sel, now) : now; }
+  /** A pointer goes down here. Gives what it has got hold of. */
+  press(x: number, y: number, finger: boolean): Thing | null {
+    const { w } = this, all = this.under(x, y, finger), t = (this.deep && w.sel && all.includes(w.sel) ? w.sel : all[0]) ?? null, again = !!t && t === w.sel && !!this.tapped && Math.hypot(x - this.tapped[0], y - this.tapped[1]) < SPOT;
+    this.tapped = [x, y]; if (!t) return null; if (w.sel !== t) { this.deep = false; w.choose(t); } this.next = again ? all[(all.indexOf(t) + 1) % all.length] : null;
+    this.held = { ...this.was(), t, from: [x, y], finger, isNew: false }; return t;
+  }
+  private next: Thing | null = null;
+  /** It went up again where it went down: a second tap means what is under it. */
+  tap() { const t = this.next; this.held = this.next = null; if (t && t !== this.w.sel) { this.w.choose(t); this.deep = true; this.w.tell(this.name(t), true); } }
+  /** One that was chosen by its name is moved wherever one touches it, also where something stands on it. */
+  named() { this.deep = true; this.tapped = null; }
+  name = (t: Thing) => (t.is ? this.defs[t.is].name : 'Records on the wall');
+  /** A new piece comes in under a pointer. It has to be in the room already. */
+  bring(t: Thing, was: Was, finger: boolean) { this.held = { ...was, t, from: [0, 0], finger, isNew: true }; }
+  remember = () => this.was();
+  /** The pointer is here now. What that means is only asked when the next picture is drawn (`tick`). */
+  to(x: number, y: number, free: boolean) { const on = this.held ?? this.spin; if (!on) return; on.to = [x, y, free]; this.w.world.wake?.(); }
+  /** Before every picture. */
+  tick() { if (this.held?.to) this.carried(); else if (this.spin?.to) this.turned(); }
+  private carried() {
+    const h = this.held!, { w } = this, { doc, world } = w, [x, y, free] = h.to!, { t } = h; h.to = undefined;
+    const on = h.hold ??= hold(doc, t, world.eye, h.from, { finger: h.finger, isNew: h.isNew, ...(h.isNew && { off: [0, 0] }), ...(!t.is && { sides: SIDES }) }), got = on.to(x, y, { free }), first = !h.up; if (!got) return;
+    h.up = true; if (got.why && got.why !== h.why) w.tell(got.why); h.why = got.why; const was = h.got; h.got = got;
+    if (first || !was || !same(was.at, got.at) || was.side !== got.side || !was.bad !== !got.bad || was.on.length !== got.on.length) { if (!got.bad || FEEL.past === 'through') this.set(t, got, on.on); world.place({ thing: t, lift: t.side || this.defs[t.is]?.lies || t === doc.board ? 0 : 0.35 }); world.choose(t, !!got.bad); }
+    if (first) w.again();
+  }
+  /** It is put down, or with `why` it all is as before. False if nothing was held up. */
+  letGo(why?: string): boolean {
+    const h = this.held; if (this.spin) return this.stop(why); if (!h) return false; if (h.to && !why) this.carried(); this.held = null; if (!h.up) return false; const { t } = h, { w } = this, at = why ? null : h.hold!.drop(); this.tapped = null;
+    if (at) { this.set(t, at, h.hold!.on); w.commit(h.before); w.tell(h.isNew ? `${this.name(t)} added` : whereIs(w.doc, t), true); }
+    else { this.undo(h); if (h.isNew) { w.out(t); w.sel = null; } w.tell(why ?? h.why ?? 'There’s no room for it there'); }
+    this.show(); return true;
+  }
+  /** What is chosen goes to where one taps. */
+  goTo(x: number, y: number) {
+    const { w } = this, t = w.sel; if (!t) return; const was = this.was(), on = hold(w.doc, t, w.world.eye, [x, y], { off: [0, 0], ...(!t.is && { sides: SIDES }) }), got = on.to(x, y), at = on.drop();
+    if (!got || !at) { w.tell(got?.why ?? 'There’s no room for it there'); return; } this.set(t, at, on.on); w.commit(was.before); this.show(); w.tell(got.why ?? whereIs(w.doc, t), !got.why);
+  }
+
+  // ---------- by keys and buttons ----------
+  /** One arrow, to the right and towards us. `on`: the key is still held, so it's all one step for Undo. */
+  step(dx: number, dz: number, { far = false, on = false } = {}) {
+    const { w } = this, t = w.sel, k = far ? FEEL.stride : FEEL.step, way = `${dx} ${dz}`; if (!t) return; const past = !on && this.stuck?.t === t && this.stuck.way === way, before = w.text, got = nudge(w.doc, t, [dx * k, dz * k], { past }) as { at: Cell; why: string | null; went: boolean }; this.stuck = null;
+    if (got.went) { this.set(t, got); w.commit(before, on); this.show(); this.speak(t); return; }
+    if (on) return; const more = !past && nudge(w.doc, t, [dx * k, dz * k], { past: true }).went; if (more) this.stuck = { t, way }; w.tell(more ? `${got.why}. Once more goes past it.` : got.why ?? 'That’s as far as it goes');
+  }
+  /** To the next eighth, or by a little: to the left (1) or to the right (-1). */
+  turn(way: 1 | -1, { little = false, on = false } = {}) { const t = this.w.sel; if (!t || t.side || !t.is) return; const at = this.origin(t); this.stand(t, at, (little ? turnTo(this.w.doc, t, t.deg! + way * FEEL.little, { at }) : eighth(this.w.doc, t, way, { at })) as Turned, on); }
+  private stand(t: Thing, at: Cell, got: Turned, on: boolean) { const { w } = this; if (got.why) { w.tell(got.why); return; } const before = w.text; this.set(t, got); this.spun = { t, at, to: [...t.at] }; w.commit(before, on); this.show(); this.speak(t); }
+  /** By the round handle. */
+  grab(x: number, y: number) { const { w } = this, t = w.sel; if (!t) return; const a = angleAt(w.doc, t, w.world.eye, [x, y]); if (a === null) return; this.spin = { ...this.was(), t, at: this.origin(t), off: t.deg! - a }; }
+  private turned() {
+    const s = this.spin!, { w } = this, { doc, world } = w, [x, y, free] = s.to!, { t } = s, a = angleAt(doc, t, world.eye, [x, y]); s.to = undefined; if (a === null) return; const deg = free ? degrees(a + s.off) : pullTurn(a + s.off), got = turnTo(doc, t, deg, { at: s.at }) as Turned;
+    if (got.why) { if (got.why !== s.why) w.tell(got.why); s.why = got.why; return; } s.why = null; if (got.deg === t.deg && same(got.at, t.at)) return; const first = !s.up; s.up = true; this.set(t, got); world.place({ thing: t, lift: 0 }); world.choose(t); if (first) w.again();
+  }
+  private stop(why?: string) { const s = this.spin!, { w } = this; if (s.to && !why) this.turned(); this.spin = null; if (!s.up) return false; if (why) { this.undo(s); w.tell(why); } else { this.spun = { t: s.t, at: s.at, to: [...s.t.at] }; w.commit(s.before); w.tell(`Turned to ${s.t.deg} degrees`, true); } this.show(); return true; }
+
+  // ---------- rugs, and the records ----------
+  size(size: string) {
+    const { w } = this, t = w.sel; if (!t || (t.size ?? 'm') === size) return; const from = this.origin(t), at = nearest(w.doc, t, { at: from, size }, FEEL.slip) as Cell | null; if (!at) { w.tell(trouble(w.doc, t, { at: from, size }) ?? 'There’s no room for that size'); return; }
+    const before = w.text; this.set(t, { at, size }); this.spun = { t, at: from, to: [...t.at] }; w.commit(before); this.show();
+  }
+  /** Whether another rug lies on this one. */
+  covered(t: Thing) { const { doc } = this.w, rugs = doc.things.filter((o) => this.defs[o.is].lies); return rugs.slice(rugs.indexOf(t) + 1).some((o) => (standing({ ...doc, things: [t, o] }, o) as { under: number }).under > 0); }
+  toTop() {
+    const { w } = this, t = w.sel, { things } = w.doc; if (!t) return; const before = w.text, was = [...things], last = things.findLast((o) => this.defs[o.is].lies)!; things.splice(things.indexOf(t), 1); things.splice(things.indexOf(last) + 1, 0, t);
+    const why = things.filter((o) => this.defs[o.is].lies).map((o) => trouble(w.doc, o)).find(Boolean); if (why) { things.splice(0, things.length, ...was); w.tell(why); return; } w.commit(before); this.show();
+  }
+  /** The records go where the sideboard goes again. */
+  backToBoard() { const { w } = this, { shelf } = w.doc; if (!shelf) return; const before = w.text; w.doc.shelf = null; const why = trouble(w.doc, shelfOf(w.doc)); if (why) { w.doc.shelf = shelf; w.tell(why); return; } w.commit(before); w.sel = this.records; this.show(); }
+  /** What stands on it. */
+  on = (t: Thing) => (t.is ? riders(this.w.doc, t) as Thing[] : []);
+}
