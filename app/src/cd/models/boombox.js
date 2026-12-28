@@ -36,7 +36,7 @@ export default function boombox(k) {
   k.hinge({ at: [0, TOP + 0.004, -0.68], by: -1.6 });
   const lie = { on: k.lid, at: [0, 0, 0.68] };
   k.hood(circle(0.672), { at: lie.at, low: 0.012, high: 0.07, edge: 0.055 });
-  k.turned([[0.652, 0], [0.684, 0], [0.69, 0.005], [0.69, 0.014], [0.684, 0.02], [0.67, 0.021], [0.652, 0.012]], 'dark', { ...lie, shadow: true });
+  k.turned([[0.652, 0], [0.684, 0], [0.69, 0.005], [0.69, 0.014], [0.684, 0.02], [0.67, 0.021], [0.652, 0.012], [0.652, 0]], 'dark', { ...lie, shadow: true });
 
   // the panel between them
   const lean = 0.2, OUT = [0, Math.sin(lean), Math.cos(lean)], at = (x, y, off = 0) => [x, y + OUT[1] * off, 0.755 - (y - 0.2) * Math.tan(lean) + OUT[2] * off];

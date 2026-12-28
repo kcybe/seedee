@@ -13,14 +13,14 @@ const FACES = {
 };
 
 const NAME = 'seedee.look', MOST = 5, root = document.documentElement;
-// It is written down as codes: the look that is worn, and those that somebody made or was given.
-const read = (kept: string) => { const [look, ...rest] = kept.split(' ').map(readLook); return { look: look ?? readLook('studio')!, mine: rest.filter((l, i, all): l is Look => !!l && isOwn(l) && all.findIndex((m) => m?.code === l.code) === i) }; };
+// It is written down as codes: the look that is worn, and those that somebody made or was given. `later`: what this app can't read, as a newer one on another device may have written it. It isn't shown, but stays where it is.
+const read = (kept: string) => { const codes = kept.split(' '), [look, ...rest] = codes.map(readLook); return { look: look ?? readLook('studio')!, mine: rest.filter((l, i, all): l is Look => !!l && isOwn(l) && all.findIndex((m) => m?.code === l.code) === i), later: codes.filter((c, i) => i && !rest[i - 1] && /^[a-z]+(-[a-z0-9]+)+$/.test(c) && c.length <= 60 && codes.indexOf(c, 1) === i) }; };
 const remembered = () => { try { const { kept = '', whose = '' } = JSON.parse(localStorage.getItem(NAME)!); return { look: String(kept), whose: String(whose) }; } catch { return {}; } };
 
 preferences.set(remembered());
 let { look: kept } = preferences.now, chosen = read(kept), trying: Look | null = null;
 // `record` is the colour of the one that is playing.
-export const worn = new Live({ ...chosen, record: null as string | null });
+export const worn = new Live({ look: chosen.look, mine: chosen.mine, record: null as string | null });
 // What is written on the room keeps its colours until another room is behind it: it is `much` of the way from those it `was` in to its new ones.
 // The room says how far that is (cd/engine.js). As long as there is none, they are there at once.
 type Styles = Record<string, string>;
@@ -34,7 +34,7 @@ export function tryOn(look: Look | null) { trying = look; put(); }
 // Wear one for good. One that isn't as Seedee comes stays among one's own.
 export async function keep(look: Look, mine = worn.now.mine) {
   if (isOwn(look) && !mine.some((m) => m.code === look.code)) mine = [look, ...mine].slice(0, MOST);
-  await prefer({ look: [look, ...mine].map((l) => l.code).join(' ') });
+  await prefer({ look: [look.code, ...[...mine.map((l) => l.code), ...chosen.later].slice(0, MOST)].join(' ') });
 }
 preferences.follow(put);
 

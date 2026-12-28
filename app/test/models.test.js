@@ -46,6 +46,16 @@ suite('models', (it) => [
     }, MODEL_IDS);
     assert.deepEqual(out, { left: 0, more: 0, same: true, lies: true, shown: true });
   }),
+  it('in another room it looks as if it had been put together there', async ({ on }) => {
+    const a = await on(), other = await seen(a, async (models) => {
+      const { player } = __cd, { readLook, codeOf } = await import('/src/lib/looks.ts'), was = player.look, light = player.light, other = [];
+      const all = () => { const out = []; player.group.traverse((o) => { if (o.isMesh && player.kit.parts.includes(o)) for (const m of [o.material].flat()) out.push([m.color?.getHexString(), m.opacity?.toFixed(3), m.emissive?.getHexString(), m.emissiveIntensity?.toFixed(3)].join()); }); return out.join(' '); };
+      const at = (theme, model, finish) => { player.wear({ ...readLook(codeOf(theme, { finish })), model, finish }, () => {}); for (let i = 0; i < 90; i++) player.update(0.1); };
+      player.light = 1; for (const model of models) for (const [from, to] of [['night', 'studio'], ['studio', 'night']]) { at(from, model, 'walnut'); at(to, model, 'walnut'); const changed = all(); at(to, 'classic' === model ? 'fan' : 'classic', 'walnut'); at(to, model, 'walnut'); if (all() !== changed) other.push(`${model}, ${from} to ${to}`); }
+      player.wear(was, () => {}); player.light = light; return other;
+    }, MODEL_IDS);
+    assert.deepEqual(other, []);
+  }),
   it('its name and what it is at its best in are known, and every look has one', async () => {
     for (const [id, { name, finish }] of Object.entries(MODELS)) { assert.match(id, /^[a-z]{3,12}$/); assert.ok(name && Object.hasOwn(FINISHES, finish), id); assert.ok(!Object.hasOwn(FINISHES, id) && !Object.hasOwn(THEMES, id) && !/^[rd][0-9a-f]{6}$|^dark$|^light$/.test(id), `${id} could be taken for something else`); }
     for (const id of THEME_IDS) assert.ok(Object.hasOwn(MODELS, THEMES[id].model), id);

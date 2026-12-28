@@ -48,7 +48,7 @@ export default function valve(k) {
   })), halo, { order: 3, fine: true });
   k.add(all(() => new THREE.PlaneGeometry(0.272, 0.42).rotateX(-0.3).translate(0, 0.15, 0.02)), halo, { order: 5.4, fine: true });
   const grey = plate.color.clone(), red = new THREE.Color(0xc05a1c); let warm, was = -1, dark = 1;
-  k.dress = ({ room }) => { dark = 1 - 0.75 * new THREE.Color(room).getHSL({}).l; was = -1; }; // in a light room one sees less of it
+  k.room = ({ room }) => { dark = 1 - 0.75 * new THREE.Color(room).getHSL({}).l; was = -1; }; // in a light room one sees less of it
   k.tick = (dt, { light, bands }) => {
     warm = warm === undefined ? light : warm + (light - warm) * Math.min(1, dt * 1.4); const much = warm * (0.88 + 0.24 * (bands[0] ?? 0.5));
     if (Math.abs(much - was) < 0.004) return false;

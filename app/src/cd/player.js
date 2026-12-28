@@ -61,9 +61,9 @@ export class Player {
     const { kit, display: { mesh } } = this, { uOn, uPlate } = mesh.material.uniforms, plate = this.plate = look.plate ?? (kit.plated ? '#101113' : null), p = plate && new THREE.Color(plate).convertLinearToSRGB();
     uOn.value.set(look.display).convertLinearToSRGB(); uPlate.value.set(...(p ? [p.r, p.g, p.b, 1] : [0, 0, 0, 0]));
     this.look = look;
-    if (same) return;
+    if (same) return void kit.room?.(look);
     for (const m of [body, deck]) m.userData.pixel = { ...m.userData.pixel, edged: true };
-    kit.wear({ body, deck, keys, trim, light: this.seam.material }); kit.dress?.(look);
+    kit.wear({ body, deck, keys, trim, light: this.seam.material }); kit.dress?.(look); kit.room?.(look); // `dress` is for what goes by what it is made of, `room` for what goes by the light where it stands, which changes alone as well
     this.ink.color.set(sign);
     const extra = [], hulls = kit.worn.flatMap(([m, of]) => ([of].flat().includes('body') ? [m] : []));
     if (back) for (const o of hulls) { const m = new THREE.Mesh(o.geometry, back); m.renderOrder = 4; m.matrixAutoUpdate = false; o.add(m); extra.push(m); }

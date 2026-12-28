@@ -36,7 +36,7 @@ export default function field(k) {
   k.pane(round(0.577), { at: [0, 0.006, 0.665], low: 0, high: 0.01, rim: false });
   for (const [x, z] of [[-1, -1], [1, -1], [-1, 1]]) { k.turned([[0.026, 0], [0.026, 0.004], [0.022, 0.006], [0, 0.006]], 'chrome', { on: k.lid, at: [x * 0.585, 0.022, 0.665 + z * 0.585], round: 32, smooth: true }); k.box(0.03, 0.002, 0.006, 'black', { on: k.lid, at: [x * 0.585, 0.0285, 0.665 + z * 0.585], turn: [0, x * z * 0.7, 0], shadow: false, smooth: true }); }
   k.add(() => mergeGeometries(Array.from({ length: 60 }, (_, i) => new THREE.PlaneGeometry(0.004, i % 5 ? 0.014 : 0.028).rotateX(-Math.PI / 2).translate(0, 0.0228, -0.606 - (i % 5 ? 0 : 0.007)).rotateY(i / 60 * Math.PI * 2))), k.player.ink, { ...lid, smooth: true, fine: true });
-  k.box(0.16, 0.02, 0.05, orange, { on: k.lid, at: [0, 0.012, 0.665 + 0.67] });
+  k.box(0.16, 0.02, 0.05, orange, { on: k.lid, at: [0, 0.0135, 0.665 + 0.67] });
   // the front, on a grid of 0.105
   k.display({ at: [-0.25, 0.235, Z + 0.0015], width: 0.52, glass: true });
   k.grille({ at: [-0.61, 0.232, Z + 0.001], w: 0.17, h: 0.17, hole: 0.013, gap: 0.021, within: (x, y) => Math.hypot(x, y) < 0.078 });

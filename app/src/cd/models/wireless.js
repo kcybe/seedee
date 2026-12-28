@@ -8,7 +8,7 @@ export default function wireless(k) {
   k.body(cut([[-0.834, -0.8], [right, -0.8], [right, z], [-0.834, z]], [0.16, 0.12, 0.1, 0.4]), { top, under: 0.012, edge: 0.1, step: round(R) }); k.well(); k.hub();
   for (const [out, high] of [[0.827, 0.265], [0.86, 0.14]]) k.plate(cut([[0.4, -0.78], [out, -0.78], [out, z - 0.012], [0.4, z - 0.012]], [0.01, 0.12, 0.12, 0.01]), 'body', { low: 0.03, top: high, edge: 0.05 });
   k.hinge({ at: [0, top - 0.008, -R + 0.012] }); k.pane(round(R - 0.006), { at: [0, 0, R - 0.012] });
-  k.turned([[0.636, 0.0085], [0.6385, 0.0125], [0.645, 0.0145], [0.6515, 0.0125], [0.654, 0.0085]].reverse(), gold, { on: k.lid, at: [0, 0, R - 0.012] });
+  k.turned([[0.654, 0.0085], [0.636, 0.0085], [0.6385, 0.0125], [0.645, 0.0145], [0.6515, 0.0125], [0.654, 0.0085]].reverse(), gold, { on: k.lid, at: [0, 0, R - 0.012] });
 
   // The louvres go around the corner, one over the other, in front of the dark: each is a strip along the body, from `path`.
   const pts = k.outline(), path = pts.filter(([x, z]) => z > 0.05 && x < -0.09).sort((a, b) => Math.atan2(a[1], a[0]) - Math.atan2(b[1], b[0]));
@@ -41,7 +41,7 @@ export default function wireless(k) {
   k.tick = (dt, { speed, light, level, bands }) => {
     lit.emissiveIntensity = light * 0.75; if (!bands.length) return false;
     at = (at + dt * speed * 0.002) % 2; const was = needle.position.x;
-    needle.position.x = x + (Math.abs(1 - at) - 0.5) * 0.49 + (level && (level - 0.5) * 0.012); // up the scale and down again in a few minutes, and it trembles a little
+    needle.position.x = x + (Math.abs(1 - at) - 0.5) * 0.49 + (level - 0.5) * 0.012 * Math.min(1, level * 8); // up the scale and down again in a few minutes, and it trembles a little
     return Math.abs(needle.position.x - was) > 1e-4;
   };
 }

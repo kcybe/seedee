@@ -255,8 +255,8 @@ export class Kit {
   }
 
   // ---------- once it is together ----------
-  /** What it stands on: from the middle to its sides, and how round its corners are. */
-  get foot() { const pts = this.outline(true), far = (k) => pts.reduce((m, p) => Math.max(m, Math.abs(p[k])), 0); return { x: far(0), z: far(1), round: this.outline.round }; }
+  /** What it stands on: from the middle to its sides, and how round its corners are. `fills`: how much of that an outline with hollow sides covers, for the soft shadow under it. */
+  get foot() { const pts = this.outline(true), { round, fills = 1 } = this.outline, far = (k) => pts.reduce((m, p) => Math.max(m, Math.abs(p[k])), 0) * fills; return { x: far(0), z: far(1), round }; }
   // The parts every model has and none has to think of, and then everything that doesn't move by itself is worked out once.
   seal() {
     const { player, low, top, foot, outline: o, seam } = this, { core, glow } = player, wide = 2 * foot.x + 0.59, deep = 2 * foot.z + 0.59, dots = 256 / 2.15;

@@ -25,7 +25,8 @@ canvas.view { opacity: .5; transition: opacity .35s; } canvas.view[data-on] { op
 .making input[type=color] { overflow: hidden; } .making input::-webkit-color-swatch-wrapper { padding: 0; } .making input::-webkit-color-swatch { border: 0; border-radius: 50%; } .making input::-moz-color-swatch { border: 0; border-radius: 50%; }
 /* The players there are, side by side. What has the focus or is chosen has a ring, which needs room on all sides, so the row reaches a little over its edges. */
 .making > div { min-width: 0; } .players { border-bottom: 1px solid var(--hair); } .making .players .row { min-height: 0; padding-top: 19px; border: 0; }
-.players [role=radiogroup] { position: relative; display: flex; gap: 14px; overflow-x: auto; scrollbar-width: none; margin: 0 -6px; padding: 12px 6px 16px; } .players [role=radiogroup]::-webkit-scrollbar { display: none; }
+.players [role=radiogroup] { position: relative; display: flex; gap: 14px; overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--hair) transparent; margin: 0 -6px 6px; padding: 12px 6px 16px; }
+@media (pointer: coarse) { .players [role=radiogroup] { scrollbar-width: none; margin-bottom: 0; } .players [role=radiogroup]::-webkit-scrollbar { display: none; } } /* with a mouse there is no other way along it */
 .page .players label { position: relative; flex: 0 0 112px; display: block; text-align: center; font-size: 13px; font-weight: 500; line-height: 18px; color: var(--soft); cursor: pointer; }
 .page .making .players input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; box-shadow: none; }
 .players img { display: block; width: 100%; height: auto; aspect-ratio: 8 / 5; margin-bottom: 7px; border-radius: 9px; background: var(--blank); }

@@ -25,5 +25,5 @@ export default function saucer(k) {
 
   const middle = (low + high) / 2 + 0.002;
   k.display({ at: [0, middle, flat + 0.0015], width: 0.46, glass: true });
-  for (const [name, turn, size = 0.95] of [['prev', 0.367], ['play', 0.497, 1.15], ['next', 0.628], ['eject', -0.367], ['shuffle', -0.497], ['repeat', -0.628]]) k.key(name, { at: [Math.sin(turn) * side, middle, Math.cos(turn) * side], out: [Math.sin(turn), 0, Math.cos(turn)], size, ring: 'chrome' });
+  for (const [name, turn, size = 0.95] of [['prev', -0.628], ['play', -0.497, 1.15], ['next', -0.367], ['eject', 0.367], ['shuffle', 0.497], ['repeat', 0.628]]) k.key(name, { at: [Math.sin(turn) * side, middle, Math.cos(turn) * side], out: [Math.sin(turn), 0, Math.cos(turn)], size, ring: 'chrome' });
 }

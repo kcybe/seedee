@@ -82,7 +82,8 @@ export default function frame(k) {
   // ---------- light ----------
   const off = new THREE.Color(), on = new THREE.Color(); let was = '', pale = false;
   k.seam = { inside: 0.03, low: tray - 0.004, top: tray + 0.004 };
-  k.dress = (look) => { const paint = BOARDS[look.finish] ?? BOARDS.aluminium, dim = new THREE.Color(look.room).getHSL({}).l; printed(c, paint); map.needsUpdate = true; off.set(0x6ea3a6).multiplyScalar(0.12 + 0.75 * dim * dim); pale = dim > 0.7; was = ''; };
+  k.dress = ({ finish }) => { printed(c, BOARDS[finish] ?? BOARDS.aluminium); map.needsUpdate = true; };
+  k.room = ({ room }) => { const dim = new THREE.Color(room).getHSL({}).l; off.set(0x6ea3a6).multiplyScalar(0.12 + 0.75 * dim * dim); pale = dim > 0.7; was = ''; };
   k.tick = (dt, { light }) => {
     const now = `${light.toFixed(3)} ${lamp.value.getHex()}`; if (now === was) return false;
     was = now; on.copy(lamp.value).convertSRGBToLinear(); if (pale && Math.min(...on.toArray()) > 0.7) on.set(0x4fd0de); // white light in a white room would not be seen

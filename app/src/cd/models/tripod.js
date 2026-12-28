@@ -19,7 +19,7 @@ const hollowed = (corners, r, dents) => Object.assign((few) => {
     for (let k = 1; k < many; k++) { const t = from + (to - from) * k / many; out.push([bx + R * Math.cos(t), bz + R * Math.sin(t)]); }
     return out;
   });
-}, { round: 0.8 }); // for its shadow and its light on the floor, which are soft: rather a circle than a square
+}, { round: 0.6, fills: 0.7 }); // for its shadow and its light on the floor, which are soft: rather a circle than a square
 // Flat faces with crisp edges between them, from [how far in, how high] to the next.
 const milled = (shape, profile) => (few) => {
   const own = shape(few), near = (p, q) => { const l = Math.hypot(q[0] - p[0], q[1] - p[1]); return [p[0] + (q[0] - p[0]) * 0.0015 / l, p[1] + (q[1] - p[1]) * 0.0015 / l]; };

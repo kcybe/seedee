@@ -197,8 +197,10 @@ suite('looks', (it) => [
     await app(a, '/settings'); await a.page.click('text=Make your own'); await a.page.getByLabel('Shared look').fill('https://example.com/look/<img src=x onerror=alert(1)>'); await a.page.getByRole('button', { name: 'Save', exact: true }).click();
     await a.page.getByText('This link or code isn’t complete').waitFor(); await dressed(a, 'studio'); assert.equal(await a.page.locator('.making').count(), 1, 'nothing is saved');
     // an account can hold anything as well: what can't be read is left out
-    await s.call.as(ada)('/api/account/preferences', { method: 'PATCH', body: { look: 'rain nonsense night-white <b> night-white jelly' } });
+    await s.call.as(ada)('/api/account/preferences', { method: 'PATCH', body: { look: 'rain nonsense night-white <b> night-white jelly studio-hologram-red' } });
     const b = await on({ as: ada, at: '/settings' }); await dressed(b, 'rain'); assert.equal(await b.page.getByRole('radio').count(), THEME_IDS.length + 1);
+    // but what a newer app may have written stays there for it
+    await pick(b, 'Walnut'); await dressed(b, 'walnut'); assert.equal(await keptBy(s, ada), 'walnut night-white studio-hologram-red');
   }),
   it('without the server the room goes back to what is saved', async ({ s, on }) => {
     const ada = await s.member('Ada'), a = await on({ as: ada, at: '/settings' });

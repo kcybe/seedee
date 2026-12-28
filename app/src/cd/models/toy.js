@@ -14,7 +14,7 @@ export default function toy(k) {
   for (const a of [45, 135, 225, 315]) as('carry', k.turned([[0.07, 0.001], [0.095, 0.006], [0.112, 0.025], [0.115, 0.05], [0.105, 0.08], [0.08, 0.1]], 'keys', { at: [Math.cos(turn(a)) * 0.63, 0, Math.sin(turn(a)) * 0.63], round: 40, shadow: true, mirrored: true }));
   k.well(); k.hub({ made: paint.white, spindle: 'chrome' });
   k.hinge({ at: [0, TOP + 0.004, -0.69], by: -1.58 }); const lie = { on: k.lid, at: [0, 0, 0.69] };
-  as('ring', k.turned([[0.62, 0], [0.68, 0], [0.7, 0.012], [0.706, 0.03], [0.7, 0.048], [0.682, 0.06], [0.655, 0.062], [0.632, 0.052], [0.622, 0.035]], 'keys', { ...lie, shadow: true }));
+  as('ring', k.turned([[0.62, 0], [0.68, 0], [0.7, 0.012], [0.706, 0.03], [0.7, 0.048], [0.682, 0.06], [0.655, 0.062], [0.632, 0.052], [0.622, 0.035], [0.62, 0]], 'keys', { ...lie, shadow: true }));
   k.hood(circle(0.626), { at: [0, 0, 0.69], low: 0.03, high: 0.07, edge: 0.035 });
 
   const tilt = 0.6, spot = (a, r, y) => [Math.sin(turn(a)) * r, y, Math.cos(turn(a)) * r], out = (a, up) => [Math.sin(turn(a)) * Math.cos(up), Math.sin(up), Math.cos(turn(a)) * Math.cos(up)];
