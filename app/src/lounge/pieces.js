@@ -1,5 +1,7 @@
 // Everything a room can have in it. Each piece says what it is called, what kind of thing it is, how much room it takes, in which tints it comes, how it is made and of what:
 //   name, kind                 'seat', 'table', 'light', 'rug', 'wall', 'plant', 'storage', 'thing' or 'toy'
+//   also                       what else people call it, or look for when they mean it: the words it is found by besides its name, kind and taste (find.js)
+//   part                       where it belongs in a kind that has got many, as a seat to the 'Sofas' (PARTS)
 //   style                      the taste it belongs to, as 'library' or 'neon'
 //   floor or wall              where it goes. On the floor also: `lies` flat, `hangs` from the ceiling at a height, `tops`: small enough to stand on a table
 //   size, high, round          how wide and deep it is (on a wall: how wide and tall), and how high; `round` is measured as a circle
@@ -20,6 +22,7 @@ import { PIECES as toys } from './pieces/toys.js';
 
 export const PIECES = { ...first, ...classic, ...modern, ...loud, ...toys };
 export const KINDS = { seat: 'Seats', table: 'Tables', light: 'Lamps', rug: 'Rugs', wall: 'Walls', plant: 'Plants', storage: 'Shelves', thing: 'Things', toy: 'Toys and trinkets' };
+export const PARTS = { seat: ['Sofas', 'Armchairs', 'Chairs', 'Stools'] };
 
 const shapes = {};
 // The shape of a piece is made the first time one is wanted, and shared by all of its kind.

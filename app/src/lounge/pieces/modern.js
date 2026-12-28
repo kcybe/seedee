@@ -67,3 +67,11 @@ for (const [style, all] of Object.entries({
   white: 'desk taskchair shellchair modular arclamp plinth laptop wallshelf', tearoom: 'lowtable floorchair tatami andon screen bonsai teaset',
   fifties: 'lounger footstool coffeetable starlamp starclock atomrug rubberplant', loft: 'loftsofa pipeshelf stool tripod factorylamp bicycle speaker',
 })) for (const is of all.split(' ')) PIECES[is].style = style;
+// what else they go by
+for (const [is, also] of Object.entries({
+  desk: ['work', 'writing', 'computer table'], taskchair: ['desk chair', 'swivel', 'computer', 'work'], shellchair: ['dining chair', 'plastic', 'kitchen'], modular: ['couch', 'sectional', 'lounge', 'fabric'], arclamp: ['floor lamp', 'light', 'bow', 'reading'], plinth: ['statue', 'art', 'figure', 'bust'], laptop: ['computer', 'PC', 'notebook', 'screen'], wallshelf: ['shelves', 'bookshelf', 'books', 'board'],
+  lowtable: ['coffee table', 'tea table', 'wooden'], floorchair: ['cushion', 'low', 'legless'], tatami: ['carpet', 'rug', 'mat', 'straw'], andon: ['lamp', 'light', 'floor lamp', 'paper'], screen: ['room divider', 'partition', 'folding', 'wooden'], bonsai: ['tree', 'pot', 'small'], teaset: ['teapot', 'cup', 'mug', 'kettle', 'drinks'],
+  lounger: ['armchair', 'leather', 'recliner', 'wooden'], footstool: ['ottoman', 'pouffe', 'leather'], coffeetable: ['low', 'wooden', 'long'], starlamp: ['light', 'chandelier', 'ceiling', 'pendant', 'sputnik'], starclock: ['time', 'watch', 'wooden'], atomrug: ['carpet', 'atoms'], rubberplant: ['tree', 'pot', 'ficus', 'green'],
+  loftsofa: ['couch', 'leather', 'metal'], pipeshelf: ['bookshelf', 'bookcase', 'books', 'shelf', 'rack', 'metal'], stool: ['bar stool', 'metal'], tripod: ['lamp', 'light', 'floor lamp', 'film', 'photo'], factorylamp: ['light', 'ceiling', 'pendant', 'metal'], bicycle: ['bike', 'cycle', 'sport', 'racer'], speaker: ['speaker', 'music', 'hifi', 'stereo', 'sound', 'box'],
+})) PIECES[is].also = also;
+for (const [part, all] of Object.entries({ Chairs: 'taskchair shellchair floorchair', Sofas: 'modular loftsofa', Armchairs: 'lounger', Stools: 'footstool stool' })) for (const is of all.split(' ')) PIECES[is].part = part;
