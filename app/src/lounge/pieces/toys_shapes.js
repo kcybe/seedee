@@ -60,7 +60,7 @@ function carried(outline, [mx, my], steps) {
 // Paint is one material for everything here, with a colour at every corner: white where a tint says it.
 function painted(c) { const out = c.done(); for (const g of Object.values(out)) if (!g.attributes.color) g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3)); return out; }
 // Tipped back by `lean`, made `k` times as big and put by `at`: so that it stands in the middle of its place, whatever sticks out of it.
-function moved(parts, at, k = 1, lean = 0) { for (const g of Object.values(parts)) { g.rotateX(lean).scale(k, k, k).translate(...at); g.computeBoundingBox(); g.computeBoundingSphere(); } return parts; }
+export function moved(parts, at, k = 1, lean = 0) { for (const g of Object.values(parts)) { g.rotateX(lean).scale(k, k, k).translate(...at); g.computeBoundingBox(); g.computeBoundingSphere(); } return parts; }
 const vec = (p) => p.map(([x, y]) => new THREE.Vector2(x, y));
 
 // ---------- Seedee itself ----------
@@ -72,10 +72,10 @@ export function figure() {
   c.add('body', carried(outline, [0, mid], [[0.26, -face], ...round_.map(([d, z]) => [d, -z]), ...round_.toReversed(), [0.26, face]]));
   for (const s of [-1, 1]) {
     const [x, y] = put([332 + s * 114, 104]), z = 0.27;
-    c.add('body', ball(0.256, 18, 9), { at: [x, y, z] }).add('inks', cap(0.19, 1.5, 18, 4), { at: [x, y + 0.008, z + 0.105], turn: FRONT, ink: '#ffffff' });
-    c.add('body', cap(0.206, 1.5, 20, 4), { at: [x, y + 0.03, z + 0.1], turn: [-0.02, 0, -s * 0.14] }); // the lid, lower towards the outside
-    c.add('inks', ball(0.083, 10, 5), { at: [x + 0.036, y - 0.05, z + 0.262], turn: [0.1, 0.18, 0], scale: [1, 1.1, 0.5], ink: '#0a0a0a' }).add('inks', ball(0.026, 6, 4), { at: [x + 0.069, y - 0.012, z + 0.296], ink: '#ffffff' });
-    c.add('body', cap(0.33, 1.85, 14, 4), { at: [s * 0.5, 0.07, 0.1], scale: [0.86, 0.78, 1.12] }).add('body', rod([s * 0.5, 0.2, 0], [s * 0.5, foot + 0.12, 0], 0.17, 12));
+    c.add('body', ball(0.256, 24, 10), { at: [x, y, z] }).add('inks', cap(0.19, 1.5, 24, 3), { at: [x, y + 0.008, z + 0.105], turn: FRONT, ink: '#ffffff' });
+    c.add('body', cap(0.206, 1.5, 26, 4), { at: [x, y + 0.03, z + 0.1], turn: [-0.02, 0, -s * 0.14] }); // the lid, lower towards the outside
+    c.add('inks', ball(0.083, 14, 6), { at: [x + 0.036, y - 0.05, z + 0.262], turn: [0.1, 0.18, 0], scale: [1, 1.1, 0.5], ink: '#0a0a0a' }).add('inks', ball(0.026, 8, 4), { at: [x + 0.069, y - 0.012, z + 0.296], ink: '#ffffff' });
+    c.add('body', cap(0.33, 1.85, 18, 5), { at: [s * 0.5, 0.07, 0.1], scale: [0.86, 0.78, 1.12] }).add('body', rod([s * 0.5, 0.2, 0], [s * 0.5, foot + 0.12, 0], 0.17, 16));
   }
   const holes = path(LETTERS), front = ([x, y]) => [...put([x, y])]; const shape = (p, h = []) => new THREE.ShapeGeometry(Object.assign(new THREE.Shape(vec(p.map(front))), { holes: h.map((q) => new THREE.Path(vec(q.map(front)))) }));
   holes.forEach((p, i) => { if (p.length > 8 && !(i === 4)) c.add('disc', shape(p, i === 3 ? [holes[4]] : []), { at: [0, -0.02, face + 0.004] }); });
@@ -83,10 +83,10 @@ export function figure() {
   c.add('line', cord([[150, 334], [214, 346], [332, 351], [450, 346], [514, 334]].map((p) => [...put(p), face]), 0.022, 5, 10));
   const at = [0, foot - 0.13, face - 0.02 + 0.27 * sin(lean)], turn = [PI / 2 - lean, 0, 0], R = (v) => v / S, k = 0.045;
   const put_ = (slot, g, ink) => c.add(slot, g, { at, turn, ink });
-  put_('inks', spun([[R(150) - 0.02, -k], [R(150), -k + 0.02], [R(150), k - 0.02], [R(150) - 0.02, k], [R(130), k]], 30), '#0a0a0a'); put_('inks', spun([[0, -k], [R(150) - 0.02, -k]].reverse(), 24), '#0a0a0a');
-  put_('disc', spun([[R(130), k - 0.008], [R(45), k - 0.008]], 26)); put_('inks', spun([[R(45), k], [R(22), k]], 20), '#0a0a0a'); put_('glint', spun([[R(22), k - 0.004], [0, k - 0.004]], 14));
-  for (const a of [9, 189]) put_('glint', spun([[R(130), k - 0.003], [R(45), k - 0.003]], 5, { from: a * PI / 180, to: (a + 22) * PI / 180 }));
-  return moved(painted(c), [0, 0, -0.13], 0.88); // no wider than the player
+  put_('inks', spun([[R(150) - 0.02, -k], [R(150), -k + 0.02], [R(150), k - 0.02], [R(150) - 0.02, k], [R(130), k]], 48), '#0a0a0a'); put_('inks', spun([[0, -k], [R(150) - 0.02, -k]].reverse(), 48), '#0a0a0a');
+  put_('disc', spun([[R(130), k - 0.008], [R(45), k - 0.008]], 48)); put_('inks', spun([[R(45), k], [R(22), k]], 32), '#0a0a0a'); put_('glint', spun([[R(22), k - 0.004], [0, k - 0.004]], 24));
+  for (const a of [9, 189]) put_('glint', spun([[R(130), k - 0.003], [R(45), k - 0.003]], 6, { from: a * PI / 180, to: (a + 22) * PI / 180 }));
+  return moved(painted(c), [0, 0, -0.13]);
 }
 
 // ---------- the fifties ----------
@@ -99,7 +99,7 @@ export function robot() {
   c.add('body', slab(0.78, 0.54, 0.58, 0.07), { at: [0, 2.04, 0] }).add('metal', spun([[0.2, 0], [0.2, 0.12]], 14), { at: [0, 1.67, 0] });
   // the face
   for (const s of [-1, 1]) {
-    c.add('metal', spun([[0.155, 0], [0.155, 0.05], [0.115, 0.07]], 14), { at: [s * 0.19, 2.12, 0.28], turn: FRONT }).add('inks', cap(0.125, 1.2, 12, 3), { at: [s * 0.19, 2.12, 0.275], turn: FRONT, ink: yellow }).add('inks', cap(0.055, 1.5, 8, 2), { at: [s * 0.17, 2.12, 0.368], turn: FRONT, scale: [1, 0.6, 1], ink: dark });
+    c.add('metal', spun([[0.155, 0], [0.155, 0.05], [0.115, 0.07]], 24), { at: [s * 0.19, 2.12, 0.28], turn: FRONT }).add('inks', cap(0.125, 1.2, 20, 3), { at: [s * 0.19, 2.12, 0.275], turn: FRONT, ink: yellow }).add('inks', cap(0.055, 1.5, 14, 2), { at: [s * 0.17, 2.12, 0.368], turn: FRONT, scale: [1, 0.6, 1], ink: dark });
     c.add('inks', spun([[0.13, 0], [0.13, 0.07], [0.07, 0.1], [0.07, 0.17], [0, 0.19]], 10), { at: [s * 0.38, 2.04, 0], turn: [0, 0, -s * PI / 2], ink: red });
     // arms of coiled tin, and hands to hold on to things
     c.add('metal', spun([[0.19, 0], [0.19, 0.06], [0.1, 0.12]], 12), { at: [s * 0.51, 1.42, 0], turn: [0, 0, -s * PI / 2] }).add('metal', hose([[s * 0.58, 1.42, 0], [s * 0.76, 1.36, 0.02], [s * 0.8, 1.12, 0.1], [s * 0.78, 0.94, 0.24]], 0.1, 8, 8));
@@ -109,12 +109,12 @@ export function robot() {
     for (const y of [0.4, 0.52]) c.add('inks', plate(0.35, 0.025, 0.41), { at: [s * 0.27, y, z * 0.5], ink: dark });
   }
   c.add('inks', slab(0.4, 0.13, 0.03, 0.012), { at: [0, 1.88, 0.292], ink: dark }); for (let i = 0; i < 5; i++) c.add('metal', plate(0.03, 0.12, 0.03), { at: [(i - 2) * 0.075, 1.88, 0.3] });
-  c.add('metal', cord(Array.from({ length: 25 }, (_, i) => { const a = i / 6 * 2 * PI; return [0.055 * cos(a), 2.31 + i * 0.0076, 0.055 * sin(a)]; }), 0.013, 3, 32)).add('inks', ball(0.075, 10, 6), { at: [0, 2.54, 0], ink: red });
+  c.add('metal', cord(Array.from({ length: 25 }, (_, i) => { const a = i / 6 * 2 * PI; return [0.055 * cos(a), 2.31 + i * 0.0076, 0.055 * sin(a)]; }), 0.013, 3, 26)).add('inks', ball(0.075, 12, 7), { at: [0, 2.54, 0], ink: red });
   // what is printed on its chest: a dial, lamps, and air holes
-  c.add('inks', slab(0.8, 0.66, 0.03, 0.012), { at: [0, 1.2, 0.35], ink: cream }).add('metal', spun([[0.185, 0], [0.185, 0.04], [0.155, 0.05]], 16), { at: [-0.17, 1.29, 0.36], turn: FRONT }).add('inks', spun([[0.16, 0], [0, 0]], 18), { at: [-0.17, 1.29, 0.385], turn: FRONT, ink: '#fbf6e8' });
+  c.add('inks', slab(0.8, 0.66, 0.03, 0.012), { at: [0, 1.2, 0.35], ink: cream }).add('metal', spun([[0.185, 0], [0.185, 0.04], [0.155, 0.05]], 32), { at: [-0.17, 1.29, 0.36], turn: FRONT }).add('inks', spun([[0.16, 0], [0, 0]], 32), { at: [-0.17, 1.29, 0.385], turn: FRONT, ink: '#fbf6e8' });
   for (let i = 0; i < 7; i++) { const a = PI * (1 - i / 6); c.add('inks', plate(0.014, 0.035, 0.008), { at: [-0.17 + 0.125 * cos(a), 1.26 + 0.125 * sin(a), 0.388], turn: [0, 0, a - PI / 2], ink: i > 4 ? red : dark }); }
   c.add('inks', plate(0.018, 0.14, 0.01), { at: [-0.135, 1.31, 0.392], turn: [0, 0, -0.6], ink: red }).add('inks', cap(0.02, 1.5, 8, 2), { at: [-0.17, 1.26, 0.39], turn: FRONT, ink: dark });
-  [red, yellow, '#3f8f86'].forEach((ink, i) => c.add('inks', cap(0.055, 1.5, 9, 2), { at: [0.24, 1.42 - i * 0.145, 0.362], turn: FRONT, ink })); for (let i = 0; i < 3; i++) c.add('inks', plate(0.62, 0.025, 0.01), { at: [0, 0.99 - i * 0.05 + 0.02, 0.367], ink: dark });
+  [red, yellow, '#3f8f86'].forEach((ink, i) => c.add('inks', cap(0.055, 1.5, 14, 2), { at: [0.24, 1.42 - i * 0.145, 0.362], turn: FRONT, ink })); for (let i = 0; i < 3; i++) c.add('inks', plate(0.62, 0.025, 0.01), { at: [0, 0.99 - i * 0.05 + 0.02, 0.367], ink: dark });
   for (const x of [-1, 1]) for (const y of [0.76, 1.58]) c.add('metal', cap(0.028, 1.5, 6, 2), { at: [x * 0.46, y, 0.35], turn: FRONT });
   // the key it is wound up with
   c.add('brass', rod([0.5, 1.05, -0.12], [0.86, 1.05, -0.12], 0.035, 8)); for (const s of [-1, 1]) c.add('brass', new THREE.TorusGeometry(0.105, 0.03, 4, 12), { at: [0.9, 1.05 + s * 0.12, -0.12], scale: [1, 1.05, 1.2] });
@@ -154,7 +154,7 @@ export function top() {
   for (let i = 0; i < 12; i++) { const a = (i / 12) * 2 * PI, w = PI / 12, ink = ['#e2a72e', '#2f7f86', '#f4ead2'][i % 3]; const p = [...on(0.23, a - w), ...on(0.23, a), ...on(0.23, a + w), ...on(0.42, a - w * 0.62), ...on(0.42, a + w * 0.62), ...on(0.62, a)]; c.add('inks', mesh(p, null, [0, 1, 3, 1, 4, 3, 1, 2, 4, 3, 4, 5]), { ink }); }
   for (let i = 0; i < 24; i += 2) { const a = (i / 24) * 2 * PI, w = PI / 24; c.add('inks', mesh([...on(0.035, a - w), ...on(0.035, a + w), ...on(0.2, a - w), ...on(0.2, a + w), ...on(0.11, a - w), ...on(0.11, a + w)], null, [0, 1, 4, 1, 5, 4, 4, 5, 2, 5, 3, 2]), { ink: '#26282e' }); }
   put('metal', spun([[0, 0], [0.03, 0.02], [0.05, 0.16], [0.13, 0.2], [0.14, 0.32]], 14)); put('metal', spun([[0.17, 1.24], [0.17, 1.3], [0.1, 1.34], [0.055, 1.36], [0.055, 1.86]], 14)); for (let i = 0; i < 5; i++) c.add('metal', new THREE.TorusGeometry(0.056, 0.014, 3, 10).rotateX(PI / 2 + 0.2), { at: [0, 1.44 + i * 0.08, 0] });
-  put('wood', spun([[0, 1.82], [0.1, 1.83], [0.17, 1.92], [0.19, 2.02], [0.13, 2.13], [0, 2.17]], 16));
+  c.add('wood', ball(0.185, 20, 12), { at: [0, 2.0, 0], scale: [1, 0.94, 1] });
   // it lies on its tip and on the lowest of its belly
   return moved(painted(c), [0, 0, -0.62], 1, min(...low.map(([x, y]) => Math.atan2(y, x))));
 }
@@ -218,7 +218,7 @@ export function dinosaur() {
   const ridge = [[1.98, 0.48], [1.78, 0.44], [1.6, 0.32], [1.5, 0.1], [1.48, -0.14], [1.38, -0.4], [1.16, -0.66], [0.9, -0.9], [0.68, -1.12], [0.54, -1.32]];
   ridge.forEach(([y, z], i) => { const from = V(0, y + 0.5, z - 0.35), to = V(0, i < 2 ? y - 0.1 : 0.9 - 0.3 * max(0, i - 5) / 4, i < 2 ? 0.9 : max(-1.3, z * 0.95)), d = to.clone().sub(from).normalize(), p = hit(far, from.toArray(), d.toArray(), -0.03), h = 0.1 + 0.11 * sin((i + 0.6) / 10.4 * PI), g = new THREE.ConeGeometry(h * 0.62, h * 1.5, 6, 1); g.scale(0.4, 1, 1).translate(0, h * 0.62, 0).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.clone().negate())); c.add('spots', g, { at: p }); });
   for (const s of [-1, 1]) for (const [y, z, r] of [[1.12, 0.1, 0.13], [1.02, -0.3, 0.1], [0.84, 0.0, 0.075], [0.86, -0.62, 0.075], [1.36, 0.62, 0.07], [1.62, 0.74, 0.055]]) c.add('spots', sticker(oval(z * -s, y, r, r, 12), (w, v) => hit(far, [s * 2, v, -s * w], [-s, 0, 0], 0.012), 2));
-  return moved(painted(c), [0, -0.02, 0.125], 0.87);
+  return moved(painted(c), [0, -0.02, 0.14]);
 }
 
 // ---------- the cabin and the library ----------
@@ -249,8 +249,8 @@ export function knight() {
     return max(d, -toCapsule(x, y, Z, [0.36, 0.5, 0], [0.62, 0.3, 0], 0.12)) * 0.8; // the throat is cut out from below
   }, side = (x, y, s, off) => hit(far, [x, F + y, s * 2], [0, 0, -s], off);
   c.add('wood', skin(far, [-0.62, F - 0.5, -0.5], [0.85, F + 1.6, 0.5], 0.108), { axis: 1, seed: 0.3 });
-  // its mane, lock by lock from between the ears down the neck
-  [[0.06, 1.37, 1.15], [-0.1, 1.29, 0.8], [-0.25, 1.15, 0.5], [-0.36, 0.97, 0.25], [-0.42, 0.77, 0.08], [-0.44, 0.56, -0.06], [-0.44, 0.35, -0.1]].forEach(([x, y, a], i) => c.add('wood', ball(1, 9, 6), { at: [x + 0.01, F + y, 0], turn: [0, 0, a + 0.75], scale: [0.21, 0.1, 0.15 + 0.012 * i], axis: 1, seed: 0.55 }));
+  // its mane is one ridge from between the ears down the neck, carved into locks that fall to the back
+  c.add('wood', limb([[0.17, 1.33], [0.02, 1.36], [-0.17, 1.24], [-0.33, 1.02], [-0.4, 0.76], [-0.42, 0.5], [-0.4, 0.2]].map(([x, y]) => [x, F + y, 0]), (t, q) => { const lock = (t * 8 + 0.55 * abs(cos(q))) % 1; return tipped(t, 0.07) * (0.8 + 0.2 * sin(lock * PI) ** 0.5) / sqrt((cos(q) / 0.13) ** 2 + (sin(q) / 0.17) ** 2); }, { n: 38, m: 9 }), { axis: 1, seed: 0.55 });
   for (const s of [-1, 1]) {
     c.add('wood', spun([[0.09, -0.06], [0.1, 0.04], [0.075, 0.14], [0.03, 0.22], [0, 0.235]], 8), { at: [0.13, F + 1.3, s * 0.11], turn: [s * 0.22, 0, -0.12], scale: [1, 1, 0.6], axis: 1, seed: 0.3 });
     c.add('wood', ball(0.085, 9, 6), { at: side(0.25, 1.08, s, -0.02), scale: [1.15, 0.85, 0.5], turn: [0, 0, -0.5], axis: 1, seed: 0.3 }).add('inks', ball(0.045, 9, 6), { at: side(0.262, 1.075, s, 0.018), scale: [1.1, 0.95, 0.6], ink: '#15100c' }).add('inks', ball(0.028, 7, 5), { at: side(0.63, 0.74, s, 0.012), scale: [1.3, 0.8, 0.4], turn: [0, 0, 0.5], ink: '#15100c' });
@@ -332,9 +332,9 @@ export function luckycat() {
     d = melted(d, toEgg(X, y, z, [0.33, 0.16, 0.42], [0.2, 0.18, 0.27]), 0.08);
     return max(0.02 - y, melted(d, toEgg(x, y, z, H, [0.62, 0.49, 0.5]), 0.05));
   };
-  c.add('body', skin(far, [-0.9, -0.2, -0.85], [0.9, 2.3, 0.95], 0.15));
+  c.add('body', skin(far, [-0.9, -0.2, -0.85], [0.9, 2.3, 0.95], 0.16));
   // what is thinner than that is made by itself: the paw it waves with, the arm around the disc, its tail and its ears
-  c.add('body', limb([[-0.3, 0.92, 0.06], [-0.5, 1.12, 0.14], [-0.7, 1.4, 0.2], [-0.73, 1.68, 0.24], [-0.73, 1.96, 0.27]], (t) => (0.15 + 0.045 * clamp((t - 0.45) / 0.3)) * tipped(t, 0.17), { n: 14, m: 10, where: atEnds })).add('body', limb([[0.36, 1.05, 0.02], [0.52, 0.86, 0.24], [0.4, 0.68, 0.5], [0.14, 0.6, 0.62]], (t) => 0.135 * tipped(t, 0.18), { n: 10, m: 9, where: atEnds })).add('body', limb([[0.1, 0.2, -0.45], [0.38, 0.14, -0.62], [0.66, 0.2, -0.5], [0.76, 0.42, -0.38], [0.7, 0.58, -0.34]], (t) => 0.105 * tipped(t, 0.14), { n: 12, m: 7, where: atEnds }));
+  c.add('body', limb([[-0.3, 0.92, 0.06], [-0.5, 1.12, 0.14], [-0.7, 1.4, 0.2], [-0.73, 1.68, 0.24], [-0.73, 1.96, 0.27]], (t) => (0.15 + 0.045 * clamp((t - 0.45) / 0.3)) * tipped(t, 0.17), { n: 16, m: 12, where: atEnds })).add('body', limb([[0.36, 1.05, 0.02], [0.52, 0.86, 0.24], [0.4, 0.68, 0.5], [0.14, 0.6, 0.62]], (t) => 0.135 * tipped(t, 0.18), { n: 9, m: 9, where: atEnds })).add('body', limb([[0.1, 0.2, -0.45], [0.38, 0.14, -0.62], [0.66, 0.2, -0.5], [0.76, 0.42, -0.38], [0.7, 0.58, -0.34]], (t) => 0.105 * tipped(t, 0.11), { n: 15, m: 8, where: atEnds }));
   for (const s of [-1, 1]) c.add('body', spun([[0.21, -0.1], [0.17, 0.08], [0.115, 0.22], [0.045, 0.32], [0, 0.335]], 10), { at: [s * 0.37, 1.93, 0.02], turn: [0.06, 0, -s * 0.3], scale: [1, 1, 0.55] }).add('inks', mesh([-0.1, 0, 0, 0.1, 0, 0, 0, 0.21, 0], null, [0, 1, 2]), { at: [s * 0.385, 1.985, 0.122], turn: [-0.18, 0, -s * 0.3], ink: '#e8867c' });
   const paw = (x, y) => [x, y, 0.27 + sqrt(max(0, 0.196 ** 2 - (x + 0.73) ** 2)) + 0.008]; const at = before(far, 0.012), put = (p, ink, slot = 'inks', n = 1) => c.add(slot, sticker(p, at, n), { ink });
   for (const s of [-1, 1]) {
@@ -345,8 +345,8 @@ export function luckycat() {
   }
   put(oval(0, 1.525, 0.04, 0.028, 7), '#d8584f'); for (const [x, y, k] of [[-0.73, 1.68, 0.072], [-0.83, 1.79, 0.03], [-0.73, 1.825, 0.03], [-0.63, 1.79, 0.03]]) c.add('inks', sticker(oval(x, y, k, k * 0.95, 8), paw, 1), { ink: '#eb9c92' });
   // a collar with a bell, and the disc
-  c.add('inks', cord(Array.from({ length: 16 }, (_, i) => { const a = (i / 16) * 2 * PI; return hit(far, [2 * sin(a), 1.19 + 0.03 * cos(a), 2 * cos(a) - 0.02], [-sin(a), 0, -cos(a)], 0.01); }), 0.055, 5, 24, true), { ink: '#c2342a' }).add('brass', ball(0.1, 10, 7), { at: [0, 1.1, 0.5] }).add('inks', plate(0.11, 0.014, 0.02), { at: [0, 1.075, 0.595], ink: '#3a2412' });
-  const D = { at: [-0.06, 0.6, 0.66], turn: [PI / 2 - 0.12, 0, 0.12] }; c.add('brass', spun([[0, -0.02], [0.35, -0.02], [0.36, 0], [0.35, 0.025], [0.3, 0.025], [0.29, 0.015], [0.13, 0.015], [0.12, 0.03], [0.05, 0.03]], 22), D).add('inks', spun([[0.05, 0.031], [0, 0.031]], 12), { ...D, ink: '#3a2412' });
+  c.add('inks', cord(Array.from({ length: 16 }, (_, i) => { const a = (i / 16) * 2 * PI; return hit(far, [2 * sin(a), 1.19 + 0.03 * cos(a), 2 * cos(a) - 0.02], [-sin(a), 0, -cos(a)], 0.01); }), 0.055, 5, 23, true), { ink: '#c2342a' }).add('brass', ball(0.1, 10, 7), { at: [0, 1.1, 0.5] }).add('inks', plate(0.11, 0.014, 0.02), { at: [0, 1.075, 0.595], ink: '#3a2412' });
+  const D = { at: [-0.06, 0.6, 0.66], turn: [PI / 2 - 0.12, 0, 0.12] }; c.add('brass', spun([[0, -0.02], [0.35, -0.02], [0.36, 0], [0.35, 0.025], [0.3, 0.025], [0.29, 0.015], [0.13, 0.015], [0.12, 0.03], [0.05, 0.03]], 24), D).add('inks', spun([[0.05, 0.031], [0, 0.031]], 12), { ...D, ink: '#3a2412' });
   return moved(painted(c), [0.03, -0.02, 0]);
 }
 // ---------- the loft, neon and the seventies ----------
@@ -436,7 +436,7 @@ export function rocket() {
 export function cupcactus() {
   const c = new Piece(), r = chance(12), R = 0.5, H = 0.72; c.solid(0.8, 0.6, 0.8, [0, 0.34, 0], 0.38);
   c.add('body', spun([[0, 0], [0.3, 0], [0.33, 0.02], [0.42, 0.1], [0.485, 0.24], [R, 0.42], [R, H - 0.02], [R - 0.02, H], [R - 0.045, H - 0.01], [R - 0.05, H - 0.16]], 32)); c.add('body', limb([[R - 0.03, 0.56, 0], [R + 0.13, 0.6, 0], [R + 0.25, 0.47, 0], [R + 0.2, 0.29, 0], [R - 0.05, 0.21, 0]], () => 0.05, { n: 14, m: 8 }));
-  c.add('soil', sticker(oval(0, 0, R - 0.045, R - 0.045, 18), (x, y) => [x, H - 0.1 + 0.02 * sin(x * 9) * cos(y * 8), -y], 2)); for (let i = 0; i < 8; i++) { const a = r() * 2 * PI, q = 0.33 + 0.09 * r(); c.add('inks', ball(0.034 + 0.02 * r(), 6, 4), { at: [q * cos(a), H - 0.075, q * sin(a)], turn: [r() * 3, r() * 3, 0], scale: [1.2, 0.7, 1], ink: ['#d8cfc0', '#a89a86', '#efe9dd'][i % 3] }); }
+  c.add('soil', sticker(oval(0, 0, R - 0.045, R - 0.045, 18), (x, y) => [x, H - 0.1 + 0.02 * sin(x * 9) * cos(y * 8), -y], 2)); for (let i = 0; i < 5; i++) { const a = r() * 2 * PI, q = 0.33 + 0.09 * r(); c.add('inks', ball(0.034 + 0.02 * r(), 6, 4), { at: [q * cos(a), H - 0.075, q * sin(a)], turn: [r() * 3, r() * 3, 0], scale: [1.2, 0.7, 1], ink: ['#d8cfc0', '#a89a86', '#efe9dd'][i % 3] }); }
   const plant = (x, z, w, h, ribs, n, seed, lean = 0) => {
     const y0 = H - 0.12, top = (t) => sqrt(clamp(1 - (1 - min(1, t / 0.4)) ** 2)) * (t < 0.4 ? 0.9 + 0.1 * t / 0.4 : 1) * (t > 0.45 ? sqrt(clamp(1 - ((t - 0.45) / 0.552) ** 2.3)) : 1), at = (t, a, off = 0) => { const q = w * top(t) * (1 + 0.1 * cos(a * ribs)) + off, up = h * t - 0.05 * exp_(-((1 - t) ** 2) / 0.004); return [x + q * cos(a) + lean * up, y0 + up, z - q * sin(a)]; };
     const N = ribs * 3, pos = [], idx = []; for (let i = 0; i <= n; i++) for (let j = 0; j < N; j++) { pos.push(...at(0.12 + 0.88 * sin(i / n * PI / 2) ** 0.95, (j / N) * 2 * PI)); if (i) { const a = (i - 1) * N + j, b = (i - 1) * N + (j + 1) % N; idx.push(a, b, a + N, b, b + N, a + N); } } c.add('plant', mesh(pos, null, idx));
@@ -444,8 +444,9 @@ export function cupcactus() {
     return (t, a, off) => at(t, a, off);
   };
   const a = plant(-0.07, -0.05, 0.33, 0.86, 11, 11, 4); plant(0.23, 0.2, 0.17, 0.4, 8, 7, 3, 0.12);
-  // it is in flower
-  const f = a(0.98, 0, -0.16), petal = (g, tilt, l, ink) => { const p = sticker(oval(l * 0.55, 0, l * 0.5, l * 0.24, 7), (x, y) => [x, 0.05 * sin(x / l * 2.5) - 0.9 * y * y, -y], 1); const back = p.clone(); back.index.array.reverse(); back.computeVertexNormals(); for (const q of [p, back]) c.add('inks', q.rotateZ(tilt).rotateY(g).rotateX(0.42), { at: [f[0], f[1] - 0.015, f[2]], ink: q === p ? ink : '#ffb4cb' }); }; for (let i = 0; i < 9; i++) petal(i / 9 * 2 * PI, 0.35, 0.2, '#e7648f'); for (let i = 0; i < 6; i++) petal(i / 6 * 2 * PI + 0.3, 0.85, 0.15, '#f08db0'); c.add('inks', ball(0.06, 8, 5), { at: [f[0], f[1] + 0.055, f[2] + 0.03], ink: '#f3cf4d' });
+  // it is in flower; petals let light through, so they are as bright outside as inside
+  const f = a(0.98, 0, -0.16), petal = (g, tilt, l, ink) => { const p = sticker(oval(l * 0.52, 0, l * 0.5, l * 0.25, 9), (x, y) => [x, 0.9 * x * x - 1.6 * y * y, -y], 1), back = p.clone(); back.index.array.reverse(); back.translate(0, -0.012, 0); for (const q of [p, back]) c.add('inks', q.rotateZ(tilt).rotateY(g).rotateX(0.16), { at: [f[0], f[1], f[2]], ink: q === p ? ink : '#f7a3bf' }); };
+  for (let i = 0; i < 8; i++) petal(i / 8 * 2 * PI, 0.62, 0.21, '#e7648f'); for (let i = 0; i < 5; i++) petal(i / 5 * 2 * PI + 0.3, 1.0, 0.16, '#f08db0'); c.add('inks', ball(0.055, 9, 6), { at: [f[0], f[1] + 0.055, f[2] + 0.01], ink: '#f3cf4d' }).add('plant', cap(0.06, 1.5, 9, 3), { at: [f[0], f[1] - 0.03, f[2]] });
   return moved(painted(c), [-0.145, 0, 0]);
 }
 const exp_ = Math.exp;

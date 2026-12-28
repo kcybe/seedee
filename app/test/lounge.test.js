@@ -52,8 +52,8 @@ test('things keep out of walls and of each other', () => {
   assert.deepEqual(indoors(chair, [7, 6]), [7, 6]); assert.deepEqual(cellAt(-99, 99), [0, 11]); assert.deepEqual(hookAt(99, -9), [32, 0]);
 });
 
-// Triangles and materials a piece may have: big soft ones, other big ones, small ones (that stand on tables). Two of the first pieces are a little over; they may not get heavier.
-const OVER = { floorlamp: [6000, 6], monstera: [6032, 5] };
+// Triangles and materials a piece may have: big soft ones, other big ones, small ones (that stand on tables). Two of the first pieces are a little over; they may not get heavier. The figure of Seedee has round eyes and a disc, and is looked at from close by.
+const OVER = { floorlamp: [6000, 6], monstera: [6032, 5], figure: [4000, 5] };
 const limits = (is, d) => OVER[is] ?? [d.tops ? 3000 : d.kind === 'seat' ? 14000 : 6000, 5];
 for (const [is, d] of Object.entries(PIECES)) test(`the piece ${is}`, (c) => {
   assert.match(is, /^[a-z][a-z0-9]*$/); assert.ok(d.name && d.name.length < 28, 'a name'); assert.ok(d.kind in KINDS || d.fixed, 'its kind'); assert.ok(!!d.floor !== !!d.wall, 'on the floor or on a wall'); assert.ok(d.size?.length === 2 && d.size.every((v) => v > 0 && v < 33), 'its size');
@@ -73,12 +73,12 @@ test('whatever stands on tables finds room on every one of them, and on the side
     for (const [table, T] of TABLES) for (let turn = 0; turn < 8; turn++) { const b = { is: table, at: [...at], turn: 0 }, u = { is, at: [...at], turn }, doc = { ...base, things: [b, u] }; assert.deepEqual([standing(doc, u).of, standing(doc, u).y], [b, T.top], `${is} on ${table}`); assert.equal(trouble(doc, u), null, `${is} on ${table}`); }
   }
 });
-test('a toy is as small as it says, stands on its table and leaves some of it, whichever way it is turned', () => {
+test('a toy is as small as it says, stands on its table, and is little beside the player, which is two units wide', () => {
   const toys = SMALL.filter(([, d]) => d.kind === 'toy'), least = Math.min(PIECES.sideboard.size[1], ...TABLES.map(([, d]) => Math.min(...d.size))); assert.ok(toys.length >= 14); assert.equal(Object.values(PIECES).filter((d) => d.kind === 'toy').length, toys.length, 'all of them stand on tables');
   for (const [is, d] of toys) {
-    const { min, max } = bounds(is), [w, l] = d.size, wide = 2 * Math.max(-min.x, max.x), long = 2 * Math.max(-min.z, max.z); assert.ok(Math.abs(min.y) < 0.03, `${is} stands ${min.y.toFixed(3)} over the table`); assert.ok(Math.abs(max.y - d.high) < 0.06, `${is} is ${max.y.toFixed(2)} high`); assert.ok(d.high <= 3, is);
+    const { min, max } = bounds(is), [w, l] = d.size, wide = 2 * Math.max(-min.x, max.x), long = 2 * Math.max(-min.z, max.z); assert.ok(Math.abs(min.y) < 0.03, `${is} stands ${min.y.toFixed(3)} over the table`); assert.ok(Math.abs(max.y - d.high) < 0.06, `${is} is ${max.y.toFixed(2)} high`); assert.ok(d.high <= 1.6, `${is} is too high beside a case, which is 1.2`);
     if (d.round) assert.ok(Math.abs(Math.max(wide, long) - w) < 0.06, `${is} is ${Math.max(wide, long).toFixed(2)} across`); else assert.ok(Math.abs(wide - w) < 0.06 && Math.abs(long - l) < 0.06, `${is} is ${wide.toFixed(2)} by ${long.toFixed(2)}`);
-    assert.ok(Math.max(w, l) <= 2.65 && (d.round ? w : Math.hypot(w, l)) < least - 0.5, `${is} is too large for the smallest table`);
+    assert.ok(Math.max(w, l) <= 1.35 && Math.max(w, l, d.high) >= 0.85 && (d.round ? w : Math.hypot(w, l)) < least / 2, `${is} is ${w} by ${l} by ${d.high}`);
   }
 });
 test('everything one can choose for a room has its small picture', () => {
