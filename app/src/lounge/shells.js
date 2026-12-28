@@ -334,7 +334,7 @@ export function buildShell(name, look, renderer, mirror, finish, stir = () => {}
       const rt = target(1024, 512, { wrapS: THREE.MirroredRepeatWrapping, wrapT: THREE.ClampToEdgeWrapping }), lights = new THREE.ShaderMaterial({ uniforms: { uTime: time }, depthTest: false, depthWrite: false, vertexShader: FLAT, fragmentShader: CITY });
       const own = ROOMS.city.draw, drops = own.slice(own.indexOf('// Drops that sit'), own.indexOf('// dark and polished')).replace('0.4, wet)', '4.4, wet)');
       const m = new THREE.ShaderMaterial({
-        uniforms: { uTime: time, uLive: { value: rt.texture } }, toneMapped: false,
+        uniforms: { uTime: time, uLive: { value: rt.texture } }, toneMapped: false, depthWrite: false, // as in outside.js
         vertexShader: 'varying vec2 vOn; varying vec2 u; void main() { vOn = position.xy; u = vec2(0.5); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
         fragmentShader: `varying vec2 vOn; varying vec2 u; uniform float uTime; uniform sampler2D uLive; ${HASH} vec3 light(vec3 c) { return pow(c, vec3(2.2)); } float under(float most) { return 1.0; }
           vec3 city(vec2 q, float blur) { return light(textureLod(uLive, vec2(q.x / 0.72 * 0.125 + 0.5, (q.y / 0.72 + 1.7) * 0.25), blur - 0.7).rgb); }
@@ -412,7 +412,7 @@ export function buildShell(name, look, renderer, mirror, finish, stir = () => {}
     shine(light) { light.shadow.updateMatrices(light); const mask_ = outside ? outside.mask : mask ??= maskOf(); mask_.uniforms.uBack.value.multiplyMatrices(light.shadow.camera.projectionMatrix, light.shadow.camera.matrixWorldInverse).invert(); paintInto(renderer, cookie, mask_); },
     live: () => (outside ? outside.live?.() : live?.()),
     // What moves: the rain on the glass, or the leaves in the sun. While the first window is only tried the light is still the one there was, and what the sun throws must not be drawn anew.
-    get alive() { return !S.through ? null : S.alive ? 'pane' : S.leaves && (!outside || told) ? 'sun' : null; },
+    get alive() { return !S.through ? null : S.alive ? (outside && !outside.scene.children.length ? null : 'pane') : S.leaves && (!outside || told) ? 'sun' : null; },
     dispose() { group.traverse((o) => o.geometry?.dispose()); outside?.dispose(); letFramesGo(); for (const m of [...made_, ...Object.values(paint), ...paints.values(), brass, mask]) m?.dispose(); },
   };
 }

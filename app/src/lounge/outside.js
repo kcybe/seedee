@@ -147,7 +147,8 @@ export class Outside {
   constructor(renderer, S, { time, city, tubes }) {
     const { kind, signs } = S.outside, k = KINDS[kind]({ renderer, time, city, tubes, signs }); this.renderer = renderer; this.k = k; this.scene = new THREE.Scene(); this.live = k.live; k.once?.();
     this.uniforms = { uTime: time, uMap: { value: k.rt?.texture ?? null }, uRoom: { value: new THREE.Color() }, uSun: { value: 0 }, ...k.uniforms };
-    this.glass = new THREE.ShaderMaterial({ toneMapped: false, uniforms: this.uniforms, vertexShader: VERTEX, fragmentShader: `uniform sampler2D uMap; ${BEYOND} ${k.pars} void main() { vec3 o = beyond(); float on = abs(vP.z) > ${f(D / 2 + DEEP / 2)} ? vP.x : sign(vP.x) * (${f((W + D) / 2)} + vP.z); ${k.paint} }` });
+    // It leaves no depth behind: where it can be seen in the room is found out by drawing it once more (World.drawPane), and whether that is as far away as before would be up to the rounding.
+    this.glass = new THREE.ShaderMaterial({ toneMapped: false, depthWrite: false, uniforms: this.uniforms, vertexShader: VERTEX, fragmentShader: `uniform sampler2D uMap; ${BEYOND} ${k.pars} void main() { vec3 o = beyond(); float on = abs(vP.z) > ${f(D / 2 + DEEP / 2)} ? vP.x : sign(vP.x) * (${f((W + D) / 2)} + vP.z); ${k.paint} }` });
     const all = () => Array.from({ length: PANES }, () => new THREE.Vector4()), tree = !!k.leaves;
     this.mask = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, vertexShader: FLAT, uniforms: { uBack: { value: new THREE.Matrix4() }, uTime: time, uMap: this.uniforms.uMap, uSoft: { value: S.key.sun ? 0.1 : 0.55 }, uMany: { value: 0 }, uAt: { value: all() }, uHow: { value: all() }, uMore: { value: all() } }, fragmentShader: MASK(tree) });
   }

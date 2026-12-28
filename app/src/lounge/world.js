@@ -43,7 +43,7 @@ const SLICE = 8; // milliseconds of getting ready between two pictures of the pa
 const LIVES = { pane: 45, sun: 90, thing: 80, song: 80 }, SLOW = 2000; // milliseconds between two pictures of rain, of leaves in the sun, of a fire, and of a disc that turns on the other side of the room; and between two of the player from close by where the processor draws
 
 // The windows somebody has put in, as far as they are known, or null where a room has the one of its light.
-const isWindow = (q) => typeof q?.is === 'string' && Object.hasOwn(WINDOWS, q.is), windowsIn = (doc) => (Array.isArray(doc.windows) ? doc.windows.filter(isWindow) : null);
+const isWindow = (q) => Array.isArray(q?.size) && Object.hasOwn(WINDOWS, q.is), windowsIn = (doc) => (Array.isArray(doc.windows) ? doc.windows.filter(isWindow) : null);
 
 function rendererOf(canvas) {
   const r = new THREE.WebGLRenderer({ canvas, failIfMajorPerformanceCaveat: false, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true });
@@ -434,11 +434,11 @@ export class World {
     if (every && !this.calm && (this.open === 1 || pane) && since > every) {
       const by = Math.min(0.12, since / 1000); shell.time.value += by; clock.value += by; this.blew = now;
       if (shell.alive === 'sun') this.borrow(() => shell.shine(this.key));
-      if (burns && this.open === 1) { this.flicker(); this.due = true; } else if (pane) airs = this.close < 0.5; else this.due = true;
+      if (burns && this.open === 1) { this.flicker(); this.due = true; } else if (pane) airs = true; else this.due = true;
     }
     // Both keep the room as it is without what they draw, so where there is rain it is drawn anew for the disc.
     const drew = this.due; if (sings && pane && this.close < 0.5 && this.kept?.glass) { this.kept.now = false; airs = true; }
-    if (this.due) this.draw(); else if (airs && !blind()) this.borrow(() => this.drawPane()); else if (sings) this.drawPlayer();
+    if (this.due) this.draw(); else if (airs && this.close < 0.5 && !blind()) this.borrow(() => this.drawPane()); else if (sings || airs) this.drawPlayer();
     if (drew) this.after?.(); return drew;
   }
   // To the shelf (1) or back into the room (0).
@@ -467,7 +467,7 @@ export class World {
     // Whatever is clear, such as the cases of the discs, is to be seen before the windows that somebody has put in, so there the outside comes first.
     const outside = () => { if (shell.pane.children.length) r.render(shell.pane, this.camera); };
     this.within(at, () => { if (part) r.clear(); if (shell.theirs) { if (this.cube.hides) r.render(this.cube.shut, this.camera); outside(); } r.shadowMap.needsUpdate = true; /* of all lights, only those that are due are drawn */ r.render(s, this.camera); if (!shell.theirs) outside(); if (!part) this.corners(at); });
-    if (this.kept) this.kept.now = false; if ((this.slow || this.sings) && !part && this.open === 1 && !(this.kept?.glass && c < 0.5)) this.keep(); // so that it needn't be drawn once more for that
+    if (this.kept) this.kept.now = false; if ((this.slow || this.sings) && !part && this.open === 1 && !this.kept?.glass) this.keep(); // so that it needn't be drawn once more for that
     this.count = { shaded: due, calls: r.info.render.calls, triangles: r.info.render.triangles, ms: performance.now() - t0 }; this.drawn = (this.drawn ?? 0) + 1;
   }
   // The shadows of one lamp, all of them or those of what stands in the `box`. What throws a shadow is in the same place of its map as the shadow is.
@@ -483,21 +483,24 @@ export class World {
     if (!k.glass) {
       const [glass] = pane.children, m = glass.material, mask = { value: new THREE.FramebufferTexture(k.x, k.y) }; Object.assign(k, { mask, white: new THREE.MeshBasicMaterial({ toneMapped: false }), scene: new THREE.Scene() });
       k.glass = new THREE.ShaderMaterial({ uniforms: { ...m.uniforms, uSeen: mask }, vertexShader: m.vertexShader, fragmentShader: `uniform sampler2D uSeen; ${m.fragmentShader.replace(/\}\s*$/, 'gl_FragColor.a = texelFetch(uSeen, ivec2(gl_FragCoord.xy), 0).r; }')}`, transparent: true, depthTest: false, depthWrite: false, toneMapped: false });
-      const o = new THREE.Mesh(glass.geometry, k.glass); o.frustumCulled = false; k.scene.add(o);
+      const o = new THREE.Mesh(glass.geometry, k.glass); o.frustumCulled = false; k.scene.add(o); k.now = false; // the room may have been kept for the player before, without where the window is
     }
     if (!k.now) {
       this.paint(false); this.scene.matrixWorldAutoUpdate = true; this.keep(pane); r.setClearColor(0, 1); r.clear(true, false, false);
       this.within(this.f, () => { pane.overrideMaterial = k.white; r.render(pane, this.camera); pane.overrideMaterial = null; if (this.shell.theirs) this.clearOnes(() => r.render(this.scene, this.camera)); }); r.copyFramebufferToTexture(k.mask.value);
     }
-    this.lived = time.value; this.shell.live(); paintInto(r, null, k.whole); this.within(this.f, () => { r.render(k.scene, this.camera); this.corners(this.f); });
+    if (this.lived !== time.value) { this.lived = time.value; this.shell.live(); } paintInto(r, null, k.whole); this.within(this.f, () => { r.render(k.scene, this.camera); this.corners(this.f); });
   }
   // A disc that turns, and a display that counts: of a room that stands still otherwise only the part of the picture with the player in it is drawn anew.
+  // The rain on a window behind it goes on all around it, so close by the two are drawn anew together.
   drawPlayer() {
     this.sung = (this.sung ?? 0) + 1; if (blind()) return;
     this.borrow(() => {
-      const r = this.renderer, s = this.scene, k = this.store(); if (!k.now) { this.paint(false); s.matrixWorldAutoUpdate = true; if (!k.now) this.keep(); return; }
-      const { x, y, w, h } = this.playerAt(); if (w <= 0 || h <= 0) return; this.far(); s.updateMatrixWorld(); r.setRenderTarget(null); paintInto(r, null, k.whole);
-      this.within(this.f, () => { r.setScissor(x, this.H - y - h, w, h); r.setClearColor(this.page, 1); r.clear(); r.render(s, this.camera); if (this.shell.pane.children.length) r.render(this.shell.pane, this.camera); });
+      const r = this.renderer, s = this.scene, { pane, theirs, alive } = this.shell, rains = alive === 'pane' && !this.calm;
+      if (rains) this.drawPane(); else { const k = this.store(); if (!k.now) { this.paint(false); s.matrixWorldAutoUpdate = true; if (!k.now) this.keep(); return; } r.setRenderTarget(null); paintInto(r, null, k.whole); }
+      const { x, y, w, h } = this.playerAt(); if (w <= 0 || h <= 0) return; this.far(); s.updateMatrixWorld();
+      const outside = () => { if (pane.children.length) r.render(pane, this.camera); };
+      this.within(this.f, () => { r.setScissor(x, this.H - y - h, w, h); r.setClearColor(this.page, 1); r.clear(); if (theirs) outside(); r.render(s, this.camera); if (!theirs) outside(); });
     });
   }
   // Where in the window the player is, with the light it throws on what it stands on.

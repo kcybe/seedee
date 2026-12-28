@@ -149,4 +149,16 @@ suite('how often a room with a player is drawn', (it) => [
     // Paused, nobody keeps the room, so what was kept with the music on is of no use any more.
     await page.evaluate(() => __cd.press('play')); await page.waitForFunction(() => !__cd.deck.playing); const off = await page.evaluate(() => { window.goes(600); window.__noDraw = false; window.turns(); window.__visit.world.drawPlayer(); const off = window.differs(); window.__noDraw = true; return off; }); assert.ok(off < 1, `${off} of a thousand are of before the pause`);
   }),
+  it('rain on a window behind the player goes on around it and up to its edge, with music and without', async ({ s, on }) => {
+    s.yt.lasting(600); const a = await on({ as: await furnished(s, 'Ada', OK), at: '/people/ada/room', viewport: { width: 640, height: 480 } }), { page } = a; await inside(a); await play(a, 'OK Computer'); await there(a, 'OK Computer'); await clocked(a);
+    const rains = (windows) => page.evaluate(async (windows) => {
+      const { readRoom } = await import('/src/lounge/doc.js'), w = window.__visit.world, { renderer } = __cd.stage, gl = renderer.getContext(), { drawingBufferWidth: W, drawingBufferHeight: H } = gl, px = () => { const b = new Uint8Array(W * H * 4); renderer.setRenderTarget(null); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, b); return b; };
+      // Of a thousand parts of the picture, those that are others now: where the player is drawn anew, and around it.
+      const apart = (p, q) => { const { x, y, w: a, h: b } = w.playerAt(), k = renderer.getPixelRatio(), n = [0, 0]; for (let i = 0; i < p.length; i += 4) if (Math.max(...[0, 1, 2].map((j) => Math.abs(p[i + j] - q[i + j]))) > 24) { const u = i / 4 % W / k, v = (H - 1 - Math.floor(i / 4 / W)) / k; n[u >= x && u < x + a && v >= y && v < y + b ? 0 : 1]++; } return n.map((v) => v / p.length * 4000); };
+      w.show(readRoom({ v: 1, look: 'rain', shell: 'city', board: { is: 'sideboard', place: 'back', tint: 'walnut', exact: [16, 2.6, 0] }, things: [], wall: [], ledge: [], ...(windows && { windows, finish: { needs: 2 } }) }), w.ids); w.calm = w.slow = false; window.__visit.reach(1); window.goes(300); window.__noDraw = false; w.stir(true); window.goes(6);
+      const was = px(), { whole } = window.goes(60), now = px(); w.draw(); const anew = px(); window.__noDraw = true; w.calm = true; return { whole, fell: apart(was, now), off: apart(now, anew) };
+    }, windows), right = (r, what) => { assert.equal(r.whole, 0, what); assert.ok(r.fell[1] > 0.5, `${what}: around the player it stands still, ${r.fell}`); assert.ok(r.off[0] < 1 && r.off[1] < 2, `${what}: ${r.off} of a thousand are of before`); };
+    const behind = [{ is: 'tall', side: 'back', at: [16, 12], size: [20, 20] }]; right(await rains(behind), 'with music'); right(await rains(null), 'the window of the room itself');
+    await page.evaluate(() => __cd.press('play')); await page.waitForFunction(() => !__cd.deck.playing); await goes(a, 600); right(await rains(behind), 'without');
+  }),
 ], 150_000);
