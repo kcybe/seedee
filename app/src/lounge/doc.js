@@ -1,5 +1,7 @@
 // How a lounge is written down, and what is left of it when it's read. Such a document may come from anybody, and from a version yet to come, so nothing is taken for granted, but nothing that
-// isn't understood takes the rest along: only that one thing, or value, is left out, and the room isn't `known` then, so that nobody saves over what is missing. In the app a room has one shape (places.js), and only here is it known that written down it has another:
+// isn't understood takes the rest along: only that one thing, or value, is left out, and the room isn't `known` then, so that nobody saves over what is missing.
+// What isn't given at all, such as a missing `tint` or a finish without its colour, means the first one there is, and for good: such a room is `known`, so no later version may let it mean anything else.
+// In the app a room has one shape (places.js), and only here is it known that written down it has another:
 //   v: 1, look, shell, board: { is, place, tint }, things: [{ is, at, turn, tint }], wall: [{ is, at, tint, disc? }], ledge, finish?: { wall?, floor? }
 // That is all that versions up to 0.8.0 know, with their grid and four places for the sideboard (grid.js). They show an empty room if any of it isn't as they expect, so it stays what it
 // is, and holds the nearest thing they can show. What is new stands beside it, and only where something is new:
@@ -60,7 +62,7 @@ function read(o, here) {
     else if (fits(t, 'floor', (t) => stand(t.exact) && t.side === undefined)) things.push(made(t, 'stands', { at: placed(t.exact), deg: turned(t.exact[2]) }));
   }
   let windows = null; if (Array.isArray(o.windows)) { windows = []; for (const q of o.windows) {
-    if (!record(q) || windows.length >= PANES || !own(WINDOWS, q.is) || !hook(q.side, q.at) || !spot(q.size, W, H)) { lost(); continue; }
+    if (!record(q) || windows.length >= PANES || !own(WINDOWS, q.is) || !hook(q.side, q.at) || !spot(q.size, LONG[q.side], H)) { lost(); continue; }
     const size = placed(q.size), at = placed(q.at), n = { is: q.is, side: q.side, at: cut(q.side, at, size), size }; if (size.some((v) => v < 2) || at.some((v, i) => Math.abs(v - n.at[i]) > 0.055) || windows.some((o) => cross(o, n))) { lost(); continue; } // a hair over the edge is pushed in
     only(q, 'windows'); if (isColour(q.tint)) n.tint = q.tint; else if (given(q.tint)) lost(); windows.push(n);
   } } else list('windows');
@@ -84,7 +86,10 @@ export const known = (o) => !!read(o, byHere)?.all;
 const cells = (x, y) => Array.from({ length: (x + 1) * (y + 1) }, (_, i) => [i % (x + 1), Math.floor(i / (x + 1))]), FLOOR = cells(13, 11), WALL = cells(32, 25);
 const FAR = 3.6; // units: an old version may show something so far from where it truly is
 const GHOST = ['The sideboard is in the way', 'Your records are in the way']; // what the old rules say of a sideboard, which may not be there at all
-/** A room of this app as it is written down. What it was read from comes out again, to the letter. */
+/**
+ * A room of this app as it is written down. What any version wrote comes out again to the letter, as long as nothing is changed. What is written after a change does so too, but for one case: something small
+ * that an old version left on the floor inside a table (`low`) stands on that table when it's read again, if the sideboard was moved freely and the old ones would still show it where that thing is.
+ */
 export function writeRoom(room) {
   const { board: b, shelf, windows } = room, things = [...room.things.filter((t) => !t.side), ...room.things.filter((t) => t.side)], { places } = SHELLS[room.shell], put = ([x, y], w = W, h = D) => [Math.min(w, Math.max(0, round(x))), Math.min(h, Math.max(0, round(y)))], hung = (t) => put(t.at, LONG[t.side], H);
   const off = (p) => { const o = oldBoard(p); return Math.hypot(o.at[0] - b.at[0], o.at[1] - b.at[1]); }, place = places.reduce((a, p) => (off(p) < off(a) ? p : a)), right = oldBoard(place).deg === degrees(b.deg) && same(oldBoard(place).at, b.at);

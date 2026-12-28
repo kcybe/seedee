@@ -61,6 +61,8 @@ test('windows are cut out of a wall, so they are on it, and not on each other', 
   const over = readRoom(Q(['left', [2.96, 21.05]])); assert.deepEqual(over.windows[0].at, [3, 21], 'a hair over the edge is pushed in'); assert.ok(known(Q(['left', [2.96, 21.05]]))); assert.deepEqual(readRoom(Q(['left', [2.9, 12]])).windows, []);
   const two = Q(['back', [9, 12]], ['back', [14.9, 12]], ['left', [9, 12]]); assert.deepEqual(readRoom(two).windows.map((q) => q.side), ['back', 'left']); assert.equal(known(two), false); assert.equal(readRoom(Q(['back', [9, 12]], ['back', [15, 12]])).windows.length, 2);
   assert.equal(readRoom(Q(...seven)).windows.length, PANES); assert.equal(known(Q(...seven)), false); const room = readRoom(Q(...seven)); assert.match(trouble(room, { is: 'sash', side: 'left', at: [9, 12], size: [6, 8] }), /holds 6 windows/); assert.equal(trouble(room, room.windows[0], { side: 'left', at: [9, 12] }), null);
+  const wide = (w, side = 'left', x = 13.75) => Q([side, [x, 12], [w, 10]]), left = (o) => [readRoom(o).windows.length, known(o)]; for (const side of ['left', 'right']) { assert.deepEqual(left(wide(27.5, side)), [1, true], side); for (const w of [27.51, 32]) assert.deepEqual(left(wide(w, side)), [0, false], `${w} on the ${side}`); }
+  assert.deepEqual(left(wide(32, 'left', 11.5)), [0, false], 'it fits on the back wall, but not on that one'); assert.deepEqual(left(wide(32, 'back', 16.25)), [1, true]);
 });
 test('what a newer version put there isn’t saved over', () => {
   const poster = Object.keys(PIECES.poster.tints)[0], full = written({ things: [{ ...chair, exact: [20, 14, 30] }], wall: [{ is: 'poster', at: [9, 14], tint: poster, size: 's' }], more: [{ is: 'persian', exact: [9, 9, 9], size: 'xl' }], windows: [{ is: 'sash', side: 'left', at: [9, 12], size: [6, 8], tint: '#ffffff' }], ledge: ['disc-1'], shelf: { side: 'left', exact: [20, 11.7] }, finish: { wall: ['brick', '#a0523c'], needs: 2 } }); assert.ok(known(full)); assert.ok(known(JSON.stringify(full))); assert.ok(known(written({ ledge: ['gone'], wall: [{ is: 'frame', at: [9, 14], disc: 'gone' }] })), 'a disc that is missing is the server’s doing');
@@ -133,6 +135,13 @@ test('the nearest place is one where it may be, and none is nearer by more than 
     }
   }
   assert.ok(none > 5 && none < tries / 2, `${none} of ${tries} without a place`); assert.ok(hairs < tries / 50, `${hairs} hairs`);
+});
+test('what may be where it is can stay there', () => {
+  // the last bit of what may stand in each other is used up on both sides, where nothing new would be put
+  const [cw] = sizeOf(piece('bookcase', [0, 0])), [fw] = sizeOf(piece('footstool', [0, 0])), e = (cw + fw - 0.18) / 2, room = into(empty(), piece('bookcase', [16 - e, 16]), piece('bookcase', [16 + e, 16])), f = piece('footstool', [16, 16]); assert.ok(off(nearest(room, f, f, 9), f.at) > 0.25, 'one that is new'); into(room, f);
+  assert.equal(trouble(room, f), null); assert.deepEqual(nearest(room, f, {}, 9), [16, 16]); assert.deepEqual(nearest(room, f, { at: [16, 16], deg: 360 }, 0.1), [16, 16]); assert.notDeepEqual(nearest(room, f, { at: [16, 16.01] }, 9), [16, 16.01], 'only there'); assert.equal(trouble(room, f, { deg: 180 }), null); assert.ok(off(nearest(room, f, { deg: 180 }, 9), f.at) > 0.25, 'and only as it is');
+  let asked = 0; for (let i = 0; i < 60; i++) { const d = dice(3 + i * 419), q = furnished(d, MOST, { ledge: ids.slice(0, d.int(25)) }); for (const t of [q.board, ...q.things, ...q.windows ?? [], shelfOf(q)]) if (!trouble(q, t, {})) { asked++; const at = nearest(q, t, {}, 10); assert.ok(at && off(at, t.at) < 0.27, `${i} ${t.is}: ${at} for ${t.at}`); } }
+  assert.ok(asked > 1000, `${asked}`);
 });
 test('against each other: round, oblong and turned', () => {
   const room = into(empty({ board: { ...away, at: [16.25, 25] } }), piece('armchair', [8, 12], 30)), [w, d] = PIECES.armchair.size, a = Math.PI / 6;
