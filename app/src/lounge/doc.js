@@ -32,7 +32,7 @@ const stand = (a) => Array.isArray(a) && a.length === 3 && Number.isFinite(a[2])
 const fine = ([x, y]) => [round(x), round(y)], same = (a, b) => Math.abs(a[0] - b[0]) < 0.005 && Math.abs(a[1] - b[1]) < 0.005;
 // Where the old ones show a thing, or the sideboard, in the numbers of now.
 const oldSpot = (doc, t) => { if (PIECES[t.is].wall) return t.at; const p = old.standing(doc, t); return fine([p.x + W / 2, p.z + D / 2]); };
-const oldBoard = (place) => { const [, x, z, turn] = old.PLACES[place]; return { at: fine([x + W / 2, z + D / 2]), deg: (turn * 45 + 360) % 360 }; };
+export const oldBoard = (place) => { const [, x, z, turn] = old.PLACES[place]; return { at: fine([x + W / 2, z + D / 2]), deg: (turn * 45 + 360) % 360 }; };
 // A window is cut out of its wall, so all of it has to be on that: where it would be, in hundredths, if it were pushed in.
 const cut = (side, at, size) => at.map((v, i) => { const half = Math.ceil(size[i] * 50 - 1e-6) / 100, most = Math.floor(((i ? H : LONG[side]) - half) * 100 + 1e-6) / 100; return round(Math.min(most, Math.max(half, v))); });
 const cross = (a, b) => a.side === b.side && [0, 1].every((i) => Math.abs(a.at[i] - b.at[i]) < (a.size[i] + b.size[i]) / 2 - 1e-6);

@@ -81,7 +81,7 @@ export class Moves {
   }
   /** It is put down, or with `why` it all is as before. False if nothing was held up. */
   letGo(why?: string): boolean {
-    const h = this.held; if (this.spin) return this.stop(why); if (!h) return false; if (h.to && !why) this.carried(); this.held = null; if (!h.up) return false; const { t } = h, { w } = this, at = why ? null : h.hold!.drop(); this.tapped = null;
+    const h = this.held; if (this.spin) return this.stop(why); if (!h) return false; if (h.to && !why) this.carried(); this.held = null; if (!h.up && !h.isNew) return false; const { t } = h, { w } = this, at = why ? null : h.hold?.drop(); this.tapped = null;
     if (at) { this.set(t, at, h.hold!.on); w.commit(h.before); w.tell(h.isNew ? `${this.name(t)} added` : whereIs(w.doc, t), true); }
     else { this.undo(h); if (h.isNew) { w.out(t); w.sel = null; } w.tell(why ?? h.why ?? 'There’s no room for it there'); }
     this.show(); return true;
