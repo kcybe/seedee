@@ -21,7 +21,7 @@ export const SPOT = { player: [0, 0.75], rack: -5.6, top: [5.35, 0.15], kept: [[
 const FRONT = 1.3;  // where the floor ends towards us there is no wall, and things may stand over it by so much
 const SKIRTING = 1; // how high it is
 const SLACK = 0.05; // so much of a thing doesn't count, because sizes are a little generous. What is put somewhere by `nearest` keeps clear by all of it wherever it can,
-const LOOSE = 0.04; // and never uses it up, so that there is something left for when places are rounded, also of what goes along
+const LOOSE = 0.04; // and never uses it up, so that there is something left for when places are rounded, also of what goes along. Only for rugs, or it would find heaps where `trouble` finds none
 const LEAN = 0.35;  // a tray that is turned has always been a little in the wall with one corner, on the sideboard and on a small table beside it. `trouble` lets that pass, `nearest` puts nothing there
 const RISE = 0.2;   // things that are over each other by no more than that don't meet: one table is a hair higher than what stands on the next
 
@@ -164,7 +164,7 @@ function over(room, deg, less) {
   return { lines, why: (x, z) => f.why(Math.min(hi, Math.max(lo, along(side, x, z))), y) };
 }
 function surface(room, t, to, less, see, lean, { of, shape: top }) {
-  const size = sizeOf(to), def = PIECES[t.is], deg = degrees(to.deg), whole = shape(0, 0, deg, size, def.round), m = shape(0, 0, deg, size, def.round, less), far = (e) => e / 2 - less / 2, y = PIECES[of.is].top, me = { y, top: y + def.high }; // it may stand over the edge by a quarter of itself
+  const size = sizeOf(to), def = PIECES[t.is], deg = degrees(to.deg), whole = shape(0, 0, deg, size, def.round), m = shape(0, 0, deg, size, def.round, less), far = (e) => e / 2 - less, y = PIECES[of.is].top, me = { y, top: y + def.high }; // it may stand over the edge by a quarter of itself
   const w = Math.max(0, top.w - far(top.round ? Math.max(whole.w, whole.d) : reach(whole, top.c, -top.s))), d = Math.max(0, top.d - far(reach(whole, top.s, top.c))), edge = { ...top, w, d }, name = low(of);
   const ex = reach(whole, 1, 0) - lean, ez = reach(whole, 0, 1) - lean, x0 = Math.max(0, ex), z0 = Math.max(0, ez), x1 = W - x0, z1 = Math.min(D, D + FRONT - ez), out = (x, z) => !(x >= x0 - EPS && x <= x1 + EPS && z >= z0 - EPS && z <= z1 + EPS);
   // in its way is what stands there too, and what is higher than this table, beside it or on another one
@@ -206,7 +206,7 @@ export function nearest(room, t, to, far = 5, on = riders(room, t)) {
   to = { ...t, ...to }; if (full(room, t)) return null; const hung = onSide(to), see = hung ? null : { ...look(room, t), seek: { x: to.at[0], z: to.at[1], far } }; let best = null;
   const near = hung || !PIECES[t.is].tops ? [] : see.all.filter((o) => Math.hypot(o.shape.x - to.at[0], o.shape.z - to.at[1]) < far + Math.hypot(o.shape.w, o.shape.d)), under = (x, z) => (near.length ? topAt(see.all, [x, z])?.of : null);
   const field = (i, less, lean = less) => (hung ? wall(room, t, to, less / 2) : i ? surface(room, t, to, less, see, lean, near[i - 1]) : floor(room, t, to, less, see, on, lean)), sure = [];
-  for (const less of [0, LOOSE]) for (let i = 0; i <= near.length; i++) {
+  for (const less of [0, defOf(t).lies ? SLACK : LOOSE]) for (let i = 0; i <= near.length; i++) {
     const most = best ? best.off - (less ? 0.25 : 0) : far + 0.005; if (most <= 0) continue; const f = field(i, less), up = f.up ?? 0;
     const p = closest(to.at[0], to.at[1] + up, most, f.lines, (x, z) => !f.why(x, z) && (i > 0 || hung || !under(x, z))); if (!p) continue; const ok = sure[i] ??= field(i, SLACK, LEAN);
     // written down it is a hair beside that, and has to be right there too
