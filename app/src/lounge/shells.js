@@ -7,15 +7,22 @@ import { box } from './shape.js';
 import { FLAT, drawing, paintInto, target, tile } from './tiles.js';
 import { FLOORS as FLOOR_KINDS } from './finishes.js';
 import { FLOOR_SHADE, ROOM, made, stuff, under } from './stuff.js';
+import { frameOf, letFramesGo } from './frames.js';
+import { DEEP, inRoom, lightOf, outline } from './openings.js';
+import { Outside } from './outside.js';
 
 const { w: W, d: D, h: H } = ROOM, L = -W / 2, R = W / 2, BACK = -D / 2, NEAR = 46, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
+// Each kind of light. `outside` is what there is behind windows that somebody puts in (outside.js, and openings.js for the light that comes in by them): how much window its fill was made for (`usual`), whether that is
+// the sky's (`sky`), whether the first box of `env` is a window (`box`) or how bright one is and in which colour (`glow`), and from where the light comes, with windows on one side, only at the back (`behind`), and both
+// (`corner`). `bare` is what is another in a room that lives of its windows, for when it has none.
 export const SHELLS = {
   parlour: {
     name: 'Evening', look: 'walnut', wall: '#83604a', trim: '#3a2115', floor: 'boards', ceiling: '#4b2e20', lit: 1,
     env: { walls: ['#1d140f', '#6d5a49'], boxes: [[10, 5, [6, 12, 6], 2.6, '#ffe2bd'], [3, 9, [-12, 5, 4], 1.6, '#ffc58a'], [14, 2.4, [0, 6, 13], 1.3, '#ffe9d2'], [4, 4, [10, 5, -8], 2.2, '#ffcf98']], power: 0.42 },
     key: { from: [17, 30, 26], to: [-1, 2, -3], angle: 0.52, power: 3600, colour: '#fff2e4', blur: 9 }, fill: { at: [-4, 15, 12], power: 90, colour: '#ffe2c4' },
     view: { az: -7, el: 9.5 }, places: ['left', 'right', 'west'], ink: '#fdf4e4', room: '#2b170d', dark: true,
+    outside: { kind: 'street', usual: 160, glow: [0.5, '#8294b8'] },
   },
   daylight: {
     name: 'Daylight', look: 'daylight', wall: '#f0ede6', trim: '#f4f2ed', floor: 'herringbone', ceiling: '#f4f2ee', lit: 0.35, leaves: true,
@@ -23,6 +30,8 @@ export const SHELLS = {
     env: { walls: ['#b9b4aa', '#f2f1ee'], boxes: [[9, 12, [-13, 7, 2], 4.2, '#f3f6ff'], [14, 6, [2, 12, 0], 1.0, '#ffffff'], [16, 3, [0, 5, 13], 0.8, '#fff8ee']], power: 0.86 },
     key: { from: [-58, 47, 29], to: [2, 1.5, -8], angle: 0.17, power: 31000, colour: '#fff1da', blur: 12, sun: true }, fill: { at: [-9, 13, -4], power: 130, colour: '#eaf1ff' },
     view: { az: 13, el: 9 }, places: ['right', 'left', 'east'], ink: '#26241f', room: '#e6e2da', dark: false,
+    outside: { kind: 'garden', usual: 154, sky: true, box: true, light: { side: [58, 47, 29], behind: [52, 47, -38] } },
+    bare: { key: { from: [-20, 34, 24], to: [0, 1, -4], angle: 0.5, power: 3500, colour: '#fff4e2', blur: 10 }, fill: { at: [6, 16, 8], power: 170, colour: '#fff6ea' }, env: { walls: ['#a9a49a', '#efece4'], boxes: [[14, 6, [2, 12, 0], 1.6, '#fffaf0'], [16, 3, [0, 5, 13], 1.0, '#fff8ee']], power: 0.86 } },
   },
   city: {
     name: 'Rain', look: 'rain', wall: '#5f6c79', trim: '#1c2024', floor: 'dark', ceiling: '#1b2025', lit: 1, alive: true, shine: 0.55,
@@ -30,12 +39,15 @@ export const SHELLS = {
     env: { walls: ['#0a0a0c', '#23262d'], boxes: [[12, 9, [5, 5, -12], 1.6, '#93a9c2'], [1, 7, [-12, 3, -3], 3, '#ffb27c'], [10, 1.4, [0, 9, 10], 1.4, '#f3e6d6'], [4, 4, [11, 6, 6], 2.0, '#ffdcb4']], power: 1.5 },
     key: { from: [16, 27, -40], to: [1, 0, 1], angle: 0.42, power: 3000, colour: '#a9c4e8', blur: 9, pane: true }, fill: { at: [-5, 14, 11], power: 760, colour: '#ffe6cf' }, close: 2.2,
     view: { az: 4, el: 8 }, places: ['left', 'west', 'east'], ink: '#edf2f6', room: '#0b1118', dark: true,
+    outside: { kind: 'city', usual: 287, box: true, light: { side: [44, 27, 16], behind: [16, 27, -40], corner: [38, 27, -32] } },
+    bare: { key: { from: [17, 30, 26], to: [-1, 2, -3], angle: 0.52, power: 2400, colour: '#ffeeda', blur: 9 } },
   },
   studio: {
     name: 'Studio', look: 'studio', wall: '#dcdad6', trim: '#e8e6e2', floor: 'concrete', ceiling: '#e6e6e7', lit: 0.6,
     env: { walls: ['#97979b', '#e6e6e9'], boxes: [[12, 8, [-3, 12, 3], 3.2, '#ffffff'], [4, 10, [-12, 5, 5], 2.4, '#ffffff'], [16, 2, [0, 5, 13], 1.2, '#ffffff']], power: 0.78 },
     key: { from: [-22, 34, 24], to: [0, 1, -4], angle: 0.5, power: 4300, colour: '#ffffff', blur: 10 }, fill: { at: [6, 16, 8], power: 190, colour: '#ffffff' },
     view: { az: -6, el: 10 }, places: ['left', 'right', 'west'], ink: '#1d1d1f', room: '#cfcfd2', dark: false,
+    outside: { kind: 'sky', usual: 160, sky: true, glow: [3.4, '#f4f8ff'] },
   },
   sunset: {
     name: 'Sunset', look: 'walnut', wall: '#e0bd9c', trim: '#f0e0cc', floor: 'boards', tone: '#9a6440', ceiling: '#d9bda2', lit: 0.8, dusk: true,
@@ -43,18 +55,22 @@ export const SHELLS = {
     env: { walls: ['#4a3540', '#c79a86'], boxes: [[10, 9, [-13, 5, 3], 3.4, '#ff9a55'], [14, 6, [2, 12, 0], 0.7, '#c9a9c4'], [16, 3, [0, 5, 13], 0.7, '#e8c0b0']], power: 0.62 },
     key: { from: [-62, 20.5, 21], to: [3, 5.6, -11], angle: 0.19, power: 31000, colour: '#ff9c56', blur: 10, sun: true }, fill: { at: [-8, 14, 6], power: 210, colour: '#e3b6c0' },
     view: { az: 9, el: 9 }, places: ['right', 'left', 'east'], ink: '#fff3e2', room: '#7a4a38', dark: true,
+    outside: { kind: 'dusk', usual: 228, sky: true, box: true, light: { side: [62, 20.5, 21], behind: [56, 20.5, -34] } },
+    bare: { key: { from: [-20, 32, 24], to: [0, 1, -4], angle: 0.5, power: 3100, colour: '#ffd9b0', blur: 10 }, fill: { at: [6, 15, 8], power: 230, colour: '#ffd3b0' } },
   },
   neon: {
     name: 'Neon', look: 'studio', wall: '#57506a', trim: '#1b1923', floor: 'concrete', tone: '#4d4a58', ceiling: '#17151e', lit: 0.45, night: true, neon: true,
     env: { walls: ['#08070c', '#2b2738'], boxes: [[2, 9, [-12, 5, 4], 2.4, '#d8d0ff'], [2, 9, [12, 5, 4], 2.4, '#d8d0ff'], [12, 2, [0, 8, 12], 0.8, '#ffffff']], power: 0.5 },
     key: { from: [-26, 22, 20], to: [2, 3, -6], angle: 0.5, power: 5200, colour: '#ffffff', blur: 9 }, fill: { at: [14, 9, 6], power: 420, colour: '#ffffff' }, close: 1.4,
     view: { az: -4, el: 8.5 }, places: ['left', 'right', 'west'], ink: '#f6f2ff', room: '#0b0912', dark: true,
+    outside: { kind: 'street', signs: true, usual: 160, glow: [0.6, '#8f86c8'] },
   },
   gallery: {
     name: 'Gallery', look: 'studio', wall: '#f1f0ec', trim: '#f4f3f0', floor: 'boards', tone: '#c9ab84', ceiling: '#fbfaf8', lit: 0.3, wash: true,
     env: { walls: ['#a9a6a0', '#efeeea'], boxes: [[16, 14, [0, 13, 1], 1.8, '#ffffff'], [14, 5, [0, 6, 13], 1.0, '#ffffff']], power: 0.72 },
     key: { from: [-6, 44, 26], to: [0, 1, -5], angle: 0.44, power: 3400, colour: '#fffaf2', blur: 12 }, fill: { at: [5, 17, 8], power: 160, colour: '#ffffff' },
     view: { az: 5, el: 9 }, places: ['left', 'right', 'east'], ink: '#1d1d1f', room: '#dedcd7', dark: false,
+    outside: { kind: 'sky', usual: 160, sky: true, glow: [2.6, '#f6f9ff'] },
   },
 };
 // The two colours of neon: one like the wall, if that has one, or like the look, and one from across.
@@ -211,7 +227,7 @@ function floorMaterial(kind, mirror, S, tone, renderer, stir) {
   m.customProgramCacheKey = () => `floor ${kind} ${shine} ${glow.key}`; return m;
 }
 // Paint on plaster, or whatever else a wall is of. Darker into the corners, and where something stands close to it.
-export const wallShade = { value: null };
+export const wallShade = { value: null }, sideShade = [{ value: null }, { value: null }], sided = { value: new THREE.Vector2() }; // the walls on the left and right have theirs only where something hangs on them (World.occlusion)
 function wallMaterial(kind, colour, side, S, renderer, stir) {
   const glow = glowing(S, side), paper = PAPERS[kind], F = paper ? PAPER : WALL[kind], back = side === 'back', inks = [0, 1, 2].map(() => ({ value: new THREE.Color() })), raw = { value: 0 }, scan = F?.scan && surface(F.scan, stir);
   const m = new THREE.MeshPhysicalMaterial({ color: colour, roughness: F?.rough ?? 0.93, specularIntensity: F?.gloss ?? 0.3 });
@@ -222,9 +238,9 @@ function wallMaterial(kind, colour, side, S, renderer, stir) {
     if (kind === 'brick') inks[0].value.copy(raw.value ? mix(c, '#b9ada0', 0.72) : mix(c, '#000000', 0.12)); if (kind === 'tiles') inks[0].value.copy(l > 0.5 ? mix(c, '#b8b2a6', 0.6) : mix(c, '#d8d2c4', 0.35));
   } }; m.userData.tint(colour);
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { uClouds: tile.clouds, uBehind: wallShade }, F && { uInk0: inks[0], uInk1: inks[1], uInk2: inks[2], uRaw: raw }, scan && { uScan: scan }, paper && { uDrawn: drawing(kind, renderer), uSize: { value: paper } }, S.neon && { uTubeA: GLOW.neon[0], uTubeB: GLOW.neon[1] });
+    Object.assign(s.uniforms, { uClouds: tile.clouds, uBehind: wallShade }, side === 'side' && { uLeft: sideShade[0], uRight: sideShade[1], uSided: sided }, F && { uInk0: inks[0], uInk1: inks[1], uInk2: inks[2], uRaw: raw }, scan && { uScan: scan }, paper && { uDrawn: drawing(kind, renderer), uSize: { value: paper } }, S.neon && { uTubeA: GLOW.neon[0], uTubeB: GLOW.neon[1] });
     s.vertexShader = s.vertexShader.replace('void main() {', 'varying vec3 vWorld;\nvoid main() { vWorld = (modelMatrix * vec4(position, 1.0)).xyz;');
-    s.fragmentShader = s.fragmentShader.replace('void main() {', `varying vec3 vWorld; uniform sampler2D uClouds, uBehind; ${F ? `uniform vec3 uInk0, uInk1, uInk2; uniform float uRaw; ${scan ? `uniform sampler2D uScan; ${SCANNED}` : ''} ${NOISE} ${F.pars}` : ''} ${glow.pars}\nvoid main() {`)
+    s.fragmentShader = s.fragmentShader.replace('void main() {', `varying vec3 vWorld; uniform sampler2D uClouds, uBehind; ${side === 'side' ? 'uniform sampler2D uLeft, uRight; uniform vec2 uSided;' : ''} ${F ? `uniform vec3 uInk0, uInk1, uInk2; uniform float uRaw; ${scan ? `uniform sampler2D uScan; ${SCANNED}` : ''} ${NOISE} ${F.pars}` : ''} ${glow.pars}\nvoid main() {`)
       .replace('#include <map_fragment>', `vec2 on = ${back ? 'vWorld.xy' : side === 'top' ? 'vWorld.xz' : 'vWorld.zy'}; vec3 c1 = texture2D(uClouds, on * 0.045).rgb, c2 = texture2D(uClouds, on * 0.21 + 0.4).rgb; ${!F ? 'diffuseColor.rgb *= 0.93 + 0.10 * c1.b + 0.04 * c2.b;' : /* glsl */`
         vec2 at = on - vec2(${back ? L.toFixed(3) : BACK.toFixed(3)}, 0.0), wide = fwidth(at), lean = vec2(0.0); float px = max(wide.x, wide.y), calm = 1.0 - smoothstep(0.25, 0.75, px / ${F.every.toFixed(2)}), rough = roughness, hidden = 1.0;
         ${F.deep ? `vec3 eye = cameraPosition - vWorld; float uLean = ${back ? 'eye.x / eye.z' : 'eye.z / abs(eye.x)'}; uLean = abs(uLean) < 0.001 ? 0.001 : uLean;` : ''}
@@ -234,7 +250,7 @@ function wallMaterial(kind, colour, side, S, renderer, stir) {
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n { vec2 g = ${F && !paper ? '(c1.rg - 0.5) * 0.010 - lean' : '(c1.rg - 0.5) * 0.012 + (c2.rg - 0.5) * 0.02 + (texture2D(uClouds, on * 0.9).rg - 0.5) * 0.03'}; normal = normalize(normal + (viewMatrix * vec4(${back ? 'g, 0.0' : side === 'top' ? 'g.x, 0.0, g.y' : '0.0, g.y, g.x'}, 0.0)).xyz); }`)
       .replace('#include <aomap_fragment>', /* glsl */`
         float e${F ? '_' : ''} = 1.0; ${side !== 'back' ? `E -= 0.30 * exp(-(vWorld.z - ${BACK.toFixed(2)}) * 0.42);` : ''} ${side !== 'top' ? `E -= 0.34 * exp(-vWorld.y * 0.5) + 0.22 * exp(-(${H.toFixed(1)} - vWorld.y) * 0.4);` : ''} ${back || side === 'top' ? `E -= 0.26 * exp(-(vWorld.x - ${L.toFixed(2)}) * 0.42) + 0.26 * exp(-(${R.toFixed(2)} - vWorld.x) * 0.42);` : ''}
-        ${back ? `vec2 k = texture2D(uBehind, vec2(vWorld.x / ${W.toFixed(1)} + 0.5, vWorld.y / ${H.toFixed(1)})).rg; E *= (1.0 - 0.62 * k.r) * (1.0 - 0.5 * k.g); reflectedLight.directDiffuse *= 1.0 - 0.25 * k.r;` : ''}
+        ${back ? `vec2 k = texture2D(uBehind, vec2(vWorld.x / ${W.toFixed(1)} + 0.5, vWorld.y / ${H.toFixed(1)})).rg; E *= (1.0 - 0.62 * k.r) * (1.0 - 0.5 * k.g); reflectedLight.directDiffuse *= 1.0 - 0.25 * k.r;` : side === 'side' ? `if ((vWorld.x < 0.0 ? uSided.x : uSided.y) > 0.5) { vec2 to = vec2(vWorld.z / ${D.toFixed(1)} + 0.5, vWorld.y / ${H.toFixed(1)}), k = (vWorld.x < 0.0 ? texture2D(uLeft, to).rg : texture2D(uRight, to).rg) * smoothstep(${(D / 2).toFixed(2)}, ${(D / 2 - 1.5).toFixed(2)}, vWorld.z); E *= (1.0 - 0.62 * k.r) * (1.0 - 0.5 * k.g); reflectedLight.directDiffuse *= 1.0 - 0.25 * k.r; }` : ''}
         ${F ? 'E = saturate(E) * hidden; reflectedLight.directDiffuse *= mix(1.0, hidden, 0.8); reflectedLight.directSpecular *= hidden;' : ''}
         reflectedLight.indirectDiffuse *= saturate(E); reflectedLight.indirectSpecular *= saturate(E); ${glow.add.replaceAll('LIT', 'saturate(E)')}`.replace(/\bE\b/g, F ? 'e_' : 'e'));
   };
@@ -266,8 +282,9 @@ const CITY = /* glsl */`
 
 // Builds one. What it gives: `scene` with walls and floor, `pane` with what is behind the window (a scene of its own, drawn over the rest, so
 // that rain can fall without anything else being drawn again), and what moves in it.
-// `finish` is the document's, and `wear` puts another on. `stir` is called when a scan came that something is of.
-export function buildShell(name, look, renderer, mirror, finish, stir = () => {}) {
+// `finish` is the document's, and `wear` puts another on. `stir` is called when a scan came that something is of. `windows` are the document's too: null for the one that belongs to this light, which is built in here and
+// stays as it always was, and `glaze` puts others in.
+export function buildShell(name, look, renderer, mirror, finish, stir = () => {}, windows = null) {
   const S = { ...SHELLS[name] }, wallColour = look.changes.room, group = new THREE.Group(), pane = new THREE.Scene(), made_ = [], time = { value: 0 };
   // `part`: which side of the room it is, for who wants to look in from outside
   const mesh = (g, m, part, cast = false) => { const o = new THREE.Mesh(g, m); o.userData.part = part; o.receiveShadow = true; o.castShadow = cast; group.add(o); return o; };
@@ -277,13 +294,15 @@ export function buildShell(name, look, renderer, mirror, finish, stir = () => {}
     mesh(side === 'back' ? plane([from, low, BACK], [to, low, BACK], [to, high, BACK], [from, high, BACK]) : side === 'left' ? plane([L, low, to], [L, low, from], [L, high, from], [L, high, to]) : plane([R, low, from], [R, low, to], [R, high, to], [R, high, from]), null, side);
   };
   const span = { back: [L, R], left: [BACK, NEAR], right: [BACK, NEAR] };
-  for (const side of ['back', 'left', 'right']) { const [a, b] = span[side]; if (q?.side !== side) wall(side, a, b, 0, H); else { wall(side, a, q.from, 0, H); wall(side, q.to, b, 0, H); wall(side, q.from, q.to, 0, q.low); wall(side, q.from, q.to, q.high, H); } }
+  const ownWalls = () => { for (const side of ['back', 'left', 'right']) { const [a, b] = span[side]; if (q?.side !== side) wall(side, a, b, 0, H); else { wall(side, a, q.from, 0, H); wall(side, q.to, b, 0, H); wall(side, q.from, q.to, 0, q.low); wall(side, q.from, q.to, q.high, H); } } };
+  let own = [], ownPane = []; const mine = (build) => { const n = group.children.length, m = made_.length; build(); own.push(...group.children.slice(n)); ownPane.push(...made_.slice(m)); }; if (!windows) mine(ownWalls);
   mesh(plane([-60, H, BACK], [60, H, BACK], [60, H, NEAR], [-60, H, NEAR]), null, 'top');
   const floor = mesh(new THREE.PlaneGeometry(120, D / 2 + NEAR).rotateX(-Math.PI / 2).translate(0, 0, (NEAR + BACK) / 2), null, 'floor');
   // skirting
   for (const [g, side] of [[box(W, 1.0, 0.22, 0.04).translate(0, 0.5, BACK + 0.11), 'back'], [box(0.22, 1.0, D / 2 + NEAR, 0.04).translate(L + 0.11, 0.5, (NEAR + BACK) / 2), 'left'], [box(0.22, 1.0, D / 2 + NEAR, 0.04).translate(R - 0.11, 0.5, (NEAR + BACK) / 2), 'right']]) mesh(shaded(g, [1, side === 'back' ? 0 : 2, 0.3]), null, side).userData.trim = true;
   // Walls and floor are dressed when it's built, and whenever others are wanted. A new colour alone is only mixed anew.
   const put_ = (key, kind, build) => { if (worn[key] === kind) return false; worn[key] = kind; paint[key]?.dispose(); paint[key] = build(); return true; };
+  const dress = () => { for (const o of group.children) { const { part, trim } = o.userData; if (part) o.material = trim ? paint.trim : paint[part === 'left' || part === 'right' ? 'side' : part]; else if (o.userData.plain) o.material = paint.trim; } };
   function wear(finish) {
     const [wall, colour = wallColour ?? S.wall] = finish?.wall ?? ['plaster'], [kind, tone] = finish?.floor ?? [S.floor, S.tone], own = !finish?.wall, g = own ? { trim: S.trim, ceiling: S.ceiling } : suits(wall, colour, S);
     S.shine = kind === 'carpet' ? 0 : SHELLS[name].shine ?? 0;
@@ -292,14 +311,14 @@ export function buildShell(name, look, renderer, mirror, finish, stir = () => {}
     if (!put_('floor', kind, () => floorMaterial(kind, mirror, S, tone, renderer, stir))) paint.floor.userData.tint(tone ?? FLOORS[kind].tone ?? FLOOR_KINDS[kind][1]);
     if (!put_('trim', !!g.wood, () => (g.wood ? stuff.walnut(g.trim, 0.3) : stuff.painted(g.trim, 0.5)))) paint.trim.color.set(g.trim);
     if (S.neon) { const two = tubes(finish?.wall?.[1], wallColour, look.room, look.lamp); two.forEach((c, i) => { GLOW.neon[i].value.copy(c); if (tube[i]) tube[i].color.copy(c).lerp(new THREE.Color('#ffffff'), 0.45).multiplyScalar(1.5); }); S.key = { ...S.key, colour: mix(two[0], '#ffffff', 0.12) }; S.fill = { ...S.fill, colour: mix(two[1], '#ffffff', 0.12) }; }
-    for (const o of group.children) { const { part, trim } = o.userData; if (part) o.material = trim ? paint.trim : paint[part === 'left' || part === 'right' ? 'side' : part]; }
+    dress();
   }
 
   const tube = [];
   if (S.neon) for (const [x, side] of [[L + 0.42, 'left'], [R - 0.42, 'right']]) { const m = new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false }), o = mesh(new THREE.CylinderGeometry(0.11, 0.11, H - 3.2, 10).translate(x, H / 2 + 0.2, BACK + 0.42), m, null); o.userData.side = side; tube.push(m); made_.push(m); }
 
   let live = null, sun = null;
-  if (q) {
+  const ownWindow = () => {
     const back = q.side === 'back', deep = 0.9, wide = q.to - q.from, tall = q.high - q.low, mid = (q.from + q.to) / 2, my = (q.low + q.high) / 2;
     const put = (g, along, y, out) => { if (back) g.translate(along, y, BACK + out); else g.rotateY(Math.PI / 2).translate(L + out, y, along); shaded(g); const o = mesh(g, back ? dark : null, q.side); o.userData.trim = !back; if (back) o.userData.part = null; o.userData.side = q.side; return o; };
     // the reveal, a sill, and the bars
@@ -341,10 +360,10 @@ export function buildShell(name, look, renderer, mirror, finish, stir = () => {}
       });
       pane.add(new THREE.Mesh(glass, m)); made_.push(rt, m, glass); sun = rt;
     }
-  }
+  }; if (q && !windows) mine(ownWindow);
   // What the key light shines through: the window with a tree before it, or nothing
   const cookie = target(1024, 1024, { wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping, generateMipmaps: false, minFilter: THREE.LinearFilter });
-  const mask = new THREE.ShaderMaterial({
+  const maskOf = () => new THREE.ShaderMaterial({
     depthTest: false, depthWrite: false, vertexShader: FLAT, uniforms: { uBack: { value: new THREE.Matrix4() }, uTime: time, uMap: { value: sun?.texture ?? null } },
     fragmentShader: !q ? 'varying vec2 u; void main() { gl_FragColor = vec4(vec3(1.0 - smoothstep(0.30, 0.5, length(u - 0.5))), 1.0); }' : /* glsl */`
       varying vec2 u; uniform mat4 uBack; uniform float uTime; uniform sampler2D uMap;
@@ -356,12 +375,39 @@ export function buildShell(name, look, renderer, mirror, finish, stir = () => {}
         float s = ${S.key.sun ? '0.10' : '0.55'}, k = soft(${q.from.toFixed(2)}, ${q.to.toFixed(2)}, s, at.x) * soft(${q.low.toFixed(2)}, ${q.high.toFixed(2)}, s, at.y) * bars(at.x - ${q.from.toFixed(2)}, ${((q.to - q.from) / q.across).toFixed(3)}, s, ${S.key.sun ? '0.19' : '0.05'}) * ${S.key.sun ? `bars(at.y - ${q.low.toFixed(2)}, ${((q.high - q.low) / q.down).toFixed(3)}, s, 0.19)` : '1.0'};
         ${sun ? `k *= mix(1.0, tree((at - vec2(${q.from.toFixed(2)}, ${q.low.toFixed(2)})) * vec2(0.62, 0.52), 3.1), 0.92);` : ''} gl_FragColor = vec4(vec3(k), 1.0); }`,
   });
-  made_.push(cookie, mask, dark); wear(finish);
+  let mask = null; made_.push(cookie, dark);
+
+  // Windows that somebody has put in. The walls have holes where they are; those at the side go only as far as the floor of the small box does, and the rest of them, which that cuts away, is a piece of its own.
+  let outside = null, walls = null, frames = [], brass = null; const paints = new Map(), HOLED = ['back', 'left', 'right'];
+  const holed = (side, windows) => {
+    const long = side === 'back' ? W : D, s = new THREE.Shape([[0, 0], [long, 0], [long, H], [0, H]].map((p) => new THREE.Vector2(...p))); s.holes = windows.filter((o) => o.side === side).map((o) => new THREE.Path(outline(o).map(([x, y]) => new THREE.Vector2(x + o.at[0], y + o.at[1]))));
+    const g = new THREE.ShapeGeometry(s); if (side === 'back') g.translate(L, 0, BACK); else if (side === 'left') g.rotateY(Math.PI / 2).translate(L, 0, -BACK); else g.rotateY(-Math.PI / 2).translate(R, 0, BACK); return g;
+  };
+  const paintOf = (o) => { const hex = o.tint ?? (o.is === 'tall' ? '#1d2023' : null); if (!hex) return paint.trim; let m = paints.get(hex); if (!m) paints.set(hex, m = wooden(hex) ? stuff.walnut(hex, 0.3) : stuff.painted(hex, 0.42)); return m; };
+  const add = (o, more) => { Object.assign(o.userData, more); o.renderOrder = 1; return o; }, away = (o) => { o.removeFromParent(); o.geometry.dispose(); };
+  // Puts them where they are now: the holes, the glass and the joinery. One that is `loose` is only held before the wall. This is quick, and what light they give is for `light`.
+  function hang(windows, loose) {
+    if (!outside) { outside = new Outside(renderer, SHELLS[name], { time, city: CITY, tubes: GLOW.neon }); for (const o of own) away(o); for (const o of ownPane) o.dispose(); pane.clear(); own = []; ownPane = []; live = sun = mask = null; walls = HOLED.map((side) => add(mesh(new THREE.BufferGeometry(), null, side), {})); for (const side of ['left', 'right']) { wall(side, D / 2, NEAR, 0, H); own.push(add(group.children.at(-1), {})); } dress(); }
+    const cut = windows.filter((o) => o !== loose); walls.forEach((o, i) => { const key = JSON.stringify(cut.filter((q) => q.side === HOLED[i])); if (o.userData.key === key) return; o.geometry.dispose(); o.geometry = holed(HOLED[i], cut); o.userData.key = key; }); outside.glaze(cut);
+    brass ??= stuff.brass('#b8935a'); const old = frames; frames = [];
+    for (const q of windows) for (const [slot, g] of Object.entries(frameOf(q))) {
+      const at = old.findIndex((o) => o.geometry === g), o = at < 0 ? mesh(g, null, null) : old.splice(at, 1)[0]; frames.push(add(o, { hung: q, plain: slot === 'wood' && !q.tint && q.is !== 'tall', side: null, on: q.side })); o.material = slot === 'metal' ? brass : paintOf(q); if (slot === 'metal') o.layers.set(1);
+      const [x, y, z] = inRoom(q.side, ...q.at, q === loose ? DEEP : 0); o.position.set(x, y, z); o.rotation.y = q.side === 'left' ? Math.PI / 2 : q.side === 'right' ? -Math.PI / 2 : 0;
+    }
+    for (const o of old) o.removeFromParent(); for (const [hex, m] of paints) if (!frames.some((o) => o.material === m)) { m.dispose(); paints.delete(hex); }
+  }
+  // What light there is. The colours of neon come from the look, and stay.
+  function light(windows) {
+    const from = SHELLS[name], now = windows ? lightOf(from, windows) : from, neon = (o, was) => (S.neon ? { ...o, colour: was.colour } : o); S.key = neon(now.key, S.key); S.fill = neon(now.fill, S.fill); S.env = now.env; S.through = windows ? now.through : !!q;
+    if (windows) { outside.shade(S.through ? windows : []); const { uSun, uRoom } = outside.uniforms; uSun.value = now.sun ?? 0; uRoom.value.copy(new THREE.Color(finishOf?.wall?.[1] ?? wallColour ?? S.wall)).multiplyScalar(S.dark ? 0.12 : 0.5); }
+  }
+  let finishOf = finish; wear(finish); if (windows) { hang(windows); light(windows); }
   return {
-    S, name, group, pane, time, cookie, floor, paint, wear,
-    shine(light) { light.shadow.updateMatrices(light); mask.uniforms.uBack.value.multiplyMatrices(light.shadow.camera.projectionMatrix, light.shadow.camera.matrixWorldInverse).invert(); paintInto(renderer, cookie, mask); },
-    live: () => live?.(), alive: S.alive ? 'pane' : S.leaves ? 'sun' : null,
-    dispose() { group.traverse((o) => o.geometry?.dispose()); for (const m of [...made_, ...Object.values(paint)]) m.dispose(); },
+    S, name, group, time, cookie, floor, paint, hang, light, wear(finish) { finishOf = finish; wear(finish); },
+    get pane() { return outside ? outside.scene : pane; }, get theirs() { return !!outside; }, get frames() { return frames; },
+    shine(light) { light.shadow.updateMatrices(light); const mask_ = outside ? outside.mask : mask ??= maskOf(); mask_.uniforms.uBack.value.multiplyMatrices(light.shadow.camera.projectionMatrix, light.shadow.camera.matrixWorldInverse).invert(); paintInto(renderer, cookie, mask_); },
+    live: () => (outside ? outside.live?.() : live?.()), get alive() { return !S.through ? null : S.alive ? 'pane' : S.leaves ? 'sun' : null; },
+    dispose() { group.traverse((o) => o.geometry?.dispose()); outside?.dispose(); letFramesGo(); for (const m of [...made_, ...Object.values(paint), ...paints.values(), brass, mask]) m?.dispose(); },
   };
 }
 // Joinery that isn't a Piece still has to say that light gets to it.

@@ -46,7 +46,7 @@ export class Cube {
   }
   // What hangs on the wall that is cut away isn't there either, until the eye is in the room.
   look(eye) {
-    for (const o of this.shell.group.children) { const { part, side } = o.userData, on = part ?? (side === this.shell.S.window?.side ? side : null); if (on === 'left' || on === 'right') o.visible = on === 'left' ? eye.x > L : eye.x < R; }
+    for (const o of this.shell.group.children) { const { part, side, on: hung } = o.userData, on = part ?? hung ?? (side && side === this.shell.S.window?.side ? side : null); if (on === 'left' || on === 'right') o.visible = on === 'left' ? eye.x > L : eye.x < R; }
   }
   dispose() { for (const o of this.group.children) { o.geometry.dispose(); o.material.dispose(); } }
 }
