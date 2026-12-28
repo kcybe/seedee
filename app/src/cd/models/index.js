@@ -1,5 +1,6 @@
 // The players there are: each a function that puts one together with a Kit (kit.js). Their names, and what each is made of unless somebody says otherwise, are in lib/looks.ts.
 import atelier from './atelier.js';
+import booth from './booth.js';
 import classic from './classic.js';
 import component from './component.js';
 import suitcase from './suitcase.js';
@@ -14,4 +15,4 @@ import boombox from './boombox.js';
 import toy from './toy.js';
 import console from './console.js';
 
-export const BUILD = { classic, atelier, turntable, suitcase, component, tripod, valve, frame, monolith, sport, puck, boombox, toy, console };
+export const BUILD = { classic, atelier, turntable, suitcase, component, tripod, valve, frame, monolith, sport, puck, boombox, toy, console, booth };

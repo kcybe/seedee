@@ -22,6 +22,7 @@ export const MODELS = {
   boombox: { name: 'Boombox', finish: 'red' },
   toy: { name: 'Toy', finish: 'red' },
   console: { name: 'Console', finish: 'grey' },
+  booth: { name: 'Booth', finish: 'piano' },
 } satisfies Record<string, { name: string; finish: Finish }>;
 export type ModelId = keyof typeof MODELS;
 export const MODEL_IDS = Object.keys(MODELS) as ModelId[];
