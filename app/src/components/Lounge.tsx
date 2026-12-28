@@ -32,7 +32,7 @@ export function Lounge({ of }: { of: Profile }) {
   const stay = () => visit((v) => v.reach(0)), done = () => setDeco(null), shut = () => setSongs(false);
   // A step back is first out of what one does in here. What was changed is sent once Decorate is gone, which puts down what is still held.
   useLayoutEffect(() => (deco ? inside(done) : songs ? inside(shut) : shelf ? inside(stay) : undefined), [!deco, songs, shelf]);
-  useEffect(() => { if (!deco) void save(); }, [!deco]);
+  useEffect(() => { if (!deco) { visit((v) => v.settle()); void save(); } }, [!deco]);
   useEffect(() => () => void save(), []);
   // The one that is in the player goes on or is paused, any other goes in. A disc that is still on its way gets there first, and of what is asked for meanwhile only the last one follows.
   const last = useRef({}), play = async (d: Disc) => {
