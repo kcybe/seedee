@@ -64,7 +64,7 @@ class Work {
   give() { this.given = this.text; this.change(JSON.parse(this.given) as Room); }
   // Another document. What is as before in it stays the same object, so that it isn't built again.
   take(next: Doc) {
-    const old = [...this.doc.things], keep = (t: Thing) => { const i = old.findIndex((o) => o.is === t.is && o.tint === t.tint && o.disc === t.disc); if (i < 0) return t; const [o] = old.splice(i, 1); delete o.cell; delete o.size; return Object.assign(o, t); };
+    const old = [...this.doc.things], keep = (t: Thing) => { const i = old.findIndex((o) => o.is === t.is && o.tint === t.tint && o.disc === t.disc); if (i < 0) return t; const [o] = old.splice(i, 1); delete o.cell; delete o.low; delete o.size; return Object.assign(o, t); };
     next.things = next.things.map(keep); next.board = Object.assign(this.doc.board, next.board); this.doc = next; this.good = null; this.trial = null;
     if (this.sel && !this.all.includes(this.sel)) this.sel = null;
     this.world.show(this.doc, this.mine); this.world.choose(this.sel); this.again();
@@ -76,7 +76,7 @@ class Work {
   // Moving. A thing may be carried over places where it can't stand, and says so; it goes back to the last good one if it's left there.
   first(): string | null { const f = firstWrong(this.doc) as [Thing, string] | null; return f && (this.doc.things.includes(f[0]) ? `${its(f[0])} is in the way` : f[1]); }
   wrong(t: Thing): string | null { return t === this.doc.board ? this.first() : wrong(this.doc, t) ?? (riding(this.doc, t) as Thing[]).map((r) => wrong(this.doc, r)).find(Boolean) ?? null; }
-  state = () => new Map(this.all.map((t) => [t, { ...t, at: [...t.at] as Cell, cell: t.cell }]));
+  state = () => new Map(this.all.map((t) => [t, { ...t, at: [...t.at] as Cell, cell: t.cell, low: t.low }]));
   put(m: Map<Thing, Thing>) { for (const [t, v] of m) Object.assign(t, v); }
   move(t: Thing, at: Cell | string, lift = 0) {
     put(this.doc, t, at); const why = this.wrong(t); this.world.place(lift ? { thing: t, lift } : null); this.world.choose(t, !!why); return why;
@@ -89,9 +89,9 @@ class Work {
 
   full(is: string) { const s = defs[is].lamp && lampsIn(this.doc) >= LAMPS ? 'Four lamps are as many as a room can have' : this.doc.things.length >= MOST ? `A room holds ${MOST} things` : null; if (s) this.tell(s); return !!s; }
   // It isn't in the room yet, so it is where nothing can be standing on it.
-  make(is: string): Thing { const d = defs[is]; return { is, at: [-50, -50], ...(d.wall ? { side: 'back' } : { deg: 0 }), tint: Object.keys(d.tints)[0], ...(d.holds ? { disc: this.mine.find((id) => !this.doc.things.some((t) => t.disc === id)) ?? this.mine[0] ?? null } : {}) }; }
-  add(is: string) {
-    const d = defs[is], { world, doc } = this; if (this.full(is)) return false; this.settle(); /* first, or the place that is found is free only for as long as something is held */ const mid = world.onFloor(world.w / 2, world.h * 0.55), t = this.make(is), near = d.wall ? hookAt(clamp(world.look.x, -10, 10), 14) : cellAt(mid?.x ?? 0, clamp(mid?.z ?? 0, -8, 8));
+  make(is: string, tint?: string): Thing { const d = defs[is]; return { is, at: [-50, -50], ...(d.wall ? { side: 'back' } : { deg: 0 }), tint: tint ?? Object.keys(d.tints)[0], ...(d.holds ? { disc: this.mine.find((id) => !this.doc.things.some((t) => t.disc === id)) ?? this.mine[0] ?? null } : {}) }; }
+  add(is: string, tint?: string) {
+    const d = defs[is], { world, doc } = this; if (this.full(is)) return false; this.settle(); /* first, or the place that is found is free only for as long as something is held */ const mid = world.onFloor(world.w / 2, world.h * 0.55), t = this.make(is, tint), near = d.wall ? hookAt(clamp(world.look.x, -10, 10), 14) : cellAt(mid?.x ?? 0, clamp(mid?.z ?? 0, -8, 8));
     const side = !d.wall && !findCell(doc, { ...t, cell: near }); if (side) t.deg = 90; // what doesn't fit facing us may still stand along a side, and faces the room there
     const spots = new Map<string, Cell>(); for (const at of [near, ...(d.lies ? [] : AROUND).map(([x, z]) => (d.wall ? hookAt(x, 14 + z / 4) : cellAt(x, z)))]) { const s = findCell(doc, { ...t, cell: at }) as Cell | null; if (!s) break; spots.set(`${s}`, s); }
     if (!spots.size) { this.tell(d.wall ? 'There’s no room left on the wall' : `There’s no room for ${d.lies ? 'another rug' : 'it'}`); return false; }
@@ -149,6 +149,8 @@ class Work {
     if (g.up && `${at}` === `${board ? placeOf(t) : cellOf(t)}`) return;
     const first = !g.up, had = g.why; g.up = true; g.why = this.move(t, at, d.wall || d.lies || board ? 0 : 0.35); if (g.why && g.why !== had) this.tell(g.why); if (first) this.again();
   }
+  // What is new was carried out of the room again: it is still held, and the room is as it was.
+  away() { const g = this.grip!; this.put(g.state); this.out(g.t); g.up = false; g.why = null; this.good = null; this.sel = null; this.world.place(); this.world.choose(null); this.again(); }
   letGo() {
     const g = this.grip; this.grip = null; if (!g?.up) return false; const { t } = g;
     if (g.why) { this.tell(g.why); this.put(g.state); /* also what a new table picked up on its way */ if (g.isNew) { this.out(t); this.sel = null; } } else { this.commit(g.before); if (g.isNew) this.tell(`${defs[t.is].name} added`, true); }
@@ -229,7 +231,7 @@ export function Decorate({ world, doc, mine, change, done, tray }: { world: Worl
   }, []);
   // With all the pieces beside the room there is less below it.
   useLayoutEffect(() => { high.current = 0; foot.current!.style.minHeight = ''; fit.current(); }, [beside]);
-  const close = () => { setAll(false); requestAnimationFrame(() => foot.current?.querySelector<HTMLElement>('.deco-all')?.focus({ preventScroll: true })); };
+  const close = () => { setAll(false); requestAnimationFrame(() => (foot.current?.querySelector<HTMLElement>('.deco-all') ?? floor.current)?.focus({ preventScroll: true })); };
   useLayoutEffect(() => (all ? inside(close) : undefined), [all]);
 
   useEffect(() => { if (document.activeElement === document.body) floor.current?.focus({ preventScroll: true }); }); // what had the focus is gone
@@ -246,8 +248,8 @@ export function Decorate({ world, doc, mine, change, done, tray }: { world: Worl
       const k = e.key, a = ARROWS[k], mod = e.ctrlKey || e.metaKey, el = e.target as HTMLElement, own = () => { e.preventDefault(); e.stopPropagation(); }; if (!el.closest) return;
       const bar = el.closest('.bar'); if (bar && (k !== 'Escape' || bar.querySelector('[aria-expanded=true]'))) return; // what is over the room has keys of its own
       if (k === 'Escape' && el.matches('.find input') && (el as HTMLInputElement).value) return; // that is emptied first
-      if (k === 'Escape') { own(); if (w.grip?.up) { w.grip.why = 'Left as it was'; w.letGo(); } else if (el.closest('.deco-mixer')) settled(); else if (all && (small || el.closest('.deco-grid'))) close(); else if (w.sel) leave(); else if (all) close(); else out.current.done(); return; }
-      if (w.grip?.up) { own(); return; } // what a finger holds is put down first
+      if (k === 'Escape') { own(); if (held.current) held.current(); else if (w.grip) { w.grip.why = 'Left as it was'; w.letGo(); } else if (el.closest('.deco-mixer')) settled(); else if (all && (small || el.closest('.deco-grid'))) close(); else if (w.sel) leave(); else if (all) close(); else out.current.done(); return; }
+      if (w.grip) { own(); return; } // what a finger holds is put down first
       if (el.matches('input[type=text], input[type=search], select')) return;
       if (mod && k.toLowerCase() === 'z') { own(); if (e.shiftKey) w.redo(); else w.undo(); return; }
       if (mod && k.toLowerCase() === 'y') { own(); w.redo(); return; }
@@ -283,37 +285,48 @@ export function Decorate({ world, doc, mine, change, done, tray }: { world: Worl
   useEffect(() => { const el = floor.current!, roll = (e: WheelEvent) => { e.preventDefault(); world.nearer(-e.deltaY * (e.deltaMode ? 24 : 1) * (e.ctrlKey ? 0.01 : 0.0016)); }; el.addEventListener('wheel', roll, { passive: false }); return () => el.removeEventListener('wheel', roll); }, [world]);
 
   // Out of the row or the grid. The row slides sideways, so a piece comes out of it upwards; the grid goes up and down, so there it is sideways, or any way once a finger has
-  // rested on it. A browser makes up its own mind about what lies between, so it's told.
-  const pulled = useRef(false);
-  const pull: Hand['pull'] = (e, is, from) => {
-    if (e.button) return; const id = e.pointerId, x0 = e.clientX, y0 = e.clientY, mouse = e.pointerType === 'mouse', b = e.currentTarget, before = w.text; let on = false, ours = false, x = x0, y = y0, ghost: HTMLElement | null = null; pulled.current = false;
+  // rested on it. A browser makes up its own mind about what lies between, so it's told. A finger that only rested and went nowhere has pressed. Whoever takes the piece back
+  // to where it came from, or presses Escape, has changed their mind.
+  const pulled = useRef(false), calmed = useRef(0), held = useRef<(() => void) | null>(null);
+  const pull: Hand['pull'] = (e, is, from, tint) => {
+    if (e.button) return; const id = e.pointerId, x0 = e.clientX, y0 = e.clientY, mouse = e.pointerType === 'mouse', b = e.currentTarget, before = w.text; let on = false, ready = false, over = false, ours = false, far = 0, x = x0, y = y0, ghost: HTMLElement | null = null; pulled.current = false; clearTimeout(calmed.current);
     const out_ = (dx: number, dy: number, far: number) => (from === 'row' ? dy < -far && -dy > Math.abs(dx) : Math.abs(dx) > far && Math.abs(dx) > Math.abs(dy));
-    const steer = (m: TouchEvent) => { const t = m.touches[0]; if ((ours ||= on || out_(t.clientX - x0, t.clientY - y0, 3)) && m.cancelable) m.preventDefault(); };
+    const steer = (m: TouchEvent) => { const t = m.touches[0]; if ((ours ||= on || ready || out_(t.clientX - x0, t.clientY - y0, 3)) && m.cancelable) m.preventDefault(); };
+    // what one holds, until it is in the room; not under the finger
+    const show = () => { if (ghost) ghost.style.translate = `${x}px ${y - (mouse ? 0 : 40)}px`; }, hide = () => { ghost?.remove(); ghost = null; };
+    const raise = () => { const src = smallOf(is); if (src && !ghost) { ghost = Object.assign(new Image(), { src, className: 'deco-ghost', alt: '' }); root.current!.append(ghost); } show(); };
+    const quit = () => { over = pulled.current = true; held.current = null; clearTimeout(rest); hide(); if (!w.grip) return; w.grip.why = 'Left as it was'; if (!w.letGo()) again(); };
     const begin = () => {
-      on = pulled.current = true; if (w.grip || w.full(is)) return stop(); w.settle(); w.choose(null); w.grip = { t: w.make(is), state: w.state(), before, isNew: true, off: { x: 0, y: 0, z: 0 } }; again(); try { b.setPointerCapture(id); } catch { /* it let go already */ }
-      const src = smallOf(is); if (src) { ghost = Object.assign(new Image(), { src, className: 'deco-ghost', alt: '' }); root.current!.append(ghost); } show();
+      on = pulled.current = true; if (w.grip || w.full(is)) { over = true; hide(); return; }
+      w.settle(); w.choose(null); w.grip = { t: w.make(is, tint), state: w.state(), before, isNew: true, off: { x: 0, y: 0, z: 0 } }; held.current = quit; again(); try { b.setPointerCapture(id); } catch { /* it let go already */ } raise();
     };
-    const show = () => { if (ghost) ghost.style.translate = `${x}px ${y - (mouse ? 0 : 40)}px`; }; // what one holds, until it is in the room; not under the finger
-    const rest = mouse || from === 'row' ? 0 : window.setTimeout(begin, 380);
+    const rest = mouse || from === 'row' ? 0 : window.setTimeout(() => { ready = true; held.current = quit; raise(); }, 380);
+    const back = () => [foot.current, small ? null : root.current!.querySelector('.deco-grid')].some((el) => { const r = el?.getBoundingClientRect(); return !!r && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; });
     const go = (m: globalThis.PointerEvent) => {
-      if (m.pointerId !== id) return; const dx = m.clientX - x0, dy = m.clientY - y0; x = m.clientX; y = m.clientY;
-      if (!on) { if (Math.hypot(dx, dy) > 8) clearTimeout(rest); if (mouse ? Math.hypot(dx, dy) < 7 : !out_(dx, dy, 12)) return; begin(); }
-      const g = w.grip; if (!g) return stop(); show();
-      if (!w.doc.things.includes(g.t)) { const r = floor.current!.getBoundingClientRect(); if (x < r.left || x > r.right || y < r.top || y > r.bottom) return; w.into(g.t); w.sel = g.t; ghost?.remove(); }
+      if (m.pointerId !== id || over) return; const dx = m.clientX - x0, dy = m.clientY - y0; x = m.clientX; y = m.clientY; far = Math.max(far, Math.hypot(dx, dy));
+      if (!on) { if (far > 8) clearTimeout(rest); if (mouse ? far < 7 : ready ? far <= 8 : !out_(dx, dy, 12)) return; begin(); if (over) return; }
+      const g = w.grip; if (!g) { over = true; hide(); return; } show(); const there = w.doc.things.includes(g.t);
+      if (back()) { if (there) { w.away(); raise(); } return; }
+      if (!there) { const r = floor.current!.getBoundingClientRect(); if (x < r.left || x > r.right || y < r.top || y > r.bottom) return; w.into(g.t); w.sel = g.t; hide(); }
       w.carry(...at(m));
     };
-    const stop = () => { clearTimeout(rest); ghost?.remove(); removeEventListener('pointermove', go); removeEventListener('pointerup', end); removeEventListener('pointercancel', end); b.removeEventListener('touchmove', steer); };
     const end = (m: globalThis.PointerEvent) => {
-      if (m.pointerId !== id) return; stop(); if (!on) return; const t = w.grip?.t; if (m.type === 'pointercancel' && w.grip) w.grip.why ??= 'It slipped'; w.letGo(); w.grip = null; again();
-      if (t && w.doc.things.includes(t)) { use(is); if (small) setAll(false); } floor.current?.focus({ preventScroll: true }); setTimeout(() => { pulled.current = false; }, 60);
+      if (m.pointerId !== id) return; clearTimeout(rest); hide(); held.current = null; removeEventListener('pointermove', go); removeEventListener('pointerup', end); removeEventListener('pointercancel', end); b.removeEventListener('touchmove', steer);
+      const calm = () => { clearTimeout(calmed.current); calmed.current = window.setTimeout(() => { pulled.current = false; }, 400); }; // the click that may follow is no press
+      if (!on && !over) { // after a long press not every phone sends a click
+        if (mouse || m.type !== 'pointerup' || far > 8 || m.timeStamp - e.timeStamp < 380) return; const late = window.setTimeout(() => { pulled.current = true; calm(); hand.add(is, tint); }, 120); b.addEventListener('click', () => clearTimeout(late), { once: true }); return;
+      }
+      calm(); if (over) return; const t = w.grip?.t; if (m.type === 'pointercancel' && w.grip) w.grip.why ??= 'It slipped'; w.letGo(); w.grip = null; again();
+      if (t && w.doc.things.includes(t)) { use(is); if (small) setAll(false); floor.current?.focus({ preventScroll: true }); } else b.focus({ preventScroll: true });
     };
     addEventListener('pointermove', go); addEventListener('pointerup', end); addEventListener('pointercancel', end); b.addEventListener('touchmove', steer, { passive: false });
   };
   // On a phone the room comes out from under the pieces once something is chosen. The keys go to the room, so that the arrows move what one has.
   const hand: Hand = {
     pull, pulled: () => { const was = pulled.current; pulled.current = false; return was; },
-    add: (is) => { if (!w.add(is)) return; use(is); if (small) setAll(false); floor.current?.focus({ preventScroll: true }); },
+    add: (is, tint) => { if (!w.add(is, tint)) return; use(is); if (small) setAll(false); floor.current?.focus({ preventScroll: true }); },
     go: (t) => { w.choose(t); world.seek(t, true); if (small) setAll(false); floor.current?.focus({ preventScroll: true }); },
+    walls: () => { w.choose(null); setTab('walls'); setAll(false); toTray(); },
   };
 
   // ---------- what there is ----------
@@ -360,9 +373,9 @@ export function Decorate({ world, doc, mine, change, done, tray }: { world: Worl
             {!small && <div className="deco-ends">{ends}</div>}
           </div>
 
-          {sel && def && <div className="deco-about"><Strip label="Colour" className="deco-dots">{Object.entries(def.tints).map(([k, [name, c]]) => <Dot key={k} colour={c} name={name} on={sel.tint === k} pick={() => { setMixing(false); w.alter(() => { sel.tint = k; }); }} />)}{isColour(sel.tint) && <Dot colour={sel.tint} name={`Your colour, ${sel.tint}`} on pick={() => setMixing(true)} />}{def.any && any}</Strip>{!board && <Goes is={sel.is} have={new Set(w.all.map((t) => t.is))} hand={hand} />}</div>}
           {!sel && beside && <p className="deco-hint">{tab === 'here' ? 'Press a thing to choose it and to see where it is.' : 'Press a piece to add it, or drag it to where it should stand.'}</p>}
-          <Pieces show={shown === 'pieces' || shown === 'here' ? shown : null} bare={!!sel} aside={covers} things={w.all} chosen={sel} hand={hand} open={all} setOpen={(open) => (open ? setAll(true) : close())} over={root} />
+          <Pieces show={shown === 'pieces' || shown === 'here' ? shown : null} aside={covers}
+            about={sel && def && <><Strip label="Colour" className="deco-dots">{Object.entries(def.tints).map(([k, [name, c]]) => <Dot key={k} colour={c} name={name} on={sel.tint === k} pick={() => { setMixing(false); w.alter(() => { sel.tint = k; }); }} />)}{isColour(sel.tint) && <Dot colour={sel.tint} name={`Your colour, ${sel.tint}`} on pick={() => setMixing(true)} />}{def.any && any}</Strip>{!board && <Goes is={sel.is} have={new Set(w.all.map((t) => t.is))} hand={hand} />}</>} things={w.all} chosen={sel} hand={hand} open={all} setOpen={(open) => (open ? setAll(true) : close())} over={root} />
           {!sel && tab === 'walls' && <div className="deco-find">
             <div className="deco-chips" role="group" aria-label="Which">{(['wall', 'floor'] as const).map((k) => <button key={k} type="button" aria-pressed={k === side} onClick={() => setSide(k)}>{k === 'wall' ? 'Walls' : 'Floor'}</button>)}</div>
             <Strip label="Colour" className="deco-dots">{now && !PAINTS.some(([, c]) => c === now[1]) && <Dot colour={now[1]} name={now[1] === kinds[now[0]][1] ? 'As it comes' : `Your colour, ${now[1]}`} on pick={() => {}} />}{now && now[1] !== kinds[now[0]][1] && <Dot colour={kinds[now[0]][1]} name="As it comes" on={false} pick={() => paint(kinds[now[0]][1])} />}{PAINTS.map(([name, c]) => <Dot key={c} colour={c} name={name} on={now?.[1] === c} pick={() => { setMixing(false); paint(c); }} />)}{any}</Strip>

@@ -10,17 +10,20 @@ import { Shut } from './Shut';
 import './pieces.css';
 
 export type Cell = [number, number];
-export type Thing = { is: string; at: Cell; deg?: number; side?: string; tint: string; size?: string; disc?: string | null; cell?: Cell };
+export type Thing = { is: string; at: Cell; deg?: number; side?: string; tint: string; size?: string; disc?: string | null; cell?: Cell; low?: boolean };
 export type Tints = Record<string, [string, string]>;
 export interface Def { name: string; also?: string[]; kind: string; part?: string; style?: string; tints: Tints; size: [number, number]; high?: number; any?: boolean; floor?: boolean; wall?: boolean; lies?: boolean; hangs?: number; tops?: boolean; top?: number; holds?: boolean; fixed?: boolean; lamp?: object; round?: boolean }
 type Group<T> = { kind?: string; name: string; list: T[] };
 /** What is done with a piece. */
 export interface Hand {
-  add(is: string): void;
+  /** `tint`: in this colour, or any of its own as #rrggbb. */
+  add(is: string, tint?: string): void;
   /** A pointer went down on it. Out of the row it is pulled upwards, out of the grid sideways, or anywhere once it was held a moment. True of `pulled` if that was no press then. */
-  pull(e: Pointer<HTMLButtonElement>, is: string, from: 'row' | 'grid'): void; pulled(): boolean;
+  pull(e: Pointer<HTMLButtonElement>, is: string, from: 'row' | 'grid', tint?: string): void; pulled(): boolean;
   /** Chooses a thing that is in the room, and turns the eye to it. */
   go(t: Thing): void;
+  /** Leads to the walls and the floor. */
+  walls(): void;
 }
 
 export const defs = PIECES as unknown as Record<string, Def>;
@@ -60,16 +63,18 @@ export function Strip({ label, className = '', children, ...props }: { label: st
 }
 
 // ---------- a piece ----------
-const Piece = ({ is, from, hand }: { is: string; from: 'row' | 'grid'; hand: Hand }) => (
-  <button type="button" className="deco-tile" title={defs[is].name} onPointerDown={(e) => hand.pull(e, is, from)} onClick={() => { if (!hand.pulled()) hand.add(is); }}><Small of={is} /><span>{defs[is].name}</span></button>
+const Colour = ({ is, tint }: { is: string; tint: string }) => <b style={{ background: hue(defs[is].tints, tint) as string }} aria-hidden="true" />, inColour = (is: string, tint: string) => (isColour(tint) ? tint : low(defs[is].tints[tint][0]));
+// The picture has only the first of its colours, so if it was found by another one, that is shown beside it.
+const Piece = ({ is, from, hand, tint }: { is: string; from: 'row' | 'grid'; hand: Hand; tint?: string }) => (
+  <button type="button" className="deco-tile" title={defs[is].name} aria-label={tint && `${defs[is].name}, ${inColour(is, tint)}`} onPointerDown={(e) => hand.pull(e, is, from, tint)} onClick={() => { if (!hand.pulled()) hand.add(is, tint); }}><Small of={is} /><span>{defs[is].name}</span>{tint && <Colour is={is} tint={tint} />}</button>
 );
-// A thing that is in the room, in its own colour as the picture has only the first, and another one like it.
-function Here({ t, on, hand }: { t: Thing; on: boolean; hand: Hand }) {
-  const d = defs[t.is];
+// A thing that is in the room, in its own colour, and another one like it. `no`: which it is of several that are the same.
+function Here({ t, on, no, hand }: { t: Thing; on: boolean; no: string; hand: Hand }) {
+  const d = defs[t.is], colour = inColour(t.is, t.tint);
   return (
     <div className="deco-here">
-      <button type="button" className="deco-tile" title={d.name} aria-pressed={on} onClick={() => hand.go(t)}><Small of={t.is} /><span>{d.name}</span><span className="sr">, {isColour(t.tint) ? t.tint : low(d.tints[t.tint][0])}</span><b style={{ background: hue(d.tints, t.tint) as string }} aria-hidden="true" /></button>
-      {!d.fixed && <button type="button" className="deco-more" aria-label={`Another ${low(d.name)}`} title="Another one" onClick={() => hand.add(t.is)}><Plus /></button>}
+      <button type="button" className="deco-tile" title={d.name} aria-label={`${d.name}, ${colour}${no}`} aria-pressed={on} onClick={() => hand.go(t)}><Small of={t.is} /><span>{d.name}</span><Colour is={t.is} tint={t.tint} /></button>
+      {!d.fixed && <button type="button" className="deco-more" aria-label={`Another ${low(d.name)}, ${colour}${no}`} title="Another one" onClick={() => hand.add(t.is, t.tint)}><Plus /></button>}
     </div>
   );
 }
@@ -84,60 +89,64 @@ export function Goes({ is, have, hand }: { is: string; have: Set<string>; hand: 
 interface Props {
   /** What is chosen from: all there is, what is in the room, or nothing just now. */
   show: 'pieces' | 'here' | null;
-  /** Only the pieces: the line over them is about something else. */
-  bare: boolean;
+  /** What is said of the thing that is chosen, in the place of the kinds. */
+  about: ReactNode;
   /** There is something else to choose from in the place of the row. */
   aside: boolean;
   things: Thing[]; chosen: Thing | null; hand: Hand;
   /** Whether the grid is open, and where it is laid. */
   open: boolean; setOpen(open: boolean): void; over: { current: HTMLElement | null };
 }
-export function Pieces({ show, bare, aside, things, chosen, hand, open, setOpen, over }: Props) {
+export function Pieces({ show, about, aside, things, chosen, hand, open, setOpen, over }: Props) {
   const [kind, setKind] = useState(''), [style, setStyle] = useState(''), [words, setWords] = useState(''), small = usePhone(), row = useRef<HTMLDivElement>(null), here = show === 'here';
-  const { none, groups } = useMemo(() => find(words, style) as { none?: string; groups: Group<string>[] }, [words, style]), typed = !!words.trim(), styles = useMemo(() => [...new Set((pieces() as string[]).map((is) => styleOf(defs[is]) as string))].sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b)), []);
+  const { none, groups, tints, there, walls } = useMemo(() => find(words, style) as Found, [words, style]), typed = !!words.trim(), styles = useMemo(() => [...new Set((pieces() as string[]).map((is) => styleOf(defs[is]) as string))].sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b)), []);
   const mine = useMemo(() => byKind(things, (t: Thing) => defs[t.is]) as Group<Thing>[], [things, things.length, show, open, chosen]);
   const kinds = useMemo(() => [...new Set(groups.map((g) => g.kind).filter((k) => k !== undefined))], [groups]), only = kind && kinds.includes(kind) ? kind : '';
   useEffect(() => { row.current?.querySelector('.deco-tiles')?.scrollTo(0, 0); }, [kind, style, words, here]);
   useEffect(() => { const strip = row.current?.querySelector('.deco-tiles'), on = here && chosen && strip?.querySelector<HTMLElement>('.deco-tile[aria-pressed=true]'); if (on) along(strip!, on); }, [chosen, here]);
+  const no = (t: Thing) => { const same = things.filter((o) => o.is === t.is && o.tint === t.tint); return same.length > 1 ? `, ${same.indexOf(t) + 1} of ${same.length}` : ''; }, thing = there && things.find((t) => t.is === there);
+  const note = none && <p>{none} {thing ? <button type="button" onClick={() => hand.go(thing)}>Show it</button> : walls && <button type="button" onClick={hand.walls}>Go there</button>}</p>;
   // On a phone what was looked for is over with the sheet, as the row doesn't say what it is.
   useEffect(() => { if (!open && small) { setWords(''); setStyle(''); } }, [open, small]);
   const late = useLate(open, small && !calm() ? 260 : 0), byWords = useRef(false), unfold = (words: boolean) => { byWords.current = words; flushSync(() => setOpen(true)); }; // at once, or a phone wouldn't bring its keyboard
 
   const search = (into: () => HTMLElement | null) => (
-    <label className="find"><Glass /><input type="search" placeholder="Find a piece" aria-label="Find a piece" autoComplete="off" autoCapitalize="off" spellCheck={false} enterKeyHint="search" value={words} onChange={(e) => { setWords(e.target.value); setKind(''); }} onKeyDown={(e) => {
+    <label className="find"><Glass /><input type="search" placeholder="Find a piece" aria-label="Find a piece" autoComplete="off" autoCapitalize="off" spellCheck={false} enterKeyHint="search" maxLength={60} value={words} onChange={(e) => { setWords(e.target.value); setKind(''); }} onKeyDown={(e) => {
       if (e.key === 'Escape' && words) { e.preventDefault(); e.stopPropagation(); setWords(''); } else if (e.key === 'ArrowDown' || e.key === 'Enter') { e.preventDefault(); into()?.querySelector<HTMLElement>('.deco-tile[tabindex="0"], .deco-tile')?.focus(); }
     }} /></label>
   ), taste = styles.length > 1 && <span className="deco-style"><select aria-label="Style" value={style} onChange={(e) => setStyle(e.target.value)}><option value="">Any style</option>{styles.map((s) => <option key={s}>{s}</option>)}</select><Down /></span>;
   const all = <button type="button" className="deco-all" onClick={() => unfold(false)}>See all</button>, rest = show && !(open && !small);
 
   return <>
-    {rest && !bare && (here
+    <p className="sr" role="status">{typed && !here ? none ?? `${groups.reduce((n, g) => n + g.list.length, 0)} found` : ''}</p>
+    {about ? <div className="deco-about">{about}{rest && <div className="deco-more-of-it">{!here && !aside && !small && search(() => row.current)}{all}</div>}</div> : rest && (here
       ? <div className="deco-find"><p>{things.length === 1 ? 'One thing' : `${things.length} things`} in this room</p>{all}</div>
       : <div className="deco-find">
         <Strip label="Kind" className="deco-chips">{[['', 'All'], ...kinds.map((k) => [k, KINDS[k as keyof typeof KINDS]])].map(([k, text]) => <button key={k} type="button" aria-pressed={k === only && !typed} onClick={() => { setWords(''); setKind(k); }}>{text}</button>)}</Strip>
         {small ? <button type="button" className="find" onClick={() => unfold(true)}><Glass />Find a piece</button> : <>{taste}{search(() => row.current)}</>}{all}
       </div>)}
     {rest && !aside && <div ref={row}><Strip label={here ? 'In this room' : 'Pieces to add'} className="deco-tiles">
-      {here ? mine.flatMap((g) => g.list).map((t) => <Here key={keyOf(t)} t={t} on={t === chosen} hand={hand} />) : <>
-        {none && <p role="status">{none}</p>}{groups.filter((g) => typed || !only || g.kind === only).flatMap((g) => g.list).map((is) => <Piece key={is} is={is} from="row" hand={hand} />)}
+      {here ? mine.flatMap((g) => g.list).map((t) => <Here key={keyOf(t)} t={t} no={no(t)} on={t === chosen} hand={hand} />) : <>
+        {note}{groups.filter((g) => typed || !only || g.kind === only).flatMap((g) => g.list).map((is) => <Piece key={is} is={is} tint={tints[is]} from="row" hand={hand} />)}
       </>}
     </Strip></div>}
-    {late && show && over.current && createPortal(<Grid key={show} going={!open} small={small} label={here ? 'In this room' : 'All pieces'} words={typed ? words : ''} none={here ? undefined : none} byWords={byWords.current} from={only} shut={() => setOpen(false)}
-      groups={here ? mine : groups} lately={!here && !typed && !style} item={(x) => (typeof x === 'string' ? <Piece key={x} is={x} from="grid" hand={hand} /> : <Here key={keyOf(x)} t={x} on={x === chosen} hand={hand} />)}
+    {late && show && over.current && createPortal(<Grid key={show} going={!open} small={small} label={here ? 'In this room' : 'All pieces'} words={typed ? words : ''} note={here ? undefined : note} byWords={byWords.current} from={only} shut={() => setOpen(false)}
+      groups={here ? mine : groups} lately={!here && !typed && !style} item={(x) => (typeof x === 'string' ? <Piece key={x} is={x} tint={tints[x]} from="grid" hand={hand} /> : <Here key={keyOf(x)} t={x} no={no(x)} on={x === chosen} hand={hand} />)}
       head={here ? <h2>In this room</h2> : (into) => <>{search(into)}{taste}</>} />, over.current)}
   </>;
 }
+interface Found { none?: string; there?: string; walls?: boolean; tints: Record<string, string>; groups: Group<string>[] }
 const ORDER = [...Object.values(STYLES).map(([name]) => name), 'Basics'].reverse();
 const numbers = new WeakMap<Thing, number>(); let count = 0; const keyOf = (t: Thing) => { if (!numbers.has(t)) numbers.set(t, count++); return numbers.get(t)!; }; // two of the same are still two
 // Still there for so long after it isn't, to get away in.
 function useLate(on: boolean, ms: number) { const [late, setLate] = useState(on); useEffect(() => { if (on || !ms) { setLate(on); return; } const t = setTimeout(() => setLate(false), ms); return () => clearTimeout(t); }, [on, ms]); return on || late; }
 
 interface GridProps {
-  going: boolean; small: boolean; label: string; words: string; none?: string; byWords: boolean; from: string; lately: boolean; groups: (Group<string> | Group<Thing>)[];
+  going: boolean; small: boolean; label: string; words: string; note?: ReactNode; byWords: boolean; from: string; lately: boolean; groups: (Group<string> | Group<Thing>)[];
   item(x: string | Thing): ReactNode; head: ReactNode | ((into: () => HTMLElement | null) => ReactNode); shut(): void;
 }
 /** All of it at once, under headings that stay in sight. The names of them over it lead to each, and it is one stop for the keyboard: arrows go all four ways, and Page Up and Page Down from heading to heading. */
-function Grid({ going, small, label, words, none, byWords, from, lately, groups, item, head, shut }: GridProps) {
+function Grid({ going, small, label, words, note, byWords, from, lately, groups, item, head, shut }: GridProps) {
   const box = useRef<HTMLDivElement>(null), list = useRef<HTMLDivElement>(null), [now, setNow] = useState(''), led = useRef(''), [tall, setTall] = useState(false), [before] = useState(used); // what is used while this is open doesn't move what is there
   const rows = lately && before.length ? [{ name: 'Used lately', list: before }, ...groups] : groups, jumps = !words && rows.length > 1;
   useStop(list);
@@ -181,10 +190,9 @@ function Grid({ going, small, label, words, none, byWords, from, lately, groups,
       <div className="deco-grid-head">{small && <i aria-hidden="true" />}<div>{typeof head === 'function' ? head(into) : head}<Shut shut={shut} /></div>
         {jumps && <Strip label="Kinds" className="deco-chips">{rows.map((g) => <button key={g.name} type="button" aria-current={g.name === now || undefined} onClick={(e) => jump(g.name, e.detail === 0)}>{g.name}</button>)}</Strip>}
       </div>
-      <p className="sr" role="status">{words && !none ? `${rows.reduce((n, g) => n + g.list.length, 0)} found` : ''}</p>
       <div className="deco-all-of-it" ref={list} onScroll={see} onWheel={free} onTouchStart={free} onKeyDown={keys} onFocus={(e) => stop(list.current!, e.target)}>
-        {none && <p role="status">{none}</p>}
-        {rows.map((g) => <section key={g.name} data-name={g.name} data-kind={g.kind}>{!(none && rows.length === 1) && <h2>{g.name}<small>{g.list.length}</small></h2>}<div>{g.list.map(item)}</div></section>)}
+        {note}
+        {rows.map((g) => <section key={g.name} data-name={g.name} data-kind={g.kind}>{!(note && rows.length === 1) && <h2 aria-label={`${g.name}, ${g.list.length}`}>{g.name} <small>{g.list.length}</small></h2>}<div>{g.list.map(item)}</div></section>)}
       </div>
     </div>
   </>;
