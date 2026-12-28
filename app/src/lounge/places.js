@@ -23,6 +23,7 @@ const SKIRTING = 1; // how high it is
 const SLACK = 0.05; // so much of a thing doesn't count, because sizes are a little generous. What is put somewhere by `nearest` keeps clear by all of it wherever it can,
 const LOOSE = 0.04; // and never uses it up, so that there is something left for when places are rounded, also of what goes along. Only for rugs, or it would find heaps where `trouble` finds none
 const LEAN = 0.35;  // a tray that is turned has always been a little in the wall with one corner, on the sideboard and on a small table beside it. `trouble` lets that pass, `nearest` puts nothing there
+const HAIR = 0.02;  // what stands on a table that was turned is written down to 0.01 again, and may then be so much nearer to the next one. For what is there already that is no trouble
 const RISE = 0.2;   // things that are over each other by no more than that don't meet: one table is a hair higher than what stands on the next
 
 export const round = (v) => Math.round(v * 100) / 100 + 0; // as fine as places are written down, and never -0
@@ -191,13 +192,13 @@ const full = (room, t) => (isShelf(t) || t === room.board ? null : isWindow(t) ?
  * The answer is for all that goes along: what stands on it (`on`, as for `carry`), and the records over the sideboard.
  */
 export function trouble(room, t, to, on = riders(room, t)) { return ask(room, t, to, on, on); }
-function ask(room, t, to, on, along) {
+function ask(room, t, to, on, along, less = SLACK) {
   if (isShelf(t) && !to && !rows(room)) return null; // a shelf without records isn't seen, so it's in nobody's way, but it's put where the first of them will fit
-  const down = !to && t.low; to = to ? { ...t, ...to } : t; const [x, z] = to.at.map(round), no = full(room, t); if (no) return no; if (onSide(to)) { const f = wall(room, t, to, SLACK / 2); return f.why(x, z + f.up); }
-  const see = look(room, t), top = PIECES[t.is].tops && !down && topAt(see.all, [x, z]); return (top ? surface(room, t, to, SLACK, see, LEAN, top) : floor(room, t, to, SLACK, see, on, LEAN, along)).why(x, z);
+  const down = !to && t.low; to = to ? { ...t, ...to } : t; const [x, z] = to.at.map(round), no = full(room, t); if (no) return no; if (onSide(to)) { const f = wall(room, t, to, less / 2); return f.why(x, z + f.up); }
+  const see = look(room, t), top = PIECES[t.is].tops && !down && topAt(see.all, [x, z]); return (top ? surface(room, t, to, less, see, LEAN, top) : floor(room, t, to, less, see, on, LEAN, along)).why(x, z);
 }
 /** The first thing that can't be where it is, and why. Each answers for itself. */
-export function firstTrouble(room) { for (const t of [...room.things, ...room.windows ?? [], ...room.shelf ? [room.shelf] : [], room.board]) { const why = ask(room, t, undefined, riders(room, t), []); if (why) return [t, why]; } return null; }
+export function firstTrouble(room) { for (const t of [...room.things, ...room.windows ?? [], ...room.shelf ? [room.shelf] : [], room.board]) { const why = ask(room, t, undefined, riders(room, t), [], SLACK + HAIR); if (why) return [t, why]; } return null; }
 
 /**
  * The nearest place to a wanted one (`to` and `on`, as for `trouble`) where a thing may be, or null if there is none within `far` units. What is in its way pushes it out by the shortest way, so along a
@@ -210,8 +211,8 @@ export function nearest(room, t, to, far = 5, on = riders(room, t)) {
   for (const less of [0, defOf(t).lies ? SLACK : LOOSE]) for (let i = 0; i <= near.length; i++) {
     const most = best ? best.off - (less ? 0.25 : 0) : far + 0.005; if (most <= 0) continue; const f = field(i, less), up = f.up ?? 0;
     const p = closest(to.at[0], to.at[1] + up, most, f.lines, (x, z) => !f.why(x, z) && (i > 0 || hung || !under(x, z))); if (!p) continue; const ok = sure[i] ??= field(i, SLACK, LEAN);
-    // written down it is a hair beside that, and has to be right there too
-    let at = null, least = Infinity; for (const a of [0, -0.01, 0.01]) for (const b of [0, -0.01, 0.01]) { const x = round(p.x + a), z = round(p.z - up + b), off = Math.hypot(x - p.x, z + up - p.z); if (off < least && !ok.why(x, z + up) && (hung || (x >= 0 && z >= 0 && x <= W && z <= D && !!under(x, z) === i > 0))) { least = off; at = [x, z]; } }
+    // written down it is a hair beside that, and has to be right there too. Only in a sharp corner between two rugs the first such place is farther away
+    let at = null, least = Infinity; for (let k = 1; k <= 8 && !at; k++) for (let a = -k; a <= k; a++) for (let b = -k; b <= k; b++) { if (k > 1 && Math.max(Math.abs(a), Math.abs(b)) < k) continue; const x = round(p.x + a / 100), z = round(p.z - up + b / 100), off = Math.hypot(x - p.x, z + up - p.z); if (off < least && !ok.why(x, z + up) && (hung || (x >= 0 && z >= 0 && x <= W && z <= D && !!under(x, z) === i > 0))) { least = off; at = [x, z]; } }
     if (at) best = { at, off: p.off };
   }
   return best && best.at;

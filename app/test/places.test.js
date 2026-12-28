@@ -94,6 +94,19 @@ test('whatever is let pass can be written down and read again, and is still in o
   assert.ok(things > 4000 && windows > 300 && moved > 500, `${things} things, ${windows} windows, ${moved} moves`);
 });
 
+test('rounding spoils nothing: not a table that is turned with as much on it as may be, nor a sharp corner between rugs', () => {
+  let tried = 0; for (let deg = 0; deg < 360; deg += 7) for (const by of [23, 101]) {
+    const room = empty({ board: { ...away, at: [16.25, 3] } }), table = piece('desk', [16, 16], deg), a = deg * Math.PI / 180, on = (u, v) => [16 + u * Math.cos(a) + v * Math.sin(a), 16 - u * Math.sin(a) + v * Math.cos(a)]; into(room, table); const [w] = sizeOf(piece('lavalamp', [0, 0]));
+    for (let u = -2; u <= 2; u++) { let x = u * (w - 0.1), t; do t = piece('lavalamp', on(x, 0)); while (trouble(room, t) && (x += 0.001) < 9); into(room, t); }
+    const to = { at: [16.004, 15.006], deg: deg + by }; if (trouble(room, table, to)) continue; tried++; carry(room, table, to); assert.equal(firstTrouble(back(room, `${deg}`)), null, `${deg} and ${by}`);
+  }
+  assert.ok(tried > 60, `${tried} turned`);
+  // into a gap it goes with a little to spare, not where the next rounding would leave it stuck
+  const [cw] = sizeOf(piece('bookcase', [0, 0])), [fw] = sizeOf(piece('footstool', [0, 0])); for (const [less, goes] of [[0.14, true], [0.18, false], [0.22, false]]) { const e = (cw + fw - less) / 2, q = into(empty(), piece('bookcase', [16 - e, 16]), piece('bookcase', [16 + e, 16])), f = piece('footstool', [16, 16]); assert.equal(trouble(q, f) === null, less < 0.2, `${less}`); const p = nearest(q, f, f, 9); assert.equal(off(p, f.at) < 0.02, goes, `${less}: ${p}`); }
+  const rugs = into(empty(), piece('checkrug', [9.31, 18.66], 162), piece('hiderug', [10.72, 17.65], 70), piece('kilim', [10.21, 18.43], 157), piece('shagrug', [23.7, 8.49], 39), piece('hiderug', [24.54, 21.67], 196), piece('round', [7.09, 5.95], 45), piece('round', [22.69, 22.8], 90), piece('shagrug', [21.68, 8.87], 44)), rug = piece('atomrug', [16.7274, 10.7278], 152), at = nearest(rugs, rug);
+  assert.ok(at && off(at, rug.at) < 2.55, `${at}`); assert.equal(trouble(rugs, rug, { at }), null);
+});
+
 // ---------- where things may be ----------
 test('to every wall and into every corner', () => {
   const rooms = [empty({ board: { ...away, at: [16.25, 25] } }), empty({ board: { ...away, at: [16.25, 3] } })];
@@ -107,8 +120,8 @@ test('to every wall and into every corner', () => {
   }
 });
 test('the nearest place is one where it may be, and none is nearer by more than what may stand in each other', () => {
-  // but for a gap that is a hair too narrow even for that, of which `nearest` leaves the last bit alone
-  const tight = (room, t, to, [x, z]) => [0, 1, 2, 3, 4, 5, 6, 7].some((k) => { const u = 0.04 * Math.cos(k * Math.PI / 8), v = 0.04 * Math.sin(k * Math.PI / 8); return [1, -1].every((s) => trouble(room, t, { ...to, at: [x + s * u, z + s * v] })); });
+  // but for gaps and corners that are only free to the last bit, which `nearest` leaves alone: it has to know all others, in which a thing could be moved by 4 mm to any side
+  const tight = (room, t, to, [x, z]) => Array.from({ length: 16 }, (_, k) => k * Math.PI / 8).some((a) => trouble(room, t, { ...to, at: [x + 0.04 * Math.cos(a), z + 0.04 * Math.sin(a)] }));
   // What is on a table is let pass a little in the wall, because it always was, but it isn't put there.
   const leans = (room, t, to, [x, z]) => !to.side && [[t, x, z, to.deg], ...riders(room, t).map((o) => { const by = (to.deg - t.deg) * Math.PI / 180, u = o.at[0] - t.at[0], v = o.at[1] - t.at[1]; return [o, x + u * Math.cos(by) + v * Math.sin(by), z - u * Math.sin(by) + v * Math.cos(by), o.deg + to.deg - t.deg]; })].some(([o, x, z, deg]) => { const [w, d] = sizeOf(o).map((v) => v / 2), a = deg * Math.PI / 180, c = Math.abs(Math.cos(a)), n = Math.abs(Math.sin(a)), [ex, ez] = PIECES[o.is].round ? [w, w] : [w * c + d * n, w * n + d * c]; return x < ex - 0.03 || x > W - ex + 0.03 || z < ez - 0.03 || z > D + 1.3 - ez + 0.03; });
   let none = 0, tries = 0, hairs = 0; for (let i = 0; i < 60; i++) {
