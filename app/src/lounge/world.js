@@ -58,8 +58,6 @@ export class World {
     this.furniture = new Map(); this.stuffed = new THREE.Group(); s.add(this.stuffed);
     this.board = new THREE.Group(); s.add(this.board); this.top = new THREE.Group(); this.board.add(this.top);
     this.player = new Player(); this.player.group.position.set(SPOT.player[0], PIECES.sideboard.top, SPOT.player[1]); this.board.add(this.player.group); this.player.display.idle('INSERT DISC');
-    this.player.group.traverse((o) => { if (o.isMesh && o.layers.mask !== 4) o.layers.enable(0); });
-    for (const o of [this.player.body]) o.layers.enable(SHUT);
     this.row = new Row(() => this.stir()); this.row.group.position.set(SPOT.player[0], PIECES.sideboard.top, SPOT.player[1]); this.board.add(this.row.group);
     this.mark(); this.lit = { value: 1 }; this.last = 0; this.touched = new THREE.Box3(); this.owed = { key: new THREE.Box3(), main: new THREE.Box3() };
   }
@@ -119,10 +117,16 @@ export class World {
       this.fill.position.set(...S.fill.at); this.fill.intensity = S.fill.power; this.fill.color.set(S.fill.colour);
       this.near.color.set(look.sun.colour ?? '#ffffff'); this.near.shadow.radius = look.sun.blur; this.sun = look.sun;
       shell.group.traverse((o) => { o.renderOrder = 1; }); // it is behind everything, so it is drawn when most of it is covered already
-      wall(); this.lamp = new THREE.Color(look.lamp).convertLinearToSRGB(); this.player.wear(look, () => this.stir()); this.player.update(0); this.board.userData.known = null;
+      wall(); this.lamp = new THREE.Color(look.lamp).convertLinearToSRGB(); this.dress(look); this.board.userData.known = null;
     }
     this.lit.value = 1; this.ids = ids;
     this.place(); this.stir(true);
+  }
+  // The player is of this look. If it is another model, all of it shows in this room, its body keeps the light in or out, and what can be seen of it from far away is found anew.
+  dress(look) {
+    const p = this.player, was = p.model; p.wear(look, () => this.stir()); p.update(0); if (p.model === was) return;
+    for (const o of p.kit.all()) if (o.isMesh && o.layers.mask !== 4) o.layers.enable(0);
+    p.body.layers.enable(SHUT); this.fine = null;
   }
   // The colour of the page it lies on.
   on(colour) { const was = this.page.getHex(); this.page.set(colour); if (this.page.getHex() !== was && this.wall) this.cube.wear(this.shell, this.wall, this.page); }
@@ -316,8 +320,7 @@ export class World {
   }
   far() { // little of the player can be seen from the other side of the room
     const all = this.close > 0.12, p = this.player; if (this.fine === all) return; this.fine = all;
-    p.group.traverse((o) => { if (o.isMesh && (o.geometry.type === 'SphereGeometry' || o.geometry.type === 'CircleGeometry')) o.visible = all; });
-    for (const k of Object.values(p.keys)) k.children.forEach((o, i) => { o.visible = all || i === 1; }); p.pauseGlyph.visible = false; p.glow.visible = p.seam.visible = false;
+    p.group.traverse((o) => { if (o.userData.fine) o.visible = all; }); p.pauseGlyph.visible = false; p.glow.visible = p.seam.visible = false;
   }
 
   tick(now) {
@@ -426,7 +429,7 @@ export class World {
     this.stuffed.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) { const u = r.properties.get(m).uniforms; for (const k of ['uPrint']) if (u?.[k]?.value?.isTexture) prints.add(u[k].value); } });
     for (const t of [...prints, ...Object.values(this.prints ?? {})]) t.dispose(); for (const [t, o] of [...this.furniture]) this.drop(t, o);
     for (const o of [this.body, this.ledge, this.rack]) o?.userData.dispose?.(); this.row.dispose(); this.letKept(); this.shell?.dispose(); this.cube.dispose(); this.mirror?.dispose(); this.around?.dispose(); this.studio?.dispose();
-    this.player.undress?.(); this.player.group.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); for (const m of [].concat(o.material)) { m.map?.dispose(); m.dispose(); } } }); this.player.display.tex.dispose();
+    this.player.dispose();
     for (const l of [this.key, this.main, this.near]) l.dispose(); for (const { a, b, c } of this.shades) for (const rt of [a, b, c]) rt.dispose(); this.depth.dispose(); this.blur.dispose(); this.nooks?.geometry.dispose(); this.nooks?.material.dispose(); this.ring.geometry.dispose(); this.ring.material.dispose();
     letKitGo(); letShapesGo(); letTilesGo(); whenScanned(() => {}); if (this.own) r.dispose();
   }

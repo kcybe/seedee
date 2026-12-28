@@ -38,7 +38,7 @@ const VERTEX = /* glsl */`
   }`;
 const FRAGMENT = /* glsl */`
   varying vec3 vN, vP, vW, vR; varying vec2 vU;
-  uniform vec3 uBase, uSun, uRoom, uAir, uTint; uniform vec3 uLit; uniform float uId, uGone, uGlow, uSize; uniform vec3 uAlong; uniform float uShift; uniform vec3 uLamps[6];
+  uniform vec3 uBase, uSun, uRoom, uAir, uTint; uniform vec3 uLit; uniform float uId, uGone, uGlow, uSize; uniform vec3 uAlong; uniform float uShift; uniform vec2 uStep; uniform vec3 uLamps[6];
   uniform sampler2D uMap, uScan;
   ${BAYER} ${SCANNED}
   vec3 shown(vec3 c) { return pow(max(c, 0.0), vec3(1.0 / 2.2)); }
@@ -65,6 +65,9 @@ const FRAGMENT = /* glsl */`
       if (abs(dot(n, v)) < 0.12) discard; // seen from the edge there would be a bit of it here and there
     #endif
     #if defined(MAP) || defined(DISC)
+      #ifdef HOLES
+        if (texture(uMap, vU).a < bayer(gl_FragCoord.xy)) discard; // as many of the pixels as there are holes
+      #endif
       // a print: fewer colours, and what lies between two of them is a pattern of both
       #ifdef MAP
         vec3 c = shown(texture(uMap, vU, -0.7).rgb * uBase);
@@ -99,7 +102,7 @@ const FRAGMENT = /* glsl */`
     #endif
     #ifdef EDGED
       if (n.y > 0.25 && n.y < 0.93) t = max(t + 1.0, 3.0); // light catches the edge
-      if (length(vP.xz) < 0.716 && vP.y > 0.3) t = 2.0; // and the step the lid lies in is one ring
+      if (length(vP.xz) < uStep.x && vP.y > uStep.y) t = 2.0; // and the step the lid lies in is one ring
     #endif
     #ifdef JELLY
       base = mix(uTint, vec3(1.0), 0.15) * (1.0 + 0.25 * uGlow); a = JELLY;
@@ -193,7 +196,7 @@ export class Pixels {
     Object.assign(this, { stage, player });
     this.size = new THREE.Vector2(1, 1);
     this.pic = new THREE.WebGLRenderTarget(1, 1, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false, samples: 0 });
-    this.shared = { uSun: { value: new THREE.Vector3(0, 1, 0) }, uRoom: { value: new THREE.Color(1, 1, 1) }, uAir: air, uTint: lamp, uLit: { value: new THREE.Color(1, 1, 1) }, uLamps: { value: LAMPS }, uDot: { value: 0 } };
+    this.shared = { uSun: { value: new THREE.Vector3(0, 1, 0) }, uRoom: { value: new THREE.Color(1, 1, 1) }, uAir: air, uTint: lamp, uLit: { value: new THREE.Color(1, 1, 1) }, uLamps: { value: LAMPS }, uDot: { value: 0 }, uStep: { value: new THREE.Vector2() } };
     this.twins = new Map(); this.swapped = []; this.hidden = []; this.hits = []; this.fewer = 0;
     this.none = new THREE.MeshBasicMaterial({ visible: false });
     // A shadow is the thing itself, laid flat on the floor away from the light.
@@ -276,7 +279,7 @@ export class Pixels {
     }
     if (px.glass) { defines.GLASS = ''; uniforms.uAlong = { value: new THREE.Vector3(...px.glass.along) }; uniforms.uShift = { value: px.glass.shift }; Object.assign(more, { transparent: true, depthWrite: false, ...KEEP, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor }); }
     else if (basic || (px.plain && !map)) { defines.PLAIN = ''; if (px.wider) defines.WIDER = ''; }
-    else if (map) { defines.MAP = ''; uniforms.uMap = { value: map }; if (px.disc) defines.DISC = ''; if (px.thin) defines.THIN = ''; }
+    else if (map && !px.woven) { defines.MAP = ''; if (px.holes) { defines.HOLES = ''; const { polygonOffset, polygonOffsetFactor, polygonOffsetUnits } = m; Object.assign(more, { polygonOffset, polygonOffsetFactor, polygonOffsetUnits }); } uniforms.uMap = { value: map }; if (px.disc) defines.DISC = ''; if (px.thin) defines.THIN = ''; }
     else if (px.disc) defines.DISC = '';
     else {
       if (m.metalness > 0.5) defines.METAL = '';
@@ -337,9 +340,21 @@ export class Pixels {
   // Where the front of the player is on the grid, and what fits there.
   #at(x, y, z) { const { camera } = this.stage; near.set(x, y, z).applyMatrix4(this.player.group.matrixWorld); near.addScaledVector(toward.copy(camera.position).sub(near).normalize(), 0.06).project(camera); return [(near.x * 0.5 + 0.5) * this.size.x, (near.y * 0.5 + 0.5) * this.size.y, near.z]; }
   #place() {
-    const { player, small } = this, { display, keys, look } = player, front = 0.781;
-    const body = srgb([].concat(player.body.material)[0].color), cap = srgb(player.caps[0].material.color), ink = srgb(player.ink.color);
+    const { player, small } = this, { kit: { step, top }, look, plate } = player, body = srgb([].concat(player.body.material)[0].color), s = this.screen.material.uniforms;
     if (look.finish === 'jelly') body.copy(lamp.value);
+    this.shared.uStep.value.set(step?.r ? step.r + 0.016 : 0, top - 0.06);
+    const [a, b, near, dot] = player.model === 'classic' ? this.#rows(body) : this.#where(body), wide = small.wide;
+    small.update(performance.now(), this.time ?? 0, this.bands ?? []);
+    s.uA.value.set(Math.round(a[0]), a[1], near ? Math.min(a[2], b[2]) : a[2]); s.uB.value.set(Math.round(a[0]) + wide, a[1] + ((b[1] - a[1]) * wide) / (b[0] - a[0]), near ? Math.min(a[2], b[2]) : b[2]);
+    s.uRows.value = small.rows; s.uTall.value = small.rows + 4;
+    s.uOn.value.copy(srgb(new THREE.Color(look.display))); if (plate) s.uPlate.value.copy(srgb(new THREE.Color(plate))); else s.uPlate.value.copy(body).multiplyScalar(0.28);
+    this.shared.uDot.value = dot;
+  }
+  // The first player has two rows of keys at the right of its front, and as many of them are drawn as fit there.
+  #rows(body) {
+    const { player, small } = this, { keys } = player, front = 0.781;
+    this.screen.visible = true;
+    const cap = srgb(player.caps[0].material.color), ink = srgb(player.ink.color);
     // The keys: signs of five dots at the least, each with room around it. So where the pixels are big the keys stand a little further apart than they are, and where that isn't enough there are fewer.
     const [p, q] = [0.3, 0.4].map((x) => this.#at(x, 0.2, front)), pitch = Math.hypot(q[0] - p[0], q[1] - p[1]), at = {};
     for (const name in keys) {
@@ -368,12 +383,42 @@ export class Pixels {
         this.hits.push({ name, x: mid + 0.5, y: up + 0.5, w: Math.max(r, w / 2 + 1), h: Math.max(r, h / 2 + 1) });
       });
     });
-    const [a, ay, az] = this.#at(-0.49, 0.2, front), [b, by, bz] = this.#at(0.11, 0.2, front), wide = Math.min(WIDE, Math.max(8, Math.min(Math.round(b - a), first - 2 - Math.round(a)))), s = this.screen.material.uniforms;
-    small.wide = wide; small.update(performance.now(), this.time ?? 0, this.bands ?? []);
-    s.uA.value.set(Math.round(a), ay, az); s.uB.value.set(Math.round(a) + wide, ay + ((by - ay) * wide) / (b - a), bz);
-    s.uRows.value = small.rows; s.uTall.value = small.rows + 4;
-    s.uOn.value.copy(srgb(new THREE.Color(look.display))); if (look.plate) s.uPlate.value.copy(srgb(new THREE.Color(look.plate))); else s.uPlate.value.copy(body).multiplyScalar(0.28);
-    this.shared.uDot.value = pitch ? 0.1 / pitch : 0;
+    const a = this.#at(-0.49, 0.2, front), b = this.#at(0.11, 0.2, front);
+    small.wide = Math.min(WIDE, Math.max(8, Math.min(Math.round(b[0] - a[0]), first - 2 - Math.round(a[0]))));
+    return [a, b, false, pitch ? 0.1 / pitch : 0];
+  }
+  // Any other: its signs and its display are where its own keys and its own display are. The keys that matter less make way, two by two, where they would touch.
+  #where(body) {
+    const { player, small, size: { x: most } } = this, { kit, keys, display: { mesh } } = player, spot = new THREE.Vector3(), at = (p, along, by) => { spot.copy(p); if (along) spot.addScaledVector(along, by); return this.#at(spot.x, spot.y, spot.z); };
+    const facing = (p, out) => { spot.copy(p).applyMatrix4(player.group.matrixWorld); return toward.copy(this.stage.camera.position).sub(spot).normalize().dot(out); };
+    let [a, b] = [-0.5, 0.5].map((k) => at(mesh.position, kit.along, k * kit.wide)); if (a[0] > b[0]) [a, b] = [b, a];
+    const long = Math.max(1, b[0] - a[0]), wide = small.wide = Math.min(WIDE, Math.max(26, Math.round(long))), mid = (a[0] + b[0]) / 2, steep = (b[1] - a[1]) / long; // a small one is drawn larger, or nothing could be read on it
+    this.screen.visible = facing(mesh.position, kit.faces) > 0.08;
+    const from = Math.round(mid - wide / 2), taken = this.screen.visible ? [[from - 1, (a[1] + b[1]) / 2 - small.rows / 2 - 3 - Math.abs(steep * wide) / 2, from + wide + 1, (a[1] + b[1]) / 2 + small.rows / 2 + 3 + Math.abs(steep * wide) / 2]] : [];
+    this.hits = []; this.kept ??= {};
+    const free = (box) => taken.every((o) => box[2] <= o[0] || box[0] >= o[2] || box[3] <= o[1] || box[1] >= o[3]);
+    for (const names of [['play'], ['eject'], ['next', 'prev'], ['shuffle', 'repeat']]) {
+      const row = names.map((name) => {
+        const k = keys[name], { out, half, high, cap, over } = k.userData, shown = name === 'play' && player.pauseGlyph.visible ? 'pause' : name, [x, y, z] = at(k.position, out, high), side = (v, by) => { const p = at(k.position, v.applyQuaternion(k.quaternion), by); return Math.hypot(p[0] - x, p[1] - y); };
+        const r = [side(new THREE.Vector3(1, 0, 0), half[0]), side(new THREE.Vector3(0, 1, 0), half[1])], big = 2 * r[0] >= 8 && 2 * r[1] >= 6 ? 0 : 1, [w, h] = sizeOf(shown, big), holds = 2 * r[0] >= (big ? 8 : 10) && 2 * r[1] >= (big ? 7 : 9); // is there some of the key to be seen around a sign? If not there is only the sign
+        const left = Math.round(x - w / 2), low = Math.round(y - h / 2), was = this.kept[name], more = was ? 0 : 1; k.userData.smooth = false; this.keys[name].visible = false;
+        if (facing(k.position, out) < 0.1 || left < 0 || left + w > most) return null;
+        const step = [was, [0, 0], [1, 0], [-1, 0], [0, -1], [0, 1], [2, 0], [-2, 0], [0, -2], [0, 2], [3, 0], [-3, 0], [0, -3], [0, 3]].find((d) => d && (!holds || Math.abs(d[0]) + Math.abs(d[1]) < 2) && free([left + d[0] - 1 - more, low + d[1] - 1 - more, left + d[0] + w + 1 + more, low + d[1] + h + 1 + more]));
+        if (!step) return null;
+        const box = [left + step[0] - 1, low + step[1] - 1, left + step[0] + w + 1, low + step[1] + h + 1]; taken.push(box);
+        return { name, shown, big, step, box, k, w, h, z, r, holds, cap, behind: over ?? (out.y > 0.5 ? 'deck' : 'body') };
+      });
+      if (row.some((o) => !o)) { for (const [i, name] of names.entries()) { if (row[i]) taken.splice(taken.indexOf(row[i].box), 1); this.kept[name] = null; } continue; }
+      for (const { name, shown, big, step, box, k, w, h, z, r, holds, cap, behind } of row) {
+        const u = this.keys[name].material.uniforms, x = box[0] + 1 + Math.floor(w / 2), y = box[1] + 1 + Math.floor(h / 2), of = srgb([].concat(cap.material)[0].color ?? white), sign = srgb(player.signs[name][0][0].material.color), on = holds ? of : behind === 'body' ? body : srgb([].concat(kit.made(behind) ?? kit.made('body'))[0].color);
+        const told = (c) => Math.abs(light(c) - light(on)) >= 0.25;
+        this.kept[name] = step; k.userData.smooth = !holds; this.keys[name].visible = true;
+        u.uAt.value.set(x, y, z, 0); u.uFrom.value.set(NAMES.indexOf(shown) * CELL, big * CELL, w, h); u.uR.value = -1; u.uDown.value = k.userData.t > 0.1 ? 1 : 0;
+        u.uInk.value.copy(told(sign) ? sign : !holds && told(of) ? of : light(on) > 0.5 ? BLACK : white);
+        this.hits.push({ name, x: x + 0.5, y: y + 0.5, w: Math.max(holds ? r[0] : 0, w / 2 + 1), h: Math.max(holds ? r[1] : 0, h / 2 + 1) });
+      }
+    }
+    return [[from, (a[1] + b[1]) / 2 - (steep * wide) / 2, a[2]], [from + wide, (a[1] + b[1]) / 2 + (steep * wide) / 2, b[2]], true, kit.wide / Math.hypot(b[0] - a[0], b[1] - a[1])];
   }
   // The key that is drawn there, counted from the lower left corner. Where two are close it is the nearer one.
   key(x, y) {
@@ -396,5 +441,5 @@ export class Pixels {
     this.keys.prev.material.uniforms.tSigns.value.dispose(); for (const m of this.front.children) m.material.dispose();
   }
 }
-const white = new THREE.Color(1, 1, 1), near = new THREE.Vector3(), toward = new THREE.Vector3();
+const white = new THREE.Color(1, 1, 1), BLACK = new THREE.Color(0.1, 0.1, 0.11), near = new THREE.Vector3(), toward = new THREE.Vector3();
 function mark(renderer, scene, camera, geometry, material) { if (material.uniforms?.uId) { material.uniforms.uId.value = this.userData.id; material.uniformsNeedUpdate = true; } }

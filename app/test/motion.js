@@ -38,6 +38,11 @@ export const first = () => {
       await play(collection.lend({ ...catalog.find((a) => a.id), id, title: `Visitor ${id}` }, cases[S.focus]?.album, cases[S.loaded]?.album), 0); await room.hold.ready(); this.ends(most);
     },
     eject(most = 5.4) { room.eject(); this.ends(most); },
+    // Another player stands there from now on.
+    async wears(model) {
+      const [{ tryOn }, { readLook }] = await Promise.all([import('/src/lib/look.ts'), import('/src/lib/looks.ts')]); tryOn(readLook(`studio-${model}`));
+      if (!room.hold.go(5, () => room.player.model === model)) wrong(`the player is still the ${room.player.model}`); room.hold.go(2.5);
+    },
     key: (key) => dispatchEvent(new KeyboardEvent('keydown', { key })),
   };
 };

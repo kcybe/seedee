@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import gsap from 'gsap';
 import { Stage } from './stage.js';
-import { Player, TOP } from './player.js';
+import { Player } from './player.js';
 import { Case, coverTexture, print, upload } from './case.js';
-import { carry, casing, cover as covering, flight, flip, FREED, hand, LIFTED, reaches, REST, row, SEATED, smooth, steady, swing, TOUCHES, travel, UNPACKED } from './moves.js';
+import { carry, casing, cover as covering, flip, FREED, hand, landing, LIFTED, reaches, REST, row, SEATED, smooth, steady, swing, TOUCHES, travel, UNPACKED } from './moves.js';
 import { burnedCover, burnedDisc } from './burned.js';
 import { Deck } from './audio.js';
 import { Song } from './song.js';
@@ -47,9 +47,12 @@ export async function start(canvas, collection, ask) {
   }
   const { scene, camera } = stage;
   const player = new Player();
-  const wear = (look, record) => { stage.wear(look); player.wear(look, () => stage.stir()); stage.setRoom(tones(look, record)); };
+  const wear = (look, record) => {
+    const was = player.model; stage.wear(look); player.wear(look, () => stage.stir()); stage.setRoom(tones(look, record));
+    if (player.model !== was) { stage.stand(player.foot); stage.renderer.shadowMap.needsUpdate = true; }
+  };
   wear(worn.now.look);
-  scene.add(player.group, stage.contact(1.56, 1.56, 0.5));
+  scene.add(player.group);
   const deck = new Deck(), hear = hearing(deck, () => song.upload);
   deck.setVolume(cd.now.volume); // as it was left, from the first sound on
   player.display.modes(cd.now.shuffle, cd.now.repeat);
@@ -192,7 +195,7 @@ export async function start(canvas, collection, ask) {
     const place = () => {
       const { t } = now; c.hero = casing(t); [c.open] = covering(t);
       if (g.parent !== scene) return; // in the tray, or on the spindle
-      const [x, y, z, much] = flight(t);
+      const [x, y, z, much] = landing(t, player.disc);
       g.position.set(x, y, z); g.quaternion.setFromEuler(turned.set(flip(much, calm), 0, spin * hand(Math.max(0, t - LIFTED) / (SEATED - LIFTED))));
     };
     const tl = gsap.timeline({ paused: back })
@@ -216,7 +219,7 @@ export async function start(canvas, collection, ask) {
     fill(hex);
     return flood;
   }
-  const centre = () => stage.bg.uC.value.set(...stage.toScreen(new THREE.Vector3(0, TOP, 0)));
+  const centre = () => stage.bg.uC.value.set(...stage.toScreen(new THREE.Vector3(0, player.top, 0)));
   // What is written on the room changes with it, all at one moment: when what comes out from the player, with the edge the shaders give it, is 0.6 of the
   // way to the farthest corner. That is in the middle of the words, on every screen, so none of them is lost for longer than 0.1 s.
   function words() {
@@ -274,7 +277,7 @@ export async function start(canvas, collection, ask) {
   // The lid of the player. Gives the moment in which it comes off or lies on it again.
   function turnLid(tl, lid, duration, at) {
     const moment = at + duration * (lid ? FREED : 1 - FREED);
-    tl.to(player, { lid, duration, ease: hand }, at); sound(tl, lid ? 'lid' : 'shut', moment);
+    tl.to(player, { lid, duration, ease: hand }, at); if (!player.lidless) sound(tl, lid ? 'lid' : 'shut', moment);
     return moment;
   }
   // Nothing overtakes anything: the case comes over the shut player, which opens behind it once the case has, and the disc comes back once the case is out of its way.
@@ -282,7 +285,7 @@ export async function start(canvas, collection, ask) {
     const a = c.album, tl = gsap.timeline(), from = 1.05, seated = from + SEATED;
     openAt(S.hero = cases.indexOf(c));
     glide(tl, S, 'part', 1, 1.5); glide(tl, c, 'k', 1, 1.3);
-    turnLid(tl, 1, 1.2, from + 0.5); const shut = turnLid(tl, 0, 0.95, seated + 0.05);
+    turnLid(tl, 1, 1.2, from + 0.5 + player.waits[0]); const shut = turnLid(tl, 0, 0.95, seated + 0.05);
     for (const [name, , at] of TOUCHES) sound(tl, name, from + at);
     return tl.call(() => shoot('open', 1.5), null, 0)
       .add(unpacking(c, () => {
@@ -310,7 +313,7 @@ export async function start(canvas, collection, ask) {
     S.hero = S.loaded;
     glide(tl, c, 'k', 1, 1.1); // it may be on the shelf
     glide(tl, S, 'part', S.part > 0.5 ? 1 : 0, 0.8);
-    turnLid(tl, 1, 0.95, 0); turnLid(tl, 0, 0.95, home - 1.1);
+    turnLid(tl, 1, 0.95, 0); turnLid(tl, 0, 0.95, home - 1.1 - player.waits[1]);
     for (const [, name, at] of TOUCHES) sound(tl, name, from + long * reaches(1 - at / UNPACKED));
     tl.call(() => { deck.pause(0.35); setView('loading'); player.display.idle(''); shoot('open', 2.4, 'power2.inOut'); }, null, 0)
       .to(player, { speed: 0, light: 0, duration: 0.7, ease: 'power2.out' }, 0)
@@ -1015,7 +1018,7 @@ export async function start(canvas, collection, ask) {
     stepAside(dt);
     if (byHand) swish(now);
     deck.analyse(dt);
-    if (player.update(dt)) stir();
+    if (player.update(dt, calm ? undefined : deck)) stir();
     if (stage.art ? stage.art.tick(now, deck.place, deck.bands) : player.display.update(now, deck.place, deck.bands)) stir();
     stage.bg.uPulse.value = calm || stage.art ? 0 : deck.level;
     if (!calm) {
@@ -1030,7 +1033,7 @@ export async function start(canvas, collection, ask) {
       for (const key in seen) { going[key] = (stage.view[key] - seen[key]) / by; seen[key] = stage.view[key]; }
     }
     const moves = placeCases(dt) || cases[S.hero]?.disc?.group.parent === scene; if (moves) settling = 4;
-    if (settling > 0) { settling--; stage.renderer.shadowMap.needsUpdate = true; stir(); }
+    if (settling > 0 || player.shades) { settling = Math.max(0, settling - 1); stage.renderer.shadowMap.needsUpdate = true; stir(); }
     const turns = stage.frame(now) || moves || S.busy || settling > 0;
     if (!drag.on && !asleep() && (stage.due || aimed)) { pick(); canvas.style.cursor = hover >= 0 || hoverKey ? 'pointer' : ''; }
     if (S.loaded !== null) clock.set({ now: deck.place, end: trackLength() });

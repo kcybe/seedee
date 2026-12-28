@@ -142,17 +142,17 @@ export class Stage {
       textureWidth: MIRROR, textureHeight: MIRROR * 9 / 16, multisample: 4, clipBias: 0.001,
       shader: {
         name: 'SoftFloor',
-        uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, uK: { value: 0 }, uBlur: { value: 0 } },
+        uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, uK: { value: 0 }, uBlur: { value: 0 }, uFoot: { value: new THREE.Vector3(0.53, 0.53, 0.25) } },
         vertexShader: 'uniform mat4 textureMatrix; varying vec4 p; varying vec3 w; void main(){ p = textureMatrix * vec4(position,1.0); w = (modelMatrix * vec4(position,1.0)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
         fragmentShader: /* glsl */`
-          uniform sampler2D tDiffuse; uniform float uK, uBlur; varying vec4 p; varying vec3 w;
+          uniform sampler2D tDiffuse; uniform float uK, uBlur; uniform vec3 uFoot; varying vec4 p; varying vec3 w;
           void main() {
             vec2 uv = p.xy / p.w;
             // What stands on the floor behind this point: the player, which has round corners, or else the shelf. Where a corner makes way, and below
             // the player, it is the shelf: whatever goes by there would otherwise be as sharp as what stands right here, and cut off at the player.
-            vec2 dir = normalize(w.xz - cameraPosition.xz), q = max(abs(w.xz) - 0.53, 0.0);
-            float gap = length(q) - 0.25, ahead = -dot(sign(w.xz) * q, dir) / (gap + 0.251), near = max(gap, 0.0) / max(ahead, 0.01), far = max(0.0, w.z + 2.15) * 0.8;
-            float inside = 0.53 * (abs(dir.x) + abs(dir.y)) + 0.25 - abs(dir.x * w.z - dir.y * w.x); // how far from the edge of the player it is that this looks at
+            vec2 dir = normalize(w.xz - cameraPosition.xz), q = max(abs(w.xz) - uFoot.xy, 0.0);
+            float gap = length(q) - uFoot.z, ahead = -dot(sign(w.xz) * q, dir) / (gap + uFoot.z + 0.001), near = max(gap, 0.0) / max(ahead, 0.01), far = max(0.0, w.z + 2.15) * 0.8;
+            float inside = uFoot.x * abs(dir.y) + uFoot.y * abs(dir.x) + uFoot.z - abs(dir.x * w.z - dir.y * w.x); // how far from the edge of the player it is that this looks at
             float hit = step(0.0, ahead) * smoothstep(0.02, 0.07 + 0.1 * near, inside);
             float lod = uBlur + clamp(mix(far, near, hit) * 5.0, 0.0, 3.0);
             float k = uK * mix(exp(-far * 2.6), exp(-near * 2.6), hit) * (1.0 - smoothstep(3.5, 6.0, abs(w.x)));
@@ -202,12 +202,14 @@ export class Stage {
     });
   }
 
-  // A soft dark patch where an object nearly touches the table.
-  contact(w, d, strength, spread = 0.16) {
-    const m = 256 * (spread / (w + 2 * spread)) + 6;
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w + 2 * spread, d + 2 * spread), new THREE.MeshBasicMaterial({ map: softSquare(m, 46, 16, '#000'), transparent: true, opacity: strength, depthWrite: false, toneMapped: false }));
+  // What stands in the middle: how far it goes to its sides, and how round its corners are. The floor shows it, and there is a soft dark patch where it nearly touches.
+  stand({ x, z, round }) {
+    this.reflector.material.uniforms.uFoot.value.set(x - round, z - round, round);
+    const wide = 2 * x + 0.32, deep = 2 * z + 0.32, dots = 256 / 1.88, was = this.patch;
+    const mesh = this.patch = new THREE.Mesh(new THREE.PlaneGeometry(wide, deep), new THREE.MeshBasicMaterial({ map: softSquare(0.16 * dots + 6, (round / 0.25) * 46, 16, '#000', Math.round(wide * dots), Math.round(deep * dots)), transparent: true, opacity: 0.5, depthWrite: false, toneMapped: false }));
     mesh.rotation.x = -Math.PI / 2; mesh.position.y = 0.001; mesh.renderOrder = -1; unmirrored(mesh); mesh.userData.smooth = true;
-    return mesh;
+    if (was) { was.removeFromParent(); was.geometry.dispose(); was.material.map.dispose(); was.material.dispose(); }
+    this.scene.add(mesh); this.stir();
   }
 
   resize(w, h) {

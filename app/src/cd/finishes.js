@@ -1,16 +1,17 @@
-// What the player can be made of. Each gives the material of its body, of the deck on top and of its keys (the same
+// What a player can be made of. Each gives the material of its body, of the deck on top and of its keys (the same
 // as the body where it says nothing else), and the colour of the signs on the keys.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { inRoom, lamp } from './materials.js';
 import { SCANNED, letGo, surface } from './surfaces.js';
+import { inset, loft } from './geo.js';
 
-const plastic = (color, roughness) => inRoom(new THREE.MeshPhysicalMaterial({ color, roughness, clearcoat: 0.3, clearcoatRoughness: 0.3 }));
-const metal = (color, roughness) => inRoom(new THREE.MeshPhysicalMaterial({ color, metalness: 1, roughness }));
+export const plastic = (color, roughness) => inRoom(new THREE.MeshPhysicalMaterial({ color, roughness, clearcoat: 0.3, clearcoatRoughness: 0.3 }));
+export const metal = (color, roughness) => inRoom(new THREE.MeshPhysicalMaterial({ color, metalness: 1, roughness }));
 
 // Glossy coloured plastic, like a toy or a can. Of what it mirrors the lamps stay bright and the walls are turned down, or they would
 // wash its colour out to lilac; and a little of the colour is its own light, so that it is nowhere black.
-function gloss(color) {
+export function gloss(color) {
   const m = new THREE.MeshPhysicalMaterial({ color, roughness: 0.3, specularIntensity: 0.3, clearcoat: 1, clearcoatRoughness: 0.05, emissive: color, emissiveIntensity: 0.1 });
   const lamps = (v) => `${v} *= mix(0.25, 1.0, smoothstep(0.7, 2.2, luminance(${v})));`;
   m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>\n${lamps('radiance')} ${lamps('clearcoatRadiance')}`); };
@@ -54,19 +55,18 @@ function jelly(glow, back) {
   m.customProgramCacheKey = () => (back ? 'jelly-back' : 'jelly');
   return m;
 }
-// What can be seen inside of it.
-function works() {
+// What can be seen inside of it: a board on posts, as wide and as high as the body lets it be.
+function works({ outline, low, top }) {
   const g = new THREE.Group(), steel = new THREE.MeshStandardMaterial({ color: 0xc9ccd2, metalness: 0.9, roughness: 0.35 }), board = new THREE.MeshStandardMaterial({ color: 0xe9ebee, roughness: 0.6 }), chip = new THREE.MeshStandardMaterial({ color: 0x24262b, roughness: 0.5 });
-  const add = (geometry, material, x, y, z) => { const m = new THREE.Mesh(geometry, material); m.position.set(x, y, z); g.add(m); return m; };
-  const post = new THREE.CylinderGeometry(0.026, 0.034, 0.27, 20), box = (w, h, d) => new RoundedBoxGeometry(w, h, d, 2, 0.008);
-  for (const x of [-0.6, 0.6]) for (const z of [-0.6, 0.6]) add(post, steel, x, 0.185, z);
-  add(box(1.3, 0.016, 1.3), board, 0, 0.062, 0);
-  add(new THREE.CylinderGeometry(0.2, 0.2, 0.12, 48), steel, 0, 0.13, 0);
-  add(box(0.2, 0.03, 0.14), chip, -0.4, 0.085, 0.6); add(box(0.1, 0.02, 0.1), chip, 0.02, 0.08, 0.6);
-  for (let i = 0; i < 3; i++) add(new THREE.CylinderGeometry(0.022, 0.022, 0.05, 20), steel, 0.24 + i * 0.07, 0.095, 0.62);
+  const add = (geometry, material, x, y, z) => { const m = new THREE.Mesh(geometry, material); m.position.set(x, y, z); g.add(m); return m; }, sheet = inset(outline(), 0.13), high = top - 0.09 - low, at = low + 0.032;
+  const post = new THREE.CylinderGeometry(0.026, 0.034, high + 0.03, 20), box = (w, h, d) => new RoundedBoxGeometry(w, h, d, 2, 0.008), wide = Math.max(...sheet.map(([x]) => x)), deep = Math.max(...sheet.map(([, z]) => z)), square = Math.abs(wide - 0.65) < 0.001 && Math.abs(deep - 0.65) < 0.001;
+  for (const x of [-1, 1]) for (const z of [-1, 1]) { const [u, w] = square ? [x * 0.6, z * 0.6] : sheet.reduce((m, p) => (p[0] * x + p[1] * z > m[0] * x + m[1] * z ? p : m)).map((v) => v * 0.93); add(post, steel, u, low + 0.02 + (high + 0.03) / 2, w); }
+  add(square ? box(1.3, 0.016, 1.3) : loft([{ pts: sheet, y: -0.008 }, { pts: sheet, y: 0.008 }], { capStart: true, capEnd: true }), board, 0, at, 0);
+  const motor = Math.min(0.12, high - 0.06); if (motor > 0.02) add(new THREE.CylinderGeometry(0.2, 0.2, motor, 48), steel, 0, at + 0.008 + motor / 2, 0);
+  add(box(0.2, 0.03, 0.14), chip, -0.4, at + 0.023, deep - 0.05); add(box(0.1, 0.02, 0.1), chip, 0.02, at + 0.018, deep - 0.05);
+  for (let i = 0; i < 3; i++) add(new THREE.CylinderGeometry(0.022, 0.022, 0.05, 20), steel, 0.24 + i * 0.07, at + 0.033, deep - 0.03);
   return g;
 }
-const all = (o) => { const out = new Set(); o.traverse((m) => { if (m.isMesh) out.add(m.geometry).add(m.material); }); return [...out]; };
 
 export const FINISHES = {
   aluminium: () => ({ body: metal(0xd3d3d6, 0.3), sign: 0x2a2b2e }),
@@ -74,6 +74,11 @@ export const FINISHES = {
   white: () => ({ body: inRoom(new THREE.MeshPhysicalMaterial({ color: 0xf0efec, roughness: 0.46, clearcoat: 0.18, clearcoatRoughness: 0.35 })), sign: 0x4a4b4e }),
   piano: () => ({ body: new THREE.MeshPhysicalMaterial({ color: 0x08090b, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.03 }), sign: 0xc3c8cf }),
   cobalt: () => ({ body: gloss(0x1d1ff2), sign: 0xfede2d }),
+  ivory: () => ({ body: plastic(0xe9dfc4, 0.36), sign: 0x4b3f2c }),
+  grey: () => ({ body: plastic(0x8c8c88, 0.44), sign: 0x17181a }),
+  mint: () => ({ body: plastic(0x8fc7b0, 0.34), sign: 0x1f4439 }),
+  yellow: () => ({ body: gloss(0xf6c80a), sign: 0x2a2205 }),
+  red: () => ({ body: gloss(0xbc130e), sign: 0xffe9dc }),
   walnut(glow, stir) {
     const scan = surface('walnut', stir);
     return { body: scanned(new THREE.MeshPhysicalMaterial({ color: 0x7d5236, roughness: 0.5, clearcoat: 0.35, clearcoatRoughness: 0.32 }), scan, 0.42), deck: metal(0xe6dac4, 0.34), keys: plastic(0xe9dcc2, 0.45), sign: 0x33271b, made: [{ dispose: () => letGo(scan) }] };
@@ -82,5 +87,5 @@ export const FINISHES = {
     const scan = surface('concrete', stir);
     return { body: scanned(inRoom(new THREE.MeshPhysicalMaterial({ color: 0xa9a8a4, roughness: 0.86 })), scan, 0.8), keys: plastic(0xdcdad5, 0.5), sign: 0x26272a, made: [{ dispose: () => letGo(scan) }] };
   },
-  jelly(glow) { const inside = works(); return { body: jelly(glow, false), back: jelly(glow, true), keys: metal(0xe3e5ea, 0.2), sign: 0x3a3c42, inside, made: all(inside) }; },
+  jelly: (glow) => ({ body: jelly(glow, false), back: jelly(glow, true), keys: metal(0xe3e5ea, 0.2), sign: 0x3a3c42, inside: works }),
 };

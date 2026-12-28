@@ -73,6 +73,8 @@ export const cover = track([0.05, 0], [1.15, 1], [1.5, 1], [2.4, 0]);
 // Where the disc is, and how much of its flip it has made. It is lifted off the hub, shows its mirror side in front while the case slips away behind it, and comes down straight above the spindle.
 const slot = (off) => [OPEN[0] + SLOT[0], OPEN[1] - (SLOT[1] + off) * sin(LEAN), OPEN[2] + (SLOT[1] + off) * cos(LEAN)];
 export const flight = track([LIFTED, ...slot(0), 0], [1.4, ...slot(0.17), 0], [2.05, -0.05, 1.36, 1.7, 0.66], [2.95, 0, 1.3, 0.45, 0.95], [3.45, 0, 0.8, 0, 1], [SEATED, 0, DISC_Y, 0, 1]);
+/** The same for a player in which it lies elsewhere. The way is another one by so much once the disc is above the spindle, so that it is put down, and heard, at the same moment. */
+export const landing = (t, disc) => { const at = flight(t); at[1] += (disc - DISC_Y) * smooth(part(t, 2.95, 3.45)); return at; };
 // How it is turned then. The long way round is for those who like to see things move.
 export const flip = (much, calm) => mix(LEAN, calm ? -PI / 2 : PI * 1.5, much);
 
