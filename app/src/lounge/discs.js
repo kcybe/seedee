@@ -72,7 +72,7 @@ export function buildRack(ids, wood) {
 }
 
 // ---------- the row, of real cases ----------
-const SIDE = 5, turned = new THREE.Euler(0, 0, 0, 'YXZ');
+const SIDE = 5, NEXT = SIDE + 0.75, UP = 5.4, turned = new THREE.Euler(0, 0, 0, 'YXZ');
 export class Row {
   constructor(stir) { this.group = new THREE.Group(); this.cases = []; this.cursor = this.aim = 0; this.out = 0; this.stir = stir; }
   fill(ids) { const keep = new Map(this.cases.map((c) => [c.album.id, c])); this.cases = ids.map((id) => { const c = keep.get(id); keep.delete(id); return c ?? new Case(byId[id], this.stir); }); for (const c of keep.values()) c.strip(); this.aim = this.cursor = Math.min(this.cursor, Math.max(0, ids.length - 1)); }
@@ -80,7 +80,11 @@ export class Row {
   // Its picture is there now, or a better one.
   again(id) { const c = this.cases.find((o) => o.album.id === id); if (c?.group) { c.drawn = false; this.stir(); } }
   // Where a case stands that nobody has taken: in the row, or as far out of the rack as they are by now. They come out behind it and stay in the strip that is theirs (KEPT in places.js).
-  stands(i) { const d = i - this.cursor, r = row(d, {}), late = Math.min(1, Math.max(0, this.out * 1.9 - (d + SIDE) * 0.085)), k = 1 - (1 - late) ** 3; return Object.assign(r, { x: r.x + (-5.4 - r.x) * (1 - k), y: r.y + 0.9 * Math.sin(k * Math.PI) * (1 - k * 0.4), z: r.z - (d > -1 && d < 1 ? 0.75 * (1 - Math.abs(d)) * (1 - k) : 0), ry: r.ry + (Math.PI / 2 - r.ry) * (1 - k), k }); }
+  // Whoever belongs farther to a side stands with the last one there, and isn't seen before that one has moved on by the thickness of a case.
+  stands(i) { const d = Math.max(-SIDE, Math.min(SIDE, i - this.cursor)), r = row(d, {}), late = Math.min(1, Math.max(0, this.out * 1.9 - (d + SIDE) * 0.085)), k = 1 - (1 - late) ** 3; return Object.assign(r, { x: r.x + (-5.4 - r.x) * (1 - k), y: r.y + 0.9 * Math.sin(k * Math.PI) * (1 - k * 0.4), z: r.z - (d > -1 && d < 1 ? 0.75 * (1 - Math.abs(d)) * (1 - k) : 0), ry: r.ry + (Math.PI / 2 - r.ry) * (1 - k), k }); }
+  /** Where one goes that was played. If its place is beyond the last one that is seen, that is up over it. */
+  home(i) { const r = this.stands(i); r.y += UP * Math.min(1, Math.max(0, Math.abs(i - this.cursor) - SIDE)); return r; }
+  shows(i) { return Math.abs(i - this.cursor) < NEXT && this.out > 0.001; }
   /** Whether there is anything of it to be seen or moved. */
   get busy() { return this.out > 0 || this.cursor !== this.aim || this.cases.some((c) => c.group?.parent); }
   get front() { return this.cases[Math.round(this.aim)]?.album ?? null; }
@@ -89,7 +93,7 @@ export class Row {
     const was = this.cursor; this.cursor = calm ? this.aim : ease(this.cursor, this.aim, 0.13, dt, 0.0008); let moved = was !== this.cursor;
     if (this.out > 0.001) { const next = this.cases.map((c, i) => [c, Math.abs(i - this.aim)]).filter(([c, d]) => c.group && !c.drawn && d < SIDE + 1).sort((a, b) => a[1] - b[1])[0]; if (next) { const [c] = next, a = c.album; c.print('cover', print(coverCanvas(a, 640), async () => print(coverCanvas(a, 640)))); c.drawn = true; moved = true; } }
     this.cases.forEach((c, i) => {
-      const d = i - this.cursor, near = Math.abs(d) < SIDE + 0.6 && this.out > 0.001;
+      const d = i - this.cursor, near = this.shows(i);
       if (!near) { if (c.group?.parent) { c.group.removeFromParent(); moved = true; } if (c.group && Math.abs(d) > SIDE + 5) c.strip(); return; }
       if (!c.build().parent) { this.group.add(c.group); moved = true; }
       const { x, y, z, ry, k } = this.stands(i); if (c.place(x, y, z, turned.set(0, ry, 0))) moved = true;

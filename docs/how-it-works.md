@@ -50,7 +50,7 @@ What is chosen has a round handle for turning it. There are ways without draggin
 
 Small things stand on tables, on the sideboard and on the floor, and go along when what they stand on is moved. Choose a table to see what is on it. If something small stands in front of something else, tap the same spot again to choose what is behind or under it.
 
-The best place for them is beside the player, where they are seen from close by. Choose the sideboard and press *Look from close by*, or press *Decorate* while you're there. Now only what stands on the sideboard is moved, an arrow moves it by a centimetre, and dragging the wood takes you along. Escape leads back to the room. A disc on its way never goes through your things, which is why something tall can't stand right before the player.
+The best place for them is beside the player, where they are seen from close by. Choose the sideboard and press *Look from close by*, or press *Decorate* while you're there. Now only what stands on the sideboard is moved, an arrow moves it by a centimetre, and dragging the wood takes you along. Escape takes you back one step: to the room, or to the discs if you came from there. A disc on its way never goes through your things, which is why something tall can't stand right before the player.
 
 Rugs come in four sizes, and up to three can lie on each other.
 

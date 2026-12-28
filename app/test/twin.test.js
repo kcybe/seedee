@@ -115,14 +115,16 @@ suite('every player there is, in a room', (it) => [
   })),
 ], 150_000);
 
-// Time goes on in steps of its own here, 17 ms each, and what is drawn is counted.
+// Time goes on in steps of its own here, 17 ms each, for the sound as well, and what is drawn is counted.
 const clocked = (a) => a.page.evaluate(() => {
-  const { gsap, stage, tick } = __cd, w = window.__visit.world, count = { whole: 0, player: 0, at: null }, { draw, drawPlayer } = w; let now = performance.now(); window.runs = (yes) => { stage.renderer.setAnimationLoop(yes ? () => tick(now += 17) : null); gsap.ticker[yes ? 'add' : 'remove'](gsap.updateRoot); }; /* both clocks, or the real one would set this one back */ window.runs(false);
+  const { gsap, stage, tick, deck } = __cd, w = window.__visit.world, count = { whole: 0, player: 0, at: null }, { draw, drawPlayer } = w; let now = performance.now(), sound = 0; window.runs = (yes) => { delete deck.place; if (!yes) { sound = deck.place; Object.defineProperty(deck, 'place', { configurable: true, get: () => sound }); } stage.renderer.setAnimationLoop(yes ? () => tick(now += 17) : null); gsap.ticker[yes ? 'add' : 'remove'](gsap.updateRoot); }; /* both clocks, or the real one would set this one back */ window.runs(false);
   w.draw = function (...by) { count.whole++; count.at = w.player.platter.rotation.y; return draw.apply(this, by); }; w.drawPlayer = function () { count.player++; count.at = w.player.platter.rotation.y; return drawPlayer.call(this); };
-  window.goes = (n, until) => { count.whole = count.player = 0; for (let i = 0; i < n && !until?.(count); i++) { gsap.updateRoot(gsap.globalTimeline.time() + 0.017); tick(now += 17); } return { ...count, old: count.at !== w.player.platter.rotation.y }; };
+  window.goes = (n, until) => { count.whole = count.player = 0; for (let i = 0; i < n && !until?.(count); i++) { gsap.updateRoot(gsap.globalTimeline.time() + 0.017); if (deck.playing) sound += 0.017; tick(now += 17); } return { ...count, old: count.at !== w.player.platter.rotation.y }; };
 });
-// A cover may have come since it was last asked, so a few steps take that in. While it counts, nothing can.
-const goes = (a, n) => a.page.evaluate((n) => { window.goes(5); return window.goes(n); }, n), nothing = { whole: 0, player: 0, old: false }, drew = async (a, n) => { const { whole, player, old } = await goes(a, n); return { whole, player, old }; };
+// Counted is only once no picture of a record is on its way any more, and all that came is on.
+const goes = (a, n) => a.page.evaluate(async (n) => {
+  const { __visit: v } = window; for (let still = 0, i = 0; still < 3 && i < 100; i++) { const { length } = v.between; await Promise.all(v.between); const { whole } = window.goes(5); still = whole || v.fresh.size || v.between.length > length ? 0 : still + 1; await new Promise((ok) => setTimeout(ok, 20)); } return window.goes(n);
+}, n), nothing = { whole: 0, player: 0, old: false }, drew = async (a, n) => { const { whole, player, old } = await goes(a, n); return { whole, player, old }; };
 
 suite('how often a room with a player is drawn', (it) => [
   it('not at all at rest and once a pause is over, and with music only the player', async ({ s, on }) => {

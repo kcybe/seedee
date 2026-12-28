@@ -135,6 +135,14 @@ test('what stands on a table turns with it, and is in nobody’s way but that of
   assert.ok(off(radio.at, [10.4, 14]) < 0.03, `at the other end: ${radio.at}`);
 });
 
+test('held from close by it stays on the sideboard, and so do its steps and turns', () => {
+  const there = (only) => { const room = into(empty({ board: { ...away(), at: [14, 6] } }), piece('sidetable', [25, 6]), piece('duck', [20, 6])), t = room.things[1], how = only ? { only: room.board } : {}, on = () => standing(room, t).of; assert.equal(on(), room.board); return { room, t, how, on }; };
+  for (const eye of EYES) for (const to of [[25, 6.3, 6], [18, 0, 14], [14, 9, 0]]) {
+    const { room, t, how, on } = there(true); drag(room, t, eye, [eye.spot(to)], { ...how, each: () => assert.equal(on(), room.board, `on the way to ${to}`) }); assert.equal(trouble(room, t), null); const free = there(false); drag(free.room, free.t, eye, [eye.spot(to)]); assert.notEqual(free.on(), free.room.board, `else it gets to ${to}`);
+  }
+  const { room, t, how, on } = there(true); for (let i = 0; i < 40; i++) { const got = nudge(room, t, [0.5, 0], { ...how, past: true }); if (got.went) carry(room, t, got); assert.equal(on(), room.board, `step ${i}`); } const got = turnTo(room, t, 60, how); if (!got.why) carry(room, t, got); assert.equal(on(), room.board);
+});
+
 test('a finger holds something small above itself, so that it is seen, and something large where it is', () => {
   const [, eye] = EYES, at = [16, 16], under = (is, finger) => { const room = into(empty(), piece(is, at)), t = room.things[0], from = eye.spot(footOf(room, t)), hold = new Hold(room, t, eye, from, { finger }); const to = [from[0] - 70, from[1] + 10]; carry(room, t, hold.to(...to, { free: true }), hold.on); return to[1] - eye.spot(footOf(room, t))[1]; };
   assert.ok(FEEL.above >= 30, 'as much as a finger covers'); assert.ok(Math.abs(under('stool', true) - FEEL.above) < 1.5, `${under('stool', true)}`); assert.ok(Math.abs(under('stool', false)) < 1.5, 'a mouse covers nothing'); assert.ok(Math.abs(under('sofa', true)) < 1.5, 'and a sofa is larger than a finger');

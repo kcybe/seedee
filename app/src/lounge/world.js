@@ -400,10 +400,11 @@ export class World {
   nearer(by) {
     if (this.nigh) { if (this.deco) { const a = this.aim, one = this.shelfView({ ...a, zoom: 0 }).h, all = (BOARD.w + 1) / (this.w / this.h); a.zoom = clamp(a.zoom + by * 1.6, Math.min(0, Math.max(-1.6, Math.log2(one / all))), 1); this.slide(0, 0); } return; }
     this.aim.near = clamp(this.aim.near + by, 0, 1); this.turn(0, 0); }
+  get tall() { return this.w < this.h * 0.95; }
   shelfView(l = this.look) {
-    const tall = this.w < this.h * 0.95, b = boardAt(this.doc), v = tall ? { y: 0.62, z: -0.9, el: 16, h: 4.3, w: 2.15, most: 5.1 } : { y: 0.40, z: -0.9, el: 15.5, h: 3.3, w: 3.7, most: 7.2 }, c = Math.cos(b.ry), s = Math.sin(b.ry), px = SPOT.player[0] + l.along, pz = SPOT.player[1] + v.z + l.into + 0.5 * l.deco, a = this.w / this.h;
+    const { tall } = this, b = boardAt(this.doc), v = tall ? { y: 0.62, z: -0.9, el: 16, h: 4.3, w: 2.15, most: 3.6, all: 5.1 } : { y: 0.40, z: -0.9, el: 15.5, h: 3.3, w: 3.7, most: 7.2, all: 7.2 }, c = Math.cos(b.ry), s = Math.sin(b.ry), px = SPOT.player[0] + l.along, pz = SPOT.player[1] + v.z + l.into + 0.5 * l.deco, a = this.w / this.h;
     // It takes in what somebody has put beside the player, but the names on the discs have to stay readable. While one furnishes one looks down on it a little more, to see what stands before what.
-    const beside = Math.max(v.w, Math.min(v.most, this.beside * 2)), wide = beside + (v.most - beside) * l.deco, h = Math.max(v.h, wide / a) * 2 ** -l.zoom;
+    const beside = Math.max(v.w, Math.min(v.most, this.beside * 2)), wide = beside + (v.all - beside) * l.deco, h = Math.max(v.h, wide / a) * 2 ** -l.zoom;
     return { x: b.x + px * c + pz * s, y: PIECES.sideboard.top + v.y - 0.2 * l.deco - 0.13 * h * this.fore * (1 - l.deco), z: b.z - px * s + pz * c, az: b.ry / DEG + l.az * 0.12 + l.sway, el: v.el + l.el * 0.1 + l.rise * 0.6 + 9 * l.deco, h, tan: TAN };
   }
   // How it is looked at as a box on the page. That it stands somewhere beside the middle of the window only moves the picture, so it looks the same wherever it is.
@@ -625,11 +626,13 @@ export class World {
     if (this.deco && (!out.length || PIECES[out[0].thing.is].lies)) { let best = null; for (const o of this.stuffed.children) { if (!o.visible || PIECES[o.userData.thing.is].lies) continue; box.setFromObject(o); if (c.ray.intersectBox(box, at) && at.distanceTo(c.ray.origin) < near) { near = at.distanceTo(c.ray.origin); best = { thing: o.userData.thing }; } } if (best) return [best, ...out.filter((k) => k.thing !== best.thing)]; }
     return out;
   }
-  pickCase(x, y) { const c = this.ray(x, y); let best = -1, near = Infinity; this.row.cases.forEach((k, i) => { if (!k.group?.parent) return; const [h] = c.intersectObject(k.hit, false); if (h && h.distance < near) { near = h.distance; best = i; } }); return best; }
+  // How far away the first of one's own things on the sideboard is. What is behind that can't be pressed.
+  #mine(c) { const [h] = c.intersectObjects(riders(this.doc, this.doc.board).map((t) => this.furniture.get(t)).filter(Boolean), true).filter((h) => h.object.visible && h.object.layers.mask !== 4); return h?.distance ?? Infinity; }
+  pickCase(x, y) { const c = this.ray(x, y); let best = -1, near = this.#mine(c); this.row.cases.forEach((k, i) => { if (!k.group?.parent) return; const [h] = c.intersectObject(k.hit, false); if (h && h.distance < near) { near = h.distance; best = i; } }); return best; }
   // The key there. Those that can be missed by `by` pixels are the ones that do no harm: the others are small and beside them, so for these it says false if one of them was nearly hit.
   pickKey(x, y, by) {
-    const { hits } = this.player, [on] = this.ray(x, y).intersectObjects(hits, false); if (on) return on.object.userData.key; if (!by) return null;
-    const [near] = hits.map((h) => { const [u, v] = this.screen(h.getWorldPosition(new THREE.Vector3())); return [Math.hypot(u - x, v - y), h.userData.key]; }).sort((a, b) => a[0] - b[0]); return near[0] >= by ? null : ['prev', 'play', 'next'].includes(near[1]) && near[1];
+    const { hits } = this.player, c = this.ray(x, y), [on] = c.intersectObjects(hits, false), mine = this.#mine(c); if (on) return mine > on.distance && on.object.userData.key; if (!by) return null;
+    const [near] = hits.map((h) => { const [u, v] = this.screen(h.getWorldPosition(new THREE.Vector3())); return [Math.hypot(u - x, v - y), h.userData.key, h]; }).sort((a, b) => a[0] - b[0]); return near[0] >= by || mine < c.ray.origin.distanceTo(near[2].getWorldPosition(new THREE.Vector3())) ? null : ['prev', 'play', 'next'].includes(near[1]) && near[1];
   }
   screen(v) { const p = v.clone().project(this.camera); return [(p.x * 0.5 + 0.5) * this.w, (0.5 - p.y * 0.5) * this.h]; }
 }

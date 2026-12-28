@@ -153,7 +153,6 @@ test('the sideboard stands anywhere, and the player and the rack keep their plac
     const room = empty({ board: { ...away, deg } }), a = deg * Math.PI / 180, on = (u, v = 0) => [16.25 + u * Math.cos(a) + v * Math.sin(a), 13.75 - u * Math.sin(a) + v * Math.cos(a)], lamp = piece('tablelamp', on(5.35)); assert.equal(trouble(room, room.board), null); assert.equal(trouble(room, lamp), null); assert.equal(standing(room, lamp).of, room.board);
     assert.match(trouble(room, lamp, { at: on(0) }), /player is in the way/); assert.match(trouble(room, lamp, { at: on(-5.6) }), /records are in the way/); const at = nearest(room, lamp, { at: on(1) }); assert.equal(standing(room, { ...lamp, at }).of, room.board, `at ${deg}°`); assert.ok(off(at, on(1.4 + sizeOf(lamp)[0] / 2, sizeOf(lamp)[1] / 2 - 0.9)) < 0.02, `${at}`); // right beside the player, and before the row
     const toy = (is, u, v) => trouble(room, piece(is, on(u, v), deg)); for (const [u, v] of [[-1.45, 0.4], [-2.4, 0], [1.9, 0.4], [2.9, 1.6], [-3, 1.6]]) assert.equal(toy('robot', u, v), null, `a robot at ${u}, ${v}`); assert.equal(toy('camera', 0, 2), null, 'something low before the player'); assert.match(toy('robot', 0, 2), /too high/); assert.match(toy('camera', 2.6, -1.4), /records are in the way/);
-   
     into(room, lamp); lamp.deg = 10; carry(room, room.board, { at: [10, 14], deg: 90 }); assert.ok(off(lamp.at, [10, 14 - 5.35]) < 0.01, `${lamp.at}`); assert.equal(lamp.deg, (100 - deg + 360) % 360, 'it turns with it'); assert.deepEqual(riders(room, room.board), [lamp]);
   }
 });

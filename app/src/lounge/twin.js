@@ -54,7 +54,7 @@ export class Twin {
     for (const o of porters) if (o.of && !flying.includes(o.of)) { o.wear(null); o.group.visible = false; moved = true; }
     for (const c of flying) {
       const o = porters.find((o) => o.of === c) ?? porters.find((o) => !o.of); o.wear(c); o.group.visible = true;
-      const i = row.cases.findIndex((r) => r.album.id === idOf(c.album)), to = i < 0 ? null : row.stands(i), [x, y, z, lean, ry] = way(c.t, Math.min(1, c.k), to); o.open = opens(c.t); o.at = i;
+      const i = row.cases.findIndex((r) => r.album.id === idOf(c.album)), to = i < 0 ? null : row.home(i), [x, y, z, lean, ry] = way(c.t, Math.min(1, c.k), to); o.open = opens(c.t); o.at = i;
       if (o.place(x, y, z, turned.set(lean, ry, 0))) moved = true;
     }
     for (const [i, c] of row.cases.entries()) if (c.group) c.group.visible = c.near && !porters.some((o) => o.of && o.at === i);

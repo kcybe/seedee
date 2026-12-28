@@ -19,13 +19,24 @@ function each([x, y, z, lean, ry], open, f) {
 }
 // How high something may be there: nothing where a kept place begins at the board.
 const free = (x, z) => Math.min(9, ...KEPT.filter(([a, b, c, d]) => x >= a && x <= b && z >= c && z <= d).map(([, , , , from]) => from));
-const check = (what, pose, open = 0) => each(pose, open, (p) => { const x = p.x + SPOT.player[0], z = p.z + SPOT.player[1]; if (Math.abs(x) > BOARD.w / 2 || Math.abs(z) > BOARD.d / 2) return; const h = free(x, z); if (globalThis.OUT && h) { OUT(x, p.y, z, h); return; } assert.ok(p.y > h || h === 0, `${what} is ${p.y.toFixed(2)} over ${x.toFixed(2)}, ${z.toFixed(2)}`); });
+const check = (what, pose, open = 0) => each(pose, open, (p) => { const x = p.x + SPOT.player[0], z = p.z + SPOT.player[1]; if (Math.abs(x) > BOARD.w / 2 || Math.abs(z) > BOARD.d / 2) return; const h = free(x, z); assert.ok(p.y > h || h === 0, `${what} is ${p.y.toFixed(2)} over ${x.toFixed(2)}, ${z.toFixed(2)}`); });
+
+// A row in which the case `d` places to the right of the one in front is asked for, however far that is.
+const rowed = Object.assign(Object.create(Row.prototype), { cursor: 0, out: 1 }), placed = ({ x, y, z, ry }) => [x, y, z, 0, ry], FAR = 14;
 
 test('a case on its way passes over whatever may stand beside the player', () => {
-  for (const d of [0, -1, 1, 2, -2, 3, -4, 5, -5, null]) {
-    const r = d === null ? null : row(d, {}); for (let k = 0.02; k < 1; k += 0.02) check(`${d}, ${k.toFixed(2)} out of the row`, way(0, k, r)); for (let t = 0; t < UNPACKED; t += 0.03) check(`${d}, after ${t.toFixed(2)} s`, way(t, 1, r), opens(t));
+  for (const d of [null, ...Array.from({ length: 4 * FAR + 1 }, (_, i) => (i - 2 * FAR) / 2)]) {
+    const r = d === null ? null : rowed.home(d); for (let k = 0.02; k < 1; k += 0.02) check(`${d}, ${k.toFixed(2)} out of the row`, way(0, k, r)); for (let t = 0; t < UNPACKED; t += 0.03) check(`${d}, after ${t.toFixed(2)} s`, way(t, 1, r), opens(t));
   }
-  const none = way(UNPACKED - 0.01, 1, null); assert.ok(none[1] > 5 && Math.abs(none[0]) < 1.5, 'one that isn’t of this shelf goes up, and not to a side');
+  for (const r of [null, rowed.home(6), rowed.home(FAR)]) { const none = way(UNPACKED - 0.01, 1, r); assert.ok(none[1] > 5, 'one that isn’t of this shelf goes up, and not to a side, and so does one whose place can’t be seen'); }
+  assert.ok(Math.abs(way(UNPACKED - 0.01, 1, null)[0]) < 1.5);
+});
+test('and over the cases that stand in the row, never through one', () => {
+  const stands = Array.from({ length: 11 }, (_, i) => i - 5).map((d) => { const { x, y, z, ry } = rowed.stands(d); return { d, x, z, back: new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(turn.set(0, ry, 0)), one).invert() }; }), q = new THREE.Vector3(), IN = 0.012;
+  for (const d of [-5, -2, 0, 1, 3, 5]) {
+    const r = rowed.home(d), past = (what, pose, open) => each(pose, open, (p) => { for (const o of stands) if (o.d !== d && Math.hypot(p.x - o.x, p.z - o.z) < 0.75) { q.copy(p).applyMatrix4(o.back); assert.ok(Math.abs(q.x) > W / 2 - IN || Math.abs(q.y) > H / 2 - IN || Math.abs(q.z) > T / 2 - IN, `${d}, ${what}, goes through ${o.d}`); } });
+    for (let k = 0.02; k < 1; k += 0.02) past(`${k.toFixed(2)} out of the row`, way(0, k, r), 0); for (let t = 0; t < UNPACKED; t += 0.03) past(`after ${t.toFixed(2)} s`, way(t, 1, r), opens(t));
+  }
 });
 test('its way goes on without a jump, and ends in its place in the row', () => {
   for (const d of [0, 2, -3]) {
@@ -34,7 +45,10 @@ test('its way goes on without a jump, and ends in its place in the row', () => {
   }
 });
 test('the row keeps to its strip, out of the rack and when it is leafed through', () => {
-  const all = Object.create(Row.prototype), pose = (i) => { const { x, y, z, ry } = all.stands(i); return [x, y, z, 0, ry]; };
-  all.cursor = 5; for (all.out = 0; all.out <= 1; all.out += 0.02) for (let i = 0; i < 11; i++) if (all.stands(i).k > 0.02) check(`${i - 5}, ${all.out.toFixed(2)} out of the rack`, pose(i));
-  all.out = 1; for (all.cursor = 3; all.cursor < 4; all.cursor += 0.05) for (let i = 0; i < 9; i++) check(`${i} of ${all.cursor.toFixed(2)}`, pose(i));
+  const all = Object.assign(Object.create(Row.prototype), { cursor: 12, out: 0 }), N = 2 * 12 + 1; let seen = 0;
+  const row = (what) => { for (let i = 0; i < N; i++) if (all.shows(i) && all.stands(i).k > 0.02) { seen++; check(`${i - all.cursor}, ${what}`, placed(all.stands(i))); } };
+  for (all.out = 0; all.out <= 1; all.out += 0.02) for (all.cursor = 11; all.cursor <= 12; all.cursor += 0.1) row(`${all.out.toFixed(2)} out of the rack`);
+  all.out = 1; for (all.cursor = 0; all.cursor < N; all.cursor += 0.04) row('leafed through'); assert.ok(seen > 5000, `${seen}`);
+  // The next one comes out beside the last that is there, and not in it.
+  for (const by of [1, -1]) { all.cursor = 12; while (!all.shows(12 + 6 * by)) all.cursor += 0.002 * by; const [a, b] = [5, 6].map((d) => all.stands(12 + d * by)); assert.ok(Math.abs(a.x - b.x) * Math.sin(Math.abs(a.ry)) > T, `${a.x}, ${b.x}`); }
 });

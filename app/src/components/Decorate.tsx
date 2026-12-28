@@ -4,7 +4,7 @@
 // only once there is one.
 import { useEffect, useLayoutEffect, useReducer, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as Pointer, type ReactNode } from 'react';
 import { inside } from '~/lib/back';
-import { LAMPS, LEDGE, MOST, boardAt, carry, firstTrouble, lampsIn, nearest, oldBoard, radians, readRoom, sizeOf, standing, topOver, trouble, writeRoom } from '~/lounge/doc.js';
+import { LAMPS, LEDGE, MOST, boardAt, carry, firstTrouble, lampsIn, nearest, oldBoard, radians, readRoom, sizeOf, standing, ON_TOP, topOver, trouble, writeRoom } from '~/lounge/doc.js';
 import { FLOORS, WALLS } from '~/lounge/finishes.js';
 import { byId, drawCover } from '~/lounge/records.js';
 import { FEEL } from '~/lounge/moving.js';
@@ -24,7 +24,7 @@ type Doc = { look: string; shell: string; board: Thing; things: Thing[]; ledge: 
 type Point = { x: number; y: number; z: number };
 /** What decorating asks of the room that is drawn. Places on the screen are counted from its own corner. */
 export interface World {
-  w: number; h: number; readonly wide: number; deco?: boolean; aim: { deco: number; x: number; up: number; along: number; into: number; zoom: number }; look: { x: number }; order?: string[];
+  w: number; h: number; readonly wide: number; readonly tall: boolean; deco?: boolean; aim: { deco: number; x: number; up: number; along: number; into: number; zoom: number }; look: { x: number }; order?: string[];
   show(doc: unknown, ids: string[]): void; place(but?: { thing: unknown; lift: number } | null): void; choose(t: unknown, bad?: boolean): void; pick(x: number, y: number): { thing: Thing } | null; picks(x: number, y: number): { thing: Thing; part?: string }[];
   onFloor(x: number, y: number): Point | null; eye: Eye; before?: (() => void) | null; after?: (() => void) | null;
   turn(dx: number, dy: number): void; drift(dx: number, dy: number): void; nearer(by: number): void; seek(t: unknown, middle?: boolean, enough?: number): number; outline(t: unknown): number[] | null; readonly sight: string; calm: boolean; clear: { top: number; bottom: number }; wake?: () => void;
@@ -45,7 +45,8 @@ type Spot = { at: Cell; deg?: number };
 // ---------- what is done to the room ----------
 // Where a new piece may go when it couldn't be seen in the middle: first in front of what is there, and at the back last. In the measures of the room.
 const ON = [[0, 0], [-0.3, 0], [0.3, 0], [0, 0.3], [0, -0.3], [-0.38, 0.3], [0.38, 0.3], [-0.38, -0.3], [0.38, -0.3]]; // parts of a table, from its middle
-const BY = [[1.95, 0.9], [-2.1, 0.9], [3.2, 1.2], [-3.4, 1.4], [0, 2], [3, -0.4], [-2.85, -0.35], [4.5, 0.6], [5.6, 0.2], [6.6, 0.4], [-4.7, 1.5], [-6, 1.5]]; // on the sideboard: beside the player first, where they are seen from close by
+const BY = [[1.95, 0.9], [-2.1, 0.9], [3.2, 1.2], [-3.4, 1.4], [3, -0.4], [-2.85, -0.35], [4.5, 0.6], [5.6, 0.2], [6.6, 0.4], [-4.7, 1.5], [-6, 1.5], [0, 2]]; // on the sideboard: beside the player first, where they are seen from close by, and before it last, where they hide its keys
+const NIGH = [-1.5, 0.2]; // as near to it as can be. In a tall picture there is only a little more to be seen than the player, so the first one goes there
 const AROUND = [[0, 5], [-6, 4], [6, 4], [0, 9], [-7, 9], [7, 9], [-11, 3], [11, 3], [-12, 9], [12, 9], [-6, -3], [6, -3], [-12, -5], [12, -5]];
 // One of these lives as long as somebody decorates. The document in it is changed in place, because the room knows each thing by itself and only moves what was moved. How things are moved is in moves.ts.
 class Work {
@@ -101,7 +102,8 @@ class Work {
     if (d.tops) for (const o of only ? [only] : this.all.filter((o) => defs[o.is].top).sort((a, b) => off(a) - off(b))) {
       // the middle of it, and then more and more to the sides. Where it stands free comes before where others push it aside, or they would all end up in one heap
       const [w, l] = sizeOf(o), a = radians(o.deg), c = Math.cos(a), n = Math.sin(a), pushed: Spot[] = [], out = ([x]: number[]) => Math.max(0, Math.abs(x - world.aim.along) - world.wide - 0.5);
-      for (const [x, z] of o !== board ? ON.map(([i, j]) => [i * w, j * l]) : only ? [...BY].sort((a, b) => out(a) - out(b)) : BY) {
+      const by = world.tall ? [NIGH, ...BY] : BY;
+      for (const [x, z] of o !== board ? ON.map(([i, j]) => [i * w, j * l]) : only ? [...by].sort((a, b) => +!a[0] - +!b[0] || out(a) - out(b)) : by) {
         const to: Cell = [o.at[0] + x * c + z * n, o.at[1] - x * n + z * c], got = place(to, 2.5, o === board ? o.deg : deg); if (!got || topOver(doc, got.at) !== o) continue;
         if (Math.hypot(got.at[0] - to[0], got.at[1] - to[1]) < 0.3) yield got; else pushed.push(got);
       }
@@ -113,7 +115,7 @@ class Work {
   add(is: string, tint?: string) {
     const d = defs[is], { world } = this; if (this.full(is)) return false; this.settle(); /* first, or the place that is found is free only for as long as something is held */ const before = this.text, aim = { ...world.aim }, t = this.make(is, tint);
     let all = this.places(t), next = all.next(); if (next.done && !d.wall && !this.near) { t.deg = 90; all = this.places(t); next = all.next(); } // what doesn't fit facing us may still stand along a side
-    if (next.done) { this.tell(this.near ? 'There’s no room left on the sideboard' : d.wall ? 'There’s no room left on the wall' : `There’s no room for ${d.lies ? 'another rug' : 'it'}`); return false; }
+    if (next.done) { this.tell(this.near ? this.moves.on(this.doc.board).length >= ON_TOP ? 'No more fits on the sideboard' : 'There’s no room left on the sideboard' : d.wall ? 'There’s no room left on the wall' : `There’s no room for ${d.lies ? 'another rug' : 'it'}`); return false; }
     const spots = [next.value]; let best: { seen: number; at: Spot } | null = null;
     // it faces the room from whichever side it stands at
     const look = ({ at, deg }: Spot) => { t.at = at; if (!d.wall) t.deg = deg; const on = d.tops && topOver(this.doc, at) === this.doc.board; if (!on && t.deg === 90 && at[0] > W / 2 + 6 && !trouble(this.doc, t, { deg: 270 })) t.deg = 270; world.place(); Object.assign(world.aim, aim); return world.seek(t); };
@@ -367,7 +369,7 @@ export function Decorate({ world, doc, mine, change, done, tray, near = false, r
       <Over desk={w} moves={moves} world={world} turns={!!def && !def.wall && !placing /* there are buttons for it, and four arrows where it would be */} name={name ?? ''} />
       {placing && sel && <Arrows moves={moves} wall={!!sel.side} />}
       {small ? <div className="deco-top">{toRoom}{ends}</div> : near && <div className="deco-top">{toRoom}</div>}
-      <p id="deco-how" className="deco-how">{sel ? 'Arrows move it, with Shift by more. R turns it, comma and full stop turn it a little. Delete removes it, Escape lets go.' : near ? 'Arrows look along the sideboard, plus and minus go nearer and back. Escape leads back to the room.' : 'Arrows look about. Choose a thing under In this room.'}</p>
+      <p id="deco-how" className="deco-how">{sel ? 'Arrows move it, with Shift by more. R turns it, comma and full stop turn it a little. Delete removes it, Escape lets go.' : near ? 'Arrows look along the sideboard, plus and minus go nearer and back. Escape goes one step back.' : 'Arrows look about. Choose a thing under In this room.'}</p>
       <p className="deco-say" role="status" data-on={said.on || undefined}>{said.text}</p>
 
       <div className="deco-foot" ref={foot}>

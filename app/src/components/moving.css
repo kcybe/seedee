@@ -24,5 +24,7 @@
   .deco-foot { display: flex; flex-direction: column; justify-content: end; } .deco-foot > * { transition: opacity .15s; } .deco[data-moving=held] .deco-foot > * { opacity: 0; }
   .deco .deco-tray { pointer-events: none; } .deco:not([data-holding]) .deco-tray :is(button, input, select, .deco-strip, .find) { pointer-events: auto; }
   .deco[data-chosen] .deco-tray:not(:has(input:focus, input:not(:placeholder-shown))) .deco-tiles:not(.deco-covers) { display: none; }
-  .deco[data-moving=asked] .deco-tray > :not(.deco-head) { display: none; } .deco[data-moving=asked] .over-arrows { bottom: 60px; }
+  .deco[data-moving=asked] .deco-tray > :not(.deco-head) { display: none; } .deco[data-moving=asked] .over-arrows { bottom: 60px; } .deco-pill { height: 44px; border-radius: 22px; }
+  /* with the pieces beside it the room is small, and there is a line free below it */
+  .deco[data-beside][data-moving=asked] .over-arrows { inset: calc(100% + 60px) auto auto 0; gap: 8px; grid-template: 'l u d r' 44px / 44px 44px 44px 44px; }
 }

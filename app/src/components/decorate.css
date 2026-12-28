@@ -60,7 +60,7 @@
 :is(.deco-say, .deco-how), .deco-top .deco-plain { background: rgb(24 24 27 / .72); -webkit-backdrop-filter: blur(18px) saturate(1.5); backdrop-filter: blur(18px) saturate(1.5); color: #fff; }
 .deco-say { position: absolute; left: 50%; top: var(--gap); min-height: 40px; display: grid; place-items: center; max-width: calc(100% - 32px); width: max-content; padding: 6px 18px; border-radius: 20px; font-weight: 600; font-size: 14px; line-height: 1.25; text-align: center; text-wrap: balance; translate: -50% -8px; opacity: 0; pointer-events: none !important; transition: opacity .25s, translate .35s var(--ease); } .deco-say[data-on] { opacity: 1; translate: -50% 0; } .deco-say:empty { visibility: hidden; }
 
-.deco-top { position: absolute; inset: var(--gap) var(--gap) auto; display: flex; gap: 8px; } .deco-top :focus-visible { outline: 2px solid #fff; box-shadow: 0 0 0 6px rgb(0 0 0 / .55); }
+.deco-top { position: absolute; inset: var(--gap) var(--gap) auto; display: flex; align-items: center; gap: 8px; } .deco-top .chip { min-height: 44px; border-radius: 22px; } .deco-top :focus-visible { outline: 2px solid #fff; box-shadow: 0 0 0 6px rgb(0 0 0 / .55); }
 .deco-how { position: absolute; left: var(--gap); bottom: var(--gap); max-width: calc(100% - 2 * var(--gap)); padding: 8px 16px; border-radius: 18px; font-size: 13px; line-height: 1.35; opacity: 0; pointer-events: none !important; transition: opacity .15s; } .deco-floor:focus-visible ~ .deco-how { opacity: 1; } /* for the keyboard, while it is in the room */
 
 @media (min-height: 1000px) and (min-width: 701px) { .deco { --tile: 104px; } }
@@ -71,8 +71,10 @@
   .deco-find .deco-dots { margin-left: 0; }
   .deco-chosen { flex: 1; } .deco-chosen b { flex: 1; } .deco-chosen > .deco-chips { overflow-x: auto; scrollbar-width: none; } .deco-chosen:has(.deco-chips) b { flex: none; }
   .deco-big { height: calc(var(--tile) + 140px); } .deco-big > button { width: 172px; } .deco-big :is(img, i) { height: 108px; } .deco-covers p { width: 74px; }
-  .deco-say { top: calc(var(--gap) + 48px); } .deco-pad { height: 116px; }
+  .deco-say { top: calc(var(--gap) + 52px); } .deco-pad { height: 116px; }
 }
+/* Where the picture is narrow, what is said stands beside the way back */
+@media (min-width: 701px) and (max-width: 1060px) { .deco-top:has(.chip) ~ .deco-say { left: auto; right: var(--gap); max-width: calc(100% - 210px); min-height: 44px; border-radius: 22px; translate: 0 -8px; } .deco-top:has(.chip) ~ .deco-say[data-on] { translate: 0 0; } }
 @media (max-height: 700px) and (min-width: 701px) { .deco { --tile: 64px; } .deco-tray { gap: 6px; } }
 @media (max-height: 640px) { .deco { --tile: 52px; } .deco-tiles span { -webkit-line-clamp: 1; } .deco-tiles { height: calc(var(--tile) + 32px); } .deco-big { height: calc(var(--tile) + 78px); } .deco-big small { display: none; } .deco-pad { height: 88px; } }
 @media (prefers-reduced-motion: reduce) { .deco *, .deco { transition-duration: .01s !important; animation-duration: .01s !important; } }
