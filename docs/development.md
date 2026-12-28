@@ -138,6 +138,10 @@ It tries every player there is: whether its keys can be reached and its display 
 
 The furniture is in `app/src/lounge/pieces/`, and the top of `app/src/lounge/pieces.js` says what each piece has to tell. For somebody to find it, a piece needs `also`: the everyday words people look for it by, besides its name. A seat also says which `part` of the seats it belongs to. A test fails where one is missing. Its small picture goes to `app/src/lounge/small/`, under the name of the piece. What people look for that no piece is yet has its nearest ones in `app/src/lounge/find.js` (`NEAR`), so take a word out there once there is such a piece.
 
+Where a thing may be is in `app/src/lounge/places.js`, and how it feels to move it there in `app/src/lounge/moving.js`. Neither knows a page or draws anything, so both are tried without a browser. All the numbers that make up the feel are in `FEEL`. While developing, that object is `__feel` in the console of the page once *Decorate* is open, and what is changed there counts at once.
+
+A rug's `size` is the middle one of its four, and its `make` and `stuff` are told by how much it is to be larger or smaller. It is drawn anew for each, so that the knots stay as big as they are.
+
 ## Logo and icons
 
 They are drawn in code too. [The brand page](../brand/README.md) says how.

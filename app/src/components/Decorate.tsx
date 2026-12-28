@@ -4,7 +4,7 @@
 // only once there is one.
 import { useEffect, useLayoutEffect, useReducer, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as Pointer, type ReactNode } from 'react';
 import { inside } from '~/lib/back';
-import { LAMPS, LEDGE, MOST, boardAt, carry, firstTrouble, lampsIn, nearest, oldBoard, readRoom, standing, topOver, trouble, writeRoom } from '~/lounge/doc.js';
+import { LAMPS, LEDGE, MOST, boardAt, carry, firstTrouble, lampsIn, nearest, oldBoard, radians, readRoom, sizeOf, standing, topOver, trouble, writeRoom } from '~/lounge/doc.js';
 import { FLOORS, WALLS } from '~/lounge/finishes.js';
 import { byId, drawCover } from '~/lounge/records.js';
 import { FEEL } from '~/lounge/moving.js';
@@ -42,6 +42,7 @@ const UNDO = 'M8.5 5L4.5 9l4 4M5 9h9a5 5 0 010 10h-4', REDO = 'M15.5 5l4 4-4 4M1
 
 // ---------- what is done to the room ----------
 // Where a new piece may go when it couldn't be seen in the middle: first in front of what is there, and at the back last. In the measures of the room.
+const ON = [[0, 0], [-0.3, 0], [0.3, 0], [0, 0.3], [0, -0.3], [-0.38, 0.3], [0.38, 0.3], [-0.38, -0.3], [0.38, -0.3]]; // parts of a table, from its middle
 const AROUND = [[0, 5], [-6, 4], [6, 4], [0, 9], [-7, 9], [7, 9], [-11, 3], [11, 3], [-12, 9], [12, 9], [-6, -3], [6, -3], [-12, -5], [12, -5]];
 // One of these lives as long as somebody decorates. The document in it is changed in place, because the room knows each thing by itself and only moves what was moved. How things are moved is in moves.ts.
 class Work {
@@ -88,11 +89,15 @@ class Work {
     if (d.lies) for (const size of ['l', 'm', 's']) { if (size === 'm') delete t.size; else t.size = size; if (nearest(this.doc, t, { at: [W / 2, D / 2] }, Infinity)) break; }
     return t;
   }
-  // Where a new piece might go, the best first: something small on a table, on the one that is chosen before all others, and the rest in the middle of what one sees.
+  // Where a new piece might go, the best first: something small on a table, first of all on the one that is chosen or that the chosen thing stands on, and the rest in the middle of what one sees.
   *places(t: Thing): Generator<Cell> {
-    const { doc, world, sel } = this, d = defs[t.is], mid = world.onFloor(world.w / 2, world.h * 0.55), near: Cell = d.wall ? [W / 2 + clamp(world.look.x, -10, 10), 14] : [W / 2 + (mid?.x ?? 0), D / 2 + clamp(mid?.z ?? 0, -8, 8)], off = (o: Thing) => (o === sel ? -1 : Math.hypot(o.at[0] - near[0], o.at[1] - near[1]));
+    const { doc, world, sel } = this, d = defs[t.is], mine = sel && !sel.side && sel.is && defs[sel.is].tops ? topOver(doc, sel.at) : sel, mid = world.onFloor(world.w / 2, world.h * 0.55), near: Cell = d.wall ? [W / 2 + clamp(world.look.x, -10, 10), 14] : [W / 2 + (mid?.x ?? 0), D / 2 + clamp(mid?.z ?? 0, -8, 8)], off = (o: Thing) => (o === mine ? -1 : Math.hypot(o.at[0] - near[0], o.at[1] - near[1]));
     const place = (at: Cell, far: number) => nearest(doc, t, { at }, far) as Cell | null;
-    if (d.tops) for (const o of this.all.filter((o) => defs[o.is].top).sort((a, b) => off(a) - off(b))) { const at = place([...o.at], o === doc.board ? 9 : 3); if (at && topOver(doc, at) === o) yield at; }
+    if (d.tops) for (const o of this.all.filter((o) => defs[o.is].top).sort((a, b) => off(a) - off(b))) {
+      // the middle of it, and then more and more to the sides
+      const [w, l] = sizeOf(o), a = radians(o.deg), c = Math.cos(a), n = Math.sin(a), spots: Cell[] = [];
+      for (const [i, j] of ON) { const x = i * w, z = j * l, at = place([o.at[0] + x * c + z * n, o.at[1] - x * n + z * c], 2.5); if (at && topOver(doc, at) === o && !spots.some((s) => Math.hypot(s[0] - at[0], s[1] - at[1]) < 0.5)) { spots.push(at); yield at; } }
+    }
     const first = place(near, Infinity); if (!first) return; yield first;
     for (const [x, z] of d.lies ? [] : AROUND) { const at = place(d.wall ? [near[0] + x, 14 + z / 4] : [W / 2 + x, D / 2 + z], 8); if (at) yield at; }
   }
