@@ -56,7 +56,9 @@ function under(room, t, ray, again = false) {
     const p = cut(ray, 1, top); if (!p) continue; const k = over(inOf(o, p[0], p[2]), b, half_, round); if (!k) continue; // from over it down to the floor: where that goes in under the top
     if (k[0] <= 0) take(p, [p[0], p[2]]); else { const q = at(p, k[0]); take(q, before(q, q[1] > top / 2 ? 0.02 : -half)); }
   }
-  if (best?.solid && !again) return under(room, t, [from, [best.at[0] - from[0], -from[1], best.at[1] - from[2]]], true); return best?.at ?? flat(ray, 0);
+  if (!best?.solid || again) return best?.at ?? flat(ray, 0);
+  const q = under(room, t, [from, [best.at[0] - from[0], -from[1], best.at[1] - from[2]]], true), o = q && topOver(room, q); if (!o || o === t) return q;
+  const [w, d] = sizeOf(o), to = q.map((v, i) => v + (best.at[i] - v) * 9), [, k] = over(inOf(o, ...q), inOf(o, ...to), [w / 2, d / 2], PIECES[o.is].round) ?? [0, 0]; return q.map((v, i) => v + (to[i] - v) * k * 0.999); // at the far edge, which is the nearest to where one points
 }
 // The wall one points at. It stays the one it is until another is clearly meant.
 const onto = { back: (ray) => { const p = cut(ray, 2, 0); return p && [p[0], p[1]]; }, left: (ray) => { const p = cut(ray, 0, 0); return p && [D - p[2], p[1]]; }, right: (ray) => { const p = cut(ray, 0, W); return p && [p[2], p[1]]; } };

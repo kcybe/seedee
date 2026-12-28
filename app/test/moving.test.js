@@ -107,8 +107,8 @@ test('whoever points at a sofa with something small means the floor before it, a
     for (const y of [1, 3, 5]) { const at = to([12, y, deg ? 13 : front]); assert.ok(at[1] > 13, `${deg} ${y}: ${at}`); } // the front, the seat and the back
     const [x, z] = to([28, 0, 6]); assert.ok(z < 13 && x > 25, 'what one sees of the floor behind it is meant');
     // and if that floor is hidden by a table, onto the table
-    if (deg) continue; const table = piece('lowtable', [12, 23]); room.things.push(table); vase.at = [26, 24]; const hold = new Hold(room, vase, eye, eye.spot(footOf(room, vase))), got = hold.to(...eye.spot([12, 1, front])); carry(room, vase, got, hold.on);
-    assert.equal(standing(room, vase).of, table);
+    if (deg) continue; const table = piece('lowtable', [12, 23]); room.things.push(table); vase.at = [26, 24]; const hold = new Hold(room, vase, eye, eye.spot(footOf(room, vase))), got = hold.to(...eye.spot([12, 5.5, front])); carry(room, vase, got, hold.on);
+    assert.equal(standing(room, vase).of, table); assert.ok(vase.at[1] < 23, `at its far edge: ${vase.at}`);
   }
 });
 
