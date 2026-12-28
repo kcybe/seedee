@@ -13,6 +13,7 @@ export const flicker = (t) => 1 + Math.min(1, t) * (0.07 * Math.sin(t * 6.1) + 0
 export const FLOOR_SHADE = `uniform sampler2D uUnder; float floorShade(vec2 p) { vec2 at = p / vec2(${ROOM.w.toFixed(1)}, ${ROOM.d.toFixed(1)}) + 0.5; vec2 k = texture2D(uUnder, clamp(at, 0.002, 0.998)).rg; return (1.0 - 0.80 * k.r) * (1.0 - 0.62 * k.g); }`;
 let stir = () => {};
 export const whenScanned = (f) => { stir = f; };
+export const redraw = () => stir(); // for what has changed by itself in a room that stands still
 const f = (v) => (Number.isInteger(v) ? `${v}.0` : `${v}`);
 
 // `grain`: [tile, to the unit, how deep], `folds`: the same where it is creased, `worn`: the colour where it is rubbed.

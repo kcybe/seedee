@@ -1,7 +1,7 @@
 // How a lounge is written down, the furnished rooms, and what every piece has to keep to. Nothing is drawn here.
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
 import { LAMPS, LEDGE, MOST, PLACES, cellAt, findPlace, firstTrouble, hookAt, indoors, lampsIn, readRoom, standing, trouble } from '../src/lounge/doc.js';
-import { Box3 } from 'three'; import { FLOORS, WALLS } from '../src/lounge/finishes.js'; import { KINDS, PIECES, shapeOf } from '../src/lounge/pieces.js'; import { stock } from '../src/lounge/records.js'; import { ROOMS, begin } from '../src/lounge/rooms.js'; import { SHELLS } from '../src/lounge/shells.js'; import { isColour, tintFor } from '../src/lounge/tints.js';
+import { Box3 } from 'three'; import { FLOORS, WALLS } from '../src/lounge/finishes.js'; import { KINDS, PIECES, build, shapeOf } from '../src/lounge/pieces.js'; import { stock } from '../src/lounge/records.js'; import { ROOMS, begin } from '../src/lounge/rooms.js'; import { SHELLS } from '../src/lounge/shells.js'; import { whenScanned } from '../src/lounge/stuff.js'; import { isColour, tintFor } from '../src/lounge/tints.js';
 
 const DISCS = Array.from({ length: 30 }, (_, i) => ({ id: `disc-${i}`, title: `Record ${i}`, artist: 'Nobody', theme: {} })), ids = DISCS.map((d) => d.id); stock(DISCS, () => {});
 const room = (more = {}) => ({ v: 1, look: SHELLS.studio.look, shell: 'studio', board: { place: 'left', tint: Object.keys(PIECES.sideboard.tints)[0] }, things: [], wall: [], ledge: [], ...more }), chair = { is: 'armchair', at: [9, 6], turn: 1, tint: 'cognac' };
@@ -80,6 +80,18 @@ test('a toy is as small as it says, stands on its table, and is little beside th
     if (d.round) assert.ok(Math.abs(Math.max(wide, long) - w) < 0.06, `${is} is ${Math.max(wide, long).toFixed(2)} across`); else assert.ok(Math.abs(wide - w) < 0.06 && Math.abs(long - l) < 0.06, `${is} is ${wide.toFixed(2)} by ${long.toFixed(2)}`);
     assert.ok(Math.max(w, l) <= 1.35 && Math.max(w, l, d.high) >= 0.85 && (d.round ? w : Math.hypot(w, l)) < least / 2, `${is} is ${w} by ${l} by ${d.high}`);
   }
+});
+test('calendars all show today, also those that hung there before midnight, and wake a resting room once a day for it', (t) => {
+  let said = [], woken = 0; const pen = new Proxy({}, { get: (o, k) => (k === 'fillText' ? (text) => said.push(text) : () => {}), set: () => true }), had = globalThis.document; globalThis.document = { createElement: () => ({ getContext: () => pen }) };
+  t.after(() => { whenScanned(() => {}); if (had) globalThis.document = had; else delete globalThis.document; }); whenScanned(() => { woken++; });
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: new Date(2026, 1, 28, 23, 58) }); const minutes = (n) => t.mock.timers.tick(n * 60000), hang = () => build('calendar', 'oak');
+  const print = (o) => o.children.find((m) => m.name === 'print').material, sheet = (o) => { const s = { uniforms: {}, vertexShader: '', fragmentShader: '' }; print(o).onBeforeCompile(s); return s.uniforms.uPrint.value; }, drawn = (o) => { said = []; print(o).onBeforeRender(); return said.join(' '); };
+  const a = hang(), map = sheet(a), { version } = map; let gone = 0; map.addEventListener('dispose', () => { gone++; }); assert.equal(said.join(' '), '2 8 February'); assert.equal(drawn(a), '', 'it is written once a day');
+  minutes(1); assert.equal(woken, 0); minutes(2); assert.equal(woken, 1, 'after midnight the room is drawn again'); assert.equal(drawn(a), '0 1 March'); assert.ok(map.version > version, 'and the graphics card gets the new sheet');
+  const b = hang(); assert.equal(sheet(b), map); assert.equal(sheet(a), map, 'both show the same sheet'); assert.equal(gone, 0, 'which nobody has thrown away'); assert.equal(drawn(b), '');
+  minutes(24 * 60 - 5); assert.equal(woken, 1); minutes(5); assert.equal(woken, 2, 'once a day, however many there are');
+  a.userData.dispose(); minutes(24 * 60); assert.equal(woken, 3); b.userData.dispose(); minutes(3 * 24 * 60); assert.equal(woken, 3, 'without a calendar nothing is waited for');
+  const c = hang(); assert.equal(sheet(c), map); assert.equal(said.join(' '), '0 6 March', 'a room that is opened days later'); c.userData.dispose();
 });
 test('everything one can choose for a room has its small picture', () => {
   const there = fs.readdirSync(new URL('../src/lounge/small/', import.meta.url)).sort(); assert.deepEqual(there, [...Object.keys(PIECES).filter((is) => !PIECES[is].fixed), ...Object.entries({ room: ROOMS, light: SHELLS, wall: WALLS, floor: FLOORS }).flatMap(([of, all]) => Object.keys(all).map((k) => `${of}-${k}`))].map((n) => `${n}.webp`).sort());

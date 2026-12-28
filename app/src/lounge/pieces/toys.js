@@ -1,6 +1,6 @@
 // Toys and trinkets: what stands beside the player for no better reason than that somebody likes it. All of them fit on a table.
 import * as THREE from 'three';
-import { stuff } from '../stuff.js';
+import { redraw, stuff } from '../stuff.js';
 import { WOODS, hue, isColour, wood } from '../tints.js';
 import { turned } from './loud_kit.js';
 import { glass } from './classic_stuff.js';
@@ -28,14 +28,20 @@ const RADIOS = { orange: ['Orange', '#dd6a2c'], teal: BRIGHT.teal, red: BRIGHT.r
 const CHESSMEN = { box: ['Boxwood', '#d3a665'], ebony: ['Ebony', '#2b2422'], rosewood: ['Rosewood', '#6a2f22'] };
 const chessman = (t) => (t === 'box' ? stuff.oak('#d3a665') : stuff.walnut(isColour(t) ? t : { ebony: '#332a28', rosewood: '#7a3626' }[t], 0.6));
 
-// The calendar shows today. It is drawn when somebody has one in the room, once a day.
-const daily = {};
+// The calendars show today. They share one sheet for good, which is written anew once the day has changed: whoever draws a calendar asks for that first.
+// A room that stands still draws nothing, so it is woken for it, once, after midnight, and only while a calendar is in it.
+const hung = new Set(); let sheet, day, bell;
 function today() {
-  const now = new Date(), key = now.toDateString(); if (daily.key === key) return daily.map;
-  const [w, h] = shapes.SHEET, K = 384, e = document.createElement('canvas'), g = e.getContext('2d'); e.width = w * K; e.height = h * K; g.fillStyle = '#ffffff'; g.fillRect(0, 0, e.width, e.height); g.translate(e.width / 2, e.height / 2); g.scale(K, -K); g.textAlign = 'center';
+  const now = new Date(), key = now.toDateString(); if (day === key) return sheet; day = key;
+  const [w, h] = shapes.SHEET, K = 384, e = sheet?.image ?? document.createElement('canvas'), g = e.getContext('2d'); e.width = w * K; e.height = h * K; g.fillStyle = '#ffffff'; g.fillRect(0, 0, e.width, e.height); g.translate(e.width / 2, e.height / 2); g.scale(K, -K); g.textAlign = 'center';
   const write = (text, x, y, size, ink, font) => { g.save(); g.translate(x, y); g.scale(size / 100, -size / 100); g.font = font; g.fillStyle = ink; g.fillText(text, 0, 0); g.restore(); };
   String(now.getDate()).padStart(2, '0').split('').forEach((d, i) => write(d, i ? 0.34 : -0.346, 0.655, 0.64, '#2a2523', '500 100px "Instrument Sans Variable", sans-serif')); write(now.toLocaleDateString('en', { month: 'long' }), 0, 0.265, 0.19, '#b8362a', '600 100px "Instrument Sans Variable", sans-serif');
-  daily.map?.dispose(); daily.key = key; daily.map = Object.assign(new THREE.CanvasTexture(e), { colorSpace: THREE.SRGBColorSpace, anisotropy: 8 }); return daily.map;
+  sheet ??= Object.assign(new THREE.CanvasTexture(e), { colorSpace: THREE.SRGBColorSpace, anisotropy: 8 }); sheet.needsUpdate = true; return sheet;
+}
+function midnight() { clearTimeout(bell); if (!hung.size) return; const now = new Date(); bell = setTimeout(() => { redraw(); midnight(); }, new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1) - now + 50); }
+function dated(size) {
+  const m = Object.assign(stuff.print(today(), size), { onBeforeRender: today }); m.addEventListener('dispose', () => { hung.delete(m); midnight(); });
+  hung.add(m); midnight(); return m;
 }
 
 export const PIECES = {
@@ -50,7 +56,7 @@ export const PIECES = {
   knight: small('Chess knight', 'library', 0.52, [0.75, 0.75], 1.1, shapes.knight, CHESSMEN, (t) => ({ wood: chessman(t), felt: stuff.wool('#2f5a45'), inks: inks(0.4) }), round),
   metronome: small('Metronome', 'library', 0.58, [0.9, 0.75], 1.4, shapes.metronome, { walnut: ['Walnut', '#5e3420'], oak: WOODS.oak, black: WOODS.black }, (t) => ({ wood: t === 'walnut' ? stuff.walnut('#6b3b24', 0.55) : wood(t), brass: stuff.brass(), inks: inks(0.6) })),
   musicbox: small('Music box', 'deco', 0.5, [1.1, 0.9], 1, shapes.musicbox, SHELLACS, (t) => ({ body: coat(hue(SHELLACS, t), 0.16), cloth: stuff.velvet(isColour(t) ? turned(t, 0.45, -0.1) : { black: '#7c1f2b', oxblood: '#c39a5a', jade: '#8f3a3f', cream: '#274b46' }[t]), brass: stuff.brass(), metal: chrome() })),
-  calendar: small('Block calendar', 'white', 0.5, [0.95, 0.55], 0.6, shapes.calendar, { oak: WOODS.oak, walnut: WOODS.walnut, white: WOODS.white, black: WOODS.black }, (t) => ({ wood: wood(t), body: coat('#fbf8f1', 0.6), print: stuff.print(today(), shapes.SHEET.map((v) => v * 0.5)) })),
+  calendar: small('Block calendar', 'white', 0.5, [0.95, 0.55], 0.6, shapes.calendar, { oak: WOODS.oak, walnut: WOODS.walnut, white: WOODS.white, black: WOODS.black }, (t) => ({ wood: wood(t), body: coat('#fbf8f1', 0.6), print: dated(shapes.SHEET.map((v) => v * 0.5)) })),
   cradle: small('Newton’s cradle', 'white', 0.6, [1.1, 0.75], 1, shapes.cradle, { black: ['Black', '#1b1a1c'], white: ['White', '#eeebe4'], red: BRIGHT.red }, (t) => ({ body: coat(hue({ black: ['', '#1b1a1c'], white: ['', '#eeebe4'], red: BRIGHT.red }, t), 0.2), metal: coat('#dfe2e6', 0.13, 1), dark: coat('#2a2a2d', 0.5) })),
   luckycat: small('Lucky cat', 'tearoom', 0.51, [0.95, 0.75], 1.15, shapes.luckycat, CATS, (t) => ({ body: coat(hue(CATS, t), t === 'gold' ? 0.24 : 0.2, t === 'gold' ? 0.55 : 0), brass: stuff.brass('#d8a84e'), inks: inks(0.3) })),
   headphones: small('Headphones on a stand', 'loft', 0.59, [1.1, 0.95], 1.5, shapes.headphones, PHONES, (t) => ({ body: coat(hue(PHONES, t), t === 'silver' ? 0.32 : 0.28, t === 'silver' ? 0.8 : 0), pad: stuff.cord(t === 'cognac' || t === 'cream' ? '#5e3519' : '#1c1b1c'), metal: chrome(), wood: stuff.walnut('#5a3924', 0.4) })),

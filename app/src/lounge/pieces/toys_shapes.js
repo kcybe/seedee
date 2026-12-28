@@ -40,6 +40,8 @@ export const oval = (x, y, a, b = a, n = 14, turn = 0) => Array.from({ length: n
 // Where a ray meets the skin of what `far` measures, and a hair in front of it.
 export function hit(far, o, d, off = 0.008) { let t = 0; const l = hypot(...d); d = d.map((v) => v / l); for (let i = 0; i < 40; i++) { const h = far(o[0] + d[0] * t, o[1] + d[1] * t, o[2] + d[2] * t); if (h < 0.0008 || t > 9) break; t += h * 0.9; } return o.map((v, i) => v + d[i] * (t - off)); }
 export const before = (far, off) => (x, y) => hit(far, [x, y, 4], [0, 0, -1], off); // looked at from the front
+// The same on the skin as it is drawn. Its triangles cut corners, so at a tight bend, like a toe or a paw, it lies further in than what it was made from.
+function seen(g, off) { const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })), ray = new THREE.Raycaster(); return (x, y) => { ray.set(V(x, y, 4), V(0, 0, -1)); return [x, y, ray.intersectObject(m)[0].point.z + off]; }; }
 // Drawn paths of the logo, in its own points: M, C, L and Z are all there is.
 function path(d, bends = 1) {
   const out = []; let now;
@@ -332,16 +334,17 @@ export function luckycat() {
     d = melted(d, toEgg(X, y, z, [0.33, 0.16, 0.42], [0.2, 0.18, 0.27]), 0.08);
     return max(0.02 - y, melted(d, toEgg(x, y, z, H, [0.62, 0.49, 0.5]), 0.05));
   };
-  c.add('body', skin(far, [-0.9, -0.2, -0.85], [0.9, 2.3, 0.95], 0.16));
+  const fur = skin(far, [-0.9, -0.2, -0.85], [0.9, 2.3, 0.95], 0.16), claw = seen(fur, 0.005); c.add('body', fur);
   // what is thinner than that is made by itself: the paw it waves with, the arm around the disc, its tail and its ears
-  c.add('body', limb([[-0.3, 0.92, 0.06], [-0.5, 1.12, 0.14], [-0.7, 1.4, 0.2], [-0.73, 1.68, 0.24], [-0.73, 1.96, 0.27]], (t) => (0.15 + 0.045 * clamp((t - 0.45) / 0.3)) * tipped(t, 0.17), { n: 16, m: 12, where: atEnds })).add('body', limb([[0.36, 1.05, 0.02], [0.52, 0.86, 0.24], [0.4, 0.68, 0.5], [0.14, 0.6, 0.62]], (t) => 0.135 * tipped(t, 0.18), { n: 9, m: 9, where: atEnds })).add('body', limb([[0.1, 0.2, -0.45], [0.38, 0.14, -0.62], [0.66, 0.2, -0.5], [0.76, 0.42, -0.38], [0.7, 0.58, -0.34]], (t) => 0.105 * tipped(t, 0.11), { n: 15, m: 8, where: atEnds }));
+  const arm = limb([[-0.3, 0.92, 0.06], [-0.5, 1.12, 0.14], [-0.7, 1.4, 0.2], [-0.73, 1.68, 0.24], [-0.73, 1.96, 0.27]], (t) => (0.15 + 0.045 * clamp((t - 0.45) / 0.3)) * tipped(t, 0.17), { n: 16, m: 12, where: atEnds }), paw = seen(arm, 0.016);
+  c.add('body', arm).add('body', limb([[0.36, 1.05, 0.02], [0.52, 0.86, 0.24], [0.4, 0.68, 0.5], [0.14, 0.6, 0.62]], (t) => 0.135 * tipped(t, 0.18), { n: 9, m: 9, where: atEnds })).add('body', limb([[0.1, 0.2, -0.45], [0.38, 0.14, -0.62], [0.66, 0.2, -0.5], [0.76, 0.42, -0.38], [0.7, 0.58, -0.34]], (t) => 0.105 * tipped(t, 0.11), { n: 15, m: 8, where: atEnds }));
   for (const s of [-1, 1]) c.add('body', spun([[0.21, -0.1], [0.17, 0.08], [0.115, 0.22], [0.045, 0.32], [0, 0.335]], 10), { at: [s * 0.37, 1.93, 0.02], turn: [0.06, 0, -s * 0.3], scale: [1, 1, 0.55] }).add('inks', mesh([-0.1, 0, 0, 0.1, 0, 0, 0, 0.21, 0], null, [0, 1, 2]), { at: [s * 0.385, 1.985, 0.122], turn: [-0.18, 0, -s * 0.3], ink: '#e8867c' });
-  const paw = (x, y) => [x, y, 0.27 + sqrt(max(0, 0.196 ** 2 - (x + 0.73) ** 2)) + 0.008]; const at = before(far, 0.012), put = (p, ink, slot = 'inks', n = 1) => c.add(slot, sticker(p, at, n), { ink });
+  const at = before(far, 0.012), put = (p, ink, slot = 'inks', n = 1) => c.add(slot, sticker(p, at, n), { ink });
   for (const s of [-1, 1]) {
     c.add('inks', cord(Array.from({ length: 6 }, (_, i) => { const a = (0.12 + 0.76 * i / 5) * PI; return at(s * 0.24 + 0.1 * cos(a), 1.62 + 0.075 * sin(a)); }), 0.019, 4, 8), { ink: '#1f1a1c' }); put(oval(s * 0.36, 1.5, 0.075, 0.05, 8), '#eb9c92');
     for (const k of [-1, 0, 1]) c.add('inks', cord([at(s * 0.4, 1.545 + k * 0.045 - 0.02), at(s * 0.52, 1.55 + k * 0.075 - 0.02)], 0.008, 3, 2), { ink: '#1f1a1c' });
-    c.add('inks', cord(Array.from({ length: 5 }, (_, i) => { const a = -(0.1 + 0.8 * i / 4) * PI; return at(s * 0.055 + 0.055 * cos(a), 1.485 + 0.045 * sin(a)); }), 0.013, 3, 7), { ink: '#1f1a1c' });
-    for (const k of [-1, 1]) c.add('inks', cord([[s * 0.33 + k * 0.06, 0.2, 0.9], [s * 0.33 + k * 0.06, 0.1, 0.9]].map(([x, y]) => at(x, y)), 0.01, 3, 1), { ink: '#1f1a1c' });
+    c.add('inks', cord(Array.from({ length: 5 }, (_, i) => { const a = -(0.1 + 0.8 * i / 4) * PI; return at(s * 0.055 + 0.055 * cos(a), 1.485 + 0.045 * sin(a)); }), 0.013, 3, 6), { ink: '#1f1a1c' });
+    for (const k of [-1, 1]) c.add('inks', cord([0.2, 0.15, 0.1].map((y) => claw(s * 0.33 + k * 0.06, y)), 0.01, 3, 2), { ink: '#1f1a1c' });
   }
   put(oval(0, 1.525, 0.04, 0.028, 7), '#d8584f'); for (const [x, y, k] of [[-0.73, 1.68, 0.072], [-0.83, 1.79, 0.03], [-0.73, 1.825, 0.03], [-0.63, 1.79, 0.03]]) c.add('inks', sticker(oval(x, y, k, k * 0.95, 8), paw, 1), { ink: '#eb9c92' });
   // a collar with a bell, and the disc
@@ -439,7 +442,8 @@ export function cupcactus() {
   c.add('soil', sticker(oval(0, 0, R - 0.045, R - 0.045, 18), (x, y) => [x, H - 0.1 + 0.02 * sin(x * 9) * cos(y * 8), -y], 2)); for (let i = 0; i < 5; i++) { const a = r() * 2 * PI, q = 0.33 + 0.09 * r(); c.add('inks', ball(0.034 + 0.02 * r(), 6, 4), { at: [q * cos(a), H - 0.075, q * sin(a)], turn: [r() * 3, r() * 3, 0], scale: [1.2, 0.7, 1], ink: ['#d8cfc0', '#a89a86', '#efe9dd'][i % 3] }); }
   const plant = (x, z, w, h, ribs, n, seed, lean = 0) => {
     const y0 = H - 0.12, top = (t) => sqrt(clamp(1 - (1 - min(1, t / 0.4)) ** 2)) * (t < 0.4 ? 0.9 + 0.1 * t / 0.4 : 1) * (t > 0.45 ? sqrt(clamp(1 - ((t - 0.45) / 0.552) ** 2.3)) : 1), at = (t, a, off = 0) => { const q = w * top(t) * (1 + 0.1 * cos(a * ribs)) + off, up = h * t - 0.05 * exp_(-((1 - t) ** 2) / 0.004); return [x + q * cos(a) + lean * up, y0 + up, z - q * sin(a)]; };
-    const N = ribs * 3, pos = [], idx = []; for (let i = 0; i <= n; i++) for (let j = 0; j < N; j++) { pos.push(...at(0.12 + 0.88 * sin(i / n * PI / 2) ** 0.95, (j / N) * 2 * PI)); if (i) { const a = (i - 1) * N + j, b = (i - 1) * N + (j + 1) % N; idx.push(a, b, a + N, b, b + N, a + N); } } c.add('plant', mesh(pos, null, idx));
+    const N = ribs * 3, pos = [], idx = []; for (let i = 0; i < n; i++) for (let j = 0; j < N; j++) { pos.push(...at(0.12 + 0.88 * sin(i / n * PI / 2) ** 0.95, (j / N) * 2 * PI)); if (i) { const a = (i - 1) * N + j, b = (i - 1) * N + (j + 1) % N; idx.push(a, b, a + N, b, b + N, a + N); } } const up = h - 0.05; pos.push(x + lean * up, y0 + up, z); for (let j = 0; j < N; j++) idx.push((n - 1) * N + j, (n - 1) * N + (j + 1) % N, n * N); // all ribs meet in one point
+    c.add('plant', mesh(pos, null, idx));
     for (let k = 0; k < ribs; k++) for (let i = 0; i < seed; i++) { const a = (k / ribs) * 2 * PI, t = 0.3 + 0.62 * (i + (k % 2) * 0.5) / seed, p = V(...at(t, a, 0.0)), n_ = V(cos(a), (t - 0.45) * 1.7, -sin(a)).normalize(), s = V(-sin(a), 0, -cos(a)), u = V().crossVectors(n_, s), tri = [], ids = []; for (let q = 0; q < 4; q++) { const g = q / 4 * 2 * PI + 0.4, d = n_.clone().multiplyScalar(0.075).addScaledVector(s, 0.06 * cos(g)).addScaledVector(u, 0.06 * sin(g)), e = s.clone().multiplyScalar(0.006).addScaledVector(u, 0.004), o = tri.length / 3; tri.push(...p.clone().sub(e).toArray(), ...p.clone().add(e).toArray(), ...p.clone().add(d).toArray()); ids.push(o, o + 1, o + 2, o, o + 2, o + 1); } c.add('inks', mesh(tri, Array.from({ length: tri.length / 3 }, () => n_.toArray()).flat(), ids), { ink: '#f4ecd4' }); }
     return (t, a, off) => at(t, a, off);
   };
