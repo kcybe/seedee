@@ -192,7 +192,8 @@ const full = (room, t) => (isShelf(t) || t === room.board ? null : isWindow(t) ?
  */
 export function trouble(room, t, to, on = riders(room, t)) { return ask(room, t, to, on, on); }
 function ask(room, t, to, on, along) {
-  const down = !to && t.low; to = to ? { ...t, ...to } : t; const [x, z] = to.at.map(round), no = full(room, t); if (no) return no; if (isShelf(t) && !rows(room)) return null; if (onSide(to)) { const f = wall(room, t, to, SLACK / 2); return f.why(x, z + f.up); }
+  if (isShelf(t) && !to && !rows(room)) return null; // a shelf without records isn't seen, so it's in nobody's way, but it's put where the first of them will fit
+  const down = !to && t.low; to = to ? { ...t, ...to } : t; const [x, z] = to.at.map(round), no = full(room, t); if (no) return no; if (onSide(to)) { const f = wall(room, t, to, SLACK / 2); return f.why(x, z + f.up); }
   const see = look(room, t), top = PIECES[t.is].tops && !down && topAt(see.all, [x, z]); return (top ? surface(room, t, to, SLACK, see, LEAN, top) : floor(room, t, to, SLACK, see, on, LEAN, along)).why(x, z);
 }
 /** The first thing that can't be where it is, and why. Each answers for itself. */
