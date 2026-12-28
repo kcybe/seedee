@@ -229,7 +229,7 @@ export class World {
     for (const [t, o] of this.furniture) if (!seen.has(t)) this.drop(t, o);
     this.burns = [...this.furniture.values()].some((o) => PIECES[o.userData.is].burns);
     // how far to both sides of the player one has to see for what stands near it, and if little of the light of the room gets there, there is more of the look's
-    this.beside = Math.max(0, ...riders(doc, doc.board).map((t) => { const [u] = this.onBoard(standing(doc, t)), r = Math.max(...sizeOf(t)) / 2; return Math.abs(u) - r < 2.6 ? Math.abs(u) + r + 0.15 : 0; }));
+    this.beside = Math.max(0, ...riders(doc, doc.board).map((t) => { const [u, z] = this.onBoard(standing(doc, t)), r = Math.max(...sizeOf(t)) / 2; return Math.abs(u) - r < 2.6 ? (Math.abs(u) + r) / (1 - (z + 0.25) * TAN / 3.3) + 0.1 : 0; /* what is nearer to us is larger */ }));
     this.fore = riders(doc, doc.board).some((t) => { const [u, v] = this.onBoard(standing(doc, t)); return Math.abs(u) < 2 && v > 1.5; }) ? 1 : 0; // the name of the disc in front is written where that would be
     this.dim = this.lack(b);
     this.setLamps(); this.stir();

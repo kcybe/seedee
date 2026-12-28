@@ -117,7 +117,7 @@ suite('every player there is, in a room', (it) => [
 
 // Time goes on in steps of its own here, 17 ms each, and what is drawn is counted.
 const clocked = (a) => a.page.evaluate(() => {
-  const { gsap, stage, tick } = __cd, w = window.__visit.world, count = { whole: 0, player: 0, at: null }, { draw, drawPlayer } = w; let now = performance.now(); window.runs = (yes) => stage.renderer.setAnimationLoop(yes ? () => tick(now += 17) : null); window.runs(false);
+  const { gsap, stage, tick } = __cd, w = window.__visit.world, count = { whole: 0, player: 0, at: null }, { draw, drawPlayer } = w; let now = performance.now(); window.runs = (yes) => { stage.renderer.setAnimationLoop(yes ? () => tick(now += 17) : null); gsap.ticker[yes ? 'add' : 'remove'](gsap.updateRoot); }; /* both clocks, or the real one would set this one back */ window.runs(false);
   w.draw = function (...by) { count.whole++; count.at = w.player.platter.rotation.y; return draw.apply(this, by); }; w.drawPlayer = function () { count.player++; count.at = w.player.platter.rotation.y; return drawPlayer.call(this); };
   window.goes = (n, until) => { count.whole = count.player = 0; for (let i = 0; i < n && !until?.(count); i++) { gsap.updateRoot(gsap.globalTimeline.time() + 0.017); tick(now += 17); } return { ...count, old: count.at !== w.player.platter.rotation.y }; };
 });
