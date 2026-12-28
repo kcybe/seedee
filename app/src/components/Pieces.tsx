@@ -10,6 +10,7 @@ import { Shut } from './Shut';
 import './pieces.css';
 
 export type Cell = [number, number];
+/** A thing in the room, as lounge/places.js has it. The records on the wall are one too, without an `is`. */
 export type Thing = { is: string; at: Cell; deg?: number; side?: string; tint: string; size?: string; disc?: string | null; cell?: Cell; low?: boolean };
 export type Tints = Record<string, [string, string]>;
 export interface Def { name: string; also?: string[]; kind: string; part?: string; style?: string; tints: Tints; size: [number, number]; high?: number; any?: boolean; floor?: boolean; wall?: boolean; lies?: boolean; hangs?: number; tops?: boolean; top?: number; holds?: boolean; fixed?: boolean; lamp?: object; round?: boolean }

@@ -2,10 +2,8 @@
 // is allowed in lounge/places.js; this keeps the two and the room that is drawn together. After every one of these the room is as it may be, so it can always be saved.
 import { FEEL, Hold, angleAt, eighth, nudge, pullTurn, turnTo, whereIs } from '~/lounge/moving.js';
 import { carry, degrees, nearest, riders, shelfOf, standing, trouble } from '~/lounge/places.js';
+import type { Cell, Thing } from './Pieces';
 
-export type Cell = [number, number];
-/** A thing in the room, as lounge/places.js has it. The records on the wall are one too, without an `is`. */
-export type Thing = { is: string; at: Cell; deg?: number; side?: string; tint: string; size?: string; disc?: string | null; cell?: Cell; low?: boolean };
 export type Line = { at: number; how: string };
 export interface Eye { ray(x: number, y: number): [number[], number[]]; spot(p: number[]): Cell }
 interface Place { at: Cell; deg?: number; side?: string; size?: string; on: Line[]; why: string | null; bad?: boolean }
@@ -68,6 +66,8 @@ export class Moves {
   /** A new piece comes in under a pointer. It has to be in the room already. */
   bring(t: Thing, was: Was, finger: boolean) { this.held = { ...was, t, from: [0, 0], finger, isNew: true }; }
   remember = () => this.was();
+  /** What is new was carried out of the room again. The room is as it was, and it can come in another time. */
+  away() { const h = this.held, { w } = this; if (!h) return; this.held = null; this.undo(h); w.out(h.t); h.t.at = [-50, -50]; w.sel = null; this.show(); }
   /** The pointer is here now. What that means is only asked when the next picture is drawn (`tick`). */
   to(x: number, y: number, free: boolean) { const on = this.held ?? this.spin; if (!on) return; on.to = [x, y, free]; this.w.world.wake?.(); }
   /** Before every picture. */

@@ -1,6 +1,6 @@
 // How a lounge is written down, the furnished rooms, and what every piece has to keep to. Nothing is drawn here.
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
-import { LAMPS, LEDGE, MOST, firstTrouble, lampsIn, readRoom, standing, trouble, writeRoom, known } from '../src/lounge/doc.js'; import { PLACES } from '../src/lounge/grid.js'; import { cellAt, findCell, firstWrong, hookAt, indoors, wrong, put, rest } from '../src/lounge/steps.js';
+import { LAMPS, LEDGE, MOST, carry, findPlace, firstTrouble, lampsIn, nearest, readRoom, standing, trouble, writeRoom, known } from '../src/lounge/doc.js'; import { PLACES, trouble as before } from '../src/lounge/grid.js';
 import { Box3 } from 'three'; import { FLOORS, WALLS } from '../src/lounge/finishes.js'; import { KINDS, PIECES, build, shapeOf } from '../src/lounge/pieces.js'; import { stock } from '../src/lounge/records.js'; import { ROOMS, begin } from '../src/lounge/rooms.js'; import { SHELLS } from '../src/lounge/shells.js'; import { whenScanned } from '../src/lounge/stuff.js'; import { isColour, tintFor } from '../src/lounge/tints.js'; import { readLook } from '../src/lib/looks.ts';
 
 const DISCS = Array.from({ length: 30 }, (_, i) => ({ id: `disc-${i}`, title: `Record ${i}`, artist: 'Nobody', theme: {} })), ids = DISCS.map((d) => d.id); stock(DISCS, () => {});
@@ -39,7 +39,7 @@ test('every furnished room can be read, is complete, and nothing in it stands in
   assert.ok('empty' in ROOMS);
   for (const [k, r] of Object.entries(ROOMS)) {
     const a = readRoom(begin(k, ids)), w = writeRoom(a); assert.ok(r.name && r.line, `${k}: a name and a line`); assert.equal(w.things.length, r.room.things.length, `${k}: things in it are unknown`); assert.equal(w.wall.length, r.room.wall.length, `${k}: on the wall`);
-    const f = firstTrouble(a) ?? firstWrong(a); assert.equal(f, null, f && `${k}: ${f[0].is} at ${f[0].at}: ${f[1]}`); assert.ok(lampsIn(a) <= LAMPS, `${k}: lamps`);
+    const f = firstTrouble(a); assert.equal(f, null, f && `${k}: ${f[0].is} at ${f[0].at}: ${f[1]}`); assert.ok(lampsIn(a) <= LAMPS, `${k}: lamps`);
     for (const t of [...r.room.things, ...r.room.wall]) assert.equal(tintFor(PIECES[t.is], t.tint), t.tint ?? tintFor(PIECES[t.is]), `${k}: the colour of ${t.is}`);
     assert.ok(readRoom(begin(k, [])), `${k}: for somebody without records`);
   }
@@ -52,11 +52,11 @@ test('each kind of light has places for the sideboard, and one can move from any
   for (const [k, S] of Object.entries(SHELLS)) { assert.ok(S.name && S.places.length && S.places.every((p) => p in PLACES), k); assert.ok(isColour(S.wall), k); assert.ok(readRoom(room({ shell: k, look: S.look })), k); }
 });
 test('things keep out of walls and of each other', () => {
-  const d = readRoom(room({ things: [chair, { is: 'sidetable', at: [4, 7], turn: 0 }] })), small = on('cushion', [9, 6]), at = findCell(d, small); assert.ok(at); assert.equal(wrong(d, on('cushion', at)), null); assert.match(wrong(d, on('armchair', [9, 6], 45)), /armchair is in the way/); assert.match(wrong(d, on('armchair', [0, 6], 45)), /wall/);
+  const d = readRoom(room({ things: [chair, { is: 'sidetable', at: [4, 7], turn: 0 }] })), small = on('cushion', [9, 6]), at = findPlace(d, small); assert.ok(at); assert.equal(trouble(d, { ...small, at }), null); assert.match(trouble(d, on('armchair', [9, 6], 45)), /armchair is in the way/); assert.match(trouble(d, on('armchair', [0, 6], 45)), /wall/);
   assert.equal(standing(d, on('tablelamp', [4, 7])).y, PIECES.sidetable.top, 'a lamp stands on the table');
-  const lamp = on('tablelamp', [4, 6]), table = on('sidetable', [4, 6]), e = readRoom(room()); e.things.push(lamp, table); put(e, table, [4, 7]); assert.deepEqual(lamp.at, table.at, 'it is taken along'); lamp.cell = [4, 8]; e.things.pop(); rest(e); assert.deepEqual(lamp.at, [10, 20], 'and is where it would be without the table when that is gone');
-  for (const x of [0, 4, 13]) for (const y of [0, 6, 11]) for (let turn = 0; turn < 8; turn++) { const n = indoors(on('armchair', [x, y], turn * 45), [x, y]); assert.ok(readRoom(room({ things: [{ ...chair, turn, at: n }] })), `${n}`); assert.notEqual(wrong({ ...d, things: [] }, on('armchair', n, turn * 45)), 'The wall is in the way'); }
-  assert.deepEqual(indoors(on('armchair', [7, 6], 45), [7, 6]), [7, 6]); assert.deepEqual(cellAt(-99, 99), [0, 11]); assert.deepEqual(hookAt(99, -9), [32, 0]);
+  const lamp = on('tablelamp', [4, 6]), table = on('sidetable', [4, 6]), e = readRoom(room()); e.things.push(lamp, table); carry(e, table, { at: [10, 17.5] }); assert.deepEqual(lamp.at, table.at, 'it is taken along'); e.things.pop(); assert.equal(standing(e, lamp).y, 0, 'and stands on the floor when the table is gone');
+  for (const x of [0, 4, 13]) for (const y of [0, 6, 11]) for (let turn = 0; turn < 8; turn++) { const t = on('armchair', [x, y], turn * 45), n = findPlace({ ...d, things: [] }, t); assert.ok(readRoom(room({ things: [{ ...chair, turn, at: [x, y], exact: [...n, turn * 45] }], finish: { needs: '0.9.0' } })), `${n}`); assert.equal(trouble({ ...d, things: [] }, { ...t, at: n }), null); }
+  assert.deepEqual(nearest({ ...d, things: [] }, on('armchair', [7, 6], 45), {}), [17.5, 15], 'where there is room it stays');
 });
 
 // Triangles and materials a piece may have: big soft ones, other big ones, small ones (that stand on tables). Two of the first pieces are a little over; they may not get heavier. The figure of Seedee has round eyes and a disc, and is looked at from close by.
@@ -74,7 +74,7 @@ for (const [is, d] of Object.entries(PIECES)) test(`the piece ${is}`, (c) => {
 
 const TABLES = Object.entries(PIECES).filter(([, d]) => d.top && !d.fixed), SMALL = Object.entries(PIECES).filter(([, d]) => d.tops), bounds = (is) => Object.values(shapeOf(is)).reduce((b, g) => { g.computeBoundingBox(); return b.union(g.boundingBox); }, new Box3());
 test('whatever stands on tables finds room on every one of them, and on the sideboard', () => {
-  assert.ok(TABLES.length > 5 && SMALL.length > 20); const at = [7, 6], of = (...things) => { const r = readRoom(room({ things })), t = r.things.at(-1); return [r, t, wrong(r, t) ?? trouble(r, t)]; }; // by the old rules and by those of now
+  assert.ok(TABLES.length > 5 && SMALL.length > 20); const at = [7, 6], of = (...things) => { const r = readRoom(room({ things })), t = r.things.at(-1); return [r, t, before(room({ things }), things.at(-1)) ?? trouble(r, t)]; }; // by the old rules and by those of now
   for (const [is, d] of SMALL) {
     const [r, t, why] = of({ is, at: [5, 1], turn: 0, tint: tintFor(d) }), on = standing(r, t); assert.equal(on.of, r.board, is); assert.equal(on.y, PIECES.sideboard.top); assert.equal(why, null, is);
     for (const [table, T] of TABLES) for (let turn = 0; turn < 8; turn++) { const [r, u, why] = of({ is: table, at: [...at], turn: 0 }, { is, at: [...at], turn }), s = standing(r, u); assert.deepEqual([s.of, s.y], [r.things[0], T.top], `${is} on ${table}`); assert.equal(why, null, `${is} on ${table}`); }

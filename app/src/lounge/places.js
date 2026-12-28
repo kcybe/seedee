@@ -1,7 +1,7 @@
 // Where the things in a room are, and where they may be. A room is what `readRoom` gives (doc.js):
 //   board      { is: 'sideboard', at: [x, z], deg, tint }
 //   things     all there is in it, in one list: { is, at: [x, z], deg, tint, size? }, or on a wall { is, side, at: [along, up], tint, size?, disc? }. `size` is 's', 'l' or 'xl'.
-//              `cell` and `low` are only there where something is as versions up to 0.8.0 left it (steps.js): `low` stands on the floor, although there is a table over it
+//              `cell` and `low` are only there where something is as versions up to 0.8.0 left it: `low` stands on the floor, although there is a table over it
 //   windows    [{ is, side, at: [along, up], size: [w, h], tint? }], or null: that of its light (windows.js)
 //   shelf      { side, at: [along, up] } where the records hang, or null: over the sideboard
 //   shell, look, finish, ledge
