@@ -74,7 +74,11 @@ const decorate = async ({ s, on }, viewport, { room = ROOM, ...how } = {}) => {
 };
 const open = async (a) => { await all(a).click(); await grid(a).waitFor(); }, shut = (a) => grid(a).waitFor({ state: 'detached' });
 const fingers = async (a) => { const c = await a.context.newCDPSession(a.page), send = (type, at = []) => c.send('Input.dispatchTouchEvent', { type, touchPoints: at.map(([x, y], id) => ({ id, x, y })) }); return { down: (...at) => send('touchStart', at), move: (...at) => send('touchMove', at), up: () => send('touchEnd') }; };
-const middle = async (locator) => { const b = await locator.boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; }, room = (a) => a.page.locator('.deco-floor').boundingBox(), clear = (a) => room(a).then((r) => [r.x + r.width * 0.3, r.y + r.height * 0.85]);
+// Where something is once it has come to rest: the grid slides in after a tenth of a second, and after a swipe the list still rolls on.
+const middle = (locator) => locator.evaluate(async (el) => {
+  let was, still = performance.now(); const { x, y, width, height } = await new Promise((ok) => (function look() { const b = el.getBoundingClientRect(), now = performance.now(); if (!was || b.x !== was.x || b.y !== was.y) still = now; was = b; if (now - still > 250) ok(b); else requestAnimationFrame(look); })());
+  return [x + width / 2, y + height / 2];
+}), room = (a) => a.page.locator('.deco-floor').boundingBox(), clear = (a) => room(a).then((r) => [r.x + r.width * 0.3, r.y + r.height * 0.85]);
 
 suite('all the pieces', (it) => [
   it('open beside the room, which stays in sight, and what is pressed lands in it, chosen', async (t) => {
@@ -142,7 +146,7 @@ suite('getting a piece out of the grid', (it) => [
   }),
   it('by a finger sideways or after a rest, while up and down it scrolls', async (t) => {
     const a = await decorate(t, PHONE), f = await fingers(a), top = () => a.page.locator('.deco-all-of-it').evaluate((el) => el.scrollTop); await open(a);
-    let [x, y] = await middle(piece(a, 'Shell chair')); await f.down([x, y]); for (let i = 1; i <= 8; i++) await f.move([x + 2, y - 20 * i]); await f.up(); await until(async () => await top() > 60); assert.deepEqual(await here(a), ['armchair'], 'that was only scrolling'); await a.page.locator('.deco-all-of-it').evaluate((el) => { el.scrollTop = 0; });
+    let [x, y] = await middle(piece(a, 'Shell chair')); await f.down([x, y]); for (let i = 1; i <= 8; i++) await f.move([x + 2, y - 20 * i]); await f.up(); await until(async () => await top() > 60); assert.deepEqual(await here(a), ['armchair'], 'that was only scrolling'); await middle(piece(a, 'Shell chair')); /* it rolls on, also from where it is put */ await a.page.locator('.deco-all-of-it').evaluate((el) => { el.scrollTop = 0; });
     const drop = await clear(a); [x, y] = await middle(piece(a, 'Bench')); await f.down([x, y]); for (let i = 1; i <= 4; i++) await f.move([x - 14 * i, y]); await a.page.locator('.deco[data-holding]').waitFor(); await f.move([x - 60, y - 60]); await f.move(drop); await until(async () => (await here(a)).includes('bench')); await f.up(); await shut(a); assert.equal(await chosen(a), 'Bench'); assert.equal((await here(a)).length, 2);
     await a.page.keyboard.press('Escape'); await open(a); [x, y] = await middle(piece(a, 'Floor cushion')); await f.down([x, y]); await a.page.locator('.deco-ghost').waitFor(); await f.move([x, y - 40]); await a.page.locator('.deco[data-holding]').waitFor(); await f.up(); await a.page.locator('.deco[data-holding]').waitFor({ state: 'detached' }); assert.equal(await grid(a).count() + (await here(a)).filter((is) => is === 'cushion').length, 1, 'over the room it stays there, and otherwise the sheet comes back');
   }),

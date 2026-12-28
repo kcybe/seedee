@@ -9,7 +9,7 @@ import { launch } from './browser.js';
 
 process.env.SEEDEE_SERVER = 'http://127.0.0.1:9'; // nobody is there: what a closing page still sends must not reach a server that happens to run here
 export let home;
-let vite, browser;
+let vite, browser; const servers = new Set(); // those that still run
 before(async () => {
   [vite, browser] = await Promise.all([
     createServer({ root: path.resolve(import.meta.dirname, '..'), logLevel: 'error', cacheDir: `node_modules/.vite-test/${path.basename(process.argv[1])}`, server: { port: 0, host: '127.0.0.1', hmr: false, watch: null, proxy: {} } }).then((s) => s.listen()),
@@ -20,7 +20,8 @@ before(async () => {
   await page.route('**/api/**', (route) => route.abort()); // not to a server that happens to run here
   await page.goto(home); await page.waitForLoadState('networkidle'); await page.close();
 });
-after(async () => { await browser?.close(); await vite?.close(); });
+// A test whose time ran out may wait for the browser for ever, and then nobody but this closes its server, which would keep the file from ending.
+after(async () => { await browser?.close(); await vite?.close(); await Promise.all([...servers].map((s) => s.close())); });
 
 // The app on a new device, on the server `s`. `as` is somebody with an account who is signed in there. With the
 // `context` of another one it is a second tab on that device. `calm`: somebody who doesn't like to see things move. `first` runs in the page before the app does.
@@ -59,11 +60,11 @@ async function device(s, { as, at = '/', scans, context, viewport = { width: 900
 // Tests that run side by side. A job gets the server `s`, and `on(how)` to open the app on a new device.
 export const suite = (name, jobs, timeout = 90_000) => test(name, { concurrency: 5, timeout }, async (t) => {
   const it = (name, job, env) => t.test(name, async () => {
-    const s = await stack({ SEEDEE_ORIGINS: home, ...env }), open = [];
+    const s = await stack({ SEEDEE_ORIGINS: home, ...env }), open = []; servers.add(s);
     try {
       await job({ s, on: async (how) => { const d = await device(s, how); open.push(d); return d; } });
       assert.deepEqual(open.flatMap((d) => d.errors), []);
-    } finally { await Promise.all(open.map((d) => d.context.close())); await s.close(); }
+    } finally { try { await Promise.all(open.map((d) => d.context.close())); } finally { await s.close(); servers.delete(s); } }
   });
   await Promise.all(jobs(it));
 });

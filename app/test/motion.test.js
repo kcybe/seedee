@@ -127,4 +127,4 @@ suite('motion', (it) => [
       does.go(3); does.ends(13);
     }, seed, null);
   })),
-], 180_000);
+], 300_000); // two to three minutes, and more on a busy computer
