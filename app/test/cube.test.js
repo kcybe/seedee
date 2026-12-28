@@ -7,7 +7,7 @@ const seen = async (s, name, more) => { const p = await s.member(name), r = awai
 const cube = (a) => a.page.locator('.room-cube'), ready = (a) => a.page.waitForFunction(() => document.querySelector('.room-cube:not([aria-busy])'));
 const inside = (a) => a.page.waitForFunction(() => document.body.dataset.lounge === 'room'), outside = (a) => a.page.waitForFunction(() => !document.body.dataset.lounge && !window.__visit.flying);
 // The camera moves as it does where it is drawn, and this writes down where it was in each picture.
-const flies = (a) => a.page.evaluate(() => { const v = window.__visit, w = v.world, { tick } = v; window.__noDraw = false; w.draw = w.drawPane = () => {}; window.way = []; v.tick = function (now) { tick.call(this, now); if (this.flying) window.way.push([this.open, performance.now()]); }; });
+const flies = (a) => a.page.evaluate(() => { const v = window.__visit, w = v.world, { tick } = v; window.__noDraw = false; w.draw = w.drawPane = w.drawPlayer = () => {}; window.way = []; v.tick = function (now) { tick.call(this, now); if (this.flying) window.way.push([this.open, performance.now()]); }; });
 // How long a flight took as the camera has it, which doesn't make up for a picture that came late (visit.js, tick).
 const clock = (w) => w.slice(1).reduce((ms, [, t], i) => ms + Math.min(50, t - w[i][1]), 0);
 const way = (a) => a.page.evaluate(() => window.way.splice(0)), steps = (w) => w.slice(1).map(([p], i) => Math.abs(p - w[i][0]));
