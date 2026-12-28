@@ -14,3 +14,9 @@
 .deco-pill { flex: none; height: 36px; padding: 0 16px; border-radius: 18px; background: var(--fill); font-weight: 600; white-space: nowrap; } .deco-about > .deco-sizes + .deco-dots { margin-right: auto; }
 @media (hover: hover) { .deco-pill:hover { background: var(--pressed); } .deco-plain[aria-pressed=true]:hover { background: var(--ink) !important; } }
 @media (max-width: 700px) { .deco-pill { align-self: start; height: 44px; border-radius: 22px; } .deco-sizes button { flex: 1; } }
+
+/* On a phone on its side what one chooses from lies over the room. It isn't there while something is held, and while a place is asked for there is only the line about that, at the very bottom. */
+@media (max-height: 500px) and (min-width: 701px) {
+  .deco-foot > * { transition: opacity .15s; } .deco[data-moving=held] .deco-foot > * { opacity: 0; }
+  .deco[data-moving=asked] .deco-foot { display: flex; flex-direction: column; justify-content: end; } .deco[data-moving=asked] .deco-tray > :not(.deco-head) { display: none; } .deco[data-moving=asked] .over-arrows { bottom: 60px; }
+}

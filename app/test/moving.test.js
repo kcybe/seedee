@@ -101,6 +101,14 @@ test('something small goes onto the table one points at, and what stands on a ta
   }
 });
 
+test('whoever points at a sofa with something small means the floor before it, and past it the floor behind', () => {
+  for (const eye of EYES) for (const deg of [0, 30]) {
+    const sofa = piece('sofa', [12, 13], deg), vase = piece('gramophone', [16, 24]), room = into(empty(), sofa, vase), to = (p) => { const hold = new Hold(room, vase, eye, eye.spot(footOf(room, vase))); return hold.to(...eye.spot(p)).at; }, front = 13 + sizeOf(sofa)[1] / 2;
+    for (const y of [1, 3, 5]) { const at = to([12, y, deg ? 13 : front]); assert.ok(at[1] > 13, `${deg} ${y}: ${at}`); } // the front, the seat and the back
+    const [x, z] = to([28, 0, 6]); assert.ok(z < 13 && x > 25, 'what one sees of the floor behind it is meant');
+  }
+});
+
 test('on the walls: over the middle of the sofa, beside each other, and from one wall to the next', () => {
   const [eye] = EYES, sofa = piece('sofa', [20, 4.7]), t = hung('frame', 'back', [6, 18]), room = into(empty({ board: { is: 'sideboard', at: [2.7, 13], deg: 90, tint: 'oak' } }), sofa, t), px = 1 / off(eye.spot([20, 14, 0]), eye.spot([21, 14, 0]));
   let { got } = drag(room, t, eye, [eye.spot([20 + 6 * px, 14, 0])]); assert.equal(t.at[0], 20); assert.ok(got.on.some((l) => l.of === sofa)); const [[a, b]] = marks(room, t, got.on.filter((l) => l.of === sofa)); assert.equal(a[0], 20); assert.equal(b[1], 0, 'down to it');

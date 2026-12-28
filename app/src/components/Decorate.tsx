@@ -94,9 +94,13 @@ class Work {
     const { doc, world, sel } = this, d = defs[t.is], mine = sel && !sel.side && sel.is && defs[sel.is].tops ? topOver(doc, sel.at) : sel, mid = world.onFloor(world.w / 2, world.h * 0.55), near: Cell = d.wall ? [W / 2 + clamp(world.look.x, -10, 10), 14] : [W / 2 + (mid?.x ?? 0), D / 2 + clamp(mid?.z ?? 0, -8, 8)], off = (o: Thing) => (o === mine ? -1 : Math.hypot(o.at[0] - near[0], o.at[1] - near[1]));
     const place = (at: Cell, far: number) => nearest(doc, t, { at }, far) as Cell | null;
     if (d.tops) for (const o of this.all.filter((o) => defs[o.is].top).sort((a, b) => off(a) - off(b))) {
-      // the middle of it, and then more and more to the sides
-      const [w, l] = sizeOf(o), a = radians(o.deg), c = Math.cos(a), n = Math.sin(a), spots: Cell[] = [];
-      for (const [i, j] of ON) { const x = i * w, z = j * l, at = place([o.at[0] + x * c + z * n, o.at[1] - x * n + z * c], 2.5); if (at && topOver(doc, at) === o && !spots.some((s) => Math.hypot(s[0] - at[0], s[1] - at[1]) < 0.5)) { spots.push(at); yield at; } }
+      // the middle of it, and then more and more to the sides. Where it stands free comes before where others push it aside, or they would all end up in one heap
+      const [w, l] = sizeOf(o), a = radians(o.deg), c = Math.cos(a), n = Math.sin(a), pushed: Cell[] = [];
+      for (const [i, j] of ON) {
+        const x = i * w, z = j * l, to: Cell = [o.at[0] + x * c + z * n, o.at[1] - x * n + z * c], at = place(to, 2.5); if (!at || topOver(doc, at) !== o) continue;
+        if (Math.hypot(at[0] - to[0], at[1] - to[1]) < 0.3) yield at; else pushed.push(at);
+      }
+      yield* pushed;
     }
     const first = place(near, Infinity); if (!first) return; yield first;
     for (const [x, z] of d.lies ? [] : AROUND) { const at = place(d.wall ? [near[0] + x, 14 + z / 4] : [W / 2 + x, D / 2 + z], 8); if (at) yield at; }
@@ -343,9 +347,9 @@ export function Decorate({ world, doc, mine, change, done, tray }: { world: Worl
   </>;
 
   return (
-    <div className="deco" ref={root} data-holding={!!(moves.held?.up || moves.spin || w.coming) || undefined} data-beside={beside || undefined}>
+    <div className="deco" ref={root} data-holding={!!(moves.held?.up || moves.spin || w.coming) || undefined} data-moving={moves.held?.up && !w.coming ? 'held' : placing ? 'asked' : undefined} data-beside={beside || undefined}>
       <div ref={floor} className="deco-floor" tabIndex={0} role="application" aria-label={`Your room. ${sel ? `${name} ${onWall ? 'are' : 'is'} chosen.` : `${w.doc.things.length} things in it.`}`} aria-describedby="deco-how" onPointerDown={press} onPointerMove={drag} onPointerUp={lift} onPointerCancel={lift} onContextMenu={(e) => e.preventDefault()} />
-      <Over desk={w} moves={moves} world={world} turns={!!def && !def.wall} name={name ?? ''} />
+      <Over desk={w} moves={moves} world={world} turns={!!def && !def.wall && !placing /* there are buttons for it, and four arrows where it would be */} name={name ?? ''} />
       {placing && sel && <Arrows moves={moves} wall={!!sel.side} />}
       {small && <div className="deco-top">{ends}</div>}
       <p id="deco-how" className="deco-how">{sel ? 'Arrows move it, with Shift by more. R turns it, comma and full stop turn it a little. Delete removes it, Escape lets go.' : 'Arrows look about. Choose a thing under In this room.'}</p>

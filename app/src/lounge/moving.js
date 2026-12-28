@@ -38,18 +38,23 @@ const inOf = (o, x, z) => { const a = radians(o.deg), c = Math.cos(a), s = Math.
 // ---------- what a pointer means ----------
 // The floor, or the height at which something hangs. Over the top of it one looks at the back wall, and then it is meant to be there.
 function flat(ray, y) { const p = cut(ray, 1, y); if (p && p[2] >= 0) return [p[0], p[2]]; const q = cut(ray, 2, 0); return q ? [q[0], 0] : null; }
-// Something small goes onto the table one points at. Before the front of a table it is the edge of it that is meant, or the floor before it, whichever is nearer.
+// Where the way from a to b, both as seen from the middle of a thing, is over it: from which part of it to which, or null.
+function over([x, z], b, [w, d], round) {
+  const g = [b[0] - x, b[1] - z]; let lo = 0, hi = 1;
+  if (round) { const A = g[0] ** 2 + g[1] ** 2, B = x * g[0] + z * g[1], q = B * B - A * (x * x + z * z - w * w); if (q < 0 || !A) return null; lo = Math.max(0, (-B - Math.sqrt(q)) / A); hi = Math.min(1, (-B + Math.sqrt(q)) / A); }
+  else for (const [a, g_, r] of [[x, g[0], w], [z, g[1], d]]) { if (Math.abs(g_) < 1e-9) { if (Math.abs(a) > r) return null; continue; } const s = [(-r - a) / g_, (r - a) / g_].sort((p, q) => p - q); lo = Math.max(lo, s[0]); hi = Math.min(hi, s[1]); }
+  return lo <= hi ? [lo, hi] : null;
+}
+// Something small goes onto the table one points at. Before the front of a table it is the edge of it that is meant, or the floor before it, whichever is nearer. And whoever points at a sofa means the
+// floor before it: behind it nobody would find the thing again.
 function under(room, t, ray) {
-  const down = cut(ray, 1, 0) ?? cut(ray, 2, 0); let best = null; if (!down) return null; const [from] = ray, off = (p) => Math.hypot(p[0] - from[0], p[1] - from[1], p[2] - from[2]);
+  const down = cut(ray, 1, 0) ?? cut(ray, 2, 0); let best = null; if (!down) return null; const [from] = ray, off = (p) => Math.hypot(p[0] - from[0], p[1] - from[1], p[2] - from[2]), at = (p, k) => p.map((v, i) => v + (down[i] - v) * k);
+  const x = down[0] - from[0], z = down[2] - from[2], far = Math.hypot(x, z) || 1, half = Math.max(...sizeOf(t)) / 2, before = (q, by) => [q[0] + x * by / far, q[2] + z * by / far], take = (q, to) => { if (!best || off(q) < best.off) best = { off: off(q), at: to }; };
   for (const o of [room.board, ...room.things]) {
-    const { top, round } = PIECES[o.is]; if (!top || o === t) continue; const p = cut(ray, 1, top); if (!p) continue; const [w, d] = sizeOf(o).map((v) => v / 2), a = inOf(o, p[0], p[2]), b = inOf(o, down[0], down[2]);
-    if (round ? Math.hypot(...a) <= w : Math.abs(a[0]) <= w && Math.abs(a[1]) <= d) { if (!best || off(p) < best.off) best = { off: off(p), at: [p[0], p[2]] }; continue; }
-    // from over it down to the floor: where that goes in under the top
-    const g = [b[0] - a[0], b[1] - a[1]]; let k = null;
-    if (round) { const A = g[0] ** 2 + g[1] ** 2, B = a[0] * g[0] + a[1] * g[1], q = B * B - A * (a[0] ** 2 + a[1] ** 2 - w * w); if (q >= 0 && A) k = (-B - Math.sqrt(q)) / A; }
-    else { let lo = 0, hi = 1; [w, d].forEach((r, i) => { if (Math.abs(g[i]) < 1e-9) { if (Math.abs(a[i]) > r) hi = -1; return; } const s = [(-r - a[i]) / g[i], (r - a[i]) / g[i]].sort((x, y) => x - y); lo = Math.max(lo, s[0]); hi = Math.min(hi, s[1]); }); if (lo <= hi) k = lo; }
-    if (k === null || k < 0 || k > 1) continue; const q = p.map((v, i) => v + (down[i] - v) * k); if (best && off(q) >= best.off) continue;
-    const x = down[0] - p[0], z = down[2] - p[2], by = (q[1] > top / 2 ? 0.02 : -Math.max(...sizeOf(t)) / 2) / Math.hypot(x, z); best = { off: off(q), at: [q[0] + x * by, q[2] + z * by] };
+    const { top, round, high } = PIECES[o.is], half_ = sizeOf(o).map((v) => v / 2); if (o === t || o.side) continue; const b = inOf(o, down[0], down[2]);
+    if (!top) { const k = large(o) && !defOf(o).lies && over(inOf(o, from[0], from[2]), b, half_, round); if (k && k[0] > 0 && at(from, k[1])[1] <= high) take(at(from, k[0] + (k[1] - k[0]) * clamp((at(from, k[0])[1] - high) / (at(from, k[0])[1] - at(from, k[1])[1] || 1), 0, 1)), before(at(from, k[0]), -half)); continue; }
+    const p = cut(ray, 1, top); if (!p) continue; const k = over(inOf(o, p[0], p[2]), b, half_, round); if (!k) continue; // from over it down to the floor: where that goes in under the top
+    if (k[0] <= 0) take(p, [p[0], p[2]]); else { const q = at(p, k[0]); take(q, before(q, q[1] > top / 2 ? 0.02 : -half)); }
   }
   return best?.at ?? flat(ray, 0);
 }
