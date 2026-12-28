@@ -132,8 +132,16 @@ export interface ServerInfo { seedee: string; name: string; fresh: boolean; sign
 export interface Home { user: User | null; own: { starters: string[]; added: Album[]; favourites: string[]; played: Record<string, number> } | null; songHearts?: boolean; others?: boolean; closed: boolean; server: ServerInfo }
 
 // ---------- profiles ----------
-// A lounge, as app/src/lounge/doc.js reads it. The server only sees to its size and shape: what is in it is up to the app, which may be newer.
-export interface Room { v: 1; look: string; shell: string; board: { place: string; tint: string }; finish?: { wall?: [string, string]; floor?: [string, string] }; things: { is: string; at: [number, number]; turn?: number; tint?: string }[]; wall: { is: string; at: [number, number]; tint?: string; disc?: string | null }[]; ledge: string[] }
+// A lounge, as it is written down: app/src/lounge/doc.js reads and writes it, and says there what everything means. The server only sees to its size and shape: what is in it is up to the app,
+// which may be newer. What came after 0.8.0 (`exact`, `size`, `more`, `shelf`, `windows`, `needs`) is only there where a room makes use of it.
+export interface Room {
+  v: 1; look: string; shell: string; board: { place: string; tint: string; exact?: [number, number, number] }
+  things: { is: string; at: [number, number]; turn?: number; tint?: string; exact?: [number, number] | [number, number, number]; size?: string }[]
+  wall: { is: string; at: [number, number]; tint?: string; disc?: string | null; exact?: [number, number]; size?: string }[]; ledge: string[]
+  more?: { is: string; side?: string; exact: [number, number] | [number, number, number]; tint?: string; disc?: string | null; size?: string }[]
+  shelf?: { side: string; exact: [number, number] }; windows?: { is: string; side: string; at: [number, number]; size: [number, number]; tint?: string }[]
+  finish?: { wall?: [string, string]; floor?: [string, string]; needs?: number }
+}
 // Whose a burned disc is that somebody else burned.
 export interface Whose { handle: string; name: string }
 // Somebody with an account here, as others find them. `picture` is at our address in the app; without one it is the first letter of the name.

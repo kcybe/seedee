@@ -4,7 +4,7 @@
 import { burnedCover } from '../cd/burned.js';
 import { loadPicture, taken } from '../cd/pictures.js';
 import { byProcessor, maybeProcessor } from '../cd/pace.js';
-import { LEDGE, known, readRoom } from './doc.js';
+import { LEDGE, known, readRoom, writeRoom } from './doc.js';
 import { shapeOf, shaped } from './pieces.js';
 import { stock } from './records.js';
 import { begin } from './rooms.js';
@@ -51,20 +51,20 @@ export class Visit {
     if (this.open > 0 || this.flying) { if (of.handle === this.of.handle) { this.later = of; return this.made; } const { el } = this; this.quit(); this.el = el; }
     const discs = [...of.shelf, ...of.burned.filter((b) => !of.shelf.some((d) => d.id === b.id))].map((d) => ({ ...d, id: d.id ?? d.slug })), ids = discs.slice(0, of.shelf.length).map((d) => d.id);
     stock(discs, (g, a, x, y, size) => this.#paint(g, a, x, y, size));
-    const doc = readRoom(structuredClone(of.room)) ?? begin('empty', ids), key = JSON.stringify([doc, ids]);
+    const room = readRoom(structuredClone(of.room)) ?? readRoom(begin('empty', ids)), doc = writeRoom(room), key = JSON.stringify([doc, ids]); // the pages know it only as it is written down
     this.of = of; this.newer = !!of.room && !known(of.room); this.discs = new Map([...of.shelf, ...of.burned].map((d) => [d.id ?? d.slug, d])); if (key === this.key) { if (this.away) this.#back(); return this.made; }
-    Object.assign(this, { doc, ids }); return this.#begin(key);
+    Object.assign(this, { room, doc, ids }); return this.#begin(key);
   }
   #begin(key = JSON.stringify([this.doc, this.ids])) {
     Object.assign(this, { key, ready: false, away: false }); return this.made = this.#make(key).catch((e) => { console.error(e); if (this.key === key) { this.key = null; this.tell({ trouble: true }); } return false; });
   }
   async #make(key) {
-    const { doc, ids } = this, other = () => this.key !== key, stage = this.stage = this.engine.lend(this.frame, this.dpr), first = !this.world || this.world.gone;
+    const { room, ids } = this, other = () => this.key !== key, stage = this.stage = this.engine.lend(this.frame, this.dpr), first = !this.world || this.world.gone;
     if (first) stage.renderer.domElement.addEventListener('webglcontextrestored', this.lost);
-    for (const is of new Set(['sideboard', ...[...doc.things, ...doc.wall].map((t) => t.is)])) if (!shaped(is)) { await idle(); if (other()) return false; shapeOf(is); }
+    for (const is of new Set(['sideboard', ...room.things.map((t) => t.is)])) if (!shaped(is)) { await idle(); if (other()) return false; shapeOf(is); }
     await idle(); if (other()) return false;
     const w = this.world = first ? new World(stage.renderer, { calm: calm.matches }) : this.world; if (first) { await idle(); if (other()) return false; }
-    w.open = this.open; w.dpr = stage.lent; this.#measure(); w.show(doc, ids); this.tell({ front: null });
+    w.open = this.open; w.dpr = stage.lent; this.#measure(); w.show(room, ids); this.tell({ front: null });
     if (blind()) { this.ready = true; this.tell({ ready: true, trouble: false }); return true; }
     await idle(); if (other()) return false;
     await w.ready(); if (other()) return false;
@@ -227,11 +227,11 @@ export class Visit {
   // The document was changed by whoever decorates; the world shows it already. Gives what is to be saved: a disc that isn't on the profile any more, or not yet, can't
   // be shown, but it hasn't left the room for that.
   changed(room) {
-    this.doc = room; this.key = JSON.stringify([readRoom(structuredClone(room)), this.ids]);
+    this.room = readRoom(structuredClone(room)); this.doc = writeRoom(this.room); this.key = JSON.stringify([this.doc, this.ids]);
     const was = this.of.room, out = structuredClone(room), here = (id) => typeof id !== 'string' || this.ids.includes(id) || this.discs.has(id); if (!was) return out;
     was.ledge.forEach((id, i) => { if (!here(id) && out.ledge.length < LEDGE) out.ledge.splice(i, 0, id); });
-    const bare = out.wall.filter((t) => t.disc === null), lost = was.wall.filter((t) => t.disc && !here(t.disc)), give = (same) => { for (const t of [...lost]) { const i = bare.findIndex((o) => o.is === t.is && same(o, t)); if (i >= 0) { bare.splice(i, 1)[0].disc = t.disc; lost.splice(lost.indexOf(t), 1); } } };
-    give((o, t) => `${o.at}` === `${t.at}`); give(() => true); return out;
+    const hung = (o) => [...o.wall, ...o.more ?? []], spot = (t) => `${t.side} ${t.exact ?? t.at}`, bare = hung(out).filter((t) => t.disc === null), lost = hung(was).filter((t) => t.disc && !here(t.disc)), give = (same) => { for (const t of [...lost]) { const i = bare.findIndex((o) => o.is === t.is && same(o, t)); if (i >= 0) { bare.splice(i, 1)[0].disc = t.disc; lost.splice(lost.indexOf(t), 1); } } };
+    give((o, t) => spot(o) === spot(t)); give(() => true); return out;
   }
   // Look about a little: where a pointer is, between -1 and 1 each way.
   glance(x, y) { const { aim, close } = this.world; if (calm.matches || this.slow) return; const k = close > 0.5 ? 0.5 : 1; aim.sway = -x * 2.6 * k; aim.rise = y * 1.3 * k; }

@@ -12,9 +12,10 @@ import { FLAT, letTilesGo, paintInto, paintTiles, target } from './tiles.js';
 import { ROOM, clock, flicker, under, whenScanned } from './stuff.js';
 import { PIECES, build, letShapesGo } from './pieces.js';
 import { L, R, BACK, SHELLS, buildShell, wallShade } from './shells.js';
-import { PLACES, SPOT, STEP, boardAt, standing } from './doc.js';
+import { SPOT, boardAt, onWall, shelfOf, sizeOf, standing } from './places.js';
+import { PLACES, STEP } from './grid.js';
 import { AWAY, Cube, END } from './cube.js';
-import { HOLDS, Row, buildLedge, buildRack, clearMaterials, letKitGo } from './discs.js';
+import { HOLDS, LEDGE, Row, buildLedge, buildRack, clearMaterials, letKitGo } from './discs.js';
 import { byId, coverCanvas, drawCover } from './records.js';
 
 export const blind = () => import.meta.env.DEV && window.__noDraw; // as in cd/stage.js: tests run the clock without drawing
@@ -171,15 +172,17 @@ export class World {
       for (const o of [this.body, this.rack, this.ledge]) o.traverse((m) => m.layers.enable(SHUT));
       this.body.userData.thing = this.ledge.userData.thing = this.rack.userData.thing = doc.board;
     }
-    if (this.board.position.x !== b.x || this.board.position.z !== b.z) this.shade = true;
-    this.board.position.set(b.x, 0, b.z); this.board.rotation.y = b.ry; this.ledge.position.z = b.turn ? L - b.x * (b.turn > 0 ? 1 : -1) : BACK - b.z; if (b.turn) this.ledge.position.z = -(Math.abs(L) - Math.abs(b.x));
-    for (const t of [...doc.things, ...doc.wall]) {
+    // The records hang on their wall, but go wherever the sideboard goes, of which they are a part. Their lowest board is made at the height where it has always been.
+    const { side, at } = shelfOf(doc), w = onWall(side, at, 0), c = Math.cos(b.ry), s = Math.sin(b.ry), x = w.x - b.x, z = w.z - b.z, to = [x * c - z * s, w.y - LEDGE.low, x * s + z * c], ry = w.ry - b.ry;
+    if (this.board.position.x !== b.x || this.board.position.z !== b.z || this.board.rotation.y !== b.ry || this.ledge.rotation.y !== ry || this.ledge.position.toArray().some((v, i) => v !== to[i])) this.shade = true;
+    this.board.position.set(b.x, 0, b.z); this.board.rotation.y = b.ry; this.ledge.position.set(...to); this.ledge.rotation.y = ry;
+    for (const t of doc.things) {
       seen.add(t); let o = this.furniture.get(t); const id = `${t.is} ${t.tint} ${t.disc ?? ''}`;
       if (o && o.userData.id !== id) { this.drop(t, o); o = null; }
       if (!o) { o = build(t.is, t.tint, { lit: this.lit, map: t.disc ? this.printOf(t.disc) : null }); if (PIECES[t.is].hangs) this.trim(o, H - PIECES[t.is].hangs); o.userData.id = id; o.userData.thing = t; this.furniture.set(t, o); this.stuffed.add(o); this.small(o); o.traverse((m) => { if (m.isMesh && !['rug', 'fringe'].includes(m.name) && !PIECES[t.is].hangs) m.layers.enable(SHUT); }); }
       const p = standing(doc, t), had = o.userData.box; o.position.set(p.x, p.y + (t === but?.thing ? but.lift : 0), p.z); o.rotation.y = p.ry;
       // rugs lie a hair apart, so that they never fight over who is on top
-      if (PIECES[t.is].lies) o.position.y = 0.004;
+      if (PIECES[t.is].lies) o.position.y = 0.004 + 0.03 * p.under;
       // what it throws a shadow on is where it was and where it is
       const box = boxOf(o); if (!had?.equals(box)) { if (had) this.touched.union(had); this.touched.union(box); if (PIECES[t.is].lamp) this.moved = true; }
     }
@@ -200,7 +203,7 @@ export class World {
     this.row.again(id);
   }
   setLamps() {
-    const S = this.shell.S, all = [...this.doc.things, ...this.doc.wall].filter((t) => PIECES[t.is].lamp).sort((a, b) => PIECES[b.is].lamp.power - PIECES[a.is].lamp.power), lit = S.lit, v = new THREE.Vector3();
+    const S = this.shell.S, all = this.doc.things.filter((t) => PIECES[t.is].lamp).sort((a, b) => PIECES[b.is].lamp.power - PIECES[a.is].lamp.power), lit = S.lit, v = new THREE.Vector3();
     this.lit.value = Math.max(0.35, lit);
     // a dark room with hardly a lamp in it is a little lighter all over
     const bare = S.dark && !S.neon && !S.dusk ? clamp(1 - all.reduce((n, t) => n + PIECES[t.is].lamp.power, 0) / 160, 0, 1) : 0; this.fill.intensity = S.fill.power + 420 * bare; this.scene.environmentIntensity = S.env.power + Math.max(0, 0.9 - S.env.power) * bare;
@@ -236,8 +239,8 @@ export class World {
   choose(t, bad = false) {
     const m = this.ring; this.bad(t, bad); if (!t) { if (m.visible) this.stir(); m.visible = false; return; }
     const def = PIECES[t.is], u = m.material.uniforms, p = t === this.doc.board ? { ...boardAt(this.doc), y: 0 } : standing(this.doc, t);
-    u.uSize.value.set(def.size[0], def.size[1], def.round ? 1 : 0); u.uInk.value.set(this.shell.S.dark ? '#ffffff' : '#1d1d1f'); u.uBad.value = bad ? 1 : 0;
-    if (def.wall) { m.position.set(p.x, p.y, BACK + 0.06); m.rotation.set(0, 0, 0); } else { m.position.set(p.x, p.y + (p.y ? 0.03 : def.lies ? 0.24 : 0.2), p.z); if (def.hangs) m.position.y = 0.2; m.rotation.set(-Math.PI / 2, 0, p.ry, 'YXZ'); m.rotation.set(-Math.PI / 2, 0, 0); m.rotation.z = p.ry; }
+    u.uSize.value.set(...sizeOf(t), def.round ? 1 : 0); u.uInk.value.set(this.shell.S.dark ? '#ffffff' : '#1d1d1f'); u.uBad.value = bad ? 1 : 0;
+    if (def.wall) { const q = onWall(t.side, t.at, 0.06); m.position.set(q.x, q.y, q.z); m.rotation.set(0, q.ry, 0); } else { m.position.set(p.x, p.y + (p.y ? 0.03 : def.lies ? 0.24 : 0.2), p.z); if (def.hangs) m.position.y = 0.2; m.rotation.set(-Math.PI / 2, 0, p.ry, 'YXZ'); m.rotation.set(-Math.PI / 2, 0, 0); m.rotation.z = p.ry; }
     m.visible = true; this.stir();
   }
   bad(t, bad) {
@@ -252,7 +255,7 @@ export class World {
   // How the room is looked at, and how the shelf is.
   roomView() {
     const a = this.w / this.h, S = this.shell.S.view, tall = a < 0.95, h = Math.max(21.2, (tall ? 20 : 30) / a), l = this.look, loose = clamp((32 - h * a) / 2, 0, 9), up = (tall ? -3.4 : -2.5) * l.deco;
-    const near = (1 - 0.42 * l.near) * (1 + (tall ? 0 : 0.12) * l.deco), focus = { west: -2.2, east: 2.2 }[this.doc.board.place] ?? 0;
+    const near = (1 - 0.42 * l.near) * (1 + (tall ? 0 : 0.12) * l.deco), focus = { left: -2.2, right: 2.2 }[shelfOf(this.doc).side] ?? 0;
     const x = clamp(l.x, -loose - 7 * l.near, loose + 7 * l.near) + focus * (tall ? 1.4 : 1), y = (tall ? 8.8 : 8.3) + up - 1.2 * l.near, most = (room) => Math.asin(clamp(room / dist, 0, 1)) / DEG;
     // In a tall picture the wall would end before the picture does, so the eye is wide open and closer, until there is ceiling all the way up.
     let tan = TAN, dist = (h * near) / tan; const over = () => { const eye = y + Math.min(H - 0.6 - y, dist * Math.sin((S.el + 8) * DEG)); return dist > AWAY + 3 && eye + (y + h * near / 2 - eye) * (dist - AWAY - 3) / dist > H - 0.3; }; while (tan < 1.1 && over()) dist = (h * near) / (tan += 0.02);
@@ -293,7 +296,7 @@ export class World {
     const { by, px, ink } = c.material.uniforms; by.value.set(2 * round / w, 2 * round / h); px.value = round * this.renderer.getPixelRatio(); ink.value.copy(this.page).convertLinearToSRGB(); this.renderer.render(c, this.camera);
   }
   // The two walls that are left are the one at the back and the one the shelf stands at.
-  get side() { return this.doc.board.place === 'east' ? -1 : 1; }
+  get side() { return shelfOf(this.doc).side === 'right' ? -1 : 1; }
   see(part) {
     const a = this.roomView(), b = this.shelfView(), k = this.close, c = this.camera, m = (p, q, s) => p + (q - p) * s;
     // What is looked at gets to its place as quickly as the distance shrinks, so it's a straight way in.
