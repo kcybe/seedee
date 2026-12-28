@@ -135,7 +135,9 @@ suite('how often a room with a player is drawn', (it) => [
     await page.evaluate(() => window.goes(200, (c) => c.player)); await pause(); const last = await goes(a, 600); assert.equal(last.old, false, 'the last picture is of how it stands now'); assert.deepEqual(await drew(a, 200), nothing);
   }),
   it('what is around the player is as it is by now, also when only the player was drawn', async ({ s, on }) => {
-    const a = await on({ as: await furnished(s, 'Ada', OK), at: '/people/ada/room', viewport: { width: 640, height: 480 } }), { page } = a; await inside(a); await play(a, 'OK Computer'); await there(a, 'OK Computer'); await clocked(a);
+    // also with somebody's own things before it, right beside it and behind it
+    const ada = await furnished(s, 'Ada', OK), things = [['camera', 8.2, 5.4, 10], ['robot', 9.95, 3.2, 0], ['cupcactus', 10.6, 1.9, 0], ['duck', 5.75, 3.7, 20]]; const { status } = await s.call.as(ada)('/api/profile/room', { method: 'PUT', body: { v: 1, look: 'studio', shell: 'studio', board: { place: 'left', tint: 'oak' }, things: [], wall: [], ledge: [], more: things.map(([is, x, z, deg]) => ({ is, exact: [x, z, deg] })), finish: { needs: 2 } } }); assert.equal(status, 200);
+    const a = await on({ as: ada, at: '/people/ada/room', viewport: { width: 640, height: 480 } }), { page } = a; await inside(a); assert.equal(await page.evaluate(async () => { const { world: w } = window.__visit; return `${w.doc.things.length}, ${(await import('/src/lounge/doc.js')).firstTrouble(w.doc)}`; }), '4, null'); await play(a, 'OK Computer'); await there(a, 'OK Computer'); await clocked(a);
     await page.evaluate(() => {
       const w = window.__visit.world, { renderer } = __cd.stage, gl = renderer.getContext(), px = () => { const b = new Uint8Array(gl.drawingBufferWidth * gl.drawingBufferHeight * 4); renderer.setRenderTarget(null); gl.readPixels(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight, gl.RGBA, gl.UNSIGNED_BYTE, b); return b; };
       // How much of the picture, of a thousand parts, differs from the whole of it drawn anew.

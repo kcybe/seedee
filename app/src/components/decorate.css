@@ -60,12 +60,13 @@
 :is(.deco-say, .deco-how), .deco-top .deco-plain { background: rgb(24 24 27 / .72); -webkit-backdrop-filter: blur(18px) saturate(1.5); backdrop-filter: blur(18px) saturate(1.5); color: #fff; }
 .deco-say { position: absolute; left: 50%; top: var(--gap); min-height: 40px; display: grid; place-items: center; max-width: calc(100% - 32px); width: max-content; padding: 6px 18px; border-radius: 20px; font-weight: 600; font-size: 14px; line-height: 1.25; text-align: center; text-wrap: balance; translate: -50% -8px; opacity: 0; pointer-events: none !important; transition: opacity .25s, translate .35s var(--ease); } .deco-say[data-on] { opacity: 1; translate: -50% 0; } .deco-say:empty { visibility: hidden; }
 
+.deco-top { position: absolute; inset: var(--gap) var(--gap) auto; display: flex; gap: 8px; } .deco-top :focus-visible { outline: 2px solid #fff; box-shadow: 0 0 0 6px rgb(0 0 0 / .55); }
 .deco-how { position: absolute; left: var(--gap); bottom: var(--gap); max-width: calc(100% - 2 * var(--gap)); padding: 8px 16px; border-radius: 18px; font-size: 13px; line-height: 1.35; opacity: 0; pointer-events: none !important; transition: opacity .15s; } .deco-floor:focus-visible ~ .deco-how { opacity: 1; } /* for the keyboard, while it is in the room */
 
 @media (min-height: 1000px) and (min-width: 701px) { .deco { --tile: 104px; } }
 @media (max-width: 700px) {
   .deco { --gap: 8px; --tile: 72px; } .deco-foot { --off: 10px; } .deco-tray { gap: 8px; }
-  .deco-top { position: absolute; inset: var(--gap) var(--gap) auto; display: flex; gap: 8px; } .deco-top .deco-plain[aria-disabled=true] { opacity: 1; color: rgb(255 255 255 / .45); } .deco-top .deco-done { height: 40px; margin-left: auto; border-radius: 20px; background: #fff; color: #1d1d1f; } .deco-top :focus-visible { outline: 2px solid #fff; box-shadow: 0 0 0 6px rgb(0 0 0 / .55); }
+  .deco-top .deco-plain[aria-disabled=true] { opacity: 1; color: rgb(255 255 255 / .45); } .deco-top .deco-done { height: 40px; margin-left: auto; border-radius: 20px; background: #fff; color: #1d1d1f; }
   .deco-tabs { flex: 1; } .deco-tabs button { flex: 1; } .deco .deco-tabs button { padding: 5px 4px; } .deco-tabs span { display: none; }
   .deco-find .deco-dots { margin-left: 0; }
   .deco-chosen { flex: 1; } .deco-chosen b { flex: 1; } .deco-chosen > .deco-chips { overflow-x: auto; scrollbar-width: none; } .deco-chosen:has(.deco-chips) b { flex: none; }
