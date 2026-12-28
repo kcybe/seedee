@@ -4,5 +4,9 @@ import classic from './classic.js';
 import component from './component.js';
 import suitcase from './suitcase.js';
 import turntable from './turntable.js';
+import frame from './frame.js';
+import monolith from './monolith.js';
+import tripod from './tripod.js';
+import valve from './valve.js';
 
-export const BUILD = { classic, atelier, turntable, suitcase, component };
+export const BUILD = { classic, atelier, turntable, suitcase, component, tripod, valve, frame, monolith };
