@@ -16,5 +16,9 @@ import toy from './toy.js';
 import console from './console.js';
 import field from './field.js';
 import jukebox from './jukebox.js';
+import fan from './fan.js';
+import mascot from './mascot.js';
+import saucer from './saucer.js';
+import wireless from './wireless.js';
 
-export const BUILD = { classic, atelier, turntable, suitcase, component, tripod, valve, frame, monolith, sport, puck, boombox, toy, console, booth, jukebox, field };
+export const BUILD = { classic, atelier, turntable, suitcase, component, tripod, valve, frame, monolith, sport, puck, boombox, toy, console, booth, jukebox, field, mascot, saucer, fan, wireless };
