@@ -101,5 +101,5 @@ test('calendars all show today, also those that hung there before midnight, and 
   const c = hang(); assert.equal(sheet(c), map); assert.equal(said.join(' '), '0 6 March', 'a room that is opened days later'); c.userData.dispose();
 });
 test('everything one can choose for a room has its small picture', () => {
-  const there = fs.readdirSync(new URL('../src/lounge/small/', import.meta.url)).sort(); assert.deepEqual(there, [...Object.keys(PIECES).filter((is) => !PIECES[is].fixed), ...Object.entries({ room: ROOMS, light: SHELLS, wall: WALLS, floor: FLOORS }).flatMap(([of, all]) => Object.keys(all).map((k) => `${of}-${k}`))].map((n) => `${n}.webp`).sort());
+  const there = fs.readdirSync(new URL('../src/lounge/small/', import.meta.url)).sort(); assert.deepEqual(there, [...Object.keys(PIECES), ...Object.entries({ room: ROOMS, light: SHELLS, wall: WALLS, floor: FLOORS }).flatMap(([of, all]) => Object.keys(all).map((k) => `${of}-${k}`))].map((n) => `${n}.webp`).sort());
 });

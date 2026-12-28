@@ -273,7 +273,7 @@ export class World {
   }
   // Turns the eye as little as it takes for a thing to be in sight, or as near the middle as it gets, and steps back if one had come too close for that. Gives how much of it can be seen then.
   seek(t, middle = false) {
-    const o = t === this.doc.board ? this.board : this.furniture.get(t); if (!o) return 0; const { look, aim } = this, was = { ...look }, from = { ...aim }, def = PIECES[t.is], b = new THREE.Box3().setFromObject(o); if (def.wall) { b.min.set(o.position.x - def.size[0] / 2, o.position.y - def.size[1] / 2, BACK); b.max.set(b.min.x + def.size[0], b.min.y + def.size[1], BACK + 1); } else if (def.hangs) b.max.y = Math.min(b.max.y, def.hangs + def.high / 2); // without what it throws on the wall, or hangs by
+    const o = t === this.doc.board ? this.board : this.furniture.get(t); if (!o) return 0; const { look, aim } = this, was = { ...look }, from = { ...aim }, def = PIECES[t.is], b = new THREE.Box3().setFromObject(o); if (def.wall && t.side === 'back') { b.min.set(o.position.x - def.size[0] / 2, o.position.y - def.size[1] / 2, BACK); b.max.set(b.min.x + def.size[0], b.min.y + def.size[1], BACK + 1); } else if (def.hangs) b.max.y = Math.min(b.max.y, def.hangs + def.high / 2); // without what it throws on the wall, or hangs by
     const corners = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => new THREE.Vector3(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z)); let best = null;
     const part = (at, size) => { const a = Math.min(...at) / size, b = Math.max(...at) / size; return clamp((Math.min(b, 0.98) - Math.max(a, 0.02)) / Math.min(0.96, Math.max(0.001, b - a)), 0, 1); }; // how much of it is within the picture
     const test = (to) => {
