@@ -282,12 +282,12 @@ export class Kit {
   }
   /** Everything there is of it now, but for what comes and goes with a finish. */
   all() { const { core, seam, glow, display, keys } = this.player, all = new Set([core, seam, glow, display.mesh, ...Object.values(keys).flatMap((k) => k.children)]); for (const p of this.parts) p.traverse((o) => all.add(o)); return [...all]; }
-  // How much room it takes, for its shadow: everything that casts one, wherever the lid is.
+  // How much room it takes, for its shadow: everything that casts one, wherever the lid is. Measured by itself, wherever in a room it stands.
   size() {
-    const { group, lid } = this, at = group.position.clone(), size = group.userData.size ??= new THREE.Box3(), casts = this.parts.filter((o) => o.castShadow), inLid = casts.some((o) => o.parent === lid);
-    group.position.set(0, 0, 0); size.makeEmpty();
+    const { group, lid } = this, { parent } = group, at = group.position.clone(), size = group.userData.size ??= new THREE.Box3(), casts = this.parts.filter((o) => o.castShadow), inLid = casts.some((o) => o.parent === lid);
+    group.parent = null; group.position.set(0, 0, 0); size.makeEmpty();
     for (let i = 0; i <= (inLid ? 4 : 0); i++) { this.open(i / 4); group.updateMatrixWorld(true); for (const o of casts) size.expandByObject(o); }
-    group.position.copy(at); this.open(this.player.lid); this.heavy = inLid;
+    group.parent = parent; group.position.copy(at); this.open(this.player.lid); this.heavy = inLid;
     size.min.x -= 0.01; size.max.x += 0.01; size.min.z -= 0.01; size.max.z += 0.01; size.min.y = 0; size.max.y = Math.max(size.max.y, this.disc + SUNK) + 0.05;
   }
   dispose() {
