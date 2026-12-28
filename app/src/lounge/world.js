@@ -20,6 +20,7 @@ import { byId, coverCanvas, drawCover } from './records.js';
 import { Twin } from './twin.js';
 
 export const blind = () => import.meta.env.DEV && window.__noDraw; // as in cd/stage.js: tests run the clock without drawing
+const DOWN = 5, ASIDE = 7; // while one decorates: how far one can look down, and in a tall picture farther to the sides than otherwise
 const DEG = Math.PI / 180, { w: W, d: D, h: H } = ROOM, TAN = 2 * Math.tan(12 * DEG), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const SHUT = 4; // the layer of what keeps light from floor and walls
 const BOX = { az: 35, el: 24, wide: 53, x: 0.4, y: 10.6, z: 0 }; // how the room is looked at as a box, and how much there is to be seen of the page around it
@@ -54,7 +55,7 @@ export class World {
     paintTiles(r); whenScanned(() => this.stir(true));
     const s = this.scene = new THREE.Scene(); s.matrixWorldAutoUpdate = true;
     this.camera = new THREE.PerspectiveCamera(24, 1, 1, 160); this.camera.layers.enable(1);
-    this.view = { x: 0, y: 7.2, z: -3, az: 0, el: 9, h: 20 }; this.look = { az: 0, el: 0, x: 0, near: 0, deco: 0, sway: 0, rise: 0 }; this.aim = { ...this.look }; this.close = 0;
+    this.view = { x: 0, y: 7.2, z: -3, az: 0, el: 9, h: 20 }; this.look = { az: 0, el: 0, x: 0, near: 0, deco: 0, sway: 0, rise: 0, up: 0 }; this.clear = { top: 0, bottom: 0 }; this.aim = { ...this.look }; this.close = 0;
     this.lights(); this.occlusion(); this.cube = new Cube(); s.add(this.cube.group);
     this.furniture = new Map(); this.stuffed = new THREE.Group(); s.add(this.stuffed);
     this.board = new THREE.Group(); s.add(this.board); this.top = new THREE.Group(); this.board.add(this.top);
@@ -249,6 +250,8 @@ export class World {
     m.visible = false; m.renderOrder = 9; this.scene.add(m);
   }
   choose(t, bad = false) {
+    // whoever looked up for a picture, or down for what stands in front, looks straight on again once it's about something else
+    if (t !== this.chosen) { const { up } = this.aim; if (up && (!t || (t.side ? up < 0 : up > 0))) { this.aim.up = 0; this.wake?.(); } this.chosen = t; }
     const m = this.ring; this.bad(t, bad); if (!t) { if (m.visible) this.stir(); m.visible = false; return; }
     const q = t.is ? t : shelfBox(this.doc); if (!q) { m.visible = false; return; } // the records on the wall are one thing, and there may be none
     const def = PIECES[t.is] ?? { wall: true }, u = m.material.uniforms, p = def.wall ? null : t === this.doc.board ? { ...boardAt(this.doc), y: 0 } : standing(this.doc, t);
@@ -269,28 +272,52 @@ export class World {
   roomView() {
     const a = this.w / this.h, S = this.shell.S.view, tall = a < 0.95, h = Math.max(21.2, (tall ? 20 : 30) / a), l = this.look, loose = clamp((32 - h * a) / 2, 0, 9), up = (tall ? -3.4 : -2.5) * l.deco;
     const near = (1 - 0.42 * l.near) * (1 + (tall ? 0 : 0.12) * l.deco), focus = this.faces;
-    const x = clamp(l.x, -loose - 7 * l.near, loose + 7 * l.near) + focus * (tall ? 1.4 : 1), y = (tall ? 8.8 : 8.3) + up - 1.2 * l.near, most = (room) => Math.asin(clamp(room / dist, 0, 1)) / DEG;
+    // A tall picture ends before the side walls do. Who decorates can go on to them, and the eye turns to the one it comes to.
+    const free = loose + 7 * l.near, on = tall ? ASIDE * l.deco : 0, at = clamp(l.x, -free - on, free + on), past = at - clamp(at, -free, free), x = at + focus * (tall ? 1.4 : 1), flat = (tall ? 8.8 : 8.3) + up - 1.2 * l.near, top = Math.max(0, H + 1 - flat - h * near * (0.5 - this.clear.top / this.h)), y = flat + clamp(l.up, -DOWN, top), most = (room) => Math.asin(clamp(room / dist, 0, 1)) / DEG;
     // In a tall picture the wall would end before the picture does, so the eye is wide open and closer, until there is ceiling all the way up.
     let tan = TAN, dist = (h * near) / tan; const over = () => { const eye = y + Math.min(H - 0.6 - y, dist * Math.sin((S.el + 8) * DEG)); return dist > AWAY + 3 && eye + (y + h * near / 2 - eye) * (dist - AWAY - 3) / dist > H - 0.3; }; while (tan < 1.1 && over()) dist = (h * near) / (tan += 0.02);
     // the eye stays between the walls and under the ceiling
-    return { x, y, z: -3, az: clamp(S.az * (tall ? 0.5 : 1) + l.az + l.sway, -most(-L - 0.8 + x), most(-L - 0.8 - x)), el: Math.min(S.el + l.el + l.rise, most(H - 0.6 - y)), h: h * near, tan };
+    return { x, y, z: -3, az: clamp(S.az * (tall ? 0.5 : 1) + l.az + l.sway - past * 2.2, -most(-L - 0.8 + x), most(-L - 0.8 - x)), el: Math.min(S.el + l.el + l.rise, most(H - 0.6 - y)), h: h * near, tan, top, aside: free + on };
   }
   // Look round by so much of the picture, and come nearer.
   turn(dx, dy) {
-    const v = this.roomView(), wide = v.h * this.w / this.h, loose = clamp((32 - wide) / 2, 0, 9) + 7 * this.aim.near, a = this.aim, k = loose > 1 ? 0.35 : 1;
-    a.az = clamp(a.az - dx * 34 * k, -13, 13); a.el = clamp(a.el + dy * 16, -5, 8); a.x = clamp(a.x - dx * wide * 0.9, -loose, loose); this.wake?.();
+    const v = this.roomView(), wide = v.h * this.w / this.h, loose = clamp((32 - wide) / 2, 0, 9) + 7 * this.aim.near, far = this.deco ? Math.max(loose, v.aside) : loose, a = this.aim, k = loose > 1 ? 0.35 : 1;
+    a.az = clamp(a.az - dx * 34 * k, -13, 13); a.el = clamp(a.el + (this.deco ? this.#nod(dy, v) : dy) * 16, -5, 8); a.x = clamp(a.x - dx * wide * 0.9, -far, far); this.wake?.();
   }
+  // While one decorates one can look up as far as the walls go, and down to the front of the floor. Something for a wall lets one do that at once; otherwise the eye goes higher or lower first, as ever.
+  // What is left of `dy` is for that.
+  #nod(dy, v) {
+    const a = this.aim, go = (by, from, to) => { const up = clamp(a.up + by * v.h, from, to), left = by - (up - a.up) / v.h; a.up = up; return left; };
+    if (a.up * dy < 0) dy = a.up > 0 ? go(dy, 0, v.top) : go(dy, -DOWN, 0); if (dy > 0 && this.chosen?.side) return go(dy, 0, v.top), 0;
+    const most = (dy > 0 ? 8 - a.el : -5 - a.el) / 16; if (Math.abs(dy) <= Math.abs(most)) return dy; go(dy - most, -DOWN, v.top); return most;
+  }
+  // The same for something that is held at the edge of the picture: along the walls for what hangs, and over the floor for all else.
+  drift(dx, dy) { const v = this.roomView(), a = this.aim; if (dx) this.turn(dx, 0); a.up = this.chosen?.side ? clamp(a.up + dy * v.h, 0, v.top) : clamp(a.up + dy * v.h, -DOWN, Math.max(0, a.up)); this.wake?.(); }
+  // How it is looked at right now. Whatever goes by places in the picture has to be asked again when this is another.
+  get sight() { const l = this.look; return [l.az, l.el, l.x, l.near, l.up, l.deco, l.sway, l.rise, this.faces, this.w, this.h].join(); }
+  #boxOf(t) {
+    const o = t === this.doc.board ? this.board : t.is ? this.furniture.get(t) : this.ledge, def = PIECES[t.is]; if (!o) return null; const b = new THREE.Box3().setFromObject(o);
+    if (def?.wall && t.side === 'back') { const [w, h] = sizeOf(t); b.min.set(o.position.x - w / 2, o.position.y - h / 2, BACK); b.max.set(b.min.x + w, b.min.y + h, BACK + 1); } else if (def?.hangs) b.max.y = Math.min(b.max.y, def.hangs + def.high / 2); // without what it throws on the wall, or hangs by
+    return b;
+  }
+  #corners = (b) => [0, 1, 2, 3, 4, 5, 6, 7].map((i) => new THREE.Vector3(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z));
+  // What a thing takes up of the picture: left, top, right, bottom.
+  outline(t) { const b = this.#boxOf(t); if (!b || b.isEmpty()) return null; const at = this.#corners(b).map((c) => this.screen(c)), xs = at.map((p) => p[0]), ys = at.map((p) => p[1]); return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; }
   // Turns the eye as little as it takes for a thing to be in sight, or as near the middle as it gets, and steps back if one had come too close for that. Gives how much of it can be seen then.
-  seek(t, middle = false) {
-    const o = t === this.doc.board ? this.board : this.furniture.get(t); if (!o) return 0; const { look, aim } = this, was = { ...look }, from = { ...aim }, def = PIECES[t.is], b = new THREE.Box3().setFromObject(o); if (def.wall && t.side === 'back') { b.min.set(o.position.x - def.size[0] / 2, o.position.y - def.size[1] / 2, BACK); b.max.set(b.min.x + def.size[0], b.min.y + def.size[1], BACK + 1); } else if (def.hangs) b.max.y = Math.min(b.max.y, def.hangs + def.high / 2); // without what it throws on the wall, or hangs by
-    const corners = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => new THREE.Vector3(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z)); let best = null;
-    const part = (at, size) => { const a = Math.min(...at) / size, b = Math.max(...at) / size; return clamp((Math.min(b, 0.98) - Math.max(a, 0.02)) / Math.min(0.96, Math.max(0.001, b - a)), 0, 1); }; // how much of it is within the picture
+  // As long as so much of it is in sight as `enough` says, the eye stays.
+  seek(t, middle = false, enough = 0.97) {
+    const o = t === this.doc.board ? this.board : t.is ? this.furniture.get(t) : this.ledge, b = this.#boxOf(t); if (!b) return 0; const { look, aim, clear } = this, was = { ...look }, from = { ...aim };
+    const corners = this.#corners(b); let best = null;
+    const part = (at, start, end) => { const a = (Math.min(...at) - start) / (end - start), b = (Math.max(...at) - start) / (end - start); return clamp((Math.min(b, 0.98) - Math.max(a, 0.02)) / Math.min(0.96, Math.max(0.001, b - a)), 0, 1); }; // how much of it is within the picture, and not under what lies over that
     const test = (to) => {
-      Object.assign(look, aim, to); this.see(false); const at = corners.map((c) => this.screen(c)), xs = at.map((p) => p[0]), all = part(xs, this.w) * part(at.map((p) => p[1]), this.h), off = Math.abs(Math.min(...xs) + Math.max(...xs) - this.w) / this.w;
-      const cost = Math.max(0, 0.97 - all) * 100 + (middle ? off * 3 : 0) + Math.abs(to.x - from.x) * 0.05 + (Math.abs(to.az - from.az) + Math.abs(to.el - from.el)) * 0.03; if (!best || cost < best.cost) best = { cost, all, to };
+      Object.assign(look, aim, to); this.see(false); const at = corners.map((c) => this.screen(c)), xs = at.map((p) => p[0]), all = part(xs, 0, this.w) * part(at.map((p) => p[1]), clear.top, this.h - clear.bottom), off = Math.abs(Math.min(...xs) + Math.max(...xs) - this.w) / this.w;
+      const cost = Math.max(0, 0.97 - all) * 100 + (middle ? off * 3 : 0) + (Math.abs(to.x - from.x) + Math.abs(to.up - from.up)) * 0.05 + (Math.abs(to.az - from.az) + Math.abs(to.el - from.el)) * 0.03; if (!best || cost < best.cost) best = { cost, all, to };
     };
     for (const near of from.near ? [from.near, from.near / 2, 0] : [0]) {
-      look.near = near; test({ ...from, near }); if (best.all < 0.97 || middle) { const wide = clamp((32 - this.roomView().h * this.w / this.h) / 2, 0, 9) + 7 * near; for (const el of [from.el, 0, 6]) for (const az of [from.az, -12, -6, 0, 6, 12]) for (const k of [-1, -0.67, -0.33, 0, 0.33, 0.67, 1]) test({ x: wide * k, az, el, near }); }
+      look.near = near; test({ ...from, near }); if (best.all >= enough && !middle) break; const v = this.roomView(), wide = v.aside, turns = [];
+      for (const az of [from.az, -12, -6, 0, 6, 12]) for (const k of [-1, -0.67, -0.33, 0, 0.33, 0.67, 1]) turns.push({ x: wide * k, az });
+      for (const el of [from.el, 0, 6]) for (const to of turns) test({ ...to, el, near, up: from.up });
+      if (best.all < 0.97 && this.deco) for (const up of t.side ? [0, v.top / 2, v.top] : [0, -DOWN / 2, -DOWN]) for (const to of turns) test({ ...to, el: from.el, near, up });
       if (best.all >= 0.97) break;
     }
     Object.assign(aim, best.to, { sway: 0, rise: 0 }); Object.assign(look, aim); this.see(false); const free = this.free(o, b); Object.assign(look, was); this.see(false); this.stir(); return best.all * free;
@@ -357,7 +384,7 @@ export class World {
   tick(now) {
     const dt = Math.min(0.2, (now - this.last) / 1000 || 0.016); this.last = now; let moved = false;
     this.before?.(); // whoever holds something in the room moves it now, once for a picture
-    for (const k of ['az', 'el', 'x', 'near', 'deco', 'sway', 'rise']) { const to = this.aim[k], v = this.look[k], n = this.calm ? to : Math.abs(to - v) < 0.002 ? to : v + (to - v) * (1 - 0.0009 ** dt); if (n !== v) { this.look[k] = n; moved = true; } }
+    for (const k of ['az', 'el', 'x', 'near', 'deco', 'sway', 'rise', 'up']) { const to = this.aim[k], v = this.look[k], n = this.calm ? to : Math.abs(to - v) < 0.002 ? to : v + (to - v) * (1 - 0.0009 ** dt); if (n !== v) { this.look[k] = n; moved = true; } }
     if (this.faces !== this.facesTo) { const to = this.facesTo, off = to - this.faces; this.faces = this.calm || Math.abs(off) < 0.01 ? to : this.faces + off * (1 - 0.0009 ** dt); moved = true; }
     if (this.row.busy && this.row.update(dt, this.calm)) { moved = true; this.shadeNear = true; }
     const news = this.shows ? this.twin.follow(this.shows(), now, this.calm, dt) : this.player.display.update(now, 0, []) ? 1 : 0;

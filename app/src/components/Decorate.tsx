@@ -14,7 +14,7 @@ import { ROOM } from '~/lounge/stuff.js';
 import { hue, isColour } from '~/lounge/tints.js';
 import { Goes, Pieces, Small, Strip, calm, clamp, defs, low, smallOf, use, usePhone, type Cell, type Hand, type Thing, type Tints } from './Pieces';
 import { Check, Left } from './icons';
-import { Arrows, Over } from './Moving';
+import { Arrows, Over, Turn } from './Moving';
 import { Moves, type Eye } from './moves';
 import type { Room } from '../../../server/app/types.ts';
 import './decorate.css';
@@ -24,10 +24,10 @@ type Doc = { look: string; shell: string; board: Thing; things: Thing[]; ledge: 
 type Point = { x: number; y: number; z: number };
 /** What decorating asks of the room that is drawn. Places on the screen are counted from its own corner. */
 export interface World {
-  w: number; h: number; deco?: boolean; aim: { deco: number; x: number }; look: { x: number }; order?: string[];
+  w: number; h: number; deco?: boolean; aim: { deco: number; x: number; up: number }; look: { x: number }; order?: string[];
   show(doc: unknown, ids: string[]): void; place(but?: { thing: unknown; lift: number } | null): void; choose(t: unknown, bad?: boolean): void; pick(x: number, y: number): { thing: Thing } | null; picks(x: number, y: number): { thing: Thing; part?: string }[];
   onFloor(x: number, y: number): Point | null; eye: Eye; before?: (() => void) | null; after?: (() => void) | null;
-  turn(dx: number, dy: number): void; nearer(by: number): void; seek(t: unknown, middle?: boolean): number; wake?: () => void;
+  turn(dx: number, dy: number): void; drift(dx: number, dy: number): void; nearer(by: number): void; seek(t: unknown, middle?: boolean, enough?: number): number; outline(t: unknown): number[] | null; readonly sight: string; calm: boolean; clear: { top: number; bottom: number }; wake?: () => void;
 }
 
 const shells = SHELLS as unknown as Record<string, { name: string; look: string; wall: string; dark: boolean; places: string[] }>, rooms = ROOMS as unknown as Record<string, { name: string; line: string; style?: string; room: Room }>, records = byId as Record<string, { id: string; title: string; artist: string }>;
@@ -42,6 +42,7 @@ const UNDO = 'M8.5 5L4.5 9l4 4M5 9h9a5 5 0 010 10h-4', REDO = 'M15.5 5l4 4-4 4M1
 
 // ---------- what is done to the room ----------
 // Where a new piece may go when it couldn't be seen in the middle: first in front of what is there, and at the back last. In the measures of the room.
+const LOW = '(max-height: 500px) and (min-width: 701px)'; // a phone on its side: there the row lies over the room (moving.css has it too)
 const ON = [[0, 0], [-0.3, 0], [0.3, 0], [0, 0.3], [0, -0.3], [-0.38, 0.3], [0.38, 0.3], [-0.38, -0.3], [0.38, -0.3]]; // parts of a table, from its middle
 const AROUND = [[0, 5], [-6, 4], [6, 4], [0, 9], [-7, 9], [7, 9], [-11, 3], [11, 3], [-12, 9], [12, 9], [-6, -3], [6, -3], [-12, -5], [12, -5]];
 // One of these lives as long as somebody decorates. The document in it is changed in place, because the room knows each thing by itself and only moves what was moved. How things are moved is in moves.ts.
@@ -72,7 +73,7 @@ class Work {
     if (sel && !sel.is) this.sel = next.ledge.length ? this.moves.records : null; else if (sel && !this.all.includes(sel)) this.sel = null;
     this.world.show(this.doc, this.mine); this.world.choose(this.sel); this.again();
   }
-  back(from: string[], to: string[], said: string) { this.settle(); if (!from.length) return; to.push(this.text); this.clock = 0; this.take(read(from.pop()!)!); this.give(); this.tell(said, true); }
+  back(from: string[], to: string[], said: string) { this.settle(); if (!from.length) return; to.push(this.text); this.clock = 0; this.take(read(from.pop()!)!); this.moves.follow(); this.give(); this.tell(said, true); }
   undo() { this.back(this.past, this.future, 'Undone'); }
   redo() { this.back(this.future, this.past, 'Done again'); }
 
@@ -207,7 +208,7 @@ export function Decorate({ world, doc, mine, change, done, tray }: { world: Worl
   useEffect(() => {
     world.deco = true; world.aim.deco = 1; world.show(w.doc, mine); world.choose(w.sel); world.before = () => moves.tick(); world.wake?.(); floor.current?.focus({ preventScroll: true });
     if (import.meta.env.DEV) (window as unknown as { __feel: unknown }).__feel = FEEL; // to be tried otherwise
-    return () => { w.settle(); w.mixed(); moves.end(); world.before = null; world.deco = false; world.aim.deco = 0; world.choose(null); world.wake?.(); clearTimeout(hush.current); };
+    return () => { w.settle(); w.mixed(); moves.end(); world.before = null; world.deco = false; world.aim.deco = world.aim.up = 0; world.clear = { top: 0, bottom: 0 }; world.choose(null); world.wake?.(); clearTimeout(hush.current); };
   }, [world]);
   // It was changed somewhere else, on another device perhaps.
   useEffect(() => { const next = read(JSON.parse(JSON.stringify(doc))); if (next && written(next) !== w.given && !moves.held && !moves.spin && !w.coming) { w.past = []; w.future = []; w.take(next); w.given = w.text; } }, [doc]);
@@ -226,6 +227,9 @@ export function Decorate({ world, doc, mine, change, done, tray }: { world: Worl
   useLayoutEffect(() => { high.current = 0; foot.current!.style.minHeight = ''; fit.current(); }, [beside]);
   const close = () => { setAll(false); requestAnimationFrame(() => (foot.current?.querySelector<HTMLElement>('.deco-all') ?? floor.current)?.focus({ preventScroll: true })); };
   useLayoutEffect(() => (all ? inside(close) : undefined), [all]);
+
+  // What lies over the picture, so that nothing one needs to see is put under it.
+  useLayoutEffect(() => { const t = foot.current!.querySelector('.deco-tray')!, bottom = matchMedia(LOW).matches ? Math.max(0, floor.current!.getBoundingClientRect().bottom - t.getBoundingClientRect().top) : 0; world.clear = { top: small ? 52 : 0, bottom }; });
 
   useEffect(() => { if (document.activeElement === document.body) floor.current?.focus({ preventScroll: true }); }); // what had the focus is gone
   const toTray = () => requestAnimationFrame(() => foot.current?.querySelector<HTMLElement>('.deco-tabs [aria-pressed=true]')?.focus({ preventScroll: true }));
@@ -265,7 +269,8 @@ export function Decorate({ world, doc, mine, change, done, tray }: { world: Worl
   const at = (e: { clientX: number; clientY: number }): [number, number] => { const r = floor.current!.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   const apart = () => { const [a, b] = down.current.values(); return Math.hypot(a.x - b.x, a.y - b.y); };
   const press = (e: Pointer<HTMLDivElement>) => {
-    if (e.button || ((moves.held || w.coming) && !down.current.size)) return; const [x, y] = at(e); e.currentTarget.setPointerCapture(e.pointerId); down.current.set(e.pointerId, { x, y, x0: x, y0: y });
+    if (e.button || moves.spin || ((moves.held || w.coming) && !down.current.size)) return; // while one finger turns a thing another one is nothing
+    const [x, y] = at(e); e.currentTarget.setPointerCapture(e.pointerId); down.current.set(e.pointerId, { x, y, x0: x, y0: y });
     if (down.current.size === 2) { pinch.current = apart(); moves.letGo(); return; }
     // while a place is being asked for, only what is meant can be taken, and whatever else is touched is a place too
     const finger = e.pointerType !== 'mouse'; if (down.current.size === 1 && (!placing || moves.under(x, y, finger).includes(sel!))) { w.mixed(); moves.press(x, y, finger); }
@@ -274,9 +279,9 @@ export function Decorate({ world, doc, mine, change, done, tray }: { world: Worl
     const d = down.current.get(e.pointerId), [x, y] = at(e);
     if (!d) { const now = performance.now(); if (e.pointerType === 'mouse' && now - looked.current > 70) { looked.current = now; e.currentTarget.toggleAttribute('data-over', !!world.pick(x, y)); } return; }
     const dx = x - d.x, dy = y - d.y; d.x = x; d.y = y; d.far ||= Math.hypot(x - d.x0, y - d.y0) > (e.pointerType === 'mouse' ? 4 : 9); if (!d.far) return;
-    if (down.current.size === 2) { const now = apart(); world.nearer((now - pinch.current) / 260); pinch.current = now; } else if (moves.held) moves.to(x, y, e.ctrlKey || e.metaKey); else world.turn(dx / world.w, dy / world.h);
+    if (down.current.size === 2) { const now = apart(); world.nearer((now - pinch.current) / 260); pinch.current = now; } else if (moves.held) moves.to(x, y, e.ctrlKey || e.metaKey); else if (!moves.spin) world.turn(dx / world.w, dy / world.h);
   };
-  const lift = (e: Pointer<HTMLDivElement>) => { const d = down.current.get(e.pointerId); if (!d) return; down.current.delete(e.pointerId); const got = !!moves.held; if (e.type === 'pointercancel' ? moves.letGo('Left as it was') || true : moves.letGo() || d.far || down.current.size) return; if (placing) moves.goTo(d.x, d.y); else if (got) moves.tap(); else w.choose(null); };
+  const lift = (e: Pointer<HTMLDivElement>) => { const d = down.current.get(e.pointerId); if (!d) return; down.current.delete(e.pointerId); if (moves.spin) return; const got = !!moves.held; if (e.type === 'pointercancel' ? moves.letGo('Left as it was') || true : moves.letGo() || d.far || down.current.size) return; if (placing) moves.goTo(d.x, d.y); else if (got) moves.tap(); else w.choose(null); };
   useEffect(() => { const el = floor.current!, roll = (e: WheelEvent) => { e.preventDefault(); world.nearer(-e.deltaY * (e.deltaMode ? 24 : 1) * (e.ctrlKey ? 0.01 : 0.0016)); }; el.addEventListener('wheel', roll, { passive: false }); return () => el.removeEventListener('wheel', roll); }, [world]);
 
   // Out of the row or the grid. The row slides sideways, so a piece comes out of it upwards; the grid goes up and down, so there it is sideways, or any way once a finger has
@@ -292,7 +297,7 @@ export function Decorate({ world, doc, mine, change, done, tray }: { world: Worl
     const raise = () => { const src = smallOf(is); if (src && !ghost) { ghost = Object.assign(new Image(), { src, className: 'deco-ghost', alt: '' }); root.current!.append(ghost); } show(); };
     const quit = () => { over = pulled.current = true; held.current = null; clearTimeout(rest); hide(); if (!w.coming) return; w.coming = null; if (!moves.letGo('Left as it was')) again(); };
     const begin = () => {
-      on = pulled.current = true; if (moves.held || w.full(is)) { over = true; hide(); return; }
+      on = pulled.current = true; if (moves.held || moves.spin || w.full(is)) { over = true; hide(); return; }
       w.settle(); w.choose(null); w.coming = w.make(is, tint); held.current = quit; again(); try { b.setPointerCapture(id); } catch { /* it let go already */ } raise();
     };
     const rest = mouse || from === 'row' ? 0 : window.setTimeout(() => { ready = true; held.current = quit; raise(); }, 380);
@@ -347,7 +352,7 @@ export function Decorate({ world, doc, mine, change, done, tray }: { world: Worl
   </>;
 
   return (
-    <div className="deco" ref={root} data-holding={!!(moves.held?.up || moves.spin || w.coming) || undefined} data-moving={moves.held?.up && !w.coming ? 'held' : placing ? 'asked' : undefined} data-beside={beside || undefined}>
+    <div className="deco" ref={root} data-holding={!!(moves.held?.up || moves.spin || w.coming) || undefined} data-moving={moves.held?.up && !w.coming ? 'held' : placing ? 'asked' : undefined} data-beside={beside || undefined} data-chosen={!!sel || undefined}>
       <div ref={floor} className="deco-floor" tabIndex={0} role="application" aria-label={`Your room. ${sel ? `${name} ${onWall ? 'are' : 'is'} chosen.` : `${w.doc.things.length} things in it.`}`} aria-describedby="deco-how" onPointerDown={press} onPointerMove={drag} onPointerUp={lift} onPointerCancel={lift} onContextMenu={(e) => e.preventDefault()} />
       <Over desk={w} moves={moves} world={world} turns={!!def && !def.wall && !placing /* there are buttons for it, and four arrows where it would be */} name={name ?? ''} />
       {placing && sel && <Arrows moves={moves} wall={!!sel.side} />}
@@ -368,7 +373,7 @@ export function Decorate({ world, doc, mine, change, done, tray }: { world: Worl
                 {onWall && w.doc.shelf && <div className="deco-chips"><button type="button" onClick={() => moves.backToBoard()}>Over the sideboard</button></div>}
                 <div role="group" aria-label="Move and turn">
                   <button type="button" className="deco-plain" aria-label="Move" title="Move" aria-pressed={placing} onClick={() => place(!placing)}><Icon d={MOVE} /></button>
-                  {def && !def.wall && <><button type="button" className="deco-plain" aria-label="Turn left" title="Turn left" onClick={() => moves.turn(1)}><Icon d={CCW} /></button><button type="button" className="deco-plain" aria-label="Turn right" title="Turn right" onClick={() => moves.turn(-1)}><Icon d={CW} /></button></>}
+                  {def && !def.wall && <><Turn moves={moves} way={1} name="Turn left" d={CCW} /><Turn moves={moves} way={-1} name="Turn right" d={CW} /></>}
                   {def?.lies && moves.covered(sel) && <button type="button" className="deco-plain" aria-label="To the top" title="To the top" onClick={() => moves.toTop()}><Icon d={TOP} /></button>}
                 </div>
                 {def && !board && <button type="button" className="deco-plain" aria-label="Remove" title="Remove" onClick={bin}><Icon d={BIN} /></button>}

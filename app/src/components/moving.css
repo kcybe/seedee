@@ -7,7 +7,7 @@
 .over-arrows { position: absolute; right: var(--gap); bottom: var(--gap); display: grid; grid-template: '. u .' 44px 'l . r' 44px '. d .' 44px / 44px 44px 44px; }
 :is(.over-turn, .over-arrows button):active { background: rgb(24 24 27 / .95); } :is(.over-turn, .over-arrows button):focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 @media (hover: hover) { :is(.over-turn, .over-arrows button):hover { background: rgb(24 24 27 / .9); } }
-@media (max-width: 700px) { .over-arrows { right: 4px; bottom: 4px; } }
+@media (max-width: 700px) { .over-arrows { right: 4px; bottom: 4px; } .over-arrows[data-left] { left: 4px; } }
 
 /* In the line of what is chosen: that it is being moved, the sizes of a rug, and the records over the sideboard */
 .deco-plain[aria-pressed=true] { background: var(--ink); color: var(--on-ink); } .deco-sizes { flex: none; display: flex; margin-left: -4px; } .deco-sizes button { min-width: 40px; padding: 0 10px; }
@@ -15,8 +15,14 @@
 @media (hover: hover) { .deco-pill:hover { background: var(--pressed); } .deco-plain[aria-pressed=true]:hover { background: var(--ink) !important; } }
 @media (max-width: 700px) { .deco-pill { align-self: start; height: 44px; border-radius: 22px; } .deco-sizes button { flex: 1; } }
 
-/* On a phone on its side what one chooses from lies over the room. It isn't there while something is held, and while a place is asked for there is only the line about that, at the very bottom. */
+.over-arrows[data-left] { right: auto; left: var(--gap); } .over-hold { touch-action: none; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+.deco-top { transition: opacity .15s; } .deco[data-moving=held] .deco-top { opacity: 0; } /* a picture goes up there too */ .deco[data-moving=held] .deco-top > * { pointer-events: none; }
+
+/* On a phone on its side what one chooses from lies over the room, so there is as little of it as can be: once something is chosen only the lines about that, at the very bottom, unless one looks for
+   another piece; while a place is asked for only the first of them, and while something is held none. Between the buttons a touch goes through to the room. */
 @media (max-height: 500px) and (min-width: 701px) {
-  .deco-foot > * { transition: opacity .15s; } .deco[data-moving=held] .deco-foot > * { opacity: 0; }
-  .deco[data-moving=asked] .deco-foot { display: flex; flex-direction: column; justify-content: end; } .deco[data-moving=asked] .deco-tray > :not(.deco-head) { display: none; } .deco[data-moving=asked] .over-arrows { bottom: 60px; }
+  .deco-foot { display: flex; flex-direction: column; justify-content: end; } .deco-foot > * { transition: opacity .15s; } .deco[data-moving=held] .deco-foot > * { opacity: 0; }
+  .deco .deco-tray { pointer-events: none; } .deco:not([data-holding]) .deco-tray :is(button, input, select, .deco-strip, .find) { pointer-events: auto; }
+  .deco[data-chosen] .deco-tray:not(:has(input:focus, input:not(:placeholder-shown))) .deco-tiles:not(.deco-covers) { display: none; }
+  .deco[data-moving=asked] .deco-tray > :not(.deco-head) { display: none; } .deco[data-moving=asked] .over-arrows { bottom: 60px; }
 }

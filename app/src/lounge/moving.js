@@ -19,6 +19,7 @@ export const FEEL = {
   quarter: 45, little: 5,        // degrees for R, and for , and .
   eighth: 4,                     // degrees to each side of every 45 within which turning is caught
   slip: 7,                       // units a thing may be pushed so that it can be turned, or be larger: a sofa at a wall needs 6 to stand askew
+  edge: 48, wait: 250, drift: 0.45, // pixels from the edge of the picture within which the view goes along with what is held, after so many milliseconds, by so much of the picture in a second
   above: 40, covered: 90,        // pixels: a finger holds a thing by so much below it, if the finger would cover a thing of so much
 };
 
