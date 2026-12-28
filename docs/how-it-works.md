@@ -34,16 +34,19 @@ On a computer without a graphics card, the disc doesn't fly, and the display is 
 
 *Decorate*, in your room, lets you move everything in it: furniture, rugs, pictures, the records on the wall, and the sideboard with what is on it. Drag a thing to where it should be. It can stand anywhere and be turned any way. Near a wall, the edge of another thing or the middle of one it is caught gently, and a thin line shows by what. Hold Ctrl to switch that off. What is in the way is gone round, and once you point past the middle of it, your thing is on the other side.
 
+Hold a thing near the edge of the picture and the view goes along, over the floor and up the walls. If a key or a tap carries it out of the picture, the view follows. While nothing is held you can drag the room itself to look further, up to where the walls end.
+
 What is chosen has a round handle for turning it. There are ways without dragging, too:
 
 | | |
 | --- | --- |
 | *Move* | then tap where it should go. Four arrows move it by 5 cm, and on and on while you hold them |
+| The two turn buttons | an eighth of a turn, and five degrees at a time while you hold one |
 | Arrow keys | 5 cm, with Shift 25 cm |
 | R, Shift and R | an eighth of a turn to the right, to the left |
 | Comma, full stop | five degrees to the left, to the right |
 | Delete | takes it out of the room |
-| Ctrl and Z | takes back the last change, or everything a held arrow did |
+| Ctrl and Z | takes back the last change, or everything a held arrow or turn button did |
 
 Small things stand on tables, on the sideboard and on the floor, and go along when what they stand on is moved. Choose a table to see what is on it. If something small stands in front of something else, tap the same spot again to choose what is behind or under it. Rugs come in four sizes, and up to three can lie on each other.
 

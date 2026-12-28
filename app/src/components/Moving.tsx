@@ -28,9 +28,10 @@ export function Over({ desk, moves, world, turns, name }: { desk: Desk; moves: M
     const a = radians(t.deg!), h = (standing(doc, t) as { y: number }).y, far = Math.hypot(...sizeOf(t) as [number, number]) / 2 + 0.6, m = eye.spot([t.at[0], h, t.at[1]]), p = eye.spot([t.at[0] + Math.sin(a) * far, h, t.at[1] + Math.cos(a) * far]), dx = p[0] - m[0], dy = p[1] - m[1], n = Math.hypot(dx, dy) || 1, k = Math.max(1, NEAR / n);
     const x = m[0] + dx * k, y = m[1] + dy * k, within = (v: number, from: number, to: number) => Math.min(to - EDGE, Math.max(from + EDGE, v)), upon = (x: number, y: number) => box![0] - KNOB < x && x < box![2] + KNOB && box![1] - KNOB < y && y < box![3] + KNOB;
     if (box && !flat(t)) {
-      // not on the thing itself: farther out that way, or else below it, beside it or above, whatever there is room for
+      // not on the thing itself: farther out that way, or else below it, beside it or above, whatever there is room for, and in the corner that is nearest if it fills the picture
       let out = 0; while (upon(x + dx / n * out, y + dy / n * out) && out < 600) out += 4; const [l, u, r, d] = box, mid = (l + r) / 2;
-      const free = [[x + dx / n * out, y + dy / n * out], [mid, d + KNOB + 2], [r + KNOB + 2, m[1]], [l - KNOB - 2, m[1]], [mid, u - KNOB - 2]].find(([x, y]) => x === within(x, 0, world.w) && y === within(y, top, end)); if (free) return put(free[0], free[1]);
+      const free = [[x + dx / n * out, y + dy / n * out], [mid, d + KNOB + 2], [r + KNOB + 2, m[1]], [l - KNOB - 2, m[1]], [mid, u - KNOB - 2]].find(([x, y]) => x === within(x, 0, world.w) && y === within(y, top, end))
+        ?? [EDGE, world.w - EDGE].flatMap((x) => [end - EDGE, top + EDGE].map((y) => [x, y])).filter(([x, y]) => !upon(x, y)).sort((p, q) => Math.hypot(p[0] - x, p[1] - y) - Math.hypot(q[0] - x, q[1] - y))[0]; if (free) return put(free[0], free[1]);
     }
     put(within(x, 0, world.w), within(y, top, end));
   };

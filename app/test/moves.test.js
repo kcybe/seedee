@@ -89,3 +89,57 @@ suite('rugs, tables, and what stands on them', (it) => [
     await page.locator('.deco-done').click(); await button(a, 'Decorate').waitFor(); await until(async () => `${(await one(a, 'sofa')).at}` === `${was.at}`);
   }),
 ]);
+
+// Fingers by name, so that any of them can go up first. What isn't said to be down any more has gone up.
+async function fingers(a) { const c = await a.context.newCDPSession(a.page), at = new Map(), send = (type) => c.send('Input.dispatchTouchEvent', { type, touchPoints: [...at].map(([id, [x, y]]) => ({ id, x, y })) }); return {
+  down: (id, p) => { at.set(id, p); return send('touchStart'); }, up: (id) => { at.delete(id); return send(at.size ? 'touchMove' : 'touchEnd'); }, async move(id, to, n = 5) { const [x, y] = at.get(id); for (let i = 1; i <= n; i++) { at.set(id, [x + (to[0] - x) * i / n, y + (to[1] - y) * i / n]); await send('touchMove'); await a.page.waitForTimeout(20); } } }; }
+const middleOf = async (loc) => { const b = await loc.boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; }, handle = (a) => a.page.locator('.over-turn'), loose = (a) => a.page.locator('.deco[data-holding]').waitFor({ state: 'detached' });
+/** How much of a thing is within the picture. */
+const inside = (a, is) => a.page.evaluate((is) => { const w = window.__visit.world, t = w.doc.things.find((t) => t.is === is), [l, u, r, d] = w.outline(t), part = (a, b, most) => Math.max(0, Math.min(b, most) - Math.max(a, 0)) / (b - a); return part(l, r, w.w) * part(u, d, w.h); }, is);
+
+suite('two fingers, and what is out of sight', (it) => [
+  ...Object.entries({ 'in the room': [['handle', 'armchair'], ['handle', 'pouf'], ['handle', 'floor'], ['armchair', 'handle'], ['armchair', 'pouf']], 'with the arrows and the row': [/* there is no handle while there are arrows */ ['arrow', 'armchair'], ['armchair', 'arrow'], ['arrow', 'floor'], ['handle', 'row'], ['row', 'floor'], ['row', 'handle']] }).map(([name, pairs]) => it(`two fingers never leave anything held, ${name}`, async (t) => {
+    const a = await decorate(t, PHONE, { ...ROOM, things: [{ is: 'armchair', at: [4, 4], turn: 0 }, { is: 'pouf', at: [7, 7], turn: 0 }] }), { page } = a, f = await fingers(a), on = async (is) => { const { at } = await one(a, is); return spot(a, at[0], 1.5, at[1]); };
+    const tap = async (p) => { await f.down(1, p); await f.up(1); await page.waitForTimeout(60); }, by = ([x, y], dx, dy) => [x + dx, y + dy], places = {
+      handle: () => middleOf(handle(a)), armchair: () => on('armchair'), pouf: () => on('pouf'), floor: () => spot(a, 11, 0, 21), arrow: () => middleOf(button(a, 'To the right')), row: () => middleOf(page.locator('.deco-strip button, .deco-tiles button').first()),
+    };
+    for (const [p, q] of pairs) for (const last of [1, 2]) {
+      const say = `${p} and ${q}, ${last === 1 ? p : q} last`; if (!await page.locator('.deco-chosen b').getByText('Leather armchair').count()) await tap(await places.armchair()); assert.equal(await chosen(a), 'Leather armchair', say);
+      const moving = p === 'arrow' || q === 'arrow'; if (moving) { await button(a, 'Move').click(); await page.locator('.over-arrows').waitFor(); } await still(a); const from = await places[p](), to = await places[q]();
+      await f.down(1, from); await f.move(1, by(from, 18, -14)); await f.down(2, to); await f.move(2, by(to, -16, 12)); await f.move(1, by(from, 34, 8)); await f.up(3 - last); await f.move(last, by(last === 1 ? from : to, 10, 10)); await f.up(last);
+      await loose(a).catch(() => assert.fail(`${say}: it is still held`)); assert.equal(await clash(a), null, say); if (moving) { await page.keyboard.press('Escape'); await page.locator('.over-arrows').waitFor({ state: 'detached' }); } if (!(await things(a)).some((t) => t.is === 'armchair')) assert.fail(`${say}: gone`);
+      for (const extra of (await things(a)).filter((t) => !['armchair', 'pouf'].includes(t.is))) assert.ok(p === 'row' || q === 'row', `${say}: ${extra.is} came in`);
+      while (await button(a, 'Undo').getAttribute('aria-disabled') !== 'true') await button(a, 'Undo').click(); await still(a);
+    }
+    await tap(await places.armchair()); const was = await one(a, 'armchair'), p = await places.armchair(); await f.down(1, p); await f.move(1, by(p, 50, 30)); await f.up(1); await loose(a); assert.notDeepEqual((await one(a, 'armchair')).at, was.at, 'and one finger moves it as ever');
+  })),
+  it('the round handle can be pressed on a phone held sideways, wherever the thing stands', async (t) => {
+    const a = await decorate(t, { width: 844, height: 390 }, { ...ROOM, things: [{ is: 'armchair', at: [6, 5], turn: 0 }] }), { page } = a, { at } = await one(a, 'armchair'); await taps(a, await spot(a, at[0], 7, at[1] - 3)); assert.equal(await chosen(a), 'Leather armchair'); await still(a);
+    for (const [x, z, deg] of [[16, 14, 0], [6, 6, 0], [26, 20, 90], [6, 22, 45], [16, 22, 180], [27, 7, 270]]) {
+      await page.evaluate(([x, z, deg]) => { const w = window.__visit.world, t = w.doc.things[0]; t.at = [x, z]; t.deg = deg; w.place(); w.choose(t); w.seek(t); }, [x, z, deg]); await still(a); await page.waitForTimeout(60);
+      const p = await middleOf(handle(a)), hit = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('button')?.className ?? '', p); assert.ok(hit.includes('over-turn'), `at ${x} ${z}, ${deg}: ${hit}`);
+    }
+    const before = await one(a, 'armchair'), f = await fingers(a), p = await middleOf(handle(a)); await f.down(1, p); await f.move(1, [p[0] + 60, p[1] - 50]); await f.up(1); await loose(a); assert.notEqual((await one(a, 'armchair')).deg, before.deg);
+  }),
+  it('the view goes along with what an arrow or Undo carries out of it', async (t) => {
+    const a = await decorate(t, PHONE, { ...ROOM, things: [{ is: 'armchair', at: [6, 4], turn: 0 }], wall: [{ is: 'poster', at: [16, 14] }] }), { page } = a, sees = async (is, say) => { await still(a); const n = await inside(a, is); assert.ok(n > 0.7, `${say}: ${n} of it`); };
+    const { at } = await one(a, 'armchair'); await taps(a, await spot(a, at[0], 1.5, at[1])); assert.equal(await chosen(a), 'Leather armchair'); await page.locator('.deco-floor').focus();
+    for (const key of ['ArrowRight', 'ArrowDown', 'ArrowLeft']) { for (let i = 0; i < 12; i++) await page.keyboard.press(`Shift+${key}`); await sees('armchair', key); } while (await button(a, 'Undo').getAttribute('aria-disabled') !== 'true') await button(a, 'Undo').click(); await sees('armchair', 'Undo');
+    await page.keyboard.press('Escape'); await still(a); const q = await one(a, 'poster'); await taps(a, await wall(a, ...q.at)); assert.equal(await chosen(a), 'Poster'); await page.locator('.deco-floor').focus(); for (let i = 0; i < 6; i++) await page.keyboard.press('Shift+ArrowUp'); assert.ok((await one(a, 'poster')).at[1] > 20); await sees('poster', 'up the wall');
+    await page.keyboard.press('Escape'); await still(a); assert.equal(await page.evaluate(() => window.__visit.world.aim.up), 0, 'and it looks down again');
+  }),
+  it('the view goes along while something is held at its edge, up the wall and over the floor', async (t) => {
+    const a = await decorate({ ...t, on: (how) => t.on({ ...how, calm: false }) }, PHONE, { ...ROOM, things: [{ is: 'armchair', at: [6, 5], turn: 0 }] }), { page } = a, f = await fingers(a), { at } = await one(a, 'armchair'), p = await spot(a, at[0], 1.5, at[1]), r = await page.locator('.deco-floor').boundingBox(), x = async () => (await one(a, 'armchair')).at[0], looks = () => page.evaluate(() => window.__visit.world.aim.x);
+    await f.down(1, p); await f.move(1, [p[0] + 40, p[1]]); const mid = await looks(); await page.waitForTimeout(500); assert.equal(await looks(), mid, 'in the middle it stays'); await f.move(1, [r.x + r.width - 8, p[1]], 8); const then = await x(); await until(async () => await x() > 27); assert.ok(await looks() > mid && await x() > then, 'the finger rests, and it goes on'); await f.up(1); await loose(a); assert.equal(await clash(a), null);
+    const stays = await looks(); await page.waitForTimeout(300); assert.equal(await looks(), stays, 'let go, it stays'); await button(a, 'Undo').click(); assert.equal(await x(), at[0], 'all of it is one step');
+  }),
+  it('and in steps for whoever doesn’t like to see things move', async (t) => {
+    const a = await decorate(t, WIDE, { ...ROOM, wall: [{ is: 'poster', at: [16, 14] }] }), { page } = a, { mouse } = page, q = await one(a, 'poster'), r = await page.locator('.deco-floor').boundingBox(), p = await wall(a, ...q.at); await mouse.move(...p); await mouse.down(); await mouse.move(p[0], p[1] - 30, { steps: 4 }); await mouse.move(p[0], r.y + 10, { steps: 8 });
+    const seen = new Set(), since = Date.now(); while ((await one(a, 'poster')).at[1] < 21.2 && Date.now() - since < 20_000) { seen.add(await page.evaluate(() => window.__visit.world.aim.up)); await page.waitForTimeout(40); } seen.add(await page.evaluate(() => window.__visit.world.aim.up)); const n = (Date.now() - since) / 900 + 2; await mouse.up(); assert.ok((await one(a, 'poster')).at[1] > 21.1, `${(await one(a, 'poster')).at}`); assert.ok(seen.size > 1 && seen.size <= n, `${seen.size} places in ${n}`);
+  }),
+  it('a turn button held down goes on by a little, as one step', async (t) => {
+    const a = await decorate(t, WIDE), { page } = a, { mouse } = page, was = await one(a, 'sofa'); await taps(a, await spot(a, was.at[0], 3, was.at[1])); await still(a); const at = await middleOf(button(a, 'Turn left')); await mouse.move(...at); await mouse.down(); await until(async () => (await one(a, 'sofa')).deg >= 15); await mouse.up();
+    const { deg } = await one(a, 'sofa'); assert.equal(deg % 5, 0); await page.waitForTimeout(250); assert.equal((await one(a, 'sofa')).deg, deg, 'let go, it stays, and that was no press as well'); await button(a, 'Undo').click(); assert.equal((await one(a, 'sofa')).deg, was.deg); assert.equal(await button(a, 'Undo').getAttribute('aria-disabled'), 'true');
+    await button(a, 'Turn left').click(); assert.equal((await one(a, 'sofa')).deg, 45, 'pressed, it is an eighth');
+  }),
+]);

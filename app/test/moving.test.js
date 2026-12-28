@@ -129,6 +129,17 @@ test('arrows stop where they touch something, and go past it when pressed again'
   const f = hung('frame', 'left', [10, 10]); room.things.push(f); s = nudge(room, f, [0, -0.5]); assert.deepEqual(s.at, [10, 10.5], 'up'); assert.deepEqual(nudge(room, f, [0.5, 0]).at, [10.5, 10]);
 });
 
+test('what stands on a table turns with it, and is in nobody’s way but that of others', () => {
+  const table = piece('lowtable', [12, 14]), radio = piece('radio', [13.6, 14]), room = into(empty(), table, radio); assert.deepEqual(riders(room, table), [radio]);
+  for (const deg of [35, 90, 180]) { const was = [...radio.at], got = turnTo(room, table, deg); assert.deepEqual(got, { at: [12, 14], deg, why: null }, `to ${deg}, and it stays where it is`); carry(room, table, got); assert.notDeepEqual(radio.at, was); assert.deepEqual(riders(room, table), [radio]); assert.equal(trouble(room, table), null); assert.equal(trouble(room, radio), null); }
+  assert.ok(off(radio.at, [10.4, 14]) < 0.03, `at the other end: ${radio.at}`);
+});
+
+test('a finger holds something small above itself, so that it is seen, and something large where it is', () => {
+  const [, eye] = EYES, at = [16, 16], under = (is, finger) => { const room = into(empty(), piece(is, at)), t = room.things[0], from = eye.spot(footOf(room, t)), hold = new Hold(room, t, eye, from, { finger }); const to = [from[0] - 70, from[1] + 10]; carry(room, t, hold.to(...to, { free: true }), hold.on); return to[1] - eye.spot(footOf(room, t))[1]; };
+  assert.ok(FEEL.above >= 30, 'as much as a finger covers'); assert.ok(Math.abs(under('stool', true) - FEEL.above) < 1.5, `${under('stool', true)}`); assert.ok(Math.abs(under('stool', false)) < 1.5, 'a mouse covers nothing'); assert.ok(Math.abs(under('sofa', true)) < 1.5, 'and a sofa is larger than a finger');
+});
+
 test('turning pushes a thing out of the way a little, and back when it goes on', () => {
   const t = piece('sofa', [16, 4.6]), room = into(empty({ board: { is: 'sideboard', at: [30, 13], deg: 270, tint: 'oak' } }), t), at = [...t.at]; for (let i = 0; i < 8; i++) { const got = eighth(room, t, 1, { at }); assert.equal(got.why, null); assert.equal(got.deg, (45 * (i + 1)) % 360); carry(room, t, got); assert.equal(trouble(room, t), null); } assert.deepEqual(t.at, at);
   carry(room, t, turnTo(room, t, 35)); assert.equal(t.deg, 35); assert.ok(t.at[1] > 4.6); assert.equal(eighth(room, t, 1).deg, 45, 'straight again with the next'); assert.equal(eighth(room, t, -1).deg, 0); room.things = [];
