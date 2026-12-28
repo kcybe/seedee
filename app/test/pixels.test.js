@@ -78,7 +78,7 @@ suite('pixels', (it) => [
     }
   }),
   it('with an account it is found under the looks, and it is kept on the device', async ({ s, on }) => {
-    const ada = await s.member('Ada'), a = await on({ as: ada, at: '/account' });
+    const ada = await s.member('Ada'), a = await on({ as: ada, at: '/settings' });
     await a.page.getByRole('button', { name: 'Pixels Off' }).click(); await a.closed(); await slider(a).press('End'); assert.equal((await now(a)).block > 1, true);
     assert.equal((await now(await on({ as: ada }))).block, 1);
   }),

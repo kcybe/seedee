@@ -37,7 +37,7 @@ All of them are environment variables, and all are optional.
 
 ## Last.fm
 
-To let people scrobble to Last.fm, [make an API account there](https://www.last.fm/api/account/create) and give the server its key and secret. Without both, the account page doesn't offer Last.fm. ListenBrainz needs nothing from you: everybody brings their own token.
+To let people scrobble to Last.fm, [make an API account there](https://www.last.fm/api/account/create) and give the server its key and secret. Without both, the settings don't offer Last.fm. ListenBrainz needs nothing from you: everybody brings their own token.
 
 The server has to reach `ws.audioscrobbler.com` and `api.listenbrainz.org` for these. What waits to be sent, and the encrypted tokens, are in the database, so they are part of your backup. Without the `key` file in `SEEDEE_HOME` the tokens can't be read, and everybody connects again.
 

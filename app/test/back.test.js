@@ -14,18 +14,18 @@ suite('the way back', (it) => [
       await deep(a);
       await step(); await a.at('/album/MPREb_okcomp'); await album(a); await step(); await a.at('/store'); await store(a); await step(); await a.at('/collection'); await page.locator('.head h1').waitFor(); await step(); await out(a);
       for (const to of ['Collection', 'Store']) { await page.click(`.top >> text=${to}`); await a.at(`/${to.toLowerCase()}`); assert.equal(await page.locator('#store-back').isVisible(), true); await step(); await out(a); }
-      await own(a, 'Account'); await a.at('/account'); await step(); await out(a); // and not to the store, where nobody was
+      await own(a, 'Settings'); await a.at('/settings'); await step(); await out(a); // and not to the store, where nobody was
     }
   }),
   it('straight home is by the name, from wherever that is', async ({ s, on }) => {
     const a = await on({ as: await s.member('Ada') }), { page } = a, home = page.getByRole('link', { name: 'Seedee, home', exact: true });
     await deep(a); await home.click(); await out(a); assert.equal(await page.evaluate(() => document.activeElement.id), 'browse');
-    await own(a, 'Account'); await a.at('/account'); await page.locator('#store-back').focus(); await page.keyboard.press('Tab'); assert.equal(await home.evaluate((b) => b === document.activeElement && getComputedStyle(b).outlineStyle), 'solid'); await page.keyboard.press('Enter'); await out(a);
-    await own(a, 'Account'); await a.at('/account'); await page.click('#store-back'); await out(a); // what is behind the shelf by now doesn't come back
+    await own(a, 'Settings'); await a.at('/settings'); await page.waitForFunction(() => document.activeElement.id === 'page'); /* a new page takes the keyboard once it has come */ await page.locator('#store-back').focus(); await page.keyboard.press('Tab'); assert.equal(await home.evaluate((b) => b === document.activeElement && getComputedStyle(b).outlineStyle), 'solid'); await page.keyboard.press('Enter'); await out(a);
+    await own(a, 'Settings'); await a.at('/settings'); await page.click('#store-back'); await out(a); // what is behind the shelf by now doesn't come back
   }),
   it('from an address that was opened by itself is the shelf', async ({ s, on }) => {
     const ada = await s.member('Ada');
-    for (const at of ['/account', '/album/MPREb_okcomp', '/store']) { const a = await on({ as: ada, at }); await ways(a)[at === '/store' ? 1 : 0](); await out(a); await a.context.close(); }
+    for (const at of ['/settings', '/album/MPREb_okcomp', '/store']) { const a = await on({ as: ada, at }); await ways(a)[at === '/store' ? 1 : 0](); await out(a); await a.context.close(); }
   }),
   it('is still known after a reload in the middle of it', async ({ s, on }) => {
     const a = await on({ as: await s.member('Ada') }), { page } = a; await deep(a);
@@ -51,7 +51,7 @@ suite('the way back', (it) => [
     if (await page.getByLabel('Name').count() === 0) await page.getByRole('link', { name: 'Create an account' }).click();
     await page.getByLabel('Name').fill('Grace'); await page.getByLabel('Email').fill(email); await page.getByLabel('Password').fill(password); await page.getByRole('button', { name: 'Create account' }).click();
     await a.at('/store'); await page.getByText('OK Computer is on your shelf').waitFor(); await page.click('#store-back'); await out(a); // the store is there from before that as well
-    await own(a, 'Sign out'); await signIn(a, { email, password }); await me(a).waitFor(); await out(a); await own(a, 'Account'); await a.at('/account'); await page.keyboard.press('Escape'); await out(a);
+    await own(a, 'Sign out'); await signIn(a, { email, password }); await me(a).waitFor(); await out(a); await own(a, 'Settings'); await a.at('/settings'); await page.keyboard.press('Escape'); await out(a);
     await own(a, 'Sign out'); await page.getByRole('link', { name: 'Sign in' }).waitFor(); await page.click('.top >> text=Store'); await page.waitForURL('**/sign-in?next=%2Fstore'); // it is only for who has an account by now
     await page.getByLabel('Email').fill(email); await page.getByLabel('Password').fill(password); await page.locator('.auth').getByRole('button', { name: 'Sign in' }).click(); await a.at('/store'); await store(a); await page.keyboard.press('Escape'); await out(a);
     for (const step of ways(a)) { // and when the form is behind it twice
@@ -82,7 +82,7 @@ suite('the way back', (it) => [
   it('and all else in the bar is in the same place on every page', async ({ s, on }) => {
     const ada = await s.member('Ada'); await s.call.as(ada)('/api/profile', { method: 'PATCH', body: { handle: 'ada' } }); const a = await on({ as: ada, at: '/collection' }), { page } = a, go = (to) => page.evaluate((to) => { history.pushState({}, '', to); dispatchEvent(new PopStateEvent('popstate')); }, to);
     const parts = () => page.evaluate(() => Object.fromEntries(['#store-back', '#store-home', '.bar .find', '.bar .tabs', '.bar .me'].map((q) => { const { left, top, right, bottom } = document.querySelector(q).getBoundingClientRect(); return [q, [left, top, right, bottom].map(Math.round)]; }))), all = {};
-    const pages = [['/collection', '.head h1'], ['/store', '.faces'], ['/album/MPREb_okcomp', '.album .list li'], ['/account', '.settings'], ['/people/ada', '.person h1'], ['/search?q=radiohead', '#page :is(.tile, .face)']];
+    const pages = [['/collection', '.head h1'], ['/store', '.faces'], ['/album/MPREb_okcomp', '.album .list li'], ['/settings', '.settings'], ['/people/ada', '.person h1'], ['/search?q=radiohead', '#page :is(.tile, .face)']];
     for (const [to, there] of pages) { await go(to); await a.at(to); await page.locator(there).first().waitFor(); for (const width of [1280, 960, 780, 390, 360, 320]) { await page.setViewportSize({ width, height: 740 }); (all[width] ??= []).push(await parts()); } }
     for (const [width, seen] of Object.entries(all)) {
       for (const [i, now] of seen.entries()) assert.deepEqual(now, seen[0], `${width} px, ${pages[i][0]}`);

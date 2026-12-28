@@ -13,7 +13,7 @@ use tauri_plugin_global_shortcut::{Builder, Code, GlobalShortcut, GlobalShortcut
 const SMALL: LogicalSize<f64> = LogicalSize { width: 360.0, height: 132.0 };
 const EDGE: f64 = 24.0; // how far from the corner a small window starts
 /// Held with three other keys, which little else wants. On Windows those are Ctrl, Alt and Win: AltGr is Ctrl and Alt
-/// there, so with Shift it types capitals such as Ń and Ñ on many keyboards. The account page shows the keys
+/// there, so with Shift it types capitals such as Ń and Ñ on many keyboards. The settings page shows the keys
 /// (app/src/components/Desktop.tsx).
 const HELD: Modifiers = Modifiers::CONTROL.union(Modifiers::ALT).union(if cfg!(windows) { Modifiers::SUPER } else { Modifiers::SHIFT });
 const KEYS: [(Code, &str); 3] = [(Code::KeyP, "toggle"), (Code::KeyN, "next"), (Code::KeyB, "prev")];
@@ -228,7 +228,7 @@ fn place(app: &AppHandle, w: &WebviewWindow) -> Option<PhysicalPosition<i32>> {
 }
 
 // ---------- keys everywhere ----------
-/// Takes the three shortcuts from the whole computer, or gives them back. What it says when it can't goes on the account page.
+/// Takes the three shortcuts from the whole computer, or gives them back. What it says when it can't goes in the settings.
 #[tauri::command]
 pub fn take_keys(app: AppHandle, on: bool) -> Result<(), String> {
     if on { refused()?; }

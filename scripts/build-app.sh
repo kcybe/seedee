@@ -14,7 +14,7 @@ SEEDEE_SERVER_SHA256="$(cat "${file%.tar.gz}.sha256")"; export SEEDEE_SERVER_SHA
 
 cd app
 npm ci --no-audit --no-fund --silent
-# Other people's work that doesn't bring its licence along is listed in one file: in the package, and in the app's account page.
+# Other people's work that doesn't bring its licence along is listed in one file: in the package, and in the app's settings.
 node "$root/scripts/notices.mjs" public/notices.txt
 # Named after the version (app/src-tauri/src/server.rs looks for that): on Windows a new version is put beside the old
 # one, and if that is cut off the old one still has its own.

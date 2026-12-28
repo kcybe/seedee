@@ -38,6 +38,6 @@ test('without WebGL the page says why nothing plays, and the rest of it works', 
   await page.locator('#page .buttons').getByRole('button', { name: /in line$/ }).click();
   await page.getByRole('menuitem', { name: 'Play next' }).click();
   await page.waitForURL(`${home}/`); await room.getByRole('button', { name: 'Try again' }).waitFor();
-  await page.getByRole('button', { name: 'Your account, Ada' }).click(); await page.getByRole('menuitem', { name: 'Account' }).click(); await page.getByRole('heading', { name: 'Ada' }).waitFor();
+  await page.getByRole('button', { name: 'Your account, Ada' }).click(); await page.getByRole('menuitem', { name: 'Settings' }).click(); await page.getByRole('heading', { name: 'Settings' }).waitFor();
   assert.deepEqual(errors, []);
 });

@@ -235,7 +235,7 @@ suite('the sounds', (it) => [
   }),
   it('whoever wants it quiet has it quiet, on every device and at once', async ({ s, on }) => {
     const ada = await s.member('Ada'); await collection(s, ada, 'MPREb_okcomp');
-    const a = await on({ as: ada, at: '/account' }), { page } = a, sw = page.getByRole('switch', { name: 'Sound effects' }), step = async (b) => { await b.page.keyboard.press(await b.page.evaluate(() => (__cd.S.focus ? 'ArrowLeft' : 'ArrowRight'))); await still(b); return (await heard(b)).map((x) => x.name); };
+    const a = await on({ as: ada, at: '/settings' }), { page } = a, sw = page.getByRole('switch', { name: 'Sound effects' }), step = async (b) => { await b.page.keyboard.press(await b.page.evaluate(() => (__cd.S.focus ? 'ArrowLeft' : 'ArrowRight'))); await still(b); return (await heard(b)).map((x) => x.name); };
     await ready(a); await page.evaluate(listen); assert.equal(await sw.isChecked(), true); await sw.click(); await until(async () => (await s.call.as(ada)('/api/home')).data.user.preferences.sounds === false);
     await page.keyboard.press('Escape'); await a.closed(); await awake(a); assert.deepEqual(await step(a), []);
     await page.click('#load'); await a.view('playing'); await a.playing(); assert.deepEqual(await heard(a), [], 'the disc plays all the same');

@@ -148,9 +148,9 @@ async function playDisc(name = 'Sine waves') {
   await until(`a song of ${name} to play`, async () => (await state()).playing, 120_000);
   await sounding();
 }
-async function accountPage() {
+async function settingsPage() {
   await toShelf();
-  await page.getByRole('button', { name: 'Your account, Ada' }).first().click(); await page.getByRole('menuitem', { name: 'Account' }).click();
+  await page.getByRole('button', { name: 'Your account, Ada' }).first().click(); await page.getByRole('menuitem', { name: 'Settings' }).click();
   await page.getByRole('switch', { name: 'Keep playing when the window is closed' }).waitFor();
 }
 const switchTo = async (name, on) => {
@@ -336,7 +336,7 @@ try {
   });
 
   await check('the shortcuts work while another program is in front', async () => {
-    await accountPage(); await switchTo('Shortcuts everywhere on this computer', true);
+    await settingsPage(); await switchTo('Shortcuts everywhere on this computer', true);
     const note = await until('the note that names them', async () => (await page.getByRole('status').filter({ hasText: 'plays or pauses' }).textContent()).trim(), 20_000);
     console.log(`     ${note}`);
     // the two sizes changed screens are looked at in
@@ -392,7 +392,7 @@ try {
   const KEEP = 'Keep playing when the window is closed';
   await check('closed with the switch on, it goes on playing, and a second start brings the window back', async () => {
     const ids = async () => { const p = await processes(); return [p.app.map((x) => x.pid), p.server.map((x) => x.pid)]; };
-    await accountPage(); await switchTo(KEEP, true);
+    await settingsPage(); await switchTo(KEEP, true);
     await playDisc(); await closeIt(); await gone();
     const was = await ids(), a = await state(); await wait(5000);
     const b = await state();
@@ -432,7 +432,7 @@ try {
     assert.ok((await processes()).fetching.length >= 2);
   };
   await check('closed while yt-dlp is at work, nothing is left running', async () => {
-    await accountPage(); await switchTo(KEEP, false);
+    await settingsPage(); await switchTo(KEEP, false);
     await whileFetching('standinslow');
     await closeIt();
     await nothingLeft('closing the window');
@@ -457,7 +457,7 @@ try {
   // how a newer version arrives: somebody runs its installer, and the old one may well be playing in the tray
   await check('installed over itself while it plays with the window closed, it is closed, and everything is there afterwards', async () => {
     await start(); await signedIn();
-    await accountPage(); await switchTo(KEEP, true);
+    await settingsPage(); await switchTo(KEEP, true);
     await playDisc(); await wait(5000); // the web view writes the switch down a moment later
     await closeIt(); await gone();
     const had = songsOnDisk();
@@ -467,7 +467,7 @@ try {
     const there = await onShelf();
     for (const name of ['Sine waves', 'NUL']) assert.ok(there.includes(name), `${name} is not on the shelf`);
     assert.deepEqual(songsOnDisk(), had, 'the music is not what it was');
-    await accountPage();
+    await settingsPage();
     assert.ok(await page.getByRole('switch', { name: KEEP }).isChecked(), `“${KEEP}” is off`);
     await playDisc();
   });

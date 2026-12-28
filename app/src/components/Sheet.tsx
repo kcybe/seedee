@@ -1,4 +1,4 @@
-// The sheet over the shelf: the collection, the store, artists, albums, search and the account.
+// The sheet over the shelf: the collection, the store, artists, albums, search and the settings.
 // It is open whenever the address is anything but "/". The page itself comes from the routes.
 import { Link, useNavigate, useRouter, useRouterState, type AnyRouter } from '@tanstack/react-router';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';

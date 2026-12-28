@@ -57,7 +57,7 @@ function ReplayPage() {
       <title>Replay · Seedee</title>
       {history
         ? <Empty title="Your Replay starts here" text={`${r.few < 5 ? `${MORE[r.few]} more ${r.few === 1 ? 'song' : 'songs'}` : 'Listen to a few songs'}, and you’ll find your favourites and how long you listened here.`}><Link className="cta" to="/">Pick a disc</Link></Empty>
-        : <Empty title="Your history is off" text="Turn it on in your account, and what you listen to from then on shows up here."><Link className="cta" to="/account">Open your account</Link></Empty>}
+        : <Empty title="Your history is off" text="Turn it on in the settings, and what you listen to from then on shows up here."><Link className="cta" to="/settings">Open the settings</Link></Empty>}
     </>
   );
   const season = [0, 11].includes(new Date().getMonth());

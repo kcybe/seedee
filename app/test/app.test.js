@@ -104,8 +104,8 @@ suite('the app', (it) => [
     await a.page.getByText('OK Computer is on your shelf').waitFor();
     assert.deepEqual(await a.shelf(), ['OK Computer', 'Kid A']);
     await a.page.click('#store-home'); await a.front('OK Computer');
-    await own(a, 'Account', 'Grace Hopper');
-    await a.page.getByText('2 discs, since').waitFor();
+    await own(a, 'Settings', 'Grace Hopper');
+    await a.page.getByRole('button', { name: 'Name Grace Hopper' }).waitFor();
     await a.page.getByRole('button', { name: 'Sign out' }).click();
     await a.page.getByRole('link', { name: 'Sign in' }).waitFor();
     assert.deepEqual(await a.shelf(), ['Kid A']);
@@ -206,10 +206,10 @@ suite('the app', (it) => [
     assert.equal(new URL(cover).searchParams.getAll('key').length, 1); assert.equal(await page.evaluate((cover) => fetch(cover).then((r) => r.status), cover), 200);
   }),
   it('an account can be renamed, let others in, get another password, and be deleted', async ({ s, on }) => {
-    const ada = await s.member('Ada'), a = await on({ as: ada, at: '/account' });
+    const ada = await s.member('Ada'), a = await on({ as: ada, at: '/settings' });
     const button = (name) => a.page.getByRole('button', { name, exact: true });
     await row(a, 'Name'); await a.page.getByLabel('Your name').fill('Ada Lovelace'); await button('Save').click();
-    await a.page.getByRole('heading', { name: 'Ada Lovelace' }).waitFor();
+    await button('Name Ada Lovelace').waitFor();
     const others = a.page.getByRole('switch', { name: 'Others can create an account' });
     assert.equal(await others.isChecked(), false);
     await others.click(); await a.page.waitForFunction(() => [...document.querySelectorAll('.switch')].find((l) => l.textContent.startsWith('Others')).querySelector('input').checked);

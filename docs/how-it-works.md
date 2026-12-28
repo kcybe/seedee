@@ -6,7 +6,7 @@
 
 The first account made on a server owns it. After that nobody else can sign up until the owner turns on *Others can create an account*. Everybody has their own collection. Somebody without an account can play *Kid A* and nothing more.
 
-Your picture at the top right, or the letter in its place, opens a menu: your profile, your room, Replay, your account, and *Sign out*. If discs are kept on this device it asks first, because they go with you.
+Your picture at the top right, or the letter in its place, opens a menu: your profile, your room, Replay, the settings, and *Sign out*. If discs are kept on this device it asks first, because they go with you.
 
 ## Profiles
 
@@ -49,7 +49,7 @@ A *Daily Mix* is made around a few of the artists you like most, ones whose list
 
 Playing something never adds it to your collection, unless you press *Add to collection* while it's visiting.
 
-The catalogue is YouTube Music's, asked once and then remembered. If you'd rather not be suggested artists made by AI, there's a switch in your account. It goes by the list of [Soul Over AI](https://souloverai.com) (CC BY 4.0), of which only the channel ids are kept.
+The catalogue is YouTube Music's, asked once and then remembered. If you'd rather not be suggested artists made by AI, there's a switch in the settings. It goes by the list of [Soul Over AI](https://souloverai.com) (CC BY 4.0), of which only the channel ids are kept.
 
 ## Where you were
 
@@ -95,7 +95,7 @@ The line is kept on the device, for each account by itself. Without the server, 
 
 ## How loud
 
-Songs from different records play about as loud as each other, at −14 LUFS, where the streaming services play. A record has one gain for all of its songs, so its quiet ones stay as much quieter than its loud ones as it was mastered. On a mix, a disc you burned and your loved songs, each song has its own. So has a song from the line, unless it is from the record in the player. *Even loudness* in your account switches it off.
+Songs from different records play about as loud as each other, at −14 LUFS, where the streaming services play. A record has one gain for all of its songs, so its quiet ones stay as much quieter than its loud ones as it was mastered. On a mix, a disc you burned and your loved songs, each song has its own. So has a song from the line, unless it is from the record in the player. *Even loudness* in the settings switches it off.
 
 How loud a song is comes from the ReplayGain or R128 tags of your own file, or from what YouTube says of an upload in the same answer as its address. Where neither says, the player measures it while it plays (ITU-R BS.1770, `app/src/cd/meter.worklet.js`). What is measured stays on the device. Half of a song, or two minutes of it, says how loud it is. Its highest sample only shows in all of it.
 
@@ -103,11 +103,11 @@ Turning down is always safe. A song is turned up only when its highest sample is
 
 ## Equalizer
 
-*Equalizer*, in your account, has five bands, at about 60 Hz, 250 Hz, 1, 4 and 12 kHz, each up to 12 dB either way, and a few curves with a name. *Flat* switches it off. It is for what you listen through, so it is kept on the device and doesn’t follow you to another. For somebody without an account, who can’t get to it, it rests. The filters sit once, where the two elements have met and before the volume (`app/src/cd/tone.js`). What is turned up would go past full scale, so the whole is first turned down by as much as the highest point of the curve: a boost makes the rest quieter rather than itself louder. With every band at zero there are no filters and the sound is what it was. The bars on the display show the music as it is, and the small sounds of the shelf and the lid are left alone.
+*Equalizer*, in the settings, has five bands, at about 60 Hz, 250 Hz, 1, 4 and 12 kHz, each up to 12 dB either way, and a few curves with a name. *Flat* switches it off. It is for what you listen through, so it is kept on the device and doesn’t follow you to another. For somebody without an account, who can’t get to it, it rests. The filters sit once, where the two elements have met and before the volume (`app/src/cd/tone.js`). What is turned up would go past full scale, so the whole is first turned down by as much as the highest point of the curve: a boost makes the rest quieter rather than itself louder. With every band at zero there are no filters and the sound is what it was. The bars on the display show the music as it is, and the small sounds of the shelf and the lid are left alone.
 
 ## Without a connection
 
-*Keep on this device*, on a disc's page, brings it to the phone or computer you're at, with its covers and lyrics. *Keep my collection on this device*, in your account, does that for everything, newest first, up to the space you allow. While the server is away, discs that aren't on the device lose their colour.
+*Keep on this device*, on a disc's page, brings it to the phone or computer you're at, with its covers and lyrics. *Keep my collection on this device*, in the settings, does that for everything, newest first, up to the space you allow. While the server is away, discs that aren't on the device lose their colour.
 
 What you play meanwhile is added to your history once the server is back. Signing out removes what was kept.
 
@@ -129,11 +129,11 @@ The first time a disc is added or played, the server looks for pictures of the d
 
 It's remembered for your account, on your server. A song counts from thirty seconds, or from half of a shorter one.
 
-*Replay*, in your account, shows how long you listened in any week, month or year, and to what. *Rewind* tells the story of a year once there are five hours of it. You can turn the history off or clear it in the same place.
+*Replay*, in the menu of your picture, shows how long you listened in any week, month or year, and to what. *Rewind* tells the story of a year once there are five hours of it. You can turn the history off or clear it in the settings.
 
 ## Scrobbling
 
-In your account you can connect [ListenBrainz](https://listenbrainz.org), by pasting your user token, and [Last.fm](https://www.last.fm), by allowing Seedee on their page. Last.fm is only there if whoever runs the server [has a key for it](server.md#lastfm). Both are off until you connect them.
+In the settings you can connect [ListenBrainz](https://listenbrainz.org), by pasting your user token, and [Last.fm](https://www.last.fm), by allowing Seedee on their page. Last.fm is only there if whoever runs the server [has a key for it](server.md#lastfm). Both are off until you connect them.
 
 The server does the sending, not the app, so it works on every device, and for what you played without a connection. What they count is stricter than what counts here: a song longer than half a minute, of which you heard half or four minutes. They're told when it began, the artist, the title, the record if it is one, and how long the song is. It goes once the song would be over, so it can take a few minutes. Only what you play after connecting is sent, never your history from before.
 
@@ -141,11 +141,11 @@ What can't be sent waits on the server, also across restarts, and is tried again
 
 ## Looks
 
-Choose how the room looks in your account, or change a look until it's yours. A link shares it with somebody else.
+Choose how the room looks in the settings, or change a look until it's yours. A link shares it with somebody else.
 
 ## Pixels
 
-The room can be drawn as pixel art, with pixels in four sizes. *Pixels* is under the looks in your account, and in the room itself for guests. The bigger they are, the less work it is. The menus and the text stay as sharp as they were, and so do the pictures of your looks.
+The room can be drawn as pixel art, with pixels in four sizes. *Pixels* is under the looks in the settings, and in the room itself for guests. The bigger they are, the less work it is. The menus and the text stay as sharp as they were, and so do the pictures of your looks.
 
 It's meant for computers without a graphics card, a virtual machine for instance, where the processor has to draw everything. There it goes on by itself, says so once, and gets coarser if that isn't quick enough. Seedee knows such a computer by the name of its graphics driver. Where the name says nothing, it goes by the time the pictures take: if they have been slow for about three seconds, it draws a few more only to see how long each takes, so that a computer that is just busy isn't mistaken for a slow one. It never goes back by itself while the app is open. The next time it starts sharp again, until it has been too slow twice within a week.
 
@@ -157,7 +157,7 @@ The tray, or the menu bar on a Mac, says what is playing and has Play or Pause, 
 
 *Mini player*, next to *Eject*, makes the window small: the disc, the title, three keys and the song's heart, above other windows. Drag it by anything that isn’t a button. It stays where you put it, also the next time, and *Full window* or Esc gives the big window its size and place back. It is the same window and the same player, and the room isn’t drawn meanwhile.
 
-Three switches in your account are about the computer you’re at, so they aren’t kept on the server:
+Three switches in the settings are about the computer you’re at, so they aren’t kept on the server:
 
 - *Keep playing when the window is closed.* Closing then hides the window, and the music and your server go on. The tray brings it back, and so does starting Seedee again. *Quit* really quits. Where there is no tray to come back from, closing still quits.
 - *Shortcuts everywhere on this computer.* Ctrl+Alt+Shift+P plays or pauses, with N it skips and with B it goes back. On a Mac those are Control, Option and Shift, and on Windows the Windows key takes the place of Shift, so that AltGr goes on typing its letters. If the system won’t hand them over, the row says so.
@@ -165,11 +165,11 @@ Three switches in your account are about the computer you’re at, so they aren�
 
 ### New versions
 
-A minute after it opens, and then once a day, Seedee looks on GitHub whether there is a newer version. If there is one, a slip on the shelf says so. Open it to read what is new, and press *Update now* or *Later*; later is a week, or the version after that one. The music goes on while it is fetched, and nothing restarts by itself: the new version goes in when you next open Seedee, or when you press *Restart now*. Your collection, your account and your settings stay as they are. *Version*, in your account, says which one you have and has *Look now*.
+A minute after it opens, and then once a day, Seedee looks on GitHub whether there is a newer version. If there is one, a slip on the shelf says so. Open it to read what is new, and press *Update now* or *Later*; later is a week, or the version after that one. The music goes on while it is fetched, and nothing restarts by itself: the new version goes in when you next open Seedee, or when you press *Restart now*. Your collection, your account and your settings stay as they are. *Version*, in the settings, says which one you have and has *Look now*.
 
 Seedee takes a new version only if it is signed with the key of its releases, for the version and the system it says it is for, and checks that again right before it goes in. If it can’t go in, or the computer goes off halfway, the version you had opens as before and says once what happened.
 
-When a look by itself comes to nothing, without a connection for example, it isn’t mentioned. *Look now*, under *Version* in your account, says why. Installed from the `.deb`, Seedee belongs to your system’s packages, so it shows the command and leaves the rest to you. One you [built yourself](../README.md#build-it-yourself) doesn’t look at all.
+When a look by itself comes to nothing, without a connection for example, it isn’t mentioned. *Look now*, under *Version* in the settings, says why. Installed from the `.deb`, Seedee belongs to your system’s packages, so it shows the command and leaves the rest to you. One you [built yourself](../README.md#build-it-yourself) doesn’t look at all.
 
 ## What goes out
 

@@ -50,7 +50,7 @@ const heard = async (a) => {
 };
 // It is in the settings, and the music plays on while one goes there.
 const equalizer = (a) => a.page.getByRole('button', { name: /^Equalizer / });
-const settings = async (a) => { await a.page.click('#back'); await a.view('browse'); await own(a, 'Account'); await equalizer(a).waitFor(); };
+const settings = async (a) => { await a.page.click('#back'); await a.view('browse'); await own(a, 'Settings'); await equalizer(a).waitFor(); };
 const open = async (a) => { await settings(a); await equalizer(a).click(); };
 const preset = (a, name) => a.page.getByRole('group', { name: 'Presets' }).getByRole('button', { name, exact: true }).click();
 const changed = async (a, flat) => (await heard(a)).db.map((v, i) => v - flat.db[i]);
@@ -173,7 +173,7 @@ suite('the equalizer in the settings', (it) => [
     const ada = await s.member('Ada'), a = await on({ first: `localStorage.setItem('seedee.tone', '[6,3,0,0,0]')` }), filters = () => a.page.evaluate(() => __cd.deck.tone.on);
     await a.page.click('#load'); await a.view('playing'); await a.playing(); assert.equal(await filters(), false);
     await a.page.click('#back'); await a.view('browse'); await signIn(a, ada); await until(filters);
-    await own(a, 'Account'); await until(async () => (await equalizer(a).textContent()) === 'Equalizer More bass');
+    await own(a, 'Settings'); await until(async () => (await equalizer(a).textContent()) === 'Equalizer More bass');
     await own(a, 'Sign out'); await until(async () => !(await filters()));
   }),
 ]);

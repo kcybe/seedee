@@ -1,5 +1,4 @@
-/* The equalizer (components/Equalizer.tsx), open in its row in the settings. A window that is lower than all of it shows it from the row on, below the bar. */
-.rows > :has(> div > .equalizer) { scroll-margin-top: 70px; } @media (max-width: 760px) { .rows > :has(> div > .equalizer) { scroll-margin-top: 120px; } }
+/* The equalizer (components/Equalizer.tsx), open in its row in the settings. */
 .equalizer { display: grid; gap: 20px; }
 .presets { display: flex; flex-wrap: wrap; gap: 6px; }
 .presets button { height: 36px; padding: 0 14px; border-radius: 18px; font-size: 14px; font-weight: 600; background: var(--fill); transition: background .2s; }

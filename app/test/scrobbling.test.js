@@ -1,4 +1,4 @@
-// Connecting ListenBrainz and Last.fm on the account page, with made-up ones behind the server. Nothing here
+// Connecting ListenBrainz and Last.fm in the settings, with made-up ones behind the server. Nothing here
 // ever opens a page of theirs.
 import assert from 'node:assert/strict';
 import { after } from 'node:test';
@@ -22,7 +22,7 @@ const send = async (s, person, title) => {
 
 suite('scrobbling', (it) => [
   it('ListenBrainz is connected with a token, pauses with the history and is disconnected', async ({ s, on }) => {
-    const [lb] = made, ada = await s.member('Ada'), a = await on({ as: ada, at: '/account' }), { keyboard } = a.page;
+    const [lb] = made, ada = await s.member('Ada'), a = await on({ as: ada, at: '/settings' }), { keyboard } = a.page;
     assert.equal(await a.page.locator('.rows .row', { hasText: 'Last.fm' }).count(), 0, 'this server has no key for it');
     await row(a, 'ListenBrainz'); await focused(a, 'User token');
     await keyboard.type('not-a-token-they-know'); await keyboard.press('Enter');
@@ -53,7 +53,7 @@ suite('scrobbling', (it) => [
   }, { FAKE_SCROBBLERS: made[0].url }),
 
   it('Last.fm is connected by allowing it there and saying so, on a narrow screen too', async ({ s, on }) => {
-    const [, fm] = made, ada = await s.member('Ada'), a = await on({ as: ada, at: '/account', viewport: { width: 390, height: 700 } }), { keyboard } = a.page;
+    const [, fm] = made, ada = await s.member('Ada'), a = await on({ as: ada, at: '/settings', viewport: { width: 390, height: 700 } }), { keyboard } = a.page;
     await row(a, 'Last.fm'); await focused(a, 'Not now');
     await press(a, 'Connect'); await focused(a, 'Open Last.fm'); // and goes on by keyboard from there
     const link = a.page.getByRole('link', { name: 'Open Last.fm' }), url = new URL(await link.getAttribute('href'));

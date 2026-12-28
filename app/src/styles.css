@@ -294,25 +294,26 @@ section + .finds { margin-top: clamp(32px, 4vw, 48px); padding-top: clamp(32px, 
 .note { position: fixed; left: 50%; bottom: calc(28px + var(--b)); width: max-content; max-width: calc(100% - 40px); translate: -50% 12px; padding: 13px 22px !important; border-radius: 24px; background: var(--ink); color: var(--on-ink); font-weight: 600; font-size: 15px; opacity: 0; visibility: hidden; transition: opacity .25s, translate .35s var(--ease), visibility 0s linear .25s; z-index: 4; }
 .note[data-on] { opacity: 1; visibility: visible; translate: -50% 0; transition-delay: 0s; }
 
-/* Signing in, and the account */
+/* Signing in, and the settings */
 .auth { width: min(100%, 360px); margin: clamp(12px, 7vh, 90px) auto 0; text-align: center; } .auth > p { margin-top: 12px; color: var(--soft); } .auth > p a { color: var(--ink); font-weight: 600; text-underline-offset: 3px; }
 .page form { display: grid; gap: 16px; text-align: left; } .auth h1 { font-size: clamp(32px, 4vw, 42px); } .auth form { margin: 32px 0 24px; } .auth .cta { width: 100%; }
 .page label { display: grid; gap: 6px; font-weight: 600; font-size: 15px; } .page label small { font-weight: 500; font-size: 13px; color: var(--soft); }
 .page label input { width: 100%; height: 48px; padding: 0 16px; border: 0; border-radius: 12px; background: var(--fill); color: var(--ink); font: 500 16px/1 'Instrument Sans Variable', system-ui, sans-serif; user-select: text; -webkit-user-select: text; -webkit-appearance: none; appearance: none; }
 .page label input:focus-visible { outline: 2px solid var(--ink); outline-offset: 0; border-radius: 12px; }
 .trouble { color: var(--alarm); font-weight: 600; font-size: 15px; } .trouble:empty { display: none; }
-.account .avatar { width: clamp(84px, 11vw, 132px); height: clamp(84px, 11vw, 132px); font-size: clamp(34px, 4.6vw, 54px); } .account h1 { font-size: clamp(32px, 4vw, 48px); } .account > div { min-width: 0; overflow-wrap: anywhere; }
-/* What is on or off, and next to it what opens in place */
-.settings { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 32px clamp(28px, 5vw, 64px); align-items: start; margin-top: clamp(28px, 4vw, 48px); }
-.rows > * { border-bottom: 1px solid var(--hair); } .rows p { color: var(--soft); } .rows p a { color: inherit; text-underline-offset: 3px; }
+/* The settings, in parts: what is on or off, and what opens in place. Where there is room the names of the parts stand beside them, so that one can go down those alone. */
+.page .settings section { margin-top: 0; padding: 22px 0; border-top: 1px solid var(--hair); } .page .settings h2 { font-size: 21px; margin-bottom: 8px; }
+@media (min-width: 1091px) { .settings section { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 7fr); gap: 32px; } .page .settings h2 { margin: 0; line-height: 60px; } }
+.rows > * + * { border-top: 1px solid var(--hair); } .rows p { color: var(--soft); } .rows p a { color: inherit; text-underline-offset: 3px; }
 .switch { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: center; column-gap: 16px; min-height: 61px; padding: 8px 0; } .page .switch label { display: contents; font-size: 16px; }
 .page .switch input::after { content: ''; position: absolute; inset: 0; } .switch p { grid-area: 2 / 1; font-size: 14px; } .switch p a { position: relative; } /* all of it can be pressed */
 .page .switch input { grid-area: 1 / 2 / 3; align-self: center; width: 46px; height: 28px; margin: -5px 0; padding: 3px; border-radius: 14px; cursor: pointer; transition: background .25s; } .page .switch input::before { content: ''; display: block; width: 22px; height: 22px; border-radius: 50%; background: var(--raised); box-shadow: 0 1px 3px #0003; transition: translate .3s var(--ease); }
 .page .switch input:checked { background: var(--ink); } .page .switch input:checked::before { translate: 18px 0; }
-.rows .row { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 60px; text-align: left; font-weight: 600; white-space: nowrap; } .rows .row span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: right; font-weight: 500; color: var(--soft); }
+.rows .row { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 60px; text-align: left; font-weight: 600; white-space: nowrap; text-decoration: none; } .rows .row span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: right; font-weight: 500; color: var(--soft); }
 .rows .row svg { flex: none; width: 18px; margin-right: -4px; fill: none; stroke: var(--soft); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: rotate .25s var(--ease); } .rows .row[aria-expanded=true] svg { rotate: 90deg; }
-.rows .row + div { padding: 4px 0 26px; animation: swap .35s var(--ease); } .rows .cta { justify-self: start; } .rows .buttons { gap: 14px 10px; align-items: center; justify-content: start; margin: 0; } .rows p + .buttons { margin-top: 16px; } .rows form + .buttons, .rows .buttons + .buttons { margin-top: 10px; }
-.made { margin-top: clamp(32px, 5vw, 56px); font-size: 14px; } .made a { color: var(--soft); text-underline-offset: 3px; }
+.rows > div > .row + div { padding: 4px 0 26px; animation: swap .35s var(--ease); } .rows .cta { justify-self: start; } .rows .buttons { gap: 14px 10px; align-items: center; justify-content: start; margin: 0; } .rows p + .buttons { margin-top: 16px; } .rows form + .buttons, .rows .buttons + .buttons { margin-top: 10px; }
+/* What opens is shown from its row on, below the bar, also when what was open above it goes away. */
+.rows > div:has(> .row) { scroll-margin-top: 70px; } @media (max-width: 760px) { .rows > div:has(> .row) { scroll-margin-top: 120px; } }
 /* The licences: lines as they are written, broken where the page is narrower, and there to be copied */
 .notices { max-width: 80ch; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: 13px; line-height: 1.55; color: var(--soft); user-select: text; -webkit-user-select: text; }
 
@@ -377,7 +378,7 @@ section + .finds { margin-top: clamp(32px, 4vw, 48px); padding-top: clamp(32px, 
   .bar-name { justify-self: start; margin: 0 -4px 0 -10px; } .bar-name svg { width: 56px; } .bar .own { grid-column: 4; } .bar .tabs { grid-column: 3; }
   .tabs a { padding: 7px 13px; } .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px 18px; }
   .faces { gap: 16px; margin: 0 calc(var(--pad) * -1); padding: 6px var(--pad) !important; } .faces li { scroll-margin-left: var(--pad); } .face { width: 92px; font-size: 14px; }
-  .artist { grid-template-columns: auto 1fr; } .artist > :is(.sorter, .cta) { grid-column: 1 / -1; justify-self: start; } .account p { font-size: 15px; }
+  .artist { grid-template-columns: auto 1fr; } .artist > :is(.sorter, .cta) { grid-column: 1 / -1; justify-self: start; }
   .album { grid-template-columns: minmax(0, 1fr); } .album > .case { position: relative; top: 0; width: min(74%, 340px); margin: 0 auto; translate: -8% 0; } .album h1, .by, .facts { text-align: center; } .buttons { justify-content: center; } .saved { justify-content: center; text-align: center; }
 }
 @media (max-width: 350px) { .bar { gap: 6px; } .bar .tabs a { padding: 7px 9px; font-size: 14px; } .bar-name { margin-left: -6px; } .bar-name svg { width: 46px; } }

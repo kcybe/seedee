@@ -112,7 +112,7 @@ suite('without the server', (it) => [
     const a = await keepOkComputer(s, ada, on), c = await cable(a), out = () => a.page.getByRole('button', { name: 'Sign out and remove 1 disc' }).click();
     c.cut = true;
     await play(s, a); await hear(a, 50); await pause(a);
-    await a.page.goto(`${home}/account`); await there(a);
+    await a.page.goto(`${home}/settings`); await there(a);
     await row(a, 'Sign out'); await out(); await a.page.getByText('The server didn’t answer.').waitFor();
     assert.deepEqual([await waiting(a), (await stored(a, 'files')).includes('/api/stream/airbag00000')], [['Airbag'], true], 'nothing is gone');
     // the server is back, but doesn't take the plays
@@ -146,7 +146,7 @@ suite('without the server', (it) => [
       assert.deepEqual([(await bob.all()).ms, await waiting(a)], [40_000, ['Airbag']]);
       // with an account itself what waits for it goes too, also what is playing at that moment
       await a.page.route('**/api/plays', (r) => r.abort()); await a.page.click('#play'); await hear(a, 40); assert.equal((await waiting(a)).length, 2);
-      await a.page.click('#back'); await own(a, 'Account', 'Bob');
+      await a.page.click('#back'); await own(a, 'Settings', 'Bob');
       await row(a, 'Delete account'); await a.page.getByLabel('Password').fill(bob.person.password); await a.page.getByRole('button', { name: 'Delete account and collection' }).click();
       await a.page.getByRole('link', { name: 'Sign in' }).waitFor(); await hear(a, 1); assert.deepEqual(await waiting(a), ['Airbag']);
     } finally { await a.page.goto('about:blank'); await other.close(); }

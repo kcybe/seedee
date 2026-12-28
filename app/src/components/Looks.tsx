@@ -9,6 +9,7 @@ import { say } from '~/lib/use';
 import { Job, Section, Sorter } from './discs';
 import { Plus } from './icons';
 import { PixelsRow } from './Pixels';
+import { Part } from './settings';
 import './looks.css';
 
 const AS_IT_COMES = THEME_IDS.map((id) => readLook(id)!);
@@ -21,7 +22,7 @@ export function Looks() {
   useEffect(() => { if (from) made.current = true; const now = made.current && row.current?.querySelector<HTMLElement>(':checked'); if (now) { now.focus({ preventScroll: true }); made.current = false; } }, [from, look.code]);
   if (from) return <Section title={isOwn(from) ? 'Change your look' : 'Make your own'}><Make from={from} done={() => setFrom(null)} /></Section>;
   return (
-    <Section title="Look">
+    <Part title="Look">
       <div className="looks" role="radiogroup" aria-label="Look" ref={row}>
         {[...AS_IT_COMES, ...mine].map((l) => (
           <div className="look" key={l.code}>
@@ -36,7 +37,7 @@ export function Looks() {
         <button className="look" type="button" onClick={() => setFrom(readLook(look.theme))}><span className="view"><Plus /></span><span>Make your own</span></button>
       </div>
       <PixelsRow />
-    </Section>
+    </Part>
   );
 }
 

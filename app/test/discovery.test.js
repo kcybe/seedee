@@ -263,7 +263,7 @@ suite('discovery', (it) => [
     assert.equal(await count(guest.page, '.mic'), 0);
   }),
   it('mixes that don’t load can be asked for again, and leaving out AI asks for new ones', async ({ s, on }) => {
-    const ada = await s.member('Ada'), a = await on({ as: ada, at: '/account' }), { page } = a, asked = []; let broken = true;
+    const ada = await s.member('Ada'), a = await on({ as: ada, at: '/settings' }), { page } = a, asked = []; let broken = true;
     await page.route('**/api/store/mixes*', (r) => { asked.push(r.request().url()); return broken ? r.fulfill({ status: 503, json: { error: 'Later' } }) : r.fallback(); });
     const store = () => page.getByRole('navigation', { name: 'Pages' }).getByRole('link', { name: 'Store', exact: true }).click();
     await store(); await page.getByText('Your mixes didn’t load').waitFor();
@@ -273,7 +273,7 @@ suite('discovery', (it) => [
     await page.goBack(); const ai = page.getByRole('switch', { name: 'Don’t suggest artists made by AI' });
     await ai.click(); await store(); await page.locator('.mixes a').first().waitFor();
     assert.equal(asked.length, before + 1);
-    const phone = await on({ as: ada, at: '/account' });
+    const phone = await on({ as: ada, at: '/settings' });
     assert.equal(await phone.page.getByRole('switch', { name: 'Don’t suggest artists made by AI' }).isChecked(), true);
   }),
 ]);
@@ -326,7 +326,7 @@ suite('songs to try', (it) => [
     const f = await discover(t, 2), { page, net, songs } = f, first = (n) => f.is(`song ${n} plays first`, ({ at, sound, on }) => !at && sound === 'playing' && `${on}` === `${n}`); let go;
     const others = async (n) => { await until(() => go); await f.is('the one before is gone', ({ on, of }) => !of && !on.length); go(songs.slice(n, n + 2)); go = null; await first(n); };
     net.more = () => new Promise((ok) => { go = ok; }); await f.open(); await f.plays(0);
-    await page.click('#store-home'); await own({ page }, 'Account'); await page.getByRole('switch', { name: 'Don’t suggest artists made by AI' }).click();
+    await page.click('#store-home'); await own({ page }, 'Settings'); await page.getByRole('switch', { name: 'Don’t suggest artists made by AI' }).click();
     await page.getByRole('link', { name: 'Store', exact: true }).last().click(); await f.open(); await others(2);
     // switched on another device, which this one may hear of while Discover is open and plays
     await page.evaluate(async () => { void (await import('/src/lib/feed.ts')).fillFeed('Ada, once more'); }); await others(4);

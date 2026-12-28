@@ -1,4 +1,4 @@
-// The rows on the account page for having what somebody plays sent to ListenBrainz or Last.fm. The server does
+// The rows in the settings for having what somebody plays sent to ListenBrainz or Last.fm. The server does
 // the sending; here they only say who to, and see how it is going.
 import { useRouter } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
@@ -19,7 +19,7 @@ export function Scrobblers({ of, history }: { of: Scrobbling; history: boolean }
 
 function Service({ service, to, history }: { service: Service; to: Scrobbler | null; history: boolean }) {
   const router = useRouter(), name = NAMES[service];
-  const again = () => router.invalidate({ filter: (r) => r.routeId === '/account', sync: true });
+  const again = () => router.invalidate({ filter: (r) => r.routeId === '/settings', sync: true });
   const connected = async () => { await again(); say(`Connected to ${name}`); };
   return (
     <Row title={name} now={to ? (to.refused ? 'Stopped' : history ? to.name : 'Paused') : undefined}>{(close) => {

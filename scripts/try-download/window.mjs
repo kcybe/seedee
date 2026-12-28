@@ -89,8 +89,8 @@ export async function moveIn(tones, seen) {
   await onTheShelf();
   console.log('ok   own files are added, and the disc has its cover');
 }
-/** To the account page: through the menu of one's own picture, or right away in a version from before there was one. */
-export const account = async () => { await click('//*[self::a or self::button][starts-with(@aria-label, "Your account")]'); if (await js('return !!document.querySelector("[role=menu]")')) await click('//*[@role="menuitem"][normalize-space()="Account"]'); };
+/** To the settings: through the menu of one's own picture, or right away in a version from before there was one. Up to 0.8.0 they were called the account. */
+export const toSettings = async () => { await click('//*[self::a or self::button][starts-with(@aria-label, "Your account")]'); if (await js('return !!document.querySelector("[role=menu]")')) await click('//*[@role="menuitem"][normalize-space()="Settings" or normalize-space()="Account"]'); };
 export const DISC = '//a[contains(@class, "tile")][.//*[contains(text(), "Test tones")]]';
 /** The disc of the tones, with its cover: the server made that from the picture in the first of them. */
 export const onTheShelf = () => until('the disc and its cover', () => js(`return [...document.querySelectorAll('a.tile')].some((a) => a.textContent.includes('Test tones') && a.querySelector('.cover img')?.naturalWidth > 0)`));

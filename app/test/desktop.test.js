@@ -46,7 +46,7 @@ suite('the desktop app', (it) => [
     await says(a, { key: 'eject' }); await a.view('browse'); await tray(a, nothing);
   }),
   it('closing is only put off for whoever asked, on this computer, and the row says when there is no tray', async ({ s, on }) => {
-    const a = await on({ as: await s.member('Ada'), at: '/account', first: inShell() });
+    const a = await on({ as: await s.member('Ada'), at: '/settings', first: inShell() });
     assert.equal(await toggle(a, KEEP).isChecked(), false);
     assert.deepEqual((await asked(a, 'keep_playing')).filter((c) => c.on), []);
     await toggle(a, KEEP).click(); await until(async () => (await last(a, 'keep_playing')).on);
@@ -55,12 +55,12 @@ suite('the desktop app', (it) => [
     await a.page.reload(); await until(async () => (await asked(a, 'keep_playing').catch(() => [])).some((c) => c.on)); // the app hears it again before anybody looks
     assert.equal(await toggle(a, KEEP).isChecked(), true);
 
-    const b = await on({ as: await s.member('Bob'), at: '/account', first: inShell({ tray: false }) });
+    const b = await on({ as: await s.member('Bob'), at: '/settings', first: inShell({ tray: false }) });
     await until(async () => await note(b, KEEP) === 'There’s no tray here, so closing still quits.');
   }),
   it('shortcuts that are refused stay off and say why, and those that are given are asked for again', async ({ s, on }) => {
     const why = 'Wayland doesn’t let an app take keys from the whole computer.';
-    const a = await on({ as: await s.member('Ada'), at: '/account', first: inShell({ refused: why }) });
+    const a = await on({ as: await s.member('Ada'), at: '/settings', first: inShell({ refused: why }) });
     assert.match(await note(a, KEYS), /Ctrl\+Alt\+Shift\+P plays or pauses/);
     await toggle(a, KEYS).click(); await until(async () => await note(a, KEYS) === why);
     assert.equal(await toggle(a, KEYS).isChecked(), false);
@@ -72,8 +72,8 @@ suite('the desktop app', (it) => [
     assert.equal(await toggle(a, KEYS).isChecked(), false);
     assert.deepEqual(await a.page.evaluate(() => JSON.parse(localStorage.getItem('seedee.desktop'))), { keys: true });
   }),
-  it('the account page of the app leads to whose work it is made with, as written while it was built', async ({ s, on }) => {
-    const a = await on({ as: await s.member('Ada'), at: '/account', first: inShell() }), { page } = a;
+  it('the settings of the app lead to whose work it is made with, as written while it was built', async ({ s, on }) => {
+    const a = await on({ as: await s.member('Ada'), at: '/settings', first: inShell() }), { page } = a;
     let list = '<!doctype html>'; // the app’s own page is what comes back where no list was written
     await page.route('**/notices.txt', (route) => route.fulfill({ body: list }));
     const link = page.getByRole('link', { name: 'Made with other people’s work' }), heading = page.getByRole('heading', { name: 'Other people’s work' });

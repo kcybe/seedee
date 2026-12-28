@@ -66,8 +66,8 @@ test('the player can be of cobalt, in Soda by itself and in any other look', () 
 });
 
 suite('looks', (it) => [
-  it('one is chosen in the account, and is there on every device', async ({ s, on }) => {
-    const ada = await s.member('Ada'), a = await on({ as: ada, at: '/account' });
+  it('one is chosen in the settings, and is there on every device', async ({ s, on }) => {
+    const ada = await s.member('Ada'), a = await on({ as: ada, at: '/settings' });
     assert.equal(await a.page.getByRole('radio', { name: 'Studio', exact: true }).isChecked(), true);
     assert.equal(await a.page.evaluate(() => document.documentElement.style.length), 3, 'the first look leaves the style sheet alone');
     assert.deepEqual([await css(a, '--room', '.store'), await css(a, '--ink', '.store')], ['#f6f6f8', '#1d1d1f']);
@@ -86,7 +86,7 @@ suite('looks', (it) => [
     const c = await on(); await dressed(c, 'studio');
   }),
   it('it is there from the first moment', async ({ s, on }) => {
-    const ada = await s.member('Ada'), a = await on({ as: ada, at: '/account' });
+    const ada = await s.member('Ada'), a = await on({ as: ada, at: '/settings' });
     await pick(a, 'Walnut'); await dressed(a, 'walnut');
     const p = await a.context.newPage();
     await p.route('**/api/**', (route) => route.abort());
@@ -100,7 +100,7 @@ suite('looks', (it) => [
   }),
   it('it belongs to whoever chose it: a guest takes it along into the account they make, and nobody else gets it', async ({ s, on }) => {
     const bob = await s.member('Bob'); await s.member('Eve'); // who can let others in
-    const a = await on(), { page } = a, kept = () => page.evaluate(() => localStorage.getItem('seedee.look')), out = async () => { await own(a, 'Account'); await page.getByRole('button', { name: 'Sign out' }).click(); await a.closed(); await page.getByRole('link', { name: 'Sign in' }).waitFor(); };
+    const a = await on(), { page } = a, kept = () => page.evaluate(() => localStorage.getItem('seedee.look')), out = async () => { await own(a, 'Settings'); await page.getByRole('button', { name: 'Sign out' }).click(); await a.closed(); await page.getByRole('link', { name: 'Sign in' }).waitFor(); };
     const take = async (code) => { await page.goto(`${home}/look/${code}`); await page.getByRole('button', { name: 'Use this look' }).click(); await a.closed(); await dressed(a, code); await page.reload(); await a.view('browse'); await dressed(a, code); };
     await take('night-white');
     // somebody who has an account wears what they chose there, which is nothing yet
@@ -108,15 +108,15 @@ suite('looks', (it) => [
     await take('walnut-white'); await page.evaluate(async () => { await (await import('/src/lib/preferences.ts')).prefer({ translateTo: 'fr' }); });
     await page.getByRole('link', { name: 'Sign in' }).click(); await page.getByRole('link', { name: 'Create an account' }).click();
     const form = page.locator('.auth'); await form.getByLabel('Name').fill('Ada'); await form.getByLabel('Email').fill('ada@example.com'); await form.getByLabel('Password').fill('correct horse'); await form.getByRole('button', { name: 'Create account' }).click();
-    await own(a, 'Account', 'Ada'); await page.getByRole('radio', { name: 'Your Walnut' }).waitFor(); await dressed(a, 'walnut-white');
+    await own(a, 'Settings', 'Ada'); await page.getByRole('radio', { name: 'Your Walnut' }).waitFor(); await dressed(a, 'walnut-white');
     const ada = (await s.call('/api/sign-in', { method: 'POST', body: { email: 'ada@example.com', password: 'correct horse' } })).data;
     assert.equal((await s.call.as(ada)('/api/home')).data.user.preferences.translateTo, 'fr', 'with the rest of what they chose'); assert.equal(await keptBy(s, ada), 'walnut-white walnut-white');
     await page.click('#store-home'); await out(); await dressed(a, 'studio'); assert.equal(await kept(), null);
-    await signIn(a, bob); await dressed(a, 'studio'); await own(a, 'Account', 'Bob'); await page.getByRole('radio', { name: 'Studio', exact: true }).waitFor();
+    await signIn(a, bob); await dressed(a, 'studio'); await own(a, 'Settings', 'Bob'); await page.getByRole('radio', { name: 'Studio', exact: true }).waitFor();
     assert.equal(await page.getByRole('radio', { name: /^Your / }).count(), 0); await pick(a, 'Rain'); await dressed(a, 'rain'); await until(async () => await keptBy(s, bob) === 'rain');
   }),
   it('somebody makes their own, and it stays when they choose another', async ({ s, on }) => {
-    const ada = await s.member('Ada'), a = await on({ as: ada, at: '/account' }), save = a.page.getByRole('button', { name: 'Save', exact: true });
+    const ada = await s.member('Ada'), a = await on({ as: ada, at: '/settings' }), save = a.page.getByRole('button', { name: 'Save', exact: true });
     await pick(a, 'Walnut'); await a.page.click('text=Make your own');
     await a.page.getByLabel('Room', { exact: true }).fill('#2244aa'); await pick(a, 'White'); await a.page.getByLabel('Display', { exact: true }).fill('#66ffcc'); await a.page.click('.making >> text=Dark');
     const code = 'walnut-r2244aa-white-d66ffcc-dark';
@@ -131,8 +131,17 @@ suite('looks', (it) => [
     assert.equal(await a.page.getByRole('radio', { name: 'Your Walnut' }).count(), 1);
     await a.page.click('text=Change'); await a.page.click('text=Remove'); await dressed(a, 'walnut'); assert.equal(await a.page.getByRole('radio', { name: 'Your Walnut' }).count(), 0);
   }),
+  it('what can be done with one’s own never lies over its name', async ({ s, on }) => {
+    const ada = await s.member('Ada'); await s.call.as(ada)('/api/account/preferences', { method: 'PATCH', body: { look: 'bubblegum-white bubblegum-white' } });
+    const a = await on({ as: ada, at: '/settings', viewport: { width: 1280, height: 820 } }); await a.page.getByRole('button', { name: 'Change this look' }).waitFor();
+    for (const width of [1280, 1091, 900, 380]) {
+      await a.page.setViewportSize({ width, height: 820 });
+      const { name, pass } = await a.page.evaluate(() => { const look = document.querySelector('.look:has(:checked)'), r = document.createRange(), box = ({ left, right, top, bottom }) => ({ left, right, top, bottom }); r.selectNodeContents(look.querySelector('.view + span')); return { name: box(r.getBoundingClientRect()), pass: box(look.querySelector('.pass').getBoundingClientRect()) }; });
+      assert.ok(pass.top >= name.bottom || pass.left >= name.right, `${width}: ${JSON.stringify({ name, pass })}`);
+    }
+  }),
   it('one is passed on, and seen before it is taken', async ({ s, on }) => {
-    const ada = await s.member('Ada'), a = await on({ as: ada, at: '/account' });
+    const ada = await s.member('Ada'), a = await on({ as: ada, at: '/settings' });
     await a.context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await pick(a, 'Jelly'); await a.page.click('text=Make your own'); await a.page.getByLabel('Room', { exact: true }).fill('#cc3355'); await a.page.getByRole('button', { name: 'Save', exact: true }).click(); await dressed(a, 'jelly-rcc3355');
     await a.page.getByRole('button', { name: 'Share this look' }).click(); await a.page.getByText('Link copied').waitFor();
@@ -143,7 +152,7 @@ suite('looks', (it) => [
     await b.page.goto(link); await b.page.click('text=Use this look'); await b.closed(); await dressed(b, 'jelly-rcc3355');
     await b.page.reload(); await b.view('browse'); await dressed(b, 'jelly-rcc3355');
     // in the app by its code, which is where one's own are made; it can be changed like any other
-    await a.page.click('text=Make your own'); assert.equal(await a.page.getByLabel('Shared look').count(), 0, 'a page has links for that'); await app(a, '/account'); await a.page.click('text=Make your own'); await a.page.getByLabel('Shared look').fill(' night-walnut '); await dressed(a, 'night-walnut'); await a.page.click('.making >> text=Light');
+    await a.page.click('text=Make your own'); assert.equal(await a.page.getByLabel('Shared look').count(), 0, 'a page has links for that'); await app(a, '/settings'); await a.page.click('text=Make your own'); await a.page.getByLabel('Shared look').fill(' night-walnut '); await dressed(a, 'night-walnut'); await a.page.click('.making >> text=Light');
     await a.page.getByRole('button', { name: 'Save', exact: true }).click(); await a.page.getByRole('radio', { name: 'Your Night' }).waitFor(); assert.equal(await keptBy(s, ada), 'night-walnut-light night-walnut-light jelly-rcc3355');
     // what can't copy by itself says what there is to copy
     await a.page.evaluate(() => { Object.defineProperty(navigator, 'clipboard', { value: undefined }); }); await a.page.getByRole('button', { name: 'Share this look' }).click(); assert.equal(await a.page.getByLabel('Copy this').inputValue(), 'night-walnut-light');
@@ -151,14 +160,14 @@ suite('looks', (it) => [
   it('a broken code is refused and changes nothing', async ({ s, on }) => {
     const ada = await s.member('Ada'), a = await on({ as: ada, at: `/look/${encodeURIComponent('night-r12;--ink:red')}` });
     await a.page.getByText('No look here').waitFor(); await dressed(a, 'studio');
-    await app(a, '/account'); await a.page.click('text=Make your own'); await a.page.getByLabel('Shared look').fill('https://example.com/look/<img src=x onerror=alert(1)>'); await a.page.getByRole('button', { name: 'Save', exact: true }).click();
+    await app(a, '/settings'); await a.page.click('text=Make your own'); await a.page.getByLabel('Shared look').fill('https://example.com/look/<img src=x onerror=alert(1)>'); await a.page.getByRole('button', { name: 'Save', exact: true }).click();
     await a.page.getByText('This link or code isn’t complete').waitFor(); await dressed(a, 'studio'); assert.equal(await a.page.locator('.making').count(), 1, 'nothing is saved');
     // an account can hold anything as well: what can't be read is left out
     await s.call.as(ada)('/api/account/preferences', { method: 'PATCH', body: { look: 'rain nonsense night-white <b> night-white jelly' } });
-    const b = await on({ as: ada, at: '/account' }); await dressed(b, 'rain'); assert.equal(await b.page.getByRole('radio').count(), THEME_IDS.length + 1);
+    const b = await on({ as: ada, at: '/settings' }); await dressed(b, 'rain'); assert.equal(await b.page.getByRole('radio').count(), THEME_IDS.length + 1);
   }),
   it('without the server the room goes back to what is saved', async ({ s, on }) => {
-    const ada = await s.member('Ada'), a = await on({ as: ada, at: '/account' });
+    const ada = await s.member('Ada'), a = await on({ as: ada, at: '/settings' });
     await pick(a, 'Rain'); await dressed(a, 'rain');
     await a.page.route('**/api/account/preferences', (route) => route.abort());
     await a.page.getByRole('radio', { name: 'Jelly', exact: true }).click(); await a.page.getByText('The server didn’t answer').waitFor(); await dressed(a, 'rain');
@@ -192,7 +201,7 @@ suite('looks', (it) => [
     await page.locator('.list').getByRole('button', { name: 'Start radio from Airbag' }).click(); await a.view('playing'); await a.playing();
     const n = await songs(); await page.locator('#tracks li > button:first-child').nth(n - 2).click(); await a.playing(); const title = await a.title();
     await page.evaluate(() => { window.stops = 0; __cd.deck.el.addEventListener('pause', () => { window.stops++; }); document.querySelector('.me').click(); });
-    await page.waitForSelector('[role=menu]', { state: 'attached' }); await page.evaluate(() => document.querySelector('[role=menuitem][href="/account"]').click()); // out of sight while a disc plays
+    await page.waitForSelector('[role=menu]', { state: 'attached' }); await page.evaluate(() => document.querySelector('[role=menuitem][href="/settings"]').click()); // out of sight while a disc plays
     await pick(a, 'Walnut'); await dressed(a, 'walnut'); more(); await pick(a, 'Rain'); await page.waitForFunction((n) => __cd.catalog[__cd.S.loaded].tracks.length > n, n); await dressed(a, 'rain'); await pick(a, 'Jelly'); await dressed(a, 'jelly');
     assert.deepEqual([await a.shelf(), await a.title(), await page.evaluate(() => [__cd.deck.playing, window.stops])], [shelf, title, [true, 0]]);
     await page.click('#store-home'); await a.closed(); await a.view('playing'); assert.equal(await page.locator('#tracks li').count(), await songs());

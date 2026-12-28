@@ -1,4 +1,4 @@
-// Takes the pictures of the looks for the account page: node scripts/look-pictures.mjs, in app/. The room draws
+// Takes the pictures of the looks for the settings: node scripts/look-pictures.mjs, in app/. The room draws
 // them itself, in a browser. Anything after the name goes to that browser, such as --use-angle=gl-egl.
 import fs from 'node:fs/promises';
 import path from 'node:path';

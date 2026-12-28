@@ -96,7 +96,7 @@ suite('new versions', (it) => [
     await until(async () => await count(a, 'look_for_update') === 1); await page.waitForTimeout(500);
     assert.equal(await page.locator('.slip-key').count(), 0);
     assert.equal(await count(a, 'look_for_update'), 1, 'and it isn’t asked again every hour');
-    await own(a, 'Account'); await key(a, 'Version 1.0.0').click(); await key(a, 'Look now').click();
+    await own(a, 'Settings'); await key(a, 'Version 1.0.0').click(); await key(a, 'Look now').click();
     await page.getByText(why).waitFor();
     await page.evaluate(() => { __shell.refuses = {}; __shell.found = null; }); await key(a, 'Look now').click();
     await page.getByText('This is the newest version.').waitFor();
@@ -105,7 +105,7 @@ suite('new versions', (it) => [
     assert.equal(await page.getByText('This is the newest version.').count(), 0);
   }),
   it('switched off, nothing is asked until somebody does', async ({ s, on }) => {
-    const a = await on({ as: await s.member('Ada'), at: '/account', first: `localStorage.setItem('seedee.desktop', '{"looks":false}'); ${inShell()}` }), { page } = a;
+    const a = await on({ as: await s.member('Ada'), at: '/settings', first: `localStorage.setItem('seedee.desktop', '{"looks":false}'); ${inShell()}` }), { page } = a;
     const looks = page.getByRole('switch', { name: 'Look for new versions of Seedee' });
     assert.equal(await looks.isChecked(), false);
     await page.waitForTimeout(700); assert.equal(await count(a, 'look_for_update'), 0);
@@ -132,7 +132,7 @@ suite('new versions', (it) => [
     await key(a, 'Close').click(); await until(async () => await page.locator('.slip-key').count() === 0);
     await until(async () => await count(a, 'look_for_update') === 1); await page.waitForTimeout(300);
     assert.equal(await page.locator('.slip-key').count(), 0, 'not the one that didn’t go in');
-    await own(a, 'Account'); await key(a, 'Version 1.0.0, and 1.1.0 is out').click(); await key(a, 'Update now').waitFor(); // but whoever looks for it can try once more
+    await own(a, 'Settings'); await key(a, 'Version 1.0.0, and 1.1.0 is out').click(); await key(a, 'Update now').waitFor(); // but whoever looks for it can try once more
   }),
   it('where Seedee can’t replace itself, it says how the new one goes in', async ({ s, on }) => {
     const ada = await s.member('Ada');
@@ -142,7 +142,7 @@ suite('new versions', (it) => [
       assert.equal(await key(a, 'Update now').count(), 0);
       assert.equal(await card(a).getByRole('link').getAttribute('href'), 'https://example.com/releases/tag/v1.1.0');
     }
-    const own = await on({ as: ada, at: '/account', first: inShell({ standing: { way: 'none' } }) });
+    const own = await on({ as: ada, at: '/settings', first: inShell({ standing: { way: 'none' } }) });
     await key(own, 'Version 1.0.0').click(); await own.page.getByText('no releases to look at').waitFor();
     assert.equal(await own.page.getByRole('switch', { name: 'Look for new versions of Seedee' }).count(), 0);
     assert.equal(await count(own, 'look_for_update'), 0);

@@ -3,6 +3,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { useRef, type CSSProperties } from 'react';
 import { useLive } from '~/lib/live';
 import { NAMES, STEPS, pixelate, pixels } from '~/lib/pixels';
+import { Right } from './icons';
 import { Shut } from './Shut';
 import './pixels.css';
 
@@ -13,7 +14,7 @@ export const openPixels = () => { const b = box(); if (!b || b.open) return; b.s
 /** Where the looks are chosen: how it is, and the way there. */
 export function PixelsRow() {
   const { step } = useLive(pixels), navigate = useNavigate();
-  return <button className="pixels-row" type="button" aria-haspopup="dialog" onClick={async () => { await navigate({ to: '/' }); openPixels(); }}><span>Pixels</span><small>{NAMES[step]}</small></button>;
+  return <button className="row" type="button" aria-haspopup="dialog" onClick={async () => { await navigate({ to: '/' }); openPixels(); }}>Pixels <span>{NAMES[step]}</span><Right /></button>;
 }
 
 export function Pixels() {

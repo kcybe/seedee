@@ -125,7 +125,7 @@ try {
   await shot('reloaded');
   step('after a reload, still signed in, the disc on the shelf');
 
-  await signedIn(ADA).click(); await page.getByRole('menuitem', { name: 'Account', exact: true }).click();
+  await signedIn(ADA).click(); await page.getByRole('menuitem', { name: 'Settings', exact: true }).click();
   await page.getByRole('switch', { name: 'Others can create an account' }).click();
   const open = () => page.evaluate(async () => (await (await fetch('/api/server')).json()).signups);
   for (let i = 0; !(await open()); i++) { assert.ok(i < 100, 'the server still lets nobody else in'); await page.waitForTimeout(100); } // waitForFunction doesn't wait for a promise

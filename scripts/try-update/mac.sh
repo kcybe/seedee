@@ -1,7 +1,7 @@
 #!/bin/bash
 # Seedee updating itself on a Mac: an old version somebody uses turns down what isn’t right and takes what is, then
 # everything that could break it halfway. After scripts/try-download/mac.sh, on the same runner. The window is used
-# through accessibility. Where it can’t be drawn there is no player and no account page, but what it says about a new
+# through accessibility. Where it can’t be drawn there is no player and there are no settings, but what it says about a new
 # version is there; the account and the disc are asked of the server.
 #   mac.sh <old Seedee.app.tar.gz> <new> <offers> <old version> <new version>
 set -euo pipefail

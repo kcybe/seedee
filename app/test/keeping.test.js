@@ -110,7 +110,7 @@ suite('discs on this device', (it) => [
     await collection(s, ada, 'MPREb_symbol'); await collection(s, ada, 'MPREb_damnce');
     const a = await on({ as: ada, at: '/album/MPREb_symbol' });
     await press(a, 'Keep on this device'); await line(a, 'On this device');
-    await a.page.goto(`${home}/account`); await there(a);
+    await a.page.goto(`${home}/settings`); await there(a);
     await a.page.getByRole('switch', { name: 'Keep my collection on this device' }).click();
     await row(a, 'Space on this device'); await a.page.getByRole('button', { name: '5 GB', pressed: true }).waitFor();
     const collected = async () => { await a.page.goto(`${home}/collection`); await there(a); };
@@ -128,7 +128,7 @@ suite('discs on this device', (it) => [
   it('what somebody sent away stays away, and everything can go at once', async ({ s, on }) => {
     const ada = await s.member('Ada');
     await collection(s, ada, 'MPREb_okcomp');
-    const a = await on({ as: ada, at: '/account' });
+    const a = await on({ as: ada, at: '/settings' });
     await a.page.getByRole('switch', { name: 'Keep my collection on this device' }).click();
     await a.page.getByText(/^2 discs, \d+ MB$/).waitFor();
     await a.page.goto(`${home}/album/MPREb_okcomp`); await there(a);
@@ -137,7 +137,7 @@ suite('discs on this device', (it) => [
     await press(a, 'Keep on this device'); await line(a, 'On this device');
     await press(a, 'Remove from this device');
     while ((await stored(a, 'files')).some((n) => n.startsWith('/api/stream/airbag'))) await a.page.waitForTimeout(50); // it is written down before the page is left
-    await a.page.goto(`${home}/account`); await there(a);
+    await a.page.goto(`${home}/settings`); await there(a);
     await a.page.getByText(/^1 of 2 discs, \d+ MB$/).waitFor();
     await row(a, 'Space on this device'); await a.page.getByRole('button', { name: 'Remove 1 disc' }).click();
     await a.page.locator('.row', { hasText: 'Space on this device' }).waitFor({ state: 'detached' });
@@ -150,7 +150,7 @@ suite('discs on this device', (it) => [
     await collection(s, ada, 'MPREb_okcomp');
     const a = await on({ as: ada, at: '/album/MPREb_okcomp' });
     await press(a, 'Keep on this device'); await line(a, 'On this device');
-    await a.page.goto(`${home}/account`); await there(a);
+    await a.page.goto(`${home}/settings`); await there(a);
     await row(a, 'Sign out');
     await a.page.getByRole('button', { name: 'Sign out and remove 1 disc' }).click();
     await a.closed(); await a.page.getByRole('link', { name: 'Sign in' }).waitFor();
@@ -180,7 +180,7 @@ suite('discs on this device', (it) => [
     const ada = await s.member('Ada'); await collection(s, ada, 'MPREb_okcomp');
     const b = await on({ as: ada }), c = await cable(b), a = await on({ context: b.context });
     const out = (d) => row(d, 'Sign out'), song = (d) => d.page.evaluate(async () => (await import('/src/lib/server.ts')).at('/api/stream/x'));
-    await own(a, 'Account', 'Ada'); await out(a); await a.page.getByRole('link', { name: 'Sign in' }).waitFor(); await signIn(a, ada);
+    await own(a, 'Settings', 'Ada'); await out(a); await a.page.getByRole('link', { name: 'Sign in' }).waitFor(); await signIn(a, ada);
     await a.page.goto(`${home}/album/MPREb_okcomp`); await there(a); await press(a, 'Keep on this device'); await line(a, 'On this device');
     const songs = async () => (await stored(a, 'files')).filter((n) => n.startsWith('/api/stream/'));
     // the connection drops for a moment, and the old tab asks who is looking
@@ -190,7 +190,7 @@ suite('discs on this device', (it) => [
     await until(async () => await song(b) === await song(a)); await me(b, 'Ada').waitFor();
     for (const d of [a, b]) { await d.page.goto(`${home}/album/MPREb_okcomp`); await there(d); await line(d, 'On this device'); }
     // one tab signs out, and the other one does the same without knowing
-    await a.page.click('#store-home'); await own(a, 'Account', 'Ada'); await out(a); await a.page.getByRole('button', { name: 'Sign out and remove 1 disc' }).click(); await a.page.getByRole('link', { name: 'Sign in' }).waitFor();
+    await a.page.click('#store-home'); await own(a, 'Settings', 'Ada'); await out(a); await a.page.getByRole('button', { name: 'Sign out and remove 1 disc' }).click(); await a.page.getByRole('link', { name: 'Sign in' }).waitFor();
     await b.page.evaluate(async () => (await import('/src/lib/api.ts')).signOut());
     assert.deepEqual([await song(b), await b.page.evaluate(async () => { const { bytesHere, rows } = await import('/src/lib/kept.ts'); return [bytesHere(), rows.size]; })], ['/api/stream/x', [0, 0]], 'nothing of hers is left in its memory');
   }),
@@ -201,7 +201,7 @@ suite('discs on this device', (it) => [
       await page.addInitScript(() => { window.__TAURI_INTERNALS__ = { invoke: async () => { throw new Error('There is no server on this computer'); } }; });
       await page.evaluate(([place, passes]) => localStorage.setItem('seedee.server', JSON.stringify({ place, passes })), [s.url, { [s.url]: { token: ada.token, key: ada.key }, [other.url]: { token: bob.token, key: bob.key } }]);
       const album = async () => { await page.goto(`${home}/album/MPREb_okcomp`); await there(a); }, who = (name) => me(a, name).waitFor();
-      const goTo = async (address) => { await page.goto(`${home}/account`); await there(a); await row(a, 'Server'); await page.getByRole('button', { name: 'Use another server' }).click(); await page.getByRole('button', { name: 'On a server you have' }).click(); await page.getByLabel('Address').fill(address); await page.getByRole('button', { name: 'Connect' }).click(); await there(a); };
+      const goTo = async (address) => { await page.goto(`${home}/settings`); await there(a); await row(a, 'Connected to'); await page.getByRole('button', { name: 'Use another server' }).click(); await page.getByRole('button', { name: 'On a server you have' }).click(); await page.getByLabel('Address').fill(address); await page.getByRole('button', { name: 'Connect' }).click(); await there(a); };
       await album(); await press(a, 'Keep on this device'); await line(a, 'On this device');
       s.process.kill(); await s.gone; await goTo(other.url); await who('Bob'); await album(); await page.locator('.album').getByRole('button', { name: 'Keep on this device' }).waitFor();
       await goTo(s.url); await who('Ada'); await album(); await line(a, 'On this device');
@@ -215,7 +215,7 @@ suite('discs on this device', (it) => [
     await a.page.addInitScript(() => { IDBFactory.prototype.open = function () { const r = new EventTarget(); r.error = new DOMException('A mutation operation was attempted on a database that did not allow mutations.', 'InvalidStateError'); setTimeout(() => r.onerror?.()); return r; }; });
     await a.page.goto(`${home}/album/MPREb_okcomp`); await there(a); await press(a, 'Keep on this device'); await until(async () => await said(a) === REFUSED);
     await a.page.locator('.album').getByRole('button', { name: 'Keep on this device' }).waitFor(); // nothing is on its way
-    await a.page.goto(`${home}/account`); await there(a); const all = a.page.getByRole('switch', { name: 'Keep my collection on this device' }); await all.click(); await until(async () => await said(a) === REFUSED); assert.equal(await all.isChecked(), false);
+    await a.page.goto(`${home}/settings`); await there(a); const all = a.page.getByRole('switch', { name: 'Keep my collection on this device' }); await all.click(); await until(async () => await said(a) === REFUSED); assert.equal(await all.isChecked(), false);
 
     const b = await on({ as: ada, at: '/album/MPREb_okcomp' });
     await b.page.evaluate(() => { const { put } = IDBObjectStore.prototype; window.full = true; IDBObjectStore.prototype.put = function (v, k) { if (!window.full) return put.call(this, v, k); const t = this.transaction; Object.defineProperty(t, 'error', { value: new DOMException('Encountered full disk while opening backing store.', 'QuotaExceededError') }); queueMicrotask(() => t.abort()); }; });

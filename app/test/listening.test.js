@@ -60,7 +60,7 @@ suite('listening', (it) => [
     assert.deepEqual([(await ada.all()).plays, (await ada.all()).ms, (await bea.all()).plays], [1, 50_000, 1]);
   }),
   it('the history can be switched off, and cleared after asking once', async ({ s, on }) => {
-    const ada = await somebody(s), a = await on({ as: ada.person, at: '/account' }), sw = a.page.getByRole('switch', { name: 'Remember what I play' }), button = (name) => a.page.getByRole('button', { name, exact: true });
+    const ada = await somebody(s), a = await on({ as: ada.person, at: '/settings' }), sw = a.page.getByRole('switch', { name: 'Remember what I play' }), button = (name) => a.page.getByRole('button', { name, exact: true });
     await ada.send(play('2025-03-10'), play('2025-03-11'));
     await row(a, 'Clear history'); await button('Keep it').click(); assert.equal((await ada.all()).plays, 2);
     await row(a, 'Clear history'); await button('Clear it').click(); await button('Keep it').waitFor({ state: 'detached' });

@@ -1,4 +1,4 @@
-// A new version of the desktop app: a slip on the shelf that says so, and a row on the account page to ask for it.
+// A new version of the desktop app: a slip on the shelf that says so, and a row in the settings to ask for it.
 import { useEffect, useId, useRef, useState } from 'react';
 import { useLive } from '~/lib/live';
 import { fetchIt, lookNow, putAside, restartNow, slip, update } from '~/lib/update';
@@ -70,7 +70,7 @@ function About({ what, aside }: { what: NonNullable<ReturnType<typeof slip>>; as
 }
 const Get = ({ page, version }: { page: string; version: string }) => <a className="cta" href={releaseOf(page, version)} target="_blank" rel="noreferrer">Get it on GitHub</a>;
 
-/** On the account page: which version this is, and whether there is a newer one. */
+/** In the settings: which version this is, and whether there is a newer one. */
 export function Version() {
   const now = useLive(update), { version, way, found, ready, got, trouble } = now, [said, setSaid] = useState('');
   if (!version) return null;

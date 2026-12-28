@@ -9,7 +9,7 @@ export async function until(job, ms = 15_000) {
 /** Somebody's own picture, which opens their menu: in the sheet if that is open, or else on the shelf. */
 export const me = ({ page }, name) => page.getByRole('button', { name: name ? `Your account, ${name}` : /^Your account, / }).last();
 export const own = async (a, item, name) => { await me(a, name).click(); await a.page.getByRole('menuitem', { name: item, exact: true }).click(); };
-/** Opens or closes a row in the account. */
+/** Opens or closes a row in the settings. */
 export const row = (a, name) => a.page.locator('.row', { hasText: name }).click();
 /** The same page in the app that is installed instead of in a browser. */
 export const app = async (a, at) => { await a.page.addInitScript(() => { window.__TAURI_INTERNALS__ = {}; }); await a.page.goto(home + at); await there(a); };
@@ -70,7 +70,7 @@ export const pause = async ({ page }) => { await page.click('#play'); await page
 export const waiting = (d) => d.page.evaluate(() => JSON.parse(localStorage.getItem('seedee.plays') ?? '[]').map((w) => w.play.title));
 /** Signs out, and somebody else in, on the same page. */
 export const change = async ({ page }, { person }, between) => {
-  await own({ page }, 'Account'); await page.getByRole('button', { name: 'Sign out' }).click();
+  await own({ page }, 'Settings'); await page.getByRole('button', { name: 'Sign out' }).click();
   await page.getByRole('link', { name: 'Sign in' }).waitFor(); await between?.(); await signIn({ page }, person);
 };
 export const signIn = async ({ page }, person) => {

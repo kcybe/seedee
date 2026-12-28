@@ -1,4 +1,4 @@
-// What the account page asks of somebody's hands, and where the keyboard is after each thing that goes away.
+// What the settings ask of somebody's hands, and where the keyboard is after each thing that goes away.
 import assert from 'node:assert/strict';
 import { suite } from './device.js';
 import { app, back, cable, collection, line, press, row, somebody, there, until } from './steps.js';
@@ -6,9 +6,9 @@ import { app, back, cable, collection, line, press, row, somebody, there, until 
 const focused = (a, what) => a.page.waitForFunction((what) => { const e = document.activeElement; return [e.getAttribute('aria-label'), e.labels?.[0]?.textContent, e.textContent].some((t) => t?.trim().startsWith(what)); }, what);
 const open = (a) => a.page.locator('.row[aria-expanded=true]').evaluateAll((all) => all.map((b) => b.firstChild.textContent));
 
-suite('the account', (it) => [
+suite('the settings', (it) => [
   it('its rows open one at a time, and the keyboard goes in and comes back', async ({ s, on }) => {
-    const ada = await s.member('Ada'), a = await on({ as: ada, at: '/account' }), { keyboard } = a.page;
+    const ada = await s.member('Ada'), a = await on({ as: ada, at: '/settings' }), { keyboard } = a.page;
     await a.page.locator('.row', { hasText: 'Password' }).focus(); await keyboard.press('Enter'); await focused(a, 'Current password');
     assert.deepEqual(await open(a), ['Password']); assert.equal(await a.page.locator('[autocomplete=username]').inputValue(), ada.email, 'for what keeps passwords');
     await keyboard.press('Escape'); await focused(a, 'Password'); assert.deepEqual([await open(a), await a.page.evaluate(() => document.querySelector('#store').open)], [[], true], 'the page stays');
@@ -18,18 +18,32 @@ suite('the account', (it) => [
     await row(a, 'Delete account'); await row(a, 'Delete account'); await focused(a, 'Delete account'); assert.deepEqual(await open(a), []);
     await keyboard.press('Escape'); await a.closed(); // with nothing open it leaves the page, as everywhere
   }),
+  it('a row is shown below the bar when it opens, also when a longer one above it closes', async ({ s, on }) => {
+    const ada = await s.member('Ada');
+    await Promise.all([[1280, 500], [390, 600]].map(async ([width, height]) => {
+      const a = await on({ as: ada, at: '/settings', viewport: { width, height } }), last = a.page.locator('.row', { hasText: 'Delete account' });
+      await row(a, 'Password'); await last.evaluate((b) => { const sheet = document.querySelector('#store'); sheet.scrollBy(0, b.getBoundingClientRect().top - document.querySelector('.bar').getBoundingClientRect().bottom - 10); b.click(); });
+      await a.page.getByText('gone for good').waitFor(); const [top, bar] = await last.evaluate((b) => [b.getBoundingClientRect().top, document.querySelector('.bar').getBoundingClientRect().bottom]); assert.ok(top >= bar, `${width}: ${top} is behind the bar, which ends at ${bar}`);
+    }));
+  }),
   it('there is only what somebody can do something with', async ({ s, on }) => {
     const ada = await s.member('Ada'), bob = await s.member('Bob'), switches = (a) => a.page.getByRole('switch').evaluateAll((all) => all.map((e) => e.labels[0].textContent)), rows = (a) => a.page.locator('.rows .row').evaluateAll((all) => all.map((b) => b.textContent));
-    const [a, b] = await Promise.all([on({ as: ada, at: '/account' }), on({ as: bob, at: '/account' })]), all = ['Keep my collection on this device', 'Sound effects', 'Even loudness', 'Remember what I play', 'Don’t suggest artists made by AI'];
+    const [a, b] = await Promise.all([on({ as: ada, at: '/settings' }), on({ as: bob, at: '/settings' })]), all = ['Even loudness', 'Sound effects', 'Remember what I play', 'Don’t suggest artists made by AI', 'Keep my collection on this device'], parts = (a) => a.page.locator('.settings h2').allTextContents();
     assert.deepEqual([await switches(a), await switches(b)], [[...all, 'Others can create an account'], all]);
-    assert.deepEqual(await rows(b), ['Equalizer Off', 'Name Bob', 'Password ', 'ListenBrainz ', 'Clear history ', 'Delete account ', `Sign out ${bob.email}`]);
+    assert.deepEqual(await rows(b), ['Profile ', 'Name Bob', 'Password ', `Sign out ${bob.email}`, 'Delete account ', 'Pixels Off', 'Equalizer Off', 'ListenBrainz ', 'Clear history ']);
     assert.equal(await b.page.getByRole('link', { name: 'Soul Over AI' }).getAttribute('href'), 'https://souloverai.com');
-    await app(b, '/account'); await row(b, 'Server'); await focused(b, 'Use another server'); // the page of a server can't go to another one, the app can
+    assert.deepEqual([await parts(a), await parts(b)], [['Account', 'Look', 'Sound', 'Listening', 'This device', 'Server'], ['Account', 'Look', 'Sound', 'Listening', 'This device']], 'no part is empty');
+    await app(b, '/settings'); assert.deepEqual(await parts(b), ['Account', 'Look', 'Sound', 'Listening', 'This device', 'Server', 'About']); await row(b, 'Connected to'); await focused(b, 'Use another server'); // the page of a server can't go to another one, the app can
     await b.page.getByRole('button', { name: 'Use another server' }).click(); await b.page.getByRole('heading', { name: 'Welcome' }).or(b.page.locator('.welcome h1')).first().waitFor();
   }),
+  it('the address they had before still leads here, and one step back is the shelf', async ({ s, on }) => {
+    const a = await on({ as: await s.member('Ada'), at: '/account' }); await a.at('/settings'); await a.page.getByRole('heading', { name: 'Settings' }).waitFor();
+    await a.page.locator('.settings').getByRole('link', { name: 'Profile' }).click(); await a.page.locator('.person h1').waitFor(); await a.page.click('#store-back'); await a.at('/settings');
+    await a.page.click('#store-back'); await a.closed();
+  }),
   it('Replay is found from here, and says how much is still missing', async ({ s, on }) => {
-    const ada = await somebody(s), a = await on({ as: ada.person, at: '/account' });
-    await a.page.locator('.account').getByRole('link', { name: 'Replay' }).click(); await a.page.getByText(/^Listen to a few songs, and /).waitFor();
+    const ada = await somebody(s), a = await on({ as: ada.person, at: '/settings' });
+    await a.page.locator('.settings').getByRole('link', { name: 'Replay' }).click(); await a.page.getByText(/^Listen to a few songs, and /).waitFor();
     const play = (h) => ({ at: Date.UTC(2025, 0, 20, h), song: 'airbag00000', title: 'Airbag', artist: 'Radiohead', album: 'OK Computer', disc: 'MPREb_okcomp', ms: 240_000, heard: 240_000 });
     await ada.send(play(4), play(5), play(6)); await a.page.reload(); await a.page.getByText(/^Two more songs, and /).waitFor();
     await ada.send(play(7)); await a.page.reload(); await a.page.getByText(/^One more song, and /).waitFor();
