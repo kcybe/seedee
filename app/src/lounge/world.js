@@ -382,9 +382,10 @@ export class World {
   }
   /** How far to both sides of the middle of the picture one sees of it. */
   get wide() { return this.shelfView({ ...this.aim, along: 0 }).h * this.w / this.h / 2; }
-  // Goes along until something that stands on it is in the picture.
+  // Goes along until something that stands on it is in the picture. Of what is nearer to us than its middle one sees less to both sides.
   toward(t) {
-    const p = standing(this.doc, t), [u] = this.onBoard(p), half = this.wide * 0.86 - sizeOf(t)[0] / 2, { aim } = this; aim.along = half <= 0 ? u : clamp(aim.along, u - half, u + half); this.wake?.();
+    const { aim } = this, v = this.shelfView({ ...aim, along: 0 }), [u, z] = this.onBoard(standing(this.doc, t)), half = this.wide * (1 - (z - this.onBoard(v)[1]) * v.tan / v.h) * 0.94 - Math.hypot(...sizeOf(t)) / 2;
+    aim.along = half <= 0 ? u : clamp(aim.along, u - half, u + half); this.wake?.();
   }
   // As seen from the middle of the sideboard, and turned as it is: along it, and to the front.
   onBoard({ x, z }) { const b = boardAt(this.doc), c = Math.cos(b.ry), s = Math.sin(b.ry); return [(x - b.x) * c - (z - b.z) * s, (x - b.x) * s + (z - b.z) * c]; }

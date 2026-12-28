@@ -35,6 +35,8 @@ export const Small = ({ of }: { of: string }) => (SMALL[of] ? <img src={SMALL[of
 export const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v)), low = (s: string) => s[0].toLowerCase() + s.slice(1);
 export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const phone = matchMedia('(max-width: 700px)'), usePhone = () => useSyncExternalStore((f) => { phone.addEventListener('change', f); return () => phone.removeEventListener('change', f); }, () => phone.matches); // as in decorate.css
+/** A phone held sideways: what lies below the room would cover most of it. */
+export const flat = matchMedia('(max-height: 500px) and (min-width: 701px)');
 
 // ---------- what was used lately ----------
 const USED = 'seedee.used', LATELY = 8;
@@ -158,7 +160,7 @@ function Grid({ going, small, label, words, note, byWords, from, lately, groups,
   const jump = (name: string, keys: boolean) => {
     const s = heads().find((s) => s.dataset.name === name); if (!s) return; led.current = name; setNow(name); list.current!.scrollTo({ top: s.offsetTop, behavior: calm() || keys ? 'auto' : 'smooth' }); if (keys) { const b = s.querySelector('button'); stop(list.current!, b); b?.focus({ preventScroll: true }); }
   };
-  useLayoutEffect(() => { const el = box.current!; (byWords || !small ? el.querySelector<HTMLElement>('input') ?? el : el).focus({ preventScroll: true }); if (from) { const s = heads().find((s) => s.dataset.kind === from); if (s) { led.current = s.dataset.name!; list.current!.scrollTop = s.offsetTop; } } see(); }, []);
+  useLayoutEffect(() => { const el = box.current!; (byWords || !small && !flat.matches ? el.querySelector<HTMLElement>('input') ?? el : el).focus({ preventScroll: true }); if (from) { const s = heads().find((s) => s.dataset.kind === from); if (s) { led.current = s.dataset.name!; list.current!.scrollTop = s.offsetTop; } } see(); }, []);
   const was = useRef(words); useLayoutEffect(() => { if (was.current === words) return; was.current = words; led.current = ''; list.current!.scrollTop = 0; see(); }, [words]);
   useEffect(() => { const strip = box.current!.querySelector('.deco-chips'), on = strip?.querySelector<HTMLElement>('[aria-current]'); if (on) along(strip!, on); }, [now]);
   // Once something is looked for a sheet is as high as it can be, and stays so: a press on a piece takes the field its focus, and what is pressed mustn't move away then.

@@ -12,7 +12,7 @@ import { ROOMS, begin } from '~/lounge/rooms.js';
 import { SHELLS } from '~/lounge/shells.js';
 import { ROOM } from '~/lounge/stuff.js';
 import { hue, isColour } from '~/lounge/tints.js';
-import { Goes, Pieces, Small, Strip, calm, clamp, defs, low, smallOf, use, usePhone, type Cell, type Hand, type Thing, type Tints } from './Pieces';
+import { Goes, Pieces, Small, Strip, calm, clamp, defs, flat, low, smallOf, use, usePhone, type Cell, type Hand, type Thing, type Tints } from './Pieces';
 import { Check, Left } from './icons';
 import { Arrows, Over, Turn } from './Moving';
 import { Moves, type Eye } from './moves';
@@ -201,7 +201,7 @@ const TABS: Record<Tab, string> = { pieces: 'Pieces', here: 'In this room', wall
 // `near`: one is close to the sideboard, and `reach` goes there (1) or back into the room (0). `back` is a step back once there is nothing to be let go of any more.
 export function Decorate({ world, doc, mine, change, done, tray, near = false, reach, back = done }: { world: World; doc: Room; mine: string[]; change(doc: Room): void; done(): void; tray?(high: number, wide: number): void; near?: boolean; reach?(to: 0 | 1): void; back?(): void }) {
   const [, again] = useReducer((n: number) => n + 1, 0), [said, setSaid] = useState({ text: '', on: false }), [tab, setTab] = useState<Tab>('pieces'), [mixing, setMixing] = useState(false), [side, setSide] = useState<'wall' | 'floor'>('wall');
-  const [all, setAll] = useState(false); // all the pieces are open, beside the room or on a phone over it
+  const [all, setAll] = useState(near && flat.matches); // all the pieces are open, beside the room or on a phone over it. From close by a phone held sideways begins with them, or they would lie over the player
   const root = useRef<HTMLDivElement>(null), floor = useRef<HTMLDivElement>(null), foot = useRef<HTMLDivElement>(null), hush = useRef(0), out = useRef({ change, back }), small = usePhone(), beside = all && !small; out.current = { change, back };
   // What can be seen in the room is only said to whoever can't see it.
   const tell = (text: string, seen = false) => { setSaid({ text, on: !seen }); clearTimeout(hush.current); hush.current = window.setTimeout(() => setSaid((s) => ({ ...s, on: false })), 2800); };
@@ -210,7 +210,7 @@ export function Decorate({ world, doc, mine, change, done, tray, near = false, r
   const [placing, setPlacing] = useState(false); // "Move" is on: what is chosen goes where one taps
   useEffect(() => setPlacing(false), [sel]);
   // From close by there is only the sideboard and what stands on it. For anything else one goes back into the room first.
-  const closer = () => { w.settle(); setPlacing(false); if (!little) w.choose(null); setTab('pieces'); setAll(false); reach?.(1); if (little) world.toward(sel); }, away = () => { if (!near) return; w.settle(); w.near = false; reach?.(0); };
+  const closer = () => { w.settle(); setPlacing(false); if (!little) w.choose(null); setTab('pieces'); setAll(flat.matches); reach?.(1); if (little) world.toward(sel); }, away = () => { if (!near) return; w.settle(); w.near = false; reach?.(0); };
   const place = (on: boolean) => { setPlacing(on); if (on) { moves.named(); tell('Tap where it should go'); } };
 
   useEffect(() => {
@@ -235,6 +235,7 @@ export function Decorate({ world, doc, mine, change, done, tray, near = false, r
   useLayoutEffect(() => { high.current = 0; foot.current!.style.minHeight = ''; fit.current(); }, [beside]);
   const close = () => { setAll(false); requestAnimationFrame(() => (foot.current?.querySelector<HTMLElement>('.deco-all') ?? floor.current)?.focus({ preventScroll: true })); };
   useLayoutEffect(() => (all ? inside(close) : undefined), [all]);
+  useLayoutEffect(() => { if (all) again(); }, []); // they go over the room, which wasn't there yet when they were asked for
 
   // What lies over the picture, so that nothing one needs to see is put under it.
   useLayoutEffect(() => { const t = foot.current!.querySelector('.deco-tray')!, bottom = matchMedia(LOW).matches ? Math.max(0, floor.current!.getBoundingClientRect().bottom - t.getBoundingClientRect().top) : 0; world.clear = { top: small ? 52 : 0, bottom }; });
@@ -363,7 +364,7 @@ export function Decorate({ world, doc, mine, change, done, tray, near = false, r
 
   return (
     <div className="deco" ref={root} data-holding={!!(moves.held?.up || moves.spin || w.coming) || undefined} data-moving={moves.held?.up && !w.coming ? 'held' : placing ? 'asked' : undefined} data-beside={beside || undefined} data-chosen={!!sel || undefined}>
-      <div ref={floor} className="deco-floor" tabIndex={0} role="application" aria-label={`Your room. ${sel ? `${name} ${onWall ? 'are' : 'is'} chosen.` : `${w.doc.things.length} things in it.`}`} aria-describedby="deco-how" onPointerDown={press} onPointerMove={drag} onPointerUp={lift} onPointerCancel={lift} onContextMenu={(e) => e.preventDefault()} />
+      <div ref={floor} className="deco-floor" tabIndex={0} role="application" aria-label={`Your room. ${sel ? `${name} ${onWall ? 'are' : 'is'} chosen.` : `${w.doc.things.length === 1 ? 'One thing' : `${w.doc.things.length} things`} in it.`}`} aria-describedby="deco-how" onPointerDown={press} onPointerMove={drag} onPointerUp={lift} onPointerCancel={lift} onContextMenu={(e) => e.preventDefault()} />
       <Over desk={w} moves={moves} world={world} turns={!!def && !def.wall && !placing /* there are buttons for it, and four arrows where it would be */} name={name ?? ''} />
       {placing && sel && <Arrows moves={moves} wall={!!sel.side} />}
       {small ? <div className="deco-top">{toRoom}{ends}</div> : near && <div className="deco-top">{toRoom}</div>}
