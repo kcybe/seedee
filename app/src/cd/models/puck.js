@@ -40,9 +40,9 @@ export default function puck(k) {
   k.add((few) => turnedOf(few, [[(a) => reach(a) - 0.012, foot], [(a) => reach(a) - 0.025, (a) => Math.max(foot(a), over(reach(a) - 0.03) - 0.03)], [(a) => Math.min(reach(a) - 0.026, 0.75), TOP - 0.028], [0.64, TOP - 0.02], [rim - 0.004, TOP - 0.02]].reverse()), 'dark', lid);
   k.pane(round(rim - 0.004), { at: [0, over(rim) - HINGE[1] - 0.007, -HINGE[2]], low: -0.006, high: 0.004 });
 
-  // the display, in its window, and the keys: what plays is at the left, which is nearer while a disc does
+  // the display, in its window, and the keys: what plays is at the left, which is nearer while a disc does. Their signs are upright and don't go around with the rim, or play would point up, as eject does
   const up = [0, 1, SLOPE], Z = 0.734;
   k.add(block(0.484, 0.092, 0.026, { low: -0.008, high: 0.0035, edge: 0.002 }), 'black', { at: [0, flat(0, Z), Z], out: up });
   k.display({ at: [0, flat(0, Z) + 0.0058, Z], out: up, width: 0.46, glass: true });
-  [['prev', -43], ['play', -34.5], ['next', -26], ['eject', 26], ['shuffle', 34.5], ['repeat', 43]].forEach(([n, a]) => { const r = (reach(turn(a)) + 0.012 + 0.812) / 2, [x, , z] = at(-turn(a), r, 0), size = n === 'play' ? 1.12 : 0.9; k.key(n, { at: [x, flat(x, z) + 0.003, z], out: [x / r * SLOPE, 1, z / r * SLOPE], size, high: 0.01, ring: false, over: 'dark' }); });
+  [['prev', -43], ['play', -34.5], ['next', -26], ['eject', 26], ['shuffle', 34.5], ['repeat', 43]].forEach(([n, a]) => { const r = (reach(turn(a)) + 0.012 + 0.812) / 2, [x, , z] = at(-turn(a), r, 0), size = n === 'play' ? 1.12 : 0.9; k.key(n, { at: [x, flat(x, z) + 0.003, z], out: [x / r * SLOPE, 1, z / r * SLOPE], up: [0, 0, -1], size, high: 0.01, ring: false, over: 'dark' }); });
 }

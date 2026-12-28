@@ -132,7 +132,7 @@ export class Kit {
   }
   /** What the disc lies in, from the edge of its hole down, with the eye that reads it. */
   well({ deep = 0.098, made = 'dark', lens = true } = {}) {
-    const r = this.hole, from = this.sill + 0.007, y = this.top, at = (d, v) => [round(r), d, y - v], lit = (m) => { m.receiveShadow = true; return m; };
+    const r = this.hole, from = this.sill + 0.007, y = this.top, at = (d, v) => [round(r), d, y - v], lit = (m) => { m.receiveShadow = true; return m; }; this.floor = y - deep;
     lit(this.add(this.#loft((few) => (few ? [at(0, from), at(0, deep)] : [at(0, from), at(0, deep - 0.008), at(0.006, deep - 0.001), at(0.02, deep), at(r - 0.3, deep), at(r - 0.2, deep)]), { capEnd: true }), made));
     if (lens) this.eye({ y: y - deep });
   }

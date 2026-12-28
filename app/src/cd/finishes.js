@@ -55,12 +55,13 @@ function jelly(glow, back) {
   m.customProgramCacheKey = () => (back ? 'jelly-back' : 'jelly');
   return m;
 }
-// What can be seen inside of it: a board on posts, as wide and as high as the body lets it be.
-function works({ outline, low, top }) {
-  const g = new THREE.Group(), steel = new THREE.MeshStandardMaterial({ color: 0xc9ccd2, metalness: 0.9, roughness: 0.35 }), board = new THREE.MeshStandardMaterial({ color: 0xe9ebee, roughness: 0.6 }), chip = new THREE.MeshStandardMaterial({ color: 0x24262b, roughness: 0.5 });
+// What can be seen inside of it: a board on posts, as wide and as high as the body lets it be. Posts that would stand in the hole for the disc end under it, and where there is no room under it there is nothing.
+function works({ outline, low, top, hole, floor = Infinity }) {
+  const g = new THREE.Group(); if (low + 0.04 > floor) return g;
+  const steel = new THREE.MeshStandardMaterial({ color: 0xc9ccd2, metalness: 0.9, roughness: 0.35 }), board = new THREE.MeshStandardMaterial({ color: 0xe9ebee, roughness: 0.6 }), chip = new THREE.MeshStandardMaterial({ color: 0x24262b, roughness: 0.5 });
   const add = (geometry, material, x, y, z) => { const m = new THREE.Mesh(geometry, material); m.position.set(x, y, z); g.add(m); return m; }, sheet = inset(outline(), 0.13), high = top - 0.09 - low, at = low + 0.032;
   const post = new THREE.CylinderGeometry(0.026, 0.034, high + 0.03, 20), box = (w, h, d) => new RoundedBoxGeometry(w, h, d, 2, 0.008), wide = Math.max(...sheet.map(([x]) => x)), deep = Math.max(...sheet.map(([, z]) => z)), square = Math.abs(wide - 0.65) < 0.001 && Math.abs(deep - 0.65) < 0.001;
-  for (const x of [-1, 1]) for (const z of [-1, 1]) { const [u, w] = square ? [x * 0.6, z * 0.6] : sheet.reduce((m, p) => (p[0] * x + p[1] * z > m[0] * x + m[1] * z ? p : m)).map((v) => v * 0.93); add(post, steel, u, low + 0.02 + (high + 0.03) / 2, w); }
+  for (const x of [-1, 1]) for (const z of [-1, 1]) { const [u, w] = square ? [x * 0.6, z * 0.6] : sheet.reduce((m, p) => (p[0] * x + p[1] * z > m[0] * x + m[1] * z ? p : m)).map((v) => v * 0.93), tall = Math.hypot(u, w) < hole + 0.034 ? Math.min(high + 0.03, floor - low - 0.03) : high + 0.03; add(post, steel, u, low + 0.02 + tall / 2, w).scale.y = tall / (high + 0.03); }
   add(square ? box(1.3, 0.016, 1.3) : loft([{ pts: sheet, y: -0.008 }, { pts: sheet, y: 0.008 }], { capStart: true, capEnd: true }), board, 0, at, 0);
   const motor = Math.min(0.12, high - 0.06); if (motor > 0.02) add(new THREE.CylinderGeometry(0.2, 0.2, motor, 48), steel, 0, at + 0.008 + motor / 2, 0);
   add(box(0.2, 0.03, 0.14), chip, -0.4, at + 0.023, deep - 0.05); add(box(0.1, 0.02, 0.1), chip, 0.02, at + 0.018, deep - 0.05);

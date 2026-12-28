@@ -16,7 +16,7 @@ try {
   await page.goto(`${home}/sign-in`); // a page over the room, so that it is free
   await page.waitForFunction(() => window.__cd && document.body.dataset.view === 'browse', null, { timeout: 45_000 });
   // A player is shown in the Studio, made of what it is at its best in, and from a little nearer: `part` is how much of the picture is used.
-  const all = await page.evaluate(async () => { const { MODELS, THEME_IDS } = await import('/src/lib/looks.ts'); return [...THEME_IDS.map((id) => ({ id, code: id, to: id, wide: 640, part: 1 })), ...Object.entries(MODELS).map(([id, { finish }]) => ({ id, code: `studio-${id}-${finish}`, to: `models/${id}`, wide: 224, part: 0.74 }))]; });
+  const all = await page.evaluate(async () => { const { MODELS, THEME_IDS } = await import('/src/lib/looks.ts'); return [...THEME_IDS.map((id) => ({ id, code: id, to: id, wide: 640, part: 1 })), ...Object.entries(MODELS).map(([id, { finish }]) => ({ id, code: `studio-${id}-${finish}`, to: `models/${id}`, wide: 224, part: 0.82 }))]; });
   const none = only.filter((id) => !all.some((p) => p.id === id)); if (none.length) throw new Error(`There is no look and no player called ${none.join(' or ')}`);
   await fs.mkdir(path.join(app, 'public/looks/models'), { recursive: true });
   for (const { id, code, to, wide, part } of all) {
