@@ -1,6 +1,6 @@
 // Windows that people put into their walls: the holes, their joinery, and what light comes in by them. Nothing is drawn here.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { DEEP, arch, areaOf, areas, bright, inRoom, lightOf, outline, panes, shines, within } from '../src/lounge/openings.js'; import { frameOf, letFramesGo } from '../src/lounge/frames.js'; import { PAINTS, WINDOWS } from '../src/lounge/windows.js';
+import { DEEP, arch, areaOf, areas, bright, inRoom, lightOf, onSide, outline, panes, shines, wallFrom, within } from '../src/lounge/openings.js'; import { frameOf, letFramesGo } from '../src/lounge/frames.js'; import { PAINTS, WINDOWS } from '../src/lounge/windows.js';
 import { SHELLS } from '../src/lounge/shells.js'; import { PANES, onWall } from '../src/lounge/places.js'; import { ROOM } from '../src/lounge/stuff.js'; import { isColour } from '../src/lounge/tints.js';
 
 const KINDS = Object.keys(WINDOWS), SIDES = ['back', 'left', 'right'], ODD = [[2, 2], [2, 25], [32, 2], [3, 19], [30, 24], [6.13, 9.87]], every = (job) => { for (const is of KINDS) for (const size of [...Object.values(WINDOWS[is][1]), ...ODD]) job({ is, side: 'back', at: [16, 12.5], size }, `${is} ${size}`); };
@@ -33,6 +33,24 @@ test('the places on a wall are the same as for all that hangs there', () => {
   for (const side of SIDES) for (const p of [[0, 0], [5.5, 3], [long[side], 25]]) { const a = inRoom(side, ...p, 0.7), b = onWall(side, p, 0.7); a.forEach((v, i) => near(v, [b.x, b.y, b.z][i], `${side} ${p}`)); }
 });
 
+test('a finger finds its wall, and the same place on it as is written down, on the right as in a mirror', () => {
+  const eye = [2, 9, 20]; for (const side of SIDES) for (const p of [[1, 2], [8.5, 13], [long[side] - 2, 24]]) {
+    const to = inRoom(side, ...p); onSide(side, to).forEach((v, i) => near(v, p[i], `${side} ${p}`)); const hit = wallFrom(eye, to.map((v, i) => (v - eye[i]) * 0.3)); assert.equal(hit.side, side, `${p}`); hit.at.forEach((v, i) => near(v, p[i], `${side} ${p}`)); near(hit.far, 1 / 0.3, 'how far');
+  }
+  assert.ok(wallFrom([0, 9, 0], [1, 0, 0.5]).at[0] > ROOM.d / 2, 'on the right it is counted from the back to us'); assert.ok(wallFrom([0, 9, 0], [-1, 0, 0.5]).at[0] < ROOM.d / 2, 'and on the left from us to the back'); assert.equal(wallFrom([0, 9, 0], [0, 0, 1]), null);
+});
+test('a moulding slopes to the wall, or its edge is a broken line from the other end of the room', () => {
+  for (const is of KINDS) {
+    const { size } = at(is, 'back'), g = frameOf({ is, size }).wood, { position: p, normal: n } = g.attributes, many = g.index?.count ?? p.count, k = (i) => g.index?.getX(i) ?? i; let seen = 0;
+    for (let i = 0; i < many; i += 3) { // what of its outermost side goes past the middle of its height
+      const t = [k(i), k(i + 1), k(i + 2)], ys = t.map((v) => p.getY(v)); if (Math.min(...ys) > 0 || Math.max(...ys) < 0 || t.some((v) => p.getX(v) < size[0] / 2 + 0.2 || p.getZ(v) < 0)) continue;
+      seen++; for (const v of t) assert.ok(n.getZ(v) > 0.2, `${is} stands square on the wall: ${[n.getX(v), n.getY(v), n.getZ(v)]}`);
+    }
+    assert.ok(seen, `${is} has no edge`);
+  }
+  letFramesGo();
+});
+
 test('light: from the side that has more window, and from behind only where it could not come in otherwise', () => {
   for (const [name, S] of Object.entries(SHELLS)) {
     const from = (...q) => lightOf(S, q), one = (side) => from(at('sash', side)); if (!S.outside.light) { for (const side of SIDES) { const l = one(side); assert.deepEqual([l.key, l.through], [S.key, false], `${name} has a lamp of its own`); } continue; }
@@ -57,5 +75,15 @@ test('light: its cone holds every window it comes in by, and is never narrower t
     const { key } = lightOf(S, windows), way = sub(key.to, key.from); assert.ok(key.angle >= S.key.angle, name); for (const q of windows) if (shines(q.side, key.from)) for (const [x, y] of outline(q)) { const p = sub(inRoom(q.side, q.at[0] + x, q.at[1] + y, -DEEP), key.from); assert.ok(Math.acos(dot(p, way) / Math.hypot(...p) / Math.hypot(...way)) <= key.angle, `${name}: ${q.is} on the ${q.side} is cut`); }
   }
   assert.deepEqual(areas([at('sash', 'left'), at('sash', 'left', 5), at('picture', 'right')]), { back: 0, left: 224, right: 192 });
+});
+test('light: without a window the sky’s part goes, and with some it is where they are, as what mirrors itself is', () => {
+  for (const [name, S] of Object.entries(SHELLS)) {
+    const none = lightOf(S, []); assert.deepEqual(none.fill, S.bare?.fill ?? S.fill, name); assert.equal(none.sun, undefined, name); if (S.outside.sky && S.outside.light) assert.notDeepEqual(none.fill, S.fill, `${name}: the light of the sky, and no window`);
+    const boxes = (side) => lightOf(S, [at('sash', side, 8), at('tall', side, 20)]).env.boxes.slice(0, 2), [a, b] = [boxes('left'), boxes('right')]; a.forEach((l, i) => { const r = b[i]; assert.ok(l[2][0] < 0 && r[2][0] > 0, name); near(l[2][0], -r[2][0], name); near(l[2][2], -r[2][2], `${name}: the left is counted the other way round`); assert.deepEqual([l[0], l[1], l[3], l[4]], [r[0], r[1], r[3], r[4]], name); });
+  }
+});
+test('the sun is where its light comes from, or in a window at the back, on that side of it', () => {
+  const S = SHELLS.sunset, sun = (...q) => lightOf(S, q).sun, back = at('picture', 'back', 16.25, 'l'); near(sun(at('sash', 'left')), -sun(at('sash', 'right')), 'in a mirror'); assert.ok(sun(at('sash', 'right')) > ROOM.w / 2 + 30 + ROOM.d / 2 + 30, 'before the middle of the room, as its light');
+  const l = sun(back, at('sash', 'left')), r = sun(back, at('sash', 'right')); assert.ok(l < 0 && r > 0 && Math.abs(l) < back.size[0], `${l} and ${r}`); assert.ok(sun(at('round', 'back', 5), at('picture', 'back', 24, 'l')) > 0, 'in the largest one');
 });
 test('the paints of a window are colours, each has its name', () => { assert.deepEqual(Object.keys(PAINTS), KINDS); for (const all of Object.values(PAINTS)) for (const [name, colour] of Object.values(all)) assert.ok(name && isColour(colour), name); });

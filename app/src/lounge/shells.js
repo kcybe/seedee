@@ -31,7 +31,7 @@ export const SHELLS = {
     key: { from: [-58, 47, 29], to: [2, 1.5, -8], angle: 0.17, power: 31000, colour: '#fff1da', blur: 12, sun: true }, fill: { at: [-9, 13, -4], power: 130, colour: '#eaf1ff' },
     view: { az: 13, el: 9 }, places: ['right', 'left', 'east'], ink: '#26241f', room: '#e6e2da', dark: false,
     outside: { kind: 'garden', usual: 154, sky: true, box: true, light: { side: [58, 47, 29], behind: [52, 47, -38] } },
-    bare: { key: { from: [-20, 34, 24], to: [0, 1, -4], angle: 0.5, power: 3500, colour: '#fff4e2', blur: 10 }, fill: { at: [6, 16, 8], power: 170, colour: '#fff6ea' }, env: { walls: ['#a9a49a', '#efece4'], boxes: [[14, 6, [2, 12, 0], 1.6, '#fffaf0'], [16, 3, [0, 5, 13], 1.0, '#fff8ee']], power: 0.86 } },
+    bare: { key: { from: [-20, 34, 24], to: [0, 1, -4], angle: 0.46, power: 5200, colour: '#ffefd6', blur: 9 }, fill: { at: [6, 16, 8], power: 110, colour: '#fff6ea' }, env: { walls: ['#a9a49a', '#efece4'], boxes: [[14, 6, [2, 12, 0], 1.6, '#fffaf0'], [16, 3, [0, 5, 13], 1.0, '#fff8ee']], power: 0.68 } },
   },
   city: {
     name: 'Rain', look: 'rain', wall: '#5f6c79', trim: '#1c2024', floor: 'dark', ceiling: '#1b2025', lit: 1, alive: true, shine: 0.55,
@@ -285,7 +285,7 @@ const CITY = /* glsl */`
 // `finish` is the document's, and `wear` puts another on. `stir` is called when a scan came that something is of. `windows` are the document's too: null for the one that belongs to this light, which is built in here and
 // stays as it always was, and `glaze` puts others in.
 export function buildShell(name, look, renderer, mirror, finish, stir = () => {}, windows = null) {
-  const S = { ...SHELLS[name] }, wallColour = look.changes.room, group = new THREE.Group(), pane = new THREE.Scene(), made_ = [], time = { value: 0 };
+  const S = { ...SHELLS[name], through: !!SHELLS[name].window }, wallColour = look.changes.room, group = new THREE.Group(), pane = new THREE.Scene(), made_ = [], time = { value: 0 };
   // `part`: which side of the room it is, for who wants to look in from outside
   const mesh = (g, m, part, cast = false) => { const o = new THREE.Mesh(g, m); o.userData.part = part; o.receiveShadow = true; o.castShadow = cast; group.add(o); return o; };
   const paint = {}, worn = {}, dark = stuff.painted('#0b0d10', 0.4), q = S.window;
@@ -378,7 +378,7 @@ export function buildShell(name, look, renderer, mirror, finish, stir = () => {}
   let mask = null; made_.push(cookie, dark);
 
   // Windows that somebody has put in. The walls have holes where they are; those at the side go only as far as the floor of the small box does, and the rest of them, which that cuts away, is a piece of its own.
-  let outside = null, walls = null, frames = [], brass = null; const paints = new Map(), HOLED = ['back', 'left', 'right'];
+  let outside = null, told = false, finishOf = finish, walls = null, frames = [], brass = null; const paints = new Map(), HOLED = ['back', 'left', 'right'];
   const holed = (side, windows) => {
     const long = side === 'back' ? W : D, s = new THREE.Shape([[0, 0], [long, 0], [long, H], [0, H]].map((p) => new THREE.Vector2(...p))); s.holes = windows.filter((o) => o.side === side).map((o) => new THREE.Path(outline(o).map(([x, y]) => new THREE.Vector2(x + o.at[0], y + o.at[1]))));
     const g = new THREE.ShapeGeometry(s); if (side === 'back') g.translate(L, 0, BACK); else if (side === 'left') g.rotateY(Math.PI / 2).translate(L, 0, -BACK); else g.rotateY(-Math.PI / 2).translate(R, 0, BACK); return g;
@@ -387,7 +387,7 @@ export function buildShell(name, look, renderer, mirror, finish, stir = () => {}
   const add = (o, more) => { Object.assign(o.userData, more); o.renderOrder = 1; return o; }, away = (o) => { o.removeFromParent(); o.geometry.dispose(); };
   // Puts them where they are now: the holes, the glass and the joinery. One that is `loose` is only held before the wall. This is quick, and what light they give is for `light`.
   function hang(windows, loose) {
-    if (!outside) { outside = new Outside(renderer, SHELLS[name], { time, city: CITY, tubes: GLOW.neon }); for (const o of own) away(o); for (const o of ownPane) o.dispose(); pane.clear(); own = []; ownPane = []; live = sun = mask = null; walls = HOLED.map((side) => add(mesh(new THREE.BufferGeometry(), null, side), {})); for (const side of ['left', 'right']) { wall(side, D / 2, NEAR, 0, H); own.push(add(group.children.at(-1), {})); } dress(); }
+    if (!outside) { outside = new Outside(renderer, SHELLS[name], { time, city: CITY, tubes: GLOW.neon }); for (const o of own) away(o); for (const o of ownPane) o.dispose(); pane.clear(); own = []; ownPane = []; live = sun = mask = null; walls = HOLED.map((side) => add(mesh(new THREE.BufferGeometry(), null, side), {})); for (const side of ['left', 'right']) { wall(side, D / 2, NEAR, 0, H); own.push(add(group.children.at(-1), {})); } dress(); tell(lightOf(SHELLS[name], windows)); }
     const cut = windows.filter((o) => o !== loose); walls.forEach((o, i) => { const key = JSON.stringify(cut.filter((q) => q.side === HOLED[i])); if (o.userData.key === key) return; o.geometry.dispose(); o.geometry = holed(HOLED[i], cut); o.userData.key = key; }); outside.glaze(cut);
     brass ??= stuff.brass('#b8935a'); const old = frames; frames = [];
     for (const q of windows) for (const [slot, g] of Object.entries(frameOf(q))) {
@@ -399,14 +399,20 @@ export function buildShell(name, look, renderer, mirror, finish, stir = () => {}
   // What light there is. The colours of neon come from the look, and stay.
   function light(windows) {
     const from = SHELLS[name], now = windows ? lightOf(from, windows) : from, neon = (o, was) => (S.neon ? { ...o, colour: was.colour } : o); S.key = neon(now.key, S.key); S.fill = neon(now.fill, S.fill); S.env = now.env; S.through = windows ? now.through : !!q;
-    if (windows) { outside.shade(S.through ? windows : []); const { uSun, uRoom } = outside.uniforms; uSun.value = now.sun ?? 0; uRoom.value.copy(new THREE.Color(finishOf?.wall?.[1] ?? wallColour ?? S.wall)).multiplyScalar(S.dark ? 0.12 : 0.5); }
+    if (windows) { told = true; outside.shade(S.through ? windows : []); tell(now); }
   }
-  let finishOf = finish; wear(finish); if (windows) { hang(windows); light(windows); }
+  // What the outside has to know of the light, and the glass of the room.
+  function tell({ sun = 0 }) {
+    const { uSun, uRoom } = outside.uniforms; uSun.value = sun; uRoom.value.copy(new THREE.Color(finishOf?.wall?.[1] ?? wallColour ?? S.wall)).multiplyScalar(S.dark ? 0.12 : 0.5);
+  }
+  wear(finish); if (windows) { hang(windows); light(windows); }
   return {
     S, name, group, time, cookie, floor, paint, hang, light, wear(finish) { finishOf = finish; wear(finish); },
     get pane() { return outside ? outside.scene : pane; }, get theirs() { return !!outside; }, get frames() { return frames; },
     shine(light) { light.shadow.updateMatrices(light); const mask_ = outside ? outside.mask : mask ??= maskOf(); mask_.uniforms.uBack.value.multiplyMatrices(light.shadow.camera.projectionMatrix, light.shadow.camera.matrixWorldInverse).invert(); paintInto(renderer, cookie, mask_); },
-    live: () => (outside ? outside.live?.() : live?.()), get alive() { return !S.through ? null : S.alive ? 'pane' : S.leaves ? 'sun' : null; },
+    live: () => (outside ? outside.live?.() : live?.()),
+    // What moves: the rain on the glass, or the leaves in the sun. While the first window is only tried the light is still the one there was, and what the sun throws must not be drawn anew.
+    get alive() { return !S.through ? null : S.alive ? 'pane' : S.leaves && (!outside || told) ? 'sun' : null; },
     dispose() { group.traverse((o) => o.geometry?.dispose()); outside?.dispose(); letFramesGo(); for (const m of [...made_, ...Object.values(paint), ...paints.values(), brass, mask]) m?.dispose(); },
   };
 }

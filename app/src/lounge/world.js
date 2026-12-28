@@ -13,7 +13,7 @@ import { ROOM, clock, flicker, under, whenScanned } from './stuff.js';
 import { PIECES, build, letShapesGo } from './pieces.js';
 import { L, R, BACK, SHELLS, buildShell, sideShade, sided, wallShade } from './shells.js';
 import { WINDOWS, windowsOf } from './windows.js';
-import { inRoom, within } from './openings.js';
+import { inRoom, wallFrom, within } from './openings.js';
 import { SIZES, SPOT, beneath, boardAt, onWall, shelfBox, shelfOf, sizeOf, standing } from './places.js';
 import { PLACES, STEP } from './grid.js';
 import { AWAY, Cube, END } from './cube.js';
@@ -154,9 +154,7 @@ export class World {
   }
   // Where a wall is under a finger, as the document has places on it, and which window is there, unless something stands before it.
   wallAt(x, y) {
-    const { ray: { origin: o, direction: d } } = this.ray(x, y); let best = null;
-    for (const [side, t] of [['back', (BACK - o.z) / d.z], ['left', d.x < 0 ? (L - o.x) / d.x : -1], ['right', d.x > 0 ? (R - o.x) / d.x : -1]]) if (t > 0 && (!best || t < best.far)) best = { side, far: t };
-    if (!best) return null; const p = this.caster.ray.at(best.far, new THREE.Vector3()); return { ...best, at: [best.side === 'back' ? p.x + W / 2 : best.side === 'left' ? D / 2 - p.z : p.z + D / 2, p.y] };
+    const { origin: o, direction: d } = this.ray(x, y).ray; return wallFrom(o.toArray(), d.toArray());
   }
   windowAt(x, y) {
     const w = this.wallAt(x, y), q = w && windowsIn(this.doc)?.find((o) => o.side === w.side && within(o, w.at)); if (!q) return null;
@@ -468,7 +466,7 @@ export class World {
     const k = part || 1, at = part ? { x: 0, y: this.H - this.rect.h * k, w: this.rect.w * k, h: this.rect.h * k } : this.region; r.setRenderTarget(null); r.setClearColor(this.page, 1); if (!part) r.clear();
     // Whatever is clear, such as the cases of the discs, is to be seen before the windows that somebody has put in, so there the outside comes first.
     const outside = () => { if (shell.pane.children.length) r.render(shell.pane, this.camera); };
-    this.within(at, () => { if (part) r.clear(); if (shell.theirs) outside(); r.shadowMap.needsUpdate = true; /* of all lights, only those that are due are drawn */ r.render(s, this.camera); if (!shell.theirs) outside(); if (!part) this.corners(at); });
+    this.within(at, () => { if (part) r.clear(); if (shell.theirs) { if (this.cube.hides) r.render(this.cube.shut, this.camera); outside(); } r.shadowMap.needsUpdate = true; /* of all lights, only those that are due are drawn */ r.render(s, this.camera); if (!shell.theirs) outside(); if (!part) this.corners(at); });
     if (this.kept) this.kept.now = false; if ((this.slow || this.sings) && !part && this.open === 1 && !(this.kept?.glass && c < 0.5)) this.keep(); // so that it needn't be drawn once more for that
     this.count = { shaded: due, calls: r.info.render.calls, triangles: r.info.render.triangles, ms: performance.now() - t0 }; this.drawn = (this.drawn ?? 0) + 1;
   }

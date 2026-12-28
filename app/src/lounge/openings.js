@@ -34,6 +34,13 @@ export const DEEP = 1.05; // from the wall to the glass
 const dot = (a, b) => a.reduce((n, v, i) => n + v * b[i], 0), sub = (a, b) => a.map((v, i) => v - b[i]), unit = (a) => { const l = Math.hypot(...a); return a.map((v) => v / l); };
 /** Where it is in the room: x to the right, y up and z to us from the middle of the floor, `out` units before its wall. */
 export const inRoom = (side, along, up, out = 0) => (side === 'back' ? [along - W / 2, up, out - D / 2] : side === 'left' ? [out - W / 2, up, D / 2 - along] : [W / 2 - out, up, along - D / 2]);
+/** The other way round: where on that wall a place in the room is. */
+export const onSide = (side, [x, y, z]) => [side === 'back' ? x + W / 2 : side === 'left' ? D / 2 - z : z + D / 2, y];
+/** Which wall one looks at from `o` in the direction `d`, where on it, and how far away. */
+export function wallFrom(o, d) {
+  let best = null; for (const [side, t] of [['back', (-D / 2 - o[2]) / d[2]], ['left', d[0] < 0 ? (-W / 2 - o[0]) / d[0] : -1], ['right', d[0] > 0 ? (W / 2 - o[0]) / d[0] : -1]]) if (t > 0 && (!best || t < best.far)) best = { side, far: t };
+  return best && { ...best, at: onSide(best.side, o.map((v, i) => v + d[i] * best.far)) };
+}
 /** Whether light from there comes in through that wall. */
 export const shines = (side, [x, , z]) => (side === 'back' ? z < -D / 2 - DEEP : side === 'left' ? x < -W / 2 - DEEP : x > W / 2 + DEEP);
 /** How much window there is on each wall. */
@@ -50,7 +57,16 @@ export function lightOf(S, windows) {
   // The light is only as wide as the windows it comes in by, seen from where it is, but no narrower than it was: what is wider has a coarser shadow.
   const corners = lit.flatMap((q) => [-1, 1].flatMap((x) => [-1, 1].map((y) => unit(sub(inRoom(q.side, q.at[0] + (x * q.size[0]) / 2, q.at[1] + (y * q.size[1]) / 2, -DEEP), from))))), way = unit(corners.reduce((n, c) => n.map((v, i) => v + c[i]), [0, 0, 0]));
   const need = Math.max(...corners.map((c) => Math.acos(Math.min(1, dot(c, way))))) + 0.012, angle = Math.max(S.key.angle, need), far = Math.hypot(...from);
-  return { key: { ...S.key, from, to: from.map((v, i) => v + way[i] * far), angle, penumbra: 0.04, blur: S.key.blur * Math.tan(S.key.angle) / Math.tan(angle) }, fill: fillOf(S, windows, all), env: envOf(S, windows, all), through: true, east };
+  return { key: { ...S.key, from, to: from.map((v, i) => v + way[i] * far), angle, penumbra: 0.04, blur: S.key.blur * Math.tan(S.key.angle) / Math.tan(angle) }, fill: fillOf(S, windows, all), env: envOf(S, windows, all), through: true, east, sun: sunOf(from, windows, S.view.az) };
+}
+/** How far away the outside is painted, on the walls of a large room around this one. */
+export const FAR = 30;
+// Where the sun is to be seen on those walls, counted from the middle of the one at the back and on round the corner. With windows at the sides only it is where its light comes from. That is so far to the side that nobody
+// would ever see it through a window at the back, so there it is put for the looks: into the largest of those, on that side of it the light does come from, as seen from where one usually stands.
+const STAND = 50; // so far is the eye from the middle of the room (World.roomView)
+function sunOf([x, , z], windows, az) {
+  const s = Math.sign(x), back = windows.filter((q) => q.side === 'back').sort((a, b) => areaOf(b) - areaOf(a))[0]; if (!back) return s * (W / 2 + FAR + D / 2 + FAR + (z * (W / 2 + FAR)) / Math.abs(x));
+  const eye = [STAND * Math.sin(az * Math.PI / 180), STAND * Math.cos(az * Math.PI / 180) - 3], at = back.at[0] - W / 2 + s * back.size[0] * 0.17; return eye[0] + ((at - eye[0]) * (D / 2 + FAR + eye[1])) / (D / 2 + DEEP + eye[1]);
 }
 // What comes from the sky rather than from the sun goes everywhere: brighter the more window there is, from the middle of all of them. `usual`: how much of it the light of this room was made for.
 const SOME = 0.5, MOST = 1.6;

@@ -4,11 +4,12 @@ import * as THREE from 'three';
 import { ROOMS, leaves, HASH } from '../cd/rooms.js';
 import { FLAT, paintInto, target, tile } from './tiles.js';
 import { ROOM } from './stuff.js';
-import { DEEP, arch, inRoom, outline, panes } from './openings.js';
+import { DEEP, FAR, arch, inRoom, outline, panes } from './openings.js';
 import { PANES } from './places.js';
 
-const { w: W, d: D, h: H } = ROOM, f = (v) => v.toFixed(3), FAR = 30, EYE = 8.5, SOFT = 0.3; // so far away it is, and from where one looks at it. Of how much higher one is only so much counts: from far above, as a small box, a window would only show the street
-const VERTEX = 'attribute vec4 on; varying vec3 vP; varying vec4 vOn; void main() { vP = (modelMatrix * vec4(position, 1.0)).xyz; vOn = on; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0); }';
+const { w: W, d: D, h: H } = ROOM, f = (v) => v.toFixed(3), EYE = 8.5, SOFT = 0.3; // from where one looks at it. Of how much higher one is only so much counts: from far above, as a small box, a window would only show the street
+const VERTEX = 'attribute vec4 on; varying vec3 vP; varying vec4 vOn; void main() { vP = (modelMatrix * vec4(position, 1.0)).xyz; vOn = on; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0); '
+  + `if (abs(vP.z) < ${f(D / 2 + DEEP / 2)} && cameraPosition.x * sign(vP.x) > ${f(W / 2)}) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }`; // the wall it is in is cut away as long as one is behind it
 const BEYOND = /* glsl */`
   varying vec3 vP; varying vec4 vOn; // where on the glass, from its middle, and half of how large that is
   uniform float uTime; uniform vec3 uRoom;
@@ -29,12 +30,12 @@ const STREET = /* glsl */`
   float box(vec2 p, vec2 a, vec2 b, float s) { return smoothstep(a.x - s, a.x + s, p.x) * smoothstep(b.x + s, b.x - s, p.x) * smoothstep(a.y - s, a.y + s, p.y) * smoothstep(b.y + s, b.y - s, p.y); }
   void main() {
     vec2 p = vec2(u.x * 60.0, u.y * 30.0); // in units
-    vec3 c = mix(vec3(0.050, 0.052, 0.085), vec3(0.010, 0.016, 0.040), smoothstep(8.0, 28.0, p.y)) + vec3(0.075, 0.040, 0.022) * exp(-max(p.y - 6.0, 0.0) * 0.13);
+    vec3 c = mix(vec3(0.070, 0.066, 0.100), vec3(0.022, 0.030, 0.066), smoothstep(8.0, 32.0, p.y)) + vec3(0.095, 0.050, 0.030) * exp(-max(p.y - 6.0, 0.0) * 0.085);
     vec2 m = p - vec2(41.0, 25.2); float moon = length(m); c += vec3(0.80, 0.80, 0.72) * (1.0 - smoothstep(0.80, 0.90, moon)) * (0.80 + 0.2 * smoothstep(-0.5, 0.6, m.x + m.y)) + vec3(0.05, 0.055, 0.07) * exp(-moon * 0.45);
     vec2 st = floor(p * 2.2); float star = hash(st + 4.0); if (star > 0.965) c += vec3(0.35, 0.38, 0.45) * smoothstep(0.16, 0.02, length(fract(p * 2.2) - 0.5)) * smoothstep(12.0, 20.0, p.y);
-    // five houses to a sheet, each of its own width, height and colour
+    // five houses to a sheet, each of its own width, height and colour, and two so high that a small window under the ceiling has something to show
     float x0 = 0.0, x1 = 0.0, id = 0.0; for (float i = 0.0; i < 5.0; i++) { x0 = x1; x1 = i > 3.5 ? 60.0 : x1 + 9.5 + 5.0 * hash(vec2(i, 2.0)); id = i; if (p.x < x1) break; }
-    float h = hash(vec2(id, 5.0)), wide = x1 - x0, floors = 4.0 + floor(2.0 * hash(vec2(id, 9.0))), high = 3.3, foot = 4.4, top = foot + (floors - 1.0) * high + 0.6; vec2 q = vec2(p.x - x0, p.y);
+    float h = hash(vec2(id, 5.0)), wide = x1 - x0, floors = 4.0 + floor(2.0 * hash(vec2(id, 9.0))) + (mod(id, 3.0) == 1.0 ? 3.0 : 0.0), high = 3.3, foot = 4.4, top = foot + (floors - 1.0) * high + 0.6; vec2 q = vec2(p.x - x0, p.y);
     float stack = max(box(q, vec2(1.0, top), vec2(2.2, top + 2.1), 0.04), box(q, vec2(wide - 2.4, top), vec2(wide - 1.4, top + 1.5), 0.04)); c = mix(c, vec3(0.013, 0.012, 0.017), stack);
     if (p.y < top) {
       vec3 brick = mix(vec3(0.046, 0.027, 0.022), vec3(0.036, 0.034, 0.040), h) * (0.7 + 0.6 * hash(vec2(id, 1.0))); float row = floor(p.y / 0.32); brick *= 0.90 + 0.2 * hash(vec2(floor(q.x / 0.7 + 0.5 * mod(row, 2.0)), row));
@@ -86,7 +87,7 @@ const KINDS = {
     const rt = target(1024, 512, { wrapS: THREE.MirroredRepeatWrapping, wrapT: THREE.ClampToEdgeWrapping }), lights = new THREE.ShaderMaterial({ uniforms: { uTime: time }, depthTest: false, depthWrite: false, vertexShader: FLAT, fragmentShader: city });
     const own = ROOMS.city.draw, drops = own.slice(own.indexOf('// Drops that sit'), own.indexOf('// dark and polished')).replace('0.4, wet)', '4.4, wet)');
     return { rt, made: [lights], live: () => paintInto(renderer, rt, lights), pars: /* glsl */`varying vec2 u; ${HASH} ${LIGHT} vec2 gFar; float under(float most) { return 1.0; }
-      vec3 city(vec2 q, float blur) { q += gFar; return light(textureLod(uMap, vec2(q.x / 0.72 * 0.125 + 0.5, (q.y / 0.72 + 1.7) * 0.25), blur - 0.7).rgb); }
+      vec3 city(vec2 q, float blur) { q += gFar; vec2 t = vec2(q.x / 0.72 * 0.125 + 0.5, (q.y / 0.72 + 1.7) * 0.25); float high = max(t.y - 0.45, 0.0); t.y -= high * 0.35; float low = smoothstep(0.0, -0.22, t.y); return light(textureLod(uMap, vec2(t.x, abs(t.y)), blur - 0.7 + 2.5 * low).rgb) * mix(1.0, 0.10, low) + vec3(0.012, 0.015, 0.024) * smoothstep(0.2, 0.7, high); } // below is the wet street, with the lights in it, and above the towers are drawn out a little, and the clouds have some of their light
       ${drops}`, paint: /* glsl */`vec2 q = vec2(on / 1.95, (vP.y - 3.2) / 3.4 - 1.7) * 0.72; gFar = vec2((o.x - 2.0) / 4.6, (o.y - 0.7) / 6.1 - 1.7) * 0.72 - q; gl_FragColor = vec4(shown(glass(pane(q) * 1.35)), 1.0);` };
   },
   dusk: () => ({ pars: `${HASH} ${LIGHT} uniform sampler2D uClouds; uniform float uSun; float hill(float x, float a, float b) { return a * sin(x * 0.31 + b) + 0.5 * a * sin(x * 0.83 + b * 2.1) + 0.12 * a * sin(x * 3.1 + b); }`, uniforms: { uClouds: tile.clouds }, paint: /* glsl */`
@@ -99,11 +100,12 @@ const KINDS = {
   garden: ({ renderer }) => {
     const rt = leaves(renderer), far = target(1024, 512, { wrapS: THREE.MirroredRepeatWrapping, wrapT: THREE.ClampToEdgeWrapping }), m = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, vertexShader: FLAT, fragmentShader: GARDEN });
     return { rt, leaves: true, made: [far, m], once: () => paintInto(renderer, far, m), uniforms: { uGarden: { value: far.texture } }, pars: `${HASH} ${LIGHT} uniform sampler2D uGarden;`, paint: /* glsl */`
-      vec2 wind = vec2(sin(uTime * 0.31 + o.x * 0.2), 0.6 * sin(uTime * 0.23 + 1.0 + o.x * 0.13)) * smoothstep(2.0, 16.0, o.y) * 0.12; gl_FragColor = vec4(shown(glass(light(textureLod(uGarden, vec2((o.x * 0.8 + wind.x + 30.0) / 60.0, (o.y * 0.8 + wind.y + 2.0) / 30.0), 0.0).rgb))), 1.0);` };
+      vec2 wind = vec2(sin(uTime * 0.31 + o.x * 0.2), 0.6 * sin(uTime * 0.23 + 1.0 + o.x * 0.13)) * smoothstep(2.0, 16.0, o.y) * 0.12; float y = o.y * 0.8 + wind.y + 2.0; if (y < 0.0) y = abs(mod(y + 4.0, 8.0) - 4.0); // all the way down it is the hedge, to and fro
+      gl_FragColor = vec4(shown(glass(light(textureLod(uGarden, vec2((o.x * 0.8 + wind.x + 30.0) / 60.0, y / 30.0), 0.0).rgb))), 1.0);` };
   },
   street: ({ renderer, tubes, signs }) => {
     const rt = target(2048, 1024, { wrapS: THREE.MirroredRepeatWrapping, wrapT: THREE.ClampToEdgeWrapping }), m = new THREE.ShaderMaterial({ uniforms: { uTubeA: tubes[0], uTubeB: tubes[1], uSigns: { value: signs ? 1 : 0 } }, depthTest: false, depthWrite: false, vertexShader: FLAT, fragmentShader: STREET });
-    return { rt, made: [m], once: () => paintInto(renderer, rt, m), pars: `${HASH} ${LIGHT}`, paint: 'vec3 c = light(textureLod(uMap, vec2((o.x * 0.9 + 30.0) / 60.0, (o.y * 0.9 + 1.5) / 30.0), 0.9).rgb); c *= mix(0.42, 1.25, smoothstep(0.03, 0.30, max(c.r, max(c.g, c.b)))); gl_FragColor = vec4(shown(glass(c)), 1.0);' };
+    return { rt, made: [m], once: () => paintInto(renderer, rt, m), pars: `${HASH} ${LIGHT}`, paint: 'vec3 c = light(textureLod(uMap, vec2((o.x * 0.9 + 30.0) / 60.0, (o.y * 0.9 + 1.5) / 30.0), 0.9).rgb); c *= mix(0.42, 1.25, smoothstep(0.03, 0.30, max(c.r, max(c.g, c.b)))) * (0.25 + 0.75 * smoothstep(-8.0, -1.6, o.y)); gl_FragColor = vec4(shown(glass(c)), 1.0);' };
   },
   sky: () => ({ pars: `${HASH} ${LIGHT} uniform sampler2D uClouds;`, uniforms: { uClouds: tile.clouds }, paint: /* glsl */`
       float up = clamp(o.y / 24.0, 0.0, 1.0), cl = texture2D(uClouds, vec2(o.x * 0.006, o.y * 0.017)).b * 0.6 + texture2D(uClouds, vec2(o.x * 0.019 + 0.4, o.y * 0.05)).b * 0.4; vec3 c = mix(vec3(0.95, 0.965, 0.975), vec3(0.73, 0.845, 0.955), smoothstep(0.1, 1.0, up)); c = mix(c, vec3(1.0), smoothstep(0.44, 0.66, cl) * 0.75);

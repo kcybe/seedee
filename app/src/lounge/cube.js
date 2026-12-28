@@ -28,6 +28,8 @@ export class Cube {
     this.shadow = new THREE.Mesh(new THREE.PlaneGeometry(120, 120).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, toneMapped: false, uniforms: { uDusk: this.dusk, uUp: this.up }, vertexShader: 'varying vec2 p; void main() { p = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: `uniform float uDusk, uUp; varying vec2 p; float box(vec2 q, vec2 h, float r) { vec2 d = abs(q) - h + r; return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - r; }
         void main() { float near = box(p, vec2(16.9, 14.4), 1.0), wide = box(p - vec2(-1.5, 2.0), vec2(16.0, 13.6), 4.0), a = 0.62 * smoothstep(2.6 + uUp * 2.0, -1.2, near) + 0.42 * pow(smoothstep(9.5 + uUp * 3.0, -8.0, wide), 2.0); a = min(a, 0.9) * uDusk * (1.0 - 0.3 * uUp); if (a < 0.0015) discard; gl_FragColor = vec4(0.0, 0.0, 0.0, a); }` }));
+    // Past the edge of the wall that comes in one would look at the backs of its windows. This is drawn before them, without a colour, and hides them.
+    this.behind = new THREE.Mesh(new THREE.PlaneGeometry(1.6, H).translate(R + 0.8, H / 2, 0), new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide, toneMapped: false })); this.behind.frustumCulled = false; this.shut = new THREE.Scene().add(this.behind); this.hides = false;
     this.shadow.renderOrder = -1; g.add(this.edges, this.shadow); for (const o of g.children) { o.frustumCulled = false; o.layers.set(1); } // the floor needn't show them
   }
   // Another room, or another colour of its walls. `page` is the colour of what it stands on.
@@ -46,7 +48,8 @@ export class Cube {
   }
   // What hangs on the wall that is cut away isn't there either, until the eye is in the room.
   look(eye) {
+    const { behind: b, group: g, end } = this; this.hides = g.visible && Math.abs(eye.x) < R && eye.z > end.value; b.scale.x = g.scale.x; b.position.z = end.value;
     for (const o of this.shell.group.children) { const { part, side, on: hung } = o.userData, on = part ?? hung ?? (side && side === this.shell.S.window?.side ? side : null); if (on === 'left' || on === 'right') o.visible = on === 'left' ? eye.x > L : eye.x < R; }
   }
-  dispose() { for (const o of this.group.children) { o.geometry.dispose(); o.material.dispose(); } }
+  dispose() { for (const o of [...this.group.children, this.behind]) { o.geometry.dispose(); o.material.dispose(); } }
 }
