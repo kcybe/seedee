@@ -9,7 +9,7 @@ import { FLOORS as FLOOR_KINDS } from './finishes.js';
 import { FLOOR_SHADE, ROOM, made, stuff, under } from './stuff.js';
 import { frameOf, letFramesGo } from './frames.js';
 import { DEEP, inRoom, lightOf, outline } from './openings.js';
-import { Outside } from './outside.js';
+import { Outside, LEAFY } from './outside.js';
 
 const { w: W, d: D, h: H } = ROOM, L = -W / 2, R = W / 2, BACK = -D / 2, NEAR = 46, AHEAD = D / 2 + 3, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
@@ -357,8 +357,7 @@ export function buildShell(name, look, renderer, mirror, finish, stir = () => {}
     } else {
       const rt = leaves(renderer), m = new THREE.ShaderMaterial({
         uniforms: { uTime: time, uMap: { value: rt.texture } }, toneMapped: false, vertexShader: 'varying vec3 p; void main() { p = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-        fragmentShader: `varying vec3 p; uniform float uTime; uniform sampler2D uMap; void main() { vec2 q = p.zy; vec2 wind = vec2(sin(uTime * 0.31), 0.6 * sin(uTime * 0.23 + 1.0)); float a = textureLod(uMap, q * 0.05 + wind * 0.002, 3.2).r, b = textureLod(uMap, q.yx * vec2(-0.09, 0.09) + 0.37 + wind.yx * 0.002, 2.6).r, up = smoothstep(4.0, 21.0, p.y);
-          vec3 sky = mix(vec3(0.96, 0.97, 0.94), vec3(0.86, 0.93, 0.99), up), leaf = mix(vec3(0.62, 0.72, 0.50), vec3(0.42, 0.55, 0.36), b); vec3 c = mix(leaf, sky, saturate(0.25 + a * 0.55 + b * 0.35)); c = mix(c, vec3(1.0, 0.99, 0.95), 0.42); gl_FragColor = vec4(c, 1.0); }`.replace('void main', 'float saturate(float v) { return clamp(v, 0.0, 1.0); } void main'),
+        fragmentShader: `varying vec3 p; uniform float uTime; uniform sampler2D uMap; void main() { ${LEAFY} gl_FragColor = vec4(c, 1.0); }`.replace('void main', 'float saturate(float v) { return clamp(v, 0.0, 1.0); } void main'),
       });
       pane.add(new THREE.Mesh(glass, m)); made_.push(rt, m, glass); sun = rt;
     }

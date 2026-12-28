@@ -1,7 +1,8 @@
 // Windows that people put into their walls: the holes, their joinery, and what light comes in by them. Nothing is drawn here.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { DEEP, arch, areaOf, areas, bright, inRoom, lightOf, onSide, outline, panes, shines, wallFrom, within } from '../src/lounge/openings.js'; import { frameOf, letFramesGo } from '../src/lounge/frames.js'; import { PAINTS, WINDOWS } from '../src/lounge/windows.js';
+import { DEEP, arch, areaOf, areas, bright, inRoom, lightOf, onSide, outline, panes, shines, stillOwn, wallFrom, within } from '../src/lounge/openings.js'; import { frameOf, letFramesGo } from '../src/lounge/frames.js'; import { GLASS, PAINTS, WINDOWS, heightOf, idOf, windowsOf } from '../src/lounge/windows.js';
 import { SHELLS } from '../src/lounge/shells.js'; import { PANES, onWall } from '../src/lounge/places.js'; import { ROOM } from '../src/lounge/stuff.js'; import { isColour } from '../src/lounge/tints.js';
+import { known, readRoom } from '../src/lounge/doc.js'; import { PIECES } from '../src/lounge/pieces.js'; import { existsSync } from 'node:fs';
 
 const KINDS = Object.keys(WINDOWS), SIDES = ['back', 'left', 'right'], ODD = [[2, 2], [2, 25], [32, 2], [3, 19], [30, 24], [6.13, 9.87]], every = (job) => { for (const is of KINDS) for (const size of [...Object.values(WINDOWS[is][1]), ...ODD]) job({ is, side: 'back', at: [16, 12.5], size }, `${is} ${size}`); };
 const near = (a, b, what, by = 1e-6) => assert.ok(Math.abs(a - b) < by, `${what}: ${a} for ${b}`), long = { back: ROOM.w, left: ROOM.d, right: ROOM.d }, at = (is, side, along = long[side] / 2, size = 'm') => ({ is, side, at: [along, 13], size: WINDOWS[is][1][size] });
@@ -43,7 +44,7 @@ test('a moulding slopes to the wall, or its edge is a broken line from the other
   for (const is of KINDS) {
     const { size } = at(is, 'back'), g = frameOf({ is, size }).wood, { position: p, normal: n } = g.attributes, many = g.index?.count ?? p.count, k = (i) => g.index?.getX(i) ?? i; let seen = 0;
     for (let i = 0; i < many; i += 3) { // what of its outermost side goes past the middle of its height
-      const t = [k(i), k(i + 1), k(i + 2)], ys = t.map((v) => p.getY(v)); if (Math.min(...ys) > 0 || Math.max(...ys) < 0 || t.some((v) => p.getX(v) < size[0] / 2 + 0.2 || p.getZ(v) < 0)) continue;
+      const t = [k(i), k(i + 1), k(i + 2)], ys = t.map((v) => p.getY(v)); if (Math.min(...ys) > 0 || Math.max(...ys) < 0 || t.some((v) => p.getX(v) < size[0] / 2 + (is === 'plain' || is === 'steel' ? 0.05 : 0.2) || p.getZ(v) < 0)) continue;
       seen++; for (const v of t) assert.ok(n.getZ(v) > 0.2, `${is} stands square on the wall: ${[n.getX(v), n.getY(v), n.getZ(v)]}`);
     }
     assert.ok(seen, `${is} has no edge`);
@@ -87,3 +88,23 @@ test('the sun is where its light comes from, or in a window at the back, on that
   const l = sun(back, at('sash', 'left')), r = sun(back, at('sash', 'right')); assert.ok(l < 0 && r > 0 && Math.abs(l) < back.size[0], `${l} and ${r}`); assert.ok(sun(at('round', 'back', 5), at('picture', 'back', 24, 'l')) > 0, 'in the largest one');
 });
 test('the paints of a window are colours, each has its name', () => { assert.deepEqual(Object.keys(PAINTS), KINDS); for (const all of Object.values(PAINTS)) for (const [name, colour] of Object.values(all)) assert.ok(name && isColour(colour), name); });
+test('the window a light comes with is made like that one once somebody takes it', () => {
+  for (const [shell, S] of Object.entries(SHELLS)) {
+    const all = windowsOf({ shell }), w = S.window; assert.equal(all.length, w ? 1 : 0, shell); if (!w) continue; const [q] = all, { across, down } = panes(q); assert.deepEqual([across, down], [w.across, w.down], shell); assert.ok(Math.abs(areaOf(q) - (w.to - w.from) * (w.high - w.low)) < 0.01); assert.equal(q.side, w.side); assert.ok(WINDOWS[q.is]);
+    const doc = { v: 1, shell, look: S.look, board: { place: S.places[0] }, things: [], wall: [], ledge: [], windows: all, finish: { needs: 2 } }; assert.ok(known(doc), `${shell} can be written down with it`); assert.deepEqual(readRoom(doc).windows[0].at, q.at);
+  }
+});
+test('taking that window changes nothing of the light, and the first steps with it change it little by little', () => {
+  for (const [shell, S] of Object.entries(SHELLS)) {
+    if (!S.window) continue; const [o] = windowsOf({ shell }), by = (d) => ({ ...o, at: [o.at[0] - d, o.at[1]] }), l = lightOf(S, [o]); assert.deepEqual([l.fill, l.env, l.key.from, l.key.to, l.key.angle], [S.fill, S.env, S.key.from, S.key.to, S.key.angle], shell); assert.equal(stillOwn(S, o), 1); assert.equal(stillOwn(S, by(6)), 0); assert.equal(stillOwn(S, { ...o, is: 'sash' }), 0); assert.equal(stillOwn(S, { ...o, side: 'right' }), 0);
+    let was = l; for (let d = 0.1; d < 6; d += 0.1) { const now = lightOf(S, [by(d)]); for (const [a, b, most] of [[now.key.angle, was.key.angle, 0.02], [now.key.penumbra, was.key.penumbra, 0.02], [now.fill.power, was.fill.power, 0.1 * S.fill.power], ...now.key.to.map((v, i) => [v, was.key.to[i], 1.2]), ...now.env.boxes.flatMap((v, i) => v[2].map((n, j) => [n, was.env.boxes[i][2][j], 0.5]))]) assert.ok(Number.isFinite(a) && Math.abs(a - b) <= most, `${shell} at ${d}: ${b} to ${a}`); was = now; }
+    assert.notDeepEqual(lightOf(S, [o, { is: 'round', side: 'right', at: [12, 14], size: [7, 7] }]).key, S.key, 'with another one it is that of both');
+  }
+});
+test('as pieces they have names of their own, a picture, and sizes that go up', () => {
+  for (const [is, [name, sizes]] of Object.entries(WINDOWS)) {
+    const d = GLASS[`window-${is}`]; assert.equal(d.name, name); assert.ok(!PIECES[`window-${is}`]); assert.ok(d.also.length); assert.ok(existsSync(new URL(`../src/lounge/small/window-${is}.webp`, import.meta.url)), `${is} has no picture`); assert.equal(idOf({ is, size: sizes.m }), `window-${is}`);
+    const { s, m, l } = sizes; assert.ok(s[0] < m[0] && m[0] < l[0] && s[1] <= m[1] && m[1] <= l[1], is); for (const size of [s, m, l]) { const y = heightOf(is, size); assert.ok(y - size[1] / 2 >= 1 && y + size[1] / 2 <= ROOM.h, `${is} ${size} at ${y}`); }
+  }
+  assert.equal(idOf({ is: 'round', size: 'l' }), 'round', 'the rug of that name is a rug');
+});

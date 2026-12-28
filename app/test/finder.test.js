@@ -1,39 +1,40 @@
 // Finding a piece for a room: by what people call it, in a grid by kind, and among those used lately; and getting it from there into the room, by a press or by pulling it out.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { byKind, find, goesWith, nearly, pieces } from '../src/lounge/find.js';
-import { KINDS, PARTS, PIECES } from '../src/lounge/pieces.js';
+import { CHOICE, byKind, find, goesWith, nearly, pieces } from '../src/lounge/find.js';
+import { KINDS, PARTS } from '../src/lounge/pieces.js';
 import { suite } from './device.js';
 import { until } from './steps.js';
 
 const WORDS = ['sofa', 'couch', 'chair', 'armchair', 'table', 'desk', 'lamp', 'light', 'rug', 'carpet', 'plant', 'cactus', 'flower', 'tree', 'poster', 'picture', 'painting', 'frame', 'clock', 'mirror', 'shelf', 'bookshelf', 'books', 'tv', 'television', 'guitar', 'piano', 'speaker', 'computer', 'pc', 'laptop', 'toy', 'game', 'candle', 'cushion', 'pillow', 'curtain', 'window', 'stool', 'bench', 'bed', 'vase', 'pot', 'pouf', 'ottoman', 'footstool', 'cabinet', 'drawer', 'box', 'record', 'vinyl', 'turntable', 'fire', 'bike', 'neon', 'retro', 'japanese', 'wood', 'leather', 'black', 'dresser', 'bulb', 'chandelier', 'wall art', 'print'];
-const ONE = { seat: 'seat', table: 'table', light: 'lamp', rug: 'rug', wall: 'wall', plant: 'plant', storage: 'shelf', thing: 'thing', toy: 'toy' }, list = (f) => f.groups.flatMap((g) => g.list), holds = (words, is) => { const l = list(find(words)); assert.ok(l.length < pieces().length, `${words}: something, and not all`); for (const one of is) assert.ok(l.includes(one), `${words}: ${one}`); };
+const ONE = { seat: 'seat', table: 'table', light: 'lamp', rug: 'rug', wall: 'wall', window: 'window', plant: 'plant', storage: 'shelf', thing: 'thing', toy: 'toy' }, list = (f) => f.groups.flatMap((g) => g.list), holds = (words, is) => { const l = list(find(words)); assert.ok(l.length < pieces().length, `${words}: something, and not all`); for (const one of is) assert.ok(l.includes(one), `${words}: ${one}`); };
 const has = (words, ...is) => { assert.equal(find(words).none, undefined, words); holds(words, is); }, near = (words, ...is) => { assert.match(find(words).none ?? '', /These come close:$/, words); holds(words, is); };
 
 test('every piece says what else it goes by', () => {
-  for (const [is, d] of Object.entries(PIECES)) if (!d.fixed) { assert.ok(d.also?.length && d.also.every((w) => typeof w === 'string' && w.trim()), `${is} needs \`also\`: the everyday words it is looked for by (pieces.js)`); if (d.part) assert.ok(PARTS[d.kind].includes(d.part), is); }
-  for (const is of pieces().filter((is) => PARTS[PIECES[is].kind])) assert.ok(PIECES[is].part, `${is} needs a \`part\``);
+  for (const [is, d] of Object.entries(CHOICE)) if (!d.fixed) { assert.ok(d.also?.length && d.also.every((w) => typeof w === 'string' && w.trim()), `${is} needs \`also\`: the everyday words it is looked for by (pieces.js)`); if (d.part) assert.ok(PARTS[d.kind].includes(d.part), is); }
+  for (const is of pieces().filter((is) => PARTS[CHOICE[is].kind])) assert.ok(CHOICE[is].part, `${is} needs a \`part\``);
 });
 test('what people call a thing finds it, or else what comes close', () => {
   for (const w of WORDS) { const f = find(w); assert.ok(list(f).length, w); assert.ok(!f.none || /^No .+ yet\. These come close:$/.test(f.none), `${w}: ${f.none}`); assert.ok(list(f).length < pieces().length, w); }
   has('couch', 'sofa', 'chesterfield', 'popsofa'); has('carpet', 'persian', 'shagrug', 'tatami'); has('tv', 'tvset'); has('bookshelf', 'bookcase', 'wallshelf'); has('turntable', 'gramophone'); has('vinyl', 'crate'); has('wall art', 'poster', 'macrame'); has('chair', 'armchair', 'wingchair', 'taskchair');
   has('lampshade', 'floorlamp', 'tablelamp'); has('shelving', 'pipeshelf', 'wallshelf'); has('headphones', 'headphones'); has('sofas', 'sofa'); has('couches', 'sofa'); has('shelves', 'bookcase'); has('kitchen', 'teaset');
   near('monitor', 'laptop', 'tvset'); near('jukebox', 'arcade', 'gramophone'); near('loveseat', 'sofa', 'popsofa'); near('radiator', 'fireplace');
+  has('window', ...pieces().filter((is) => CHOICE[is].glass)); has('porthole', 'window-round'); has('french window', 'window-tall'); assert.equal(CHOICE[list(find('picture'))[0]].kind, 'wall', 'a picture is a picture first'); assert.equal(find('brass window').tints['window-round'], 'brass'); near('door', 'window-tall');
 });
 test('it is found however it is said', () => {
   for (const w of ['the sofa', 'my sofa', 'a sofa, please', 'I want another sofa']) assert.deepEqual(list(find(w)), list(find('sofa')), w); assert.deepEqual(find('the').groups, find('').groups, 'nothing is said yet');
   for (const [w, is] of [['fire place', 'fireplace'], ['book case', 'bookcase'], ['hi-fi', 'speaker'], ['floorlamp', 'floorlamp'], ['hanging lamp', 'hanginglamp'], ['reading lamp', 'floorlamp']]) { has(w, is); assert.ok(!list(find(w)).includes('trailing') && !list(find(w)).includes('hangingchair'), w); }
-  assert.deepEqual(list(find('hi-fi')), ['speaker', 'headphones'], 'and nothing that only begins with hi and fi'); near('comfy couch', 'sofa', 'cordsofa'); near('lounge lamp', 'lounger'); assert.equal(PIECES[list(find('lounge lamp'))[0]].kind, 'light', 'the last word says most');
+  assert.deepEqual(list(find('hi-fi')), ['speaker', 'headphones'], 'and nothing that only begins with hi and fi'); near('comfy couch', 'sofa', 'cordsofa'); near('lounge lamp', 'lounger'); assert.equal(CHOICE[list(find('lounge lamp'))[0]].kind, 'light', 'the last word says most');
 });
 test('what fits best comes first, and a whole word before the beginning of one', () => {
   assert.equal(list(find('sofa'))[0], 'sofa'); assert.deepEqual(list(find('car')).slice(0, 2), ['racer', 'barcart']); assert.ok(list(find('car')).includes('persian')); assert.equal(list(find('desk'))[0], 'desk'); assert.equal(list(find('speaker'))[0], 'speaker');
-  const chairs = list(find('chair')).map((is) => / chair$/.test(PIECES[is].name)); assert.ok(chairs[0] && !chairs.at(-1)); assert.equal(chairs.lastIndexOf(true) + 1, chairs.indexOf(false), 'by name first'); assert.equal(list(find('bed'))[0], 'lounger');
+  const chairs = list(find('chair')).map((is) => / chair$/.test(CHOICE[is].name)); assert.ok(chairs[0] && !chairs.at(-1)); assert.equal(chairs.lastIndexOf(true) + 1, chairs.indexOf(false), 'by name first'); assert.equal(list(find('bed'))[0], 'lounger');
   assert.deepEqual(list(find('chest')), ['crate', 'logbasket', 'bookcase', 'chesterfield'], 'a chest isn’t a Chesterfield'); assert.match(find('chest').none, /^No chest yet/);
 });
 test('a colour finds what comes in it, and says in which', () => {
-  const f = find('black'); assert.deepEqual(f.groups.map((g) => g.name), ['In black']); for (const is of list(f)) { const { tints } = PIECES[is], tint = f.tints[is]; assert.ok(tints[tint], is); } assert.equal(f.tints.bench, 'black'); assert.equal(f.tints.chesterfield, 'black');
+  const f = find('black'); assert.deepEqual(f.groups.map((g) => g.name), ['In black']); for (const is of list(f)) { const { tints } = CHOICE[is], tint = f.tints[is]; assert.ok(tints[tint], is); } assert.equal(f.tints.bench, 'black'); assert.equal(f.tints.chesterfield, 'black');
   for (const [w, is, tint] of [['purple', 'sofa', 'plum'], ['violet', 'gamingchair', 'violet'], ['gray', 'fleecechair', 'grey'], ['grey', 'atomrug', 'charcoal'], ['leather oxblood sofa', 'chesterfield', 'oxblood'], ['white', 'desk', 'white'], ['dark green lamp', 'bankerlamp', 'green']]) { const f = find(w); assert.equal(f.none, undefined, w); assert.equal(f.tints[is], tint, w); }
-  const red = find('red sofa'); assert.equal(red.none, undefined); assert.deepEqual(new Set(list(red)), new Set(list(find('sofa')))); assert.equal(red.tints.chesterfield, 'oxblood'); assert.ok(Object.hasOwn(PIECES[list(red)[0]].tints, red.tints[list(red)[0]]), 'those that come in it first'); assert.match(red.tints.sofa, /^#[0-9a-f]{6}$/, 'and it takes any'); assert.equal(find('purple xylophone').none, 'No purple xylophone here. This is what there is:');
+  const red = find('red sofa'); assert.equal(red.none, undefined); assert.deepEqual(new Set(list(red)), new Set(list(find('sofa')))); assert.equal(red.tints.chesterfield, 'oxblood'); assert.ok(Object.hasOwn(CHOICE[list(red)[0]].tints, red.tints[list(red)[0]]), 'those that come in it first'); assert.match(red.tints.sofa, /^#[0-9a-f]{6}$/, 'and it takes any'); assert.equal(find('purple xylophone').none, 'No purple xylophone here. This is what there is:');
   const none = find('petrol armchair'); assert.match(none.none, /^Nothing like that in petrol\. In other colours/); assert.ok(list(none).includes('armchair')); assert.deepEqual(none.tints, {}); assert.ok(list(find('white')).every((is) => find('white').tints[is]), 'the colour is meant, not the taste'); has('white studio', 'taskchair');
   assert.ok(find('leather sofa').groups[0].list.includes('chesterfield')); assert.deepEqual(find('leather sofa').tints, {});
 });
@@ -42,7 +43,7 @@ test('what every room has is said to be there, and what isn’t a piece is where
   for (const w of ['side', 'side table', 'cd', 'player', 'board', 'sofa']) assert.equal(find(w).there, undefined, w); assert.equal(find('wallpaper').walls, true); assert.ok(!find('wall').walls);
 });
 test('a kind is found by its name, as one and as several', () => {
-  for (const [kind, name] of Object.entries(KINDS)) for (const w of [name, ONE[kind] ?? name.replace(/s$/, ''), name.toUpperCase()]) { const all = pieces().filter((is) => PIECES[is].kind === kind), f = find(w); assert.equal(f.none, undefined, w); for (const is of all) assert.ok(list(f).includes(is), `${w}: ${is}`); }
+  for (const [kind, name] of Object.entries(KINDS)) for (const w of [name, ONE[kind] ?? name.replace(/s$/, ''), name.toUpperCase()]) { const all = pieces().filter((is) => CHOICE[is].kind === kind), f = find(w); assert.equal(f.none, undefined, w); for (const is of all) assert.ok(list(f).includes(is), `${w}: ${is}`); }
 });
 test('one wrong letter is forgiven from five letters on, only where nothing begins like that, and is never said to be found', () => {
   for (const [w, is, what] of [['caroet', 'persian', 'wrong'], ['misror', 'sunburst', 'wrong'], ['guitr', 'guitar', 'missing'], ['guittar', 'guitar', 'too many'], ['armchiar', 'armchair', 'swapped'], ['cuoch', 'sofa', 'swapped'], ['chairz', 'wingchair', 'at the end']]) { near(w, is); assert.match(find(w).none, /^No .+ here\. These come close:$/, what); }
@@ -52,7 +53,7 @@ test('one wrong letter is forgiven from five letters on, only where nothing begi
 test('there is always something, whatever is looked for', () => {
   for (const w of ['', '   ', '???', 'zzzz', 'xylophone', '🦆', 'a', '__proto__', 'constructor', 'red bed', 'x'.repeat(500), 'lamp '.repeat(6000), 'the my a']) assert.ok(list(find(w)).length, w);
   assert.equal(list(find('xylophone')).length, pieces().length); assert.equal(find('bed').none, 'No bed yet. These come close:'); assert.equal(find('curtains').none, 'No curtains yet. These come close:');
-  assert.ok(list(find('lamp', 'Cabin')).every((is) => PIECES[is].style === 'cabin')); assert.equal(find('sofa', 'Tearoom').none, 'Nothing like that in Tearoom. Elsewhere there is:');
+  assert.ok(list(find('lamp', 'Cabin')).every((is) => CHOICE[is].style === 'cabin')); assert.equal(find('sofa', 'Tearoom').none, 'Nothing like that in Tearoom. Elsewhere there is:');
 });
 test('a kind with many pieces is laid out in parts, however many there are', () => {
   const some = (n) => { const of = pieces(); return Array.from({ length: n }, (_, i) => of[i % of.length]); };
@@ -60,7 +61,7 @@ test('a kind with many pieces is laid out in parts, however many there are', () 
   for (const n of [1, 40, 208, 520]) { const g = byKind(some(n)); assert.equal(g.reduce((sum, o) => sum + o.list.length, 0), n); assert.equal(new Set(g.map((o) => o.name)).size, g.length); } assert.deepEqual(byKind(some(208)).slice(0, 4).map((g) => g.name), PARTS.seat);
 });
 test('what goes with a piece is of its taste, not there yet, and of several kinds', () => {
-  for (const is of pieces()) { const all = goesWith(is, new Set()); assert.ok(all.length > 2 && all.length <= 6, is); assert.equal(new Set(all).size, all.length); for (const o of all) { assert.equal(PIECES[o].style, PIECES[is].style); assert.notEqual(o, is); } assert.ok(new Set(all.map((o) => PIECES[o].kind)).size > 1, is); }
+  for (const is of pieces()) { const all = goesWith(is, new Set()); assert.ok(all.length > 2 && all.length <= 6, is); assert.equal(new Set(all).size, all.length); for (const o of all) { assert.equal(CHOICE[o].style, CHOICE[is].style); assert.notEqual(o, is); } assert.ok(new Set(all.map((o) => CHOICE[o].kind)).size > 1, is); }
   const [first] = goesWith('armchair', new Set()); assert.ok(!goesWith('armchair', new Set([first])).includes(first));
 });
 
@@ -100,7 +101,7 @@ suite('all the pieces', (it) => [
     await open(a); await draw(190, g.y + 10, 40); await page.waitForTimeout(100); assert.equal(await grid(a).count(), 1, 'a little isn’t enough'); await page.locator('.deco-all-of-it').evaluate((el) => { el.scrollTop = 600; }); await draw(190, g.y + 260, 150); await page.waitForTimeout(300); assert.equal(await grid(a).count(), 1, 'first it scrolls'); assert.deepEqual(await here(a), ['armchair']);
   }),
   it('are at most three swipes away once a kind is chosen, large enough for a finger, also when there are twice as many', async (t) => {
-    const a = await decorate(t, PHONE, { first: () => { window.__more = async () => { const { PIECES } = await import('/src/lounge/pieces.js'); for (const [is, d] of Object.entries(PIECES)) if (!d.fixed) PIECES[`${is}2`] = { ...d, name: `${d.name} two` }; return Object.keys(PIECES).length; }; } }), { page } = a;
+    const a = await decorate(t, PHONE, { first: () => { window.__more = async () => { const { CHOICE } = await import('/src/lounge/find.js'); for (const [is, d] of Object.entries(CHOICE)) if (!d.fixed) CHOICE[`${is}2`] = { ...d, name: `${d.name} two` }; return Object.keys(CHOICE).length; }; } }), { page } = a;
     const check = async () => {
       await open(a); const found = await page.evaluate(async () => {
         const list = document.querySelector('.deco-all-of-it'), bad = [], small = [], chips = [...document.querySelectorAll('.deco-grid .deco-chips button')];

@@ -2,7 +2,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { LONG, carry, lines, nearest, readRoom, riders, shelfOf, sizeOf, standing, trouble, writeRoom, known } from '../src/lounge/doc.js';
 import { FEEL, Hold, angleAt, eighth, footOf, marks, nudge, pointOf, pull, pullTurn, turnTo, whereIs } from '../src/lounge/moving.js';
-import { PIECES } from '../src/lounge/pieces.js'; import { ROOMS, begin } from '../src/lounge/rooms.js'; import { SHELLS } from '../src/lounge/shells.js'; import { dice, furnished } from './freely.js';
+import { PIECES } from '../src/lounge/pieces.js'; import { ROOMS, begin } from '../src/lounge/rooms.js'; import { SHELLS } from '../src/lounge/shells.js'; import { dice, furnished } from './freely.js'; import { bare } from '../src/lounge/places.js'; import { GLASS, SILL, WINDOWS } from '../src/lounge/windows.js';
 
 const W = 32.5, D = 27.5, H = 25, off = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), first = (is) => Object.keys(PIECES[is].tints)[0];
 const empty = (more = {}) => ({ ...readRoom({ v: 1, look: SHELLS.studio.look, shell: 'studio', board: { is: 'sideboard', place: 'left', tint: 'oak' }, things: [], wall: [], ledge: [] }), ...more }), away = (deg = 0) => ({ is: 'sideboard', at: [16.25, 13.75], deg, tint: 'oak' });
@@ -158,4 +158,31 @@ test('turning pushes a thing out of the way a little, and back when it goes on',
 test('where something is, in words', () => {
   const sofa = piece('sofa', [14, 4.6]), t = piece('sidetable', [27, 21]), room = into(empty({ board: { is: 'sideboard', at: [30, 14], deg: 270, tint: 'oak' } }), sofa, t), say = (is, at, deg = 0) => { const o = piece(is, at, deg); room.things.push(o); const s = whereIs(room, o); room.things.pop(); return s; };
   assert.equal(whereIs(room, sofa), 'Against the back wall'); assert.equal(say('armchair', [14, 16]), 'In the middle of the room'); assert.equal(say('floorlamp', [30.2, 2.3]), 'In the back right corner'); assert.equal(say('armchair', [4.5, 16], 0), 'Against the left wall'); assert.equal(say('gramophone', [27, 21]), 'On the side table'); assert.equal(say('floorlamp', [22.5, 22]), 'In front, on the right, beside the side table');
+});
+
+test('a window is led over all three walls, whatever hangs there, and is never where one can’t be', () => {
+  const d = dice(97), names = Object.keys(WINDOWS), sides = Object.keys(LONG); let n = 0, round = 0, level = 0;
+  for (let k = 0; k < 120; k++) {
+    const room = k % 3 ? readRoom(begin(d.pick(Object.keys(ROOMS)), [])) : furnished(d, 24), is = d.pick(names); room.windows = []; for (let i = 0; i < k % 4; i++) { const o = { is: d.pick(names), side: d.pick(sides), at: [0, 0], size: WINDOWS[names[i]][1].s }, at = nearest(bare(room), o, { at: [d.up(27), d.up(25)] }, 30); if (at) room.windows.push({ ...o, at }); }
+    const q = { is, side: 'back', at: [16, 13], size: [...d.pick(Object.values(WINDOWS[is][1]))] }, at = nearest(bare(room), q, {}, 40); if (!at) continue; q.at = at; room.windows.push(q); const soft = bare(room), text = JSON.stringify([room.things, room.shelf]);
+    const eye = d.pick(EYES), way = Array.from({ length: 3 }, () => [d.up(eye.w), d.up(eye.h)]), { hold } = drag(room, q, eye, way, { free: d.chance(0.3), sides, each: (got) => { if (got.bad) return; n++; assert.equal(trouble(soft, q), null, `${is} at ${q.side} ${q.at}`); if (got.side !== 'back') round++; level += got.on.some((l) => l.how === 'level'); const lit = marks(room, q, got.on); assert.equal(lit.length, got.on.length); assert.ok(lit.flat(2).every(Number.isFinite)); } });
+    assert.ok(hold); assert.equal(trouble(soft, q), null); assert.equal(JSON.stringify([room.things, room.shelf]), text, 'what hangs there is for others to move');
+  }
+  assert.ok(n > 1200 && round > 120 && level > 40, `${n} places, ${round} of them on a side wall, lined up ${level} times`);
+});
+
+test('windows are lined up with each other round the corner, with the usual sill, and with what stands below', () => {
+  const eye = eyeOf(), sash = (side, at, size = [8, 13]) => ({ is: 'sash', side, at, size }), led = (room, q, to) => drag(room, q, eye, [eye.spot(pointOf({ side: q.side, at: to }))]).got, how = (got, i) => got.on.filter((l) => l.how === 'level' && l.i === i), room = empty({ windows: [] }); room.board.at = [16.25, 24.9];
+  const q = sash('back', [16, 15]); room.windows = [q]; let got = led(room, q, [10, SILL + 6.7]); assert.equal(got.at[1], SILL + 6.5); assert.equal(how(got, 1)[0].line, SILL);
+  const o = sash('left', [14, 14.2], [10, 10]); room.windows = [q, o]; q.at = [16, 14]; got = led(room, q, [16, 9.2 + 6.7]); assert.ok(Math.abs(got.at[1] - 15.7) < 0.011, `${got.at}: its foot is as high as that of the other`); const [l] = marks(room, q, how(got, 1)); assert.deepEqual([l[0][0], l[1][0]], [0, W], 'and the line goes to the corner');
+  got = led(room, q, [16, 19.2 - 6.3]); assert.ok(Math.abs(got.at[1] - 12.7) < 0.011, `${got.at}: and its head`); assert.equal(trouble(room, q), null);
+  room.board = { is: 'sideboard', at: [16.25, 2.6], deg: 0, tint: 'oak' }; const wide = sizeOf(room.board)[0]; q.at = [16, 15]; got = led(room, q, [16.25 - wide / 2 + 4.2, 15]); assert.ok(Math.abs(got.at[0] - (16.25 - wide / 2 + 4)) < 0.011, `${got.at}: with the end of the sideboard below`);
+});
+
+test('an arrow goes on round the corner if it is pressed once more, and only there where the wall ends', () => {
+  for (const make of [() => ({ is: 'sash', side: 'left', at: [14, 13], size: [8, 13] }), () => hung('frame', 'left', [14, 15])]) {
+    const room = empty({ windows: [] }), t = make(); if (GLASS[`window-${t.is}`]) room.windows.push(t); else into(room, t); let past = false; const seen = ['left'], step = (x) => { const s = nudge(room, t, [x, 0], { past }); carry(room, t, s); past = !s.went; if (seen.at(-1) !== t.side) seen.push(t.side); assert.equal(trouble(room, t), null); return s; };
+    for (let i = 0; i < 300 && !(past && step(0.5) && past); i++) step(0.5); assert.deepEqual(seen, ['left', 'back', 'right']); for (let i = 0; i < 300 && !(past && step(-0.5) && past); i++) step(-0.5); assert.deepEqual(seen, ['left', 'back', 'right', 'back', 'left']);
+    t.at = [14, 13]; for (let i = 0; i < 60; i++) { const s = nudge(room, t, [0, -0.5], { past }); past = !s.went; carry(room, t, s); assert.equal(t.side, 'left', 'up is never round a corner'); }
+  }
 });

@@ -5,7 +5,8 @@
 //   spot(p)    where a point is in the picture: [x, y], in pixels
 import { ROOM } from './stuff.js';
 import { PIECES } from './pieces.js';
-import { LONG, SPOT, degrees, lines, nearest, radians, riders, round, sizeOf, standing, topOver, trouble } from './places.js';
+import { GLASS, SILL, idOf, isWindow } from './windows.js';
+import { LONG, SPOT, bare, degrees, lines, nearest, radians, riders, round, sizeOf, standing, topOver, trouble } from './places.js';
 
 /** All that says how moving feels. It is in one place so that it can be tried otherwise; the app itself never changes it. */
 export const FEEL = {
@@ -25,7 +26,7 @@ export const FEEL = {
   above: 40, covered: 90,        // pixels: a finger holds a thing by so much below it, if the finger would cover a thing of so much
 };
 
-const { w: W, d: D, h: H } = ROOM, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), between = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), isShelf = (t) => !t.is, defOf = (t) => (isShelf(t) || Array.isArray(t.size) ? {} : PIECES[t.is]);
+const { w: W, d: D, h: H } = ROOM, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), between = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), isShelf = (t) => !t.is, defOf = (t) => (isShelf(t) ? {} : isWindow(t) ? GLASS[idOf(t)] : PIECES[t.is]);
 const long = (side) => [LONG[side], H];
 /** A place on a wall, or on the floor at this height, as a point of the room. */
 export const pointOf = ({ at: [a, b], side }, y = 0) => (!side ? [a, y, b] : side === 'back' ? [a, b, 0] : side === 'left' ? [0, b, D - a] : [W, b, a]);
@@ -95,9 +96,17 @@ function linesFor(room, t, to, all, tables, feel) {
   const out = all.slice(0, 2).map((ls, i) => ls.filter((l) => near(l, i))), askew = all[2].filter((l) => l.of === table || near(l, 0) && near(l, 1));
   if (table && !PIECES[table.is].round && table.deg % 90 === 0) { const r = reaches(table); for (const i of [0, 1]) { const by = r[i] - mine[i]; if (by > 0) for (const s of [-1, 1]) out[i].push({ at: table.at[i] + s * by, how: 'edge', of: table }); } }
   // A picture is mostly meant for the wall over something.
-  if (wall && feel.middles) for (const o of [room.board, ...room.things]) if (!o.side && large(o) && !defOf(o).lies && !tables.get(o)) { const r = reaches(o), [x, z] = o.at, [off, at] = to.side === 'back' ? [z - r[1], x] : to.side === 'left' ? [x - r[0], D - z] : [W - x - r[0], z]; if (off < 3) out[0].push({ at, how: 'middle', of: o }); }
+  if (wall && feel.middles) for (const o of [room.board, ...room.things]) { const b = !tables.get(o) && below(room, o, to.side); if (b) out[0].push({ at: b.at, how: 'middle', of: o }); }
+  // Windows are lined up: with their foot or their head at the height of another one, wherever in the room that is, or with an edge over that of what stands below. New ones have their sills at one height.
+  if (isWindow(t) && feel.middles) {
+    const [w, h] = t.size, level = (i, line, half, of) => out[i].push({ at: line + half, line, how: 'level', of }); level(1, SILL, h / 2, null);
+    for (const o of room.windows ?? []) if (o !== t) for (const s of [-1, 1]) { level(1, o.at[1] + s * o.size[1] / 2, -s * h / 2, o); if (o.side === to.side) level(0, o.at[0] + s * o.size[0] / 2, -s * w / 2, o); }
+    for (const o of [room.board, ...room.things]) { const b = below(room, o, to.side); if (b) for (const s of [-1, 1]) level(0, b.at + s * b.by, -s * w / 2, o); }
+  }
   return [...out, askew];
 }
+// What large thing stands at this wall: where its middle is along it, and how far it reaches to each side.
+function below(room, o, side) { if (o.side || !large(o) || defOf(o).lies) return null; const r = reaches(o), [x, z] = o.at, [off, at, by] = side === 'back' ? [z - r[1], x, r[0]] : side === 'left' ? [x - r[0], D - z, r[1]] : [W - x - r[0], z, r[1]]; return off < 3 ? { at, by } : null; }
 
 // ---------- held by a pointer ----------
 /**
@@ -106,7 +115,7 @@ function linesFor(room, t, to, all, tables, feel) {
  */
 export class Hold {
   constructor(room, t, eye, [x, y], { finger = false, off, isNew = false, sides = t.side ? [t.side] : [], only = null, feel = FEEL } = {}) {
-    Object.assign(this, { room, t, eye, finger, isNew, sides, only, feel, x, y, on: isShelf(t) ? [] : riders(room, t), from: { at: [...t.at], deg: t.deg, side: t.side }, is: null, far: 0, all: new Map() });
+    Object.assign(this, { room, free: isWindow(t) ? bare(room) : room, t, eye, finger, isNew, sides, only, feel, x, y, on: isShelf(t) ? [] : riders(room, t), from: { at: [...t.at], deg: t.deg, side: t.side }, is: null, far: 0, all: new Map() });
     const s = off ? null : eye.spot(footOf(room, t)); this.off = off ?? [s[0] - x, s[1] - y]; if (!isNew) this.is = this.from;
     this.tables = new Map(); for (const o of room.things) if (!o.side && PIECES[o.is].tops && o !== t) { const { of } = standing(room, o); if (of) this.tables.set(o, of); }
     // what a finger covers is shown over it
@@ -138,8 +147,8 @@ export class Hold {
    * there is no place near, and it stays where it was last.
    */
   to(x, y, { free = false } = {}) {
-    const w = this.wish(x, y); if (!w) return this.last ?? null; const { room, t, feel, on, only } = this, [at, caught] = this.#caught(w, free), to = { ...w, at }, is = this.is; let got = null;
-    if (feel.past === 'through') { const why = trouble(room, t, to, on); this.goal = to; return this.last = { ...to, at: at.map(round), on: why ? [] : caught, why, bad: !!why }; }
+    const w = this.wish(x, y); if (!w) return this.last ?? null; const { free: room, t, feel, on, only } = this, [at, caught] = this.#caught(w, free), to = { ...w, at }, is = this.is; let got = null;
+    if (feel.past === 'through') { const why = trouble(room, t, to, on, only); this.goal = to; return this.last = { ...to, at: at.map(round), on: why ? [] : caught, why, bad: !!why }; }
     if (feel.past === 'along' && is && is.side === to.side) got = this.#along(is, to);
     else { // where it is it may be, so no place that is farther away than that is of any use
       const off = is && is.side === to.side ? between(is.at, at) + 0.02 : Infinity; got = nearest(room, t, to, Math.min(feel.far, off), on, only) ?? (off < feel.far ? is.at : null);
@@ -149,23 +158,26 @@ export class Hold {
     this.is = { ...to, at: got }; return this.last = { ...this.is, on: still, why, bad: false };
   }
   // Only ever a little on from where it is, so that it never gets past anything.
-  #along(is, to) { let at = is.at; for (let i = 0; i < 40; i++) { const off = between(at, to.at), k = Math.min(1, 0.8 / (off || 1)), next = nearest(this.room, this.t, { ...to, at: at.map((v, j) => v + (to.at[j] - v) * k) }, 0.8, this.on); if (!next || between(next, to.at) > off - 0.02) return next && off < 0.8 ? next : at; at = next; } return at; }
+  #along(is, to) { let at = is.at; for (let i = 0; i < 40; i++) { const off = between(at, to.at), k = Math.min(1, 0.8 / (off || 1)), next = nearest(this.free, this.t, { ...to, at: at.map((v, j) => v + (to.at[j] - v) * k) }, 0.8, this.on, this.only); if (!next || between(next, to.at) > off - 0.02) return next && off < 0.8 ? next : at; at = next; } return at; }
   /** It is let go here. Gives where it stays, or null if it goes back to where it came from. */
-  drop() { const { last, room, t, on, feel } = this; if (!last) return null; if (feel.past !== 'through' || !last.bad) return this.is ?? (last.bad ? null : last); const at = nearest(room, t, this.goal, feel.far, on); return at && { ...this.goal, at }; }
+  drop() { const { last, free: room, t, on, only, feel } = this; if (!last) return null; if (feel.past !== 'through' || !last.bad) return this.is ?? (last.bad ? null : last); const at = nearest(room, t, this.goal, feel.far, on, only); return at && { ...this.goal, at }; }
 }
 
 // ---------- without a pointer ----------
 /**
  * One step of an arrow, `by` so much to the right and towards us, or on a wall along it and down. It stops where it touches something, says in `why` what that is, and isn't caught by anything. `past`: it was
- * stopped there before, and now goes on behind that.
+ * stopped there before, and now goes on behind that, and at the end of a wall round the corner: then there is a `side` too.
  */
 export function nudge(room, t, by, { past = false, on = isShelf(t) ? [] : riders(room, t), only = /** @type {any} */ (null) } = {}) {
   const way = t.side ? [by[0], -by[1]] : by, far = Math.hypot(...way), at = (k) => t.at.map((v, i) => v + (way[i] / far) * k), no = (k) => trouble(room, t, { at: at(k).map(round) }, on, only), touch = (k) => nearest(room, t, { at: at(k) }, 0.3, on, only) ?? at(k).map(round);
   const edge = (a, b) => { while (Math.abs(b - a) > 0.004) { const m = (a + b) / 2; if (no(m)) b = m; else a = m; } return a; }, STEP = 0.2; let good = 0, why = null, bad = 0;
   for (let k = Math.min(STEP, far); ; k = Math.min(far, k + STEP)) { why = no(k); if (why) { bad = k; break; } good = k; if (k === far) break; }
   if (!why) return { at: touch(good), why: null, went: true }; const stop = touch(edge(good, bad)), went = (stop[0] - t.at[0]) * way[0] + (stop[1] - t.at[1]) * way[1] > 0.005 * far; if (went || !past) return { at: went ? stop : [...t.at], why, went };
-  const most = (t.side ? long(t.side) : [W, D]).reduce((n, v) => n + v, 0); for (let k = bad + STEP; k < most; k += STEP) if (!no(k)) return { at: touch(edge(k, k - STEP)), why: null, went: true }; return { at: [...t.at], why, went: false };
+  const most = (t.side ? long(t.side) : [W, D]).reduce((n, v) => n + v, 0); for (let k = bad + STEP; k < most; k += STEP) if (!no(k)) return { at: touch(edge(k, k - STEP)), why: null, went: true };
+  const [side, along] = t.side && way[0] ? CORNER[t.side][way[0] > 0 ? 1 : 0] : [], next = side && nearest(room, t, { side, at: [along, t.at[1]] }, 25, on); return next ? { at: next, side, why: null, went: true } : { at: [...t.at], why, went: false };
 }
+// Which wall comes after the end of one, on the left and on the right, and where on it one comes in.
+const CORNER = { back: [['left', D], ['right', 0]], left: [[], ['back', 0]], right: [['back', W], []] };
 /** Turned to this, and pushed out of what is in the way then, but no more than a little. `at`: where it stood before it was pushed, so that it comes back there when it's turned on. */
 export function turnTo(room, t, deg, { at = t.at, on = riders(room, t), only = /** @type {any} */ (null), feel = FEEL } = {}) { deg = degrees(deg); const to = nearest(room, t, { at, deg }, feel.slip, on, only); return to ? { at: to, deg, why: null } : { at: [...t.at], deg: t.deg, why: trouble(room, t, { at, deg }, on, only) ?? 'There’s no room to turn it' }; }
 /** To the next eighth, to the left (1) or to the right (-1), and over those at which it can't stand. From close by they are those of what it stands on. */
@@ -176,20 +188,22 @@ export function angleAt(room, t, eye, [x, y]) { const p = cut(eye.ray(x, y), 1, 
 // ---------- to be seen and heard ----------
 /** The lines that caught it, from where to where: pairs of points. */
 export function marks(room, t, on) {
+  // the height of a window that is on another wall is shown on this one, from corner to corner
   const y = t.side ? 0 : standing(room, t).y + 0.25, end = t.side ? long(t.side) : [W, D];
-  return on.map(({ i, at, how, of: o, dir = i ? [0, 1] : [1, 0] }) => {
-    const [u, v] = dir, along = ([a, b]) => b * u - a * v, put = (a, b) => pointOf({ side: t.side, at: [a * u - b * v, a * v + b * u] }, y), here = along(t.at); if (how === 'middle') return [put(at, here), put(at, o && (o.side || !t.side) ? along(o.at) : 0)];
+  return on.map(({ i, at, how, line, of: o, dir = i ? [0, 1] : [1, 0] }) => {
+    const [u, v] = dir, along = ([a, b]) => b * u - a * v, put = (a, b) => pointOf({ side: t.side, at: [a * u - b * v, a * v + b * u] }, y), here = along(t.at); if (how === 'level') { const far = !i ? [0, t.at[1] + t.size[1] / 2] : !o ? [t.at[0] - t.size[0] / 2, t.at[0] + t.size[0] / 2] : o.side === t.side ? [t, o].flatMap((w) => [w.at[0] - w.size[0] / 2, w.at[0] + w.size[0] / 2]) : [0, long(t.side)[0]]; return [Math.min(...far), Math.max(...far)].map((v) => pointOf({ side: t.side, at: i ? [v, line] : [line, v] })); }
+    if (how === 'middle') return [put(at, here), put(at, o && (o.side || !t.side) ? along(o.at) : 0)];
     const c = o ? o.at[0] * u + o.at[1] * v : end[i] / 2, e = at + Math.sign(c - at) * (o ? 1 : -1) * (o && !t.side && topOver(room, t.at) === o ? -1 : 1) * reach(t, u, v), wide = reach(t, -v, u); return [put(e, here - wide), put(e, here + wide)];
   });
 }
 
-const nameOf = (o) => (isShelf(o) ? 'records' : PIECES[o.is].name.toLowerCase());
 // What stands on the sideboard is somewhere about the player.
 function besides(room, t) { const [u, v] = inOf(room.board, ...t.at), [x, z] = SPOT.player; return Math.abs(u - x) < 0.9 ? v > z ? ', before the player' : ', behind the player' : u < x ? Math.abs(u) < 3.4 ? ', to the left of the player' : ', on the left' : Math.abs(u) < 3.4 ? ', to the right of the player' : ', on the right'; }
+const nameOf = (o) => (isShelf(o) ? 'records' : PIECES[o.is].name.toLowerCase());
 /** Where a thing is, in words, for whoever doesn't see it. */
 export function whereIs(room, t) {
   if (t.side) {
-    const [x, y] = t.at, k = x / LONG[t.side], over = [room.board, ...room.things].filter((o) => !o.side && large(o) && !defOf(o).lies).find((o) => { const r = reaches(o), [off, at, by] = t.side === 'back' ? [o.at[1] - r[1], o.at[0], r[0]] : t.side === 'left' ? [o.at[0] - r[0], D - o.at[1], r[1]] : [W - o.at[0] - r[0], o.at[1], r[1]]; return off < 3 && Math.abs(at - x) < by; });
+    const [x, y] = t.at, k = x / LONG[t.side], over = [room.board, ...room.things].find((o) => { const b = below(room, o, t.side); return b && Math.abs(b.at - x) < b.by; });
     return `On the ${t.side} wall, ${over ? `over the ${nameOf(over)}` : k < 0.36 ? 'on the left' : k > 0.64 ? 'on the right' : 'in the middle'}${y > 16 ? ', high up' : y < 7 ? ', low down' : ''}`;
   }
   const { of } = standing(room, t); if (of) return `On the ${nameOf(of)}${of === room.board ? besides(room, t) : ''}`; const [x, z] = t.at, r = reaches(t), by = [x - r[0] < 0.3 && 'left', W - x - r[0] < 0.3 && 'right'].find(Boolean), back = z - r[1] < 0.3;

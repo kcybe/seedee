@@ -45,7 +45,8 @@ const SLICE = 8; // milliseconds of getting ready between two pictures of the pa
 const LIVES = { pane: 45, sun: 90, thing: 80, song: 80, rest: 50 }, SLOW = 2000; // milliseconds between two pictures of rain, of leaves in the sun, of a fire, of a disc that turns on the other side of the room, and of one that is there for hours (rest); and between two of the player from close by where the processor draws
 
 // The windows somebody has put in, as far as they are known, or null where a room has the one of its light.
-const isWindow = (q) => Array.isArray(q?.size) && Object.hasOwn(WINDOWS, q.is), windowsIn = (doc) => (Array.isArray(doc.windows) ? doc.windows.filter(isWindow) : null);
+const isWindow = (q) => Array.isArray(q?.size) && Object.hasOwn(WINDOWS, q.is), windowsIn = (doc) => (Array.isArray(doc.windows) && !doc.own ? doc.windows.filter(isWindow) : null); // `own`: whoever decorates has the window of the light at hand, but nobody has touched it
+const glassOf = (windows) => JSON.stringify(windows, (k, v) => (k === 'tint' ? undefined : v)); // all but the paint
 
 function rendererOf(canvas) {
   const r = new THREE.WebGLRenderer({ canvas, failIfMajorPerformanceCaveat: false, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true });
@@ -121,7 +122,7 @@ export class World {
     const windows = windowsIn(doc), look = readLook(doc.look), known = this.shell?.name === doc.shell && this.lookCode === doc.look && (windows || !this.shell.theirs), r = this.renderer;
     const finish = JSON.stringify(doc.finish), wall = this.paper = () => { this.wall = new THREE.Color(this.doc.finish?.wall?.[1] ?? look.changes.room ?? this.shell.S.wall); this.cube.wear(this.shell, this.wall, this.page); this.key.color.set(this.shell.S.key.colour); this.fill.color.set(this.shell.S.fill.colour); };
     this.doc = doc; const worn = known && this.finish !== finish; if (worn) { this.shell.wear(doc.finish); wall(); } this.finish = finish;
-    if (known && (worn && windows || this.glazed !== JSON.stringify(windows))) this.glaze();
+    if (known && (worn && windows || this.glazed !== JSON.stringify(windows))) this.glaze(worn);
     if (!known) {
       this.shell?.dispose(); if (this.shell) this.scene.remove(this.shell.group);
       this.mirror ??= this.makeMirror();
@@ -153,18 +154,22 @@ export class World {
   // While a window is moved, for every move of the pointer: the hole goes along with it, and the glass and the frame. Where it can't be (`bad`) there is no hole, and its frame is held before the wall. It may be one that isn't in
   // the document yet; in a room without a word about windows the one of its light stays where it is. The light stays as it was.
   slide(q, bad = false) {
-    const all = windowsIn(this.doc) ?? windowsOf(this.doc), own = !this.shell.theirs; this.shell.hang(all.includes(q) || !isWindow(q) ? all : [...all, q], bad ? q : null); this.letKept(); if (own) this.paper(); this.choose(q, bad);
+    const all = windowsIn(this.doc) ?? windowsOf(this.doc), own = !this.shell.theirs; this.shell.hang(all.includes(q) || !isWindow(q) ? all : [...all, q], bad ? q : null); this.letKept(); if (own) this.paper(); this.slid = true; this.choose(q, bad);
   }
   // When it is let go, and whenever else the windows are others than before: holes, light, shadows and what mirrors itself, all as the document has it now. Where that has no word about windows, all is built as it was.
-  glaze() {
-    const windows = windowsIn(this.doc); if (!windows) { if (this.shell.theirs) this.show(this.doc, this.ids); return; } this.shell.hang(windows); this.shell.light(windows); this.glazed = JSON.stringify(windows); this.letKept(); this.shine(); this.paper(); const b = boardAt(this.doc); this.dim = this.lack(b); this.off = this.apart(b); this.setLamps(); this.stir(true);
+  // Nothing is done for windows that are as they were, and little if only their paint is another, but for `anew`.
+  glaze(anew = false) {
+    const windows = windowsIn(this.doc), now = JSON.stringify(windows), was = this.glazed; if (!anew && !this.slid && now === was) return; this.slid = false; if (!windows) { if (this.shell.theirs) this.show(this.doc, this.ids); return; }
+    this.shell.hang(windows); if (!anew && was !== 'null' && glassOf(windows) === glassOf(JSON.parse(was))) { this.glazed = now; this.letKept(); this.stir(); return; } this.shell.light(windows); this.glazed = now; this.letKept(); this.shine(); this.paper(); const b = boardAt(this.doc); this.dim = this.lack(b); this.off = this.apart(b); this.setLamps(); this.stir(true);
   }
   // Where a wall is under a finger, as the document has places on it, and which window is there, unless something stands before it.
   wallAt(x, y) {
     const { origin: o, direction: d } = this.ray(x, y).ray; return wallFrom(o.toArray(), d.toArray());
   }
+  // Which one is looked at in the room, also by somebody who is only on the way back from the sideboard.
+  get facingWall() { const { close } = this, at = () => this.wallAt(this.w / 2, this.h * 0.4); if (!close) return at(); this.close = 0; this.see(false); const w = at(); this.close = close; this.see(false); return w; }
   windowAt(x, y) {
-    const w = this.wallAt(x, y), q = w && windowsIn(this.doc)?.find((o) => o.side === w.side && within(o, w.at)); if (!q) return null;
+    const w = this.wallAt(x, y), q = w && windowsOf(this.doc).find((o) => isWindow(o) && o.side === w.side && within(o, w.at)); if (!q) return null;
     return this.caster.intersectObjects([this.board, this.stuffed], true).some((h) => { for (let o = h.object; o; o = o.parent) if (!o.visible) return false; return h.distance < w.far - 0.5 && h.object.layers.mask !== 4; }) ? null : q;
   }
 
@@ -350,10 +355,12 @@ export class World {
     const most = (dy > 0 ? 8 - a.el : -5 - a.el) / 16; if (Math.abs(dy) <= Math.abs(most)) return dy; go(dy - most, -DOWN, v.top); return most;
   }
   // The same for something that is held at the edge of the picture: along the walls for what hangs, and over the floor for all else.
-  drift(dx, dy) { if (this.nigh) return this.glide(dx, dy); const v = this.roomView(), a = this.aim; if (dx) this.turn(dx, 0); a.up = this.chosen?.side ? clamp(a.up + dy * v.h, 0, v.top) : clamp(a.up + dy * v.h, -DOWN, Math.max(0, a.up)); this.wake?.(); }
+  // What hangs is on its way round the corner there, so the eye goes to the other side, from where the next wall is more than a line, but not so far that it sees where the walls end.
+  drift(dx, dy) { if (this.nigh) return this.glide(dx, dy); const v = this.roomView(), a = this.aim, { az } = a; if (dx) this.turn(dx, 0); if (dx && this.chosen?.side) { const own = this.shell.S.view.az; a.az = clamp(az + dx * 34, Math.min(az, -15 - own), Math.max(az, 15 - own)); } a.up = this.chosen?.side ? clamp(a.up + dy * v.h, 0, v.top) : clamp(a.up + dy * v.h, -DOWN, Math.max(0, a.up)); this.wake?.(); }
   // How it is looked at right now. Whatever goes by places in the picture has to be asked again when this is another.
   get sight() { const l = this.look; return [l.az, l.el, l.x, l.near, l.up, l.along, l.into, l.zoom, l.deco, l.sway, l.rise, this.close, this.faces, this.w, this.h, this.stand.t].join(); }
   #boxOf(t) {
+    if (isWindow(t)) return new THREE.Box3().setFromPoints([-1, 1].flatMap((i) => [-1, 1].map((j) => new THREE.Vector3(...inRoom(t.side, t.at[0] + i * t.size[0] / 2, t.at[1] + j * t.size[1] / 2)))));
     const o = t === this.doc.board ? this.board : t.is ? this.furniture.get(t) : this.ledge, def = PIECES[t.is]; if (!o) return null; const b = new THREE.Box3().setFromObject(o);
     if (def?.wall && t.side === 'back') { const [w, h] = sizeOf(t); b.min.set(o.position.x - w / 2, o.position.y - h / 2, BACK); b.max.set(b.min.x + w, b.min.y + h, BACK + 1); } else if (def?.hangs) b.max.y = Math.min(b.max.y, def.hangs + def.high / 2); // without what it throws on the wall, or hangs by
     return b;
@@ -365,10 +372,11 @@ export class World {
   // As long as so much of it is in sight as `enough` says, the eye stays.
   seek(t, middle = false, enough = 0.97) {
     if (this.nigh) return this.#beside(t, enough); const o = t === this.doc.board ? this.board : t.is ? this.furniture.get(t) : this.ledge, b = this.#boxOf(t); if (!b) return 0; const { look, aim, clear, close } = this; this.close = 0; const was = { ...look }, from = { ...aim };
-    const corners = this.#corners(b); let best = null;
+    const corners = this.#corners(b), wall = { left: L, right: R }[t.side]; let best = null;
+    const face = () => (wall === undefined ? 1 : clamp(Math.abs(this.camera.position.x - wall) / this.camera.position.distanceTo(b.getCenter(new THREE.Vector3())) / 0.28, 0, 1)); // on a side wall it is hardly seen from along that
     const part = (at, start, end) => { const a = (Math.min(...at) - start) / (end - start), b = (Math.max(...at) - start) / (end - start); return clamp((Math.min(b, 0.98) - Math.max(a, 0.02)) / Math.min(0.96, Math.max(0.001, b - a)), 0, 1); }; // how much of it is within the picture, and not under what lies over that
     const test = (to) => {
-      Object.assign(look, aim, to); this.see(false); const at = corners.map((c) => this.screen(c)), xs = at.map((p) => p[0]), all = part(xs, 0, this.w) * part(at.map((p) => p[1]), clear.top, this.h - clear.bottom), off = Math.abs(Math.min(...xs) + Math.max(...xs) - this.w) / this.w;
+      Object.assign(look, aim, to); this.see(false); const at = corners.map((c) => this.screen(c)), xs = at.map((p) => p[0]), all = part(xs, 0, this.w) * part(at.map((p) => p[1]), clear.top, this.h - clear.bottom) * face(), off = Math.abs(Math.min(...xs) + Math.max(...xs) - this.w) / this.w;
       const cost = Math.max(0, 0.97 - all) * 100 + (middle ? off * 3 : 0) + (Math.abs(to.x - from.x) + Math.abs(to.up - from.up)) * 0.05 + (Math.abs(to.az - from.az) + Math.abs(to.el - from.el)) * 0.03; if (!best || cost < best.cost) best = { cost, all, to };
     };
     for (const near of from.near ? [from.near, from.near / 2, 0] : [0]) {

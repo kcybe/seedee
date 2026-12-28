@@ -31,8 +31,8 @@ class Frame extends Piece {
   // A bar from one place to another, so wide and deep, with its front at `z`.
   bar([x0, y0], [x1, y1], wide, deep, z, { slot = 'wood', r = 0.035, ...o } = {}) { const l = hypot(x1 - x0, y1 - y0); return this.add(slot, slab(l, wide, deep, r), { at: [(x0 + x1) / 2, (y0 + y1) / 2, z - deep / 2], turn: [0, 0, Math.atan2(y1 - y0, x1 - x0)], ...o }); }
   // What lines the hole, all the way to the glass, and what keeps light from its corners.
-  line(front = 0.05) {
-    const way = outline(this.q); this.run(way, [[IN, -DEEP - 0.1], [IN, front]], { open: true });
+  line(front = 0.05, over = null) {
+    const way = outline(this.q), in_ = over ?? IN; this.run(way, [[in_, -DEEP - 0.1], [in_, front], ...(over ? [[-over, front], [-over - 0.14, 0]] : [])], { open: true });
     const n = way.length, by = Math.max(1, Math.round(n / 12)); for (let i = 0; i < n; i += by) { const [x0, y0] = way[i], [x1, y1] = way[(i + by) % n], l = hypot(x1 - x0, y1 - y0); if (l < 0.05) continue; const X = (x0 + x1) / 2 + ((y1 - y0) / l) * (0.5 - IN), Y = (y0 + y1) / 2 - ((x1 - x0) / l) * (0.5 - IN); this.solid(l, 1, DEEP, [X, Y, -DEEP / 2], 0.02, [0, 0, Math.atan2(y1 - y0, x1 - x0)]); }
     return this;
   }
@@ -92,6 +92,13 @@ const MAKE = {
     if (ys - y0 < 7) return; const at = min(-h / 2 + 9.4, (y0 + ys) / 2 + 1); f.add('metal', lathe([[0, y0 + 0.5], [0.045, y0 + 0.5], [0.045, ys - 0.5], [0, ys - 0.5]], 8), { at: [0, 0, z + 0.16] }); for (const Y of [y0 + 0.9, at + 2.6, ys - 0.9]) f.add('metal', slab(0.2, 0.13, 0.13, 0.03), { at: [0, Y, z + 0.14] });
     f.add('metal', slab(0.24, 1.0, 0.05, 0.025), { at: [0, at, z + 0.11] }).knob(0, at, z + 0.1, ROSE).add('metal', slab(0.82, 0.11, 0.09, 0.04), { at: [0.33, at, z + 0.34] });
   },
+  // Straight bars and a plain board under them, as in the walls that a light comes with (shells.js), so that nobody sees much of a change when they take that window.
+  plain(f, t = 0.3) {
+    const { w, h, q } = f, { across, down } = panes(q); f.line(0.06, 0.1); f.add('wood', slab(w + 0.78, 0.24, 1.2, 0.05), { at: [0, -h / 2 - 0.06, 0.25], seed: 0.61 }).solid(w + 0.78, 0.24, 0.85, [0, -h / 2 - 0.06, 0.42]);
+    for (let i = 0; i <= across; i++) { const x = -w / 2 + (w * i) / across; f.bar([x, -h / 2], [x, h / 2], t, 0.28, -0.46, { r: 0.03, axis: 0 }); }
+    for (let i = 0; i <= down; i++) { const y = -h / 2 + (h * i) / down; f.bar([-w / 2, y], [w / 2, y], t, 0.276, -0.462, { r: 0.03 }); }
+  },
+  steel(f) { MAKE.plain(f, 0.16); },
   // A ring, turned in steps, and in it a wheel.
   round(f) {
     const { w, h, q } = f, { spokes, ring } = panes(q), z = -0.56, a = w / 2 - 0.44, b = h / 2 - 0.44, way = outline(q, 0, 12), hub = min(a, b) * ring;
@@ -107,7 +114,7 @@ const made = new Map(), KEPT = 24;
 /** The shape of a window like this, made once for each size, so that nothing is made while one is moved. */
 export function frameOf(q) {
   const key = `${q.is} ${q.size}`; let g = made.get(key); if (g) return g; const f = new Frame(q); MAKE[q.is](f); if (made.size >= KEPT) letFramesGo();
-  made.set(key, g = f.done()); return g;
+  made.set(key, g = f.done()); if (q.is === 'plain' || q.is === 'steel') for (const { attributes: { shade } } of Object.values(g)) for (let i = 0; i < shade.count; i++) shade.setX(i, 1); /* those of the light have no shade in their corners */ return g;
 }
 /** Nobody needs them any more, or there are too many. What is still shown is only handed to the graphics card once more. */
 export function letFramesGo() { for (const s of made.values()) for (const g of Object.values(s)) g.dispose(); made.clear(); }

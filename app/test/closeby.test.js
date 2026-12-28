@@ -57,6 +57,16 @@ suite('decorating from close by', (it) => [
     });
     assert.deepEqual(['front', 'behind', 'beside', 'again'].map((k) => got[k].seen), ['all', 'none', 'none', 'all']); assert.equal(got.always.off, 0, 'where it always could stand all is as it was'); assert.ok(got.middle.off > 3 && got.middle.far > 18, JSON.stringify(got.middle)); assert.ok(got.kept < 1e-6, 'a window that is put in counts at once');
   }),
+  it('a window isn’t among what can stand here, and another one leads back into the room, onto the wall one sees from there', async (t) => {
+    const a = await room(t, WIDE, []), { page } = a, panes = () => page.evaluate(() => window.__visit.world.doc.windows), look = async () => { await page.mouse.click(...await spot(a, -3, 2.3, -2)); await button(a, 'Look from close by').click(); await still(a); assert.equal(await near(a), 1); };
+    await button(a, 'Decorate').click(); await page.locator('.deco-tiles button').first().waitFor(); await still(a); const seen = () => page.evaluate(() => window.__visit.world.facingWall);
+    await button(a, 'Windows').click(); await page.locator('.deco-tiles').getByRole('button', { name: 'Round window', exact: true }).click(); await until(async () => (await panes()).length === 1); await page.keyboard.press('Escape'); await still(a); const there = await seen(); await look(); assert.deepEqual(await seen(), there, 'it still knows which wall that is');
+    assert.equal(await button(a, 'Windows').count(), 0); await button(a, 'In this room').click(); const [own] = await panes(); assert.equal(await page.locator('.deco-tiles').getByRole('button', { name: /^Another .*window/ }).count(), 1);
+    await page.locator('.deco-tiles').getByRole('button', { name: /^Another .*window/ }).click(); await until(async () => (await panes()).length === 2); await still(a); assert.equal(await near(a), 0); const [was, q] = await panes(); assert.deepEqual(was, own, 'the one that was there stays');
+    const [l, u, r, d] = await page.evaluate(() => { const w = window.__visit.world; return w.outline(w.doc.windows[1]); }), f = await page.locator('.deco-floor').boundingBox(); assert.equal(q.is, own.is); assert.ok(l > -4 && u > -4 && r < f.width + 4 && d < f.height + 4, `it can be seen: ${[l, u, r, d]}`);
+    // and from close by nothing of the windows can be touched, but undone it can be
+    await page.keyboard.press('Escape'); await look(); await button(a, 'Undo').click(); assert.deepEqual(await panes(), [own]); assert.equal(await near(a), 1); assert.equal(await clash(a), null);
+  }),
   it('with a finger on a phone: Move and a tap, the four arrows, and the wood is drawn along', async (t) => {
     const a = await room(t, PHONE, []), { page } = a, c = await a.context.newCDPSession(page), send = (type, ...at) => c.send('Input.dispatchTouchEvent', { type, touchPoints: at.map(([x, y], id) => ({ id, x, y })) }), tap = async (at) => { await send('touchStart', at); await send('touchEnd'); await page.waitForTimeout(60); };
     await button(a, 'Decorate').click(); await page.locator('.deco-tiles button').first().waitFor(); await still(a); await tap(await spot(a, -3, 2.3, -2)); await button(a, 'Look from close by').click(); await still(a); await add(a, 'Snow globe');

@@ -10,7 +10,7 @@
 // Whatever is asked here is answered as it would be written down: to 0.01, and in whole degrees.
 import { ROOM } from './stuff.js';
 import { PIECES } from './pieces.js';
-import { windowsOf } from './windows.js';
+import { isWindow, windowsOf } from './windows.js';
 
 const { w: W, d: D, h: H } = ROOM, L = -W / 2, BACK = -D / 2, EPS = 1e-9;
 export const LONG = { back: W, left: D, right: D }; // the walls. There is no fourth
@@ -35,7 +35,7 @@ export const round = (v) => Math.round(v * 100) / 100 + 0; // as fine as places 
 export const degrees = (v) => ((Math.round(v) % 360) + 360) % 360 || 0;
 export const radians = (deg) => (deg / 45) * (Math.PI / 4);
 const turned = ([x, z], ry) => [x * Math.cos(ry) + z * Math.sin(ry), -x * Math.sin(ry) + z * Math.cos(ry)];
-const isWindow = (t) => Array.isArray(t.size), isShelf = (t) => !t.is, onSide = (t) => !!t.side, NONE = {}, defOf = (t) => (isWindow(t) || isShelf(t) ? NONE : PIECES[t.is]); // a window may be called like a piece
+const isShelf = (t) => !t.is, onSide = (t) => !!t.side, NONE = {}, defOf = (t) => (isWindow(t) || isShelf(t) ? NONE : PIECES[t.is]); // a window may be called like a piece
 export const sizeOf = (t) => (Array.isArray(t.size) ? t.size : PIECES[t.is].size.map((v) => v * SIZES[t.size ?? 'm']));
 const low = (t) => PIECES[t.is].name.toLowerCase(), blocks = (t) => `The ${low(t)} is in the way`;
 
@@ -233,6 +233,22 @@ const alike = (a, b) => (Array.isArray(a) ? a.every((v, i) => round(v) === round
 const stays = (room, t, to) => (isShelf(t) || t === room.board || room.things.includes(t) || !!room.windows?.includes(t)) && t.side === to.side && degrees(t.deg ?? 0) === degrees(to.deg ?? 0) && alike(t.at, to.at) && alike(t.size, to.size);
 /** A place for a thing as near to its own as there is one, or null in a room that is too full. */
 export const findPlace = (room, t) => nearest(room, t, t, Infinity);
+
+// ---------- a window comes to where something hangs ----------
+/** The room without what hangs on its walls, but with its windows: where a window may be, if all of that goes out of its way. */
+export const bare = (room) => ({ ...room, things: room.things.filter((t) => !onSide(t)), ledge: [] });
+/**
+ * What hangs where this window is now, and where each of it goes: [[thing, { side, at }]], to be carried there. It stays on its wall if it can, and nothing but itself has to move for it. Null if there is no place left for one of them.
+ */
+export function makeWay(room, q) {
+  const f = wall(room, q, q, SLACK / 2), way = { ...f.m, x: q.at[0], z: q.at[1] }, big = (t) => (isShelf(t) ? Infinity : sizeOf(t)[0] * sizeOf(t)[1]), hit = f.others.filter(({ of, s }) => !isWindow(of) && !apart(way, s)).map(({ of }) => of).sort((a, b) => (big(a) < big(b) ? 1 : -1));
+  const out = []; let rest = { ...room, things: room.things.filter((t) => !hit.includes(t)), ...(hit.some(isShelf) && { ledge: [] }) };
+  for (const t of hit) {
+    if (isShelf(t)) rest = { ...rest, ledge: room.ledge }; const to = [t.side, ...Object.keys(LONG).filter((s) => s !== t.side)].reduce((to, side) => { if (to) return to; const at = nearest(rest, t, { side, at: side === t.side ? t.at : [LONG[side] / 2, t.at[1]] }, Infinity); return at && { side, at }; }, null);
+    if (!to) return null; out.push([t, to]); rest = isShelf(t) ? { ...rest, shelf: to } : { ...rest, things: [...rest.things, { ...t, ...to }] };
+  }
+  return out;
+}
 export const lampsIn = (room) => room.things.filter((t) => PIECES[t.is].lamp).length;
 
 /**

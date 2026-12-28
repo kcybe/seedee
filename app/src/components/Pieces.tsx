@@ -2,18 +2,19 @@
 // space for both, and on a phone a sheet over its lower part. What is then done with a piece is up to whoever shows this (Hand); it knows nothing of the room but what is in it.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps, type KeyboardEvent, type PointerEvent as Pointer, type ReactNode } from 'react';
 import { createPortal, flushSync } from 'react-dom';
-import { STYLES, byKind, find, goesWith, pieces, styleOf } from '~/lounge/find.js';
-import { KINDS, PIECES } from '~/lounge/pieces.js';
+import { CHOICE, STYLES, byKind, find, goesWith, pieces, styleOf } from '~/lounge/find.js';
+import { KINDS } from '~/lounge/pieces.js';
 import { hue, isColour } from '~/lounge/tints.js';
+import { idOf as id } from '~/lounge/windows.js';
 import { Down, Glass, Plus } from './icons';
 import { Shut } from './Shut';
 import './pieces.css';
 
 export type Cell = [number, number];
-/** A thing in the room, as lounge/places.js has it. The records on the wall are one too, without an `is`. */
-export type Thing = { is: string; at: Cell; deg?: number; side?: string; tint: string; size?: string; disc?: string | null; cell?: Cell; low?: boolean };
+/** A thing in the room, as lounge/places.js has it. The records on the wall are one too, without an `is`, and so are windows: their `size` is how wide and tall they are, and without a `tint` they are like the skirting. */
+export type Thing = { is: string; at: Cell; deg?: number; side?: string; tint: string; size?: string | Cell; disc?: string | null; cell?: Cell; low?: boolean };
 export type Tints = Record<string, [string, string]>;
-export interface Def { name: string; also?: string[]; kind: string; part?: string; style?: string; tints: Tints; size: [number, number]; high?: number; any?: boolean; floor?: boolean; wall?: boolean; lies?: boolean; hangs?: number; tops?: boolean; top?: number; holds?: boolean; fixed?: boolean; lamp?: object; round?: boolean }
+export interface Def { name: string; also?: string[]; kind: string; part?: string; style?: string; tints: Tints; size: [number, number]; high?: number; any?: boolean; floor?: boolean; wall?: boolean; lies?: boolean; hangs?: number; tops?: boolean; top?: number; holds?: boolean; fixed?: boolean; lamp?: object; round?: boolean; /** Which window it is. */ glass?: string }
 type Group<T> = { kind?: string; name: string; list: T[] };
 /** What is done with a piece. */
 export interface Hand {
@@ -27,7 +28,8 @@ export interface Hand {
   walls(): void;
 }
 
-export const defs = PIECES as unknown as Record<string, Def>;
+/** All there is to choose from, by the name it has there; a window has another one in the room. */
+export const defs = CHOICE as unknown as Record<string, Def>, idOf = id as (t: Thing) => string, defOf = (t: Thing) => defs[idOf(t)];
 // Drawn on the workbench. Each is fetched when it comes into sight, so none may end up in the code.
 const SMALL = Object.fromEntries(Object.entries(import.meta.glob<string>('../lounge/small/*.webp', { eager: true, query: '?url&no-inline', import: 'default' })).map(([k, v]) => [k.slice(k.lastIndexOf('/') + 1, -5), v]));
 export const smallOf = (is: string): string | undefined => SMALL[is];
@@ -66,18 +68,18 @@ export function Strip({ label, className = '', children, ...props }: { label: st
 }
 
 // ---------- a piece ----------
-const Colour = ({ is, tint }: { is: string; tint: string }) => <b style={{ background: hue(defs[is].tints, tint) as string }} aria-hidden="true" />, inColour = (is: string, tint: string) => (isColour(tint) ? tint : low(defs[is].tints[tint][0]));
+const Colour = ({ is, tint }: { is: string; tint: string }) => <b style={{ background: hue(defs[is].tints, tint) as string }} aria-hidden="true" />, inColour = (is: string, tint: string) => { const d = defs[is], own = d.glass ? Object.values(d.tints).find(([, c]) => c === tint) : d.tints[tint]; return own ? low(own[0]) : tint ?? 'like the skirting'; };
 // The picture has only the first of its colours, so if it was found by another one, that is shown beside it.
 const Piece = ({ is, from, hand, tint }: { is: string; from: 'row' | 'grid'; hand: Hand; tint?: string }) => (
   <button type="button" className="deco-tile" title={defs[is].name} aria-label={tint && `${defs[is].name}, ${inColour(is, tint)}`} onPointerDown={(e) => hand.pull(e, is, from, tint)} onClick={() => { if (!hand.pulled()) hand.add(is, tint); }}><Small of={is} /><span>{defs[is].name}</span>{tint && <Colour is={is} tint={tint} />}</button>
 );
 // A thing that is in the room, in its own colour, and another one like it. `no`: which it is of several that are the same.
 function Here({ t, on, no, hand }: { t: Thing; on: boolean; no: string; hand: Hand }) {
-  const d = defs[t.is], colour = inColour(t.is, t.tint);
+  const is = idOf(t), d = defs[is], colour = inColour(is, t.tint);
   return (
     <div className="deco-here">
-      <button type="button" className="deco-tile" title={d.name} aria-label={`${d.name}, ${colour}${no}`} aria-pressed={on} onClick={() => hand.go(t)}><Small of={t.is} /><span>{d.name}</span><Colour is={t.is} tint={t.tint} /></button>
-      {!d.fixed && <button type="button" className="deco-more" aria-label={`Another ${low(d.name)}, ${colour}${no}`} title="Another one" onClick={() => hand.add(t.is, t.tint)}><Plus /></button>}
+      <button type="button" className="deco-tile" title={d.name} aria-label={`${d.name}, ${colour}${no}`} aria-pressed={on} onClick={() => hand.go(t)}><Small of={is} /><span>{d.name}</span>{t.tint && <Colour is={is} tint={t.tint} />}</button>
+      {!d.fixed && <button type="button" className="deco-more" aria-label={`Another ${low(d.name)}, ${colour}${no}`} title="Another one" onClick={() => hand.add(is, t.tint)}><Plus /></button>}
     </div>
   );
 }
@@ -105,11 +107,11 @@ interface Props {
 export function Pieces({ show, about, aside, things, chosen, hand, near = false, open, setOpen, over }: Props) {
   const [kind, setKind] = useState(''), [style, setStyle] = useState(''), [words, setWords] = useState(''), small = usePhone(), row = useRef<HTMLDivElement>(null), here = show === 'here';
   const { none, groups, tints, there, walls } = useMemo(() => { const all = find(words, style) as Found; if (!near || all.none) return all; const groups = all.groups.map((g) => ({ ...g, list: g.list.filter((is) => defs[is].tops) })).filter((g) => g.list.length).sort((a, b) => +(b.kind === 'toy') - +(a.kind === 'toy')); return { ...all, groups, none: groups.length ? undefined : 'That’s too large for the sideboard.' }; }, [words, style, near]), typed = !!words.trim(), styles = useMemo(() => [...new Set((pieces() as string[]).map((is) => styleOf(defs[is]) as string))].sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b)), []);
-  const mine = useMemo(() => byKind(things, (t: Thing) => defs[t.is]) as Group<Thing>[], [things, things.length, show, open, chosen]);
+  const mine = useMemo(() => byKind(things, defOf) as Group<Thing>[], [things, things.length, show, open, chosen]);
   const kinds = useMemo(() => [...new Set(groups.map((g) => g.kind).filter((k) => k !== undefined))], [groups]), only = kind && kinds.includes(kind) ? kind : '';
   useEffect(() => { row.current?.querySelector('.deco-tiles')?.scrollTo(0, 0); }, [kind, style, words, here]);
   useEffect(() => { const strip = row.current?.querySelector('.deco-tiles'), on = here && chosen && strip?.querySelector<HTMLElement>('.deco-tile[aria-pressed=true]'); if (on) along(strip!, on); }, [chosen, here]);
-  const no = (t: Thing) => { const same = things.filter((o) => o.is === t.is && o.tint === t.tint); return same.length > 1 ? `, ${same.indexOf(t) + 1} of ${same.length}` : ''; }, thing = there && things.find((t) => t.is === there);
+  const no = (t: Thing) => { const same = things.filter((o) => idOf(o) === idOf(t) && o.tint === t.tint); return same.length > 1 ? `, ${same.indexOf(t) + 1} of ${same.length}` : ''; }, thing = there && things.find((t) => t.is === there);
   const note = none && <p>{none} {thing ? <button type="button" onClick={() => hand.go(thing)}>Show it</button> : walls && <button type="button" onClick={hand.walls}>Go there</button>}</p>;
   // On a phone what was looked for is over with the sheet, as the row doesn't say what it is.
   useEffect(() => { if (!open && small) { setWords(''); setStyle(''); } }, [open, small]);

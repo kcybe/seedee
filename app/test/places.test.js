@@ -1,6 +1,6 @@
 // Where things may be in a room that is furnished freely, the nearest place to a wanted one, and how all of it is written down so that older versions can still show it. Nothing is drawn here.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { DEEP, LAMPS, LONG, MOST, ON_TOP, PANES, SIZES, carry, firstTrouble, known, lines, nearest, onWall, readRoom, riders, shelfOf, sizeOf, sizesOf, standing, trouble, writeRoom } from '../src/lounge/doc.js';
+import { DEEP, LAMPS, LONG, MOST, ON_TOP, PANES, SIZES, carry, firstTrouble, known, lines, nearest, onWall, readRoom, riders, shelfOf, sizeOf, sizesOf, standing, trouble, writeRoom } from '../src/lounge/doc.js'; import { bare as spare, makeWay } from '../src/lounge/places.js';
 import * as old from '../src/lounge/grid.js'; import { PIECES } from '../src/lounge/pieces.js'; import { stock } from '../src/lounge/records.js'; import { ROOMS, begin } from '../src/lounge/rooms.js'; import { SHELLS } from '../src/lounge/shells.js'; import { WINDOWS, windowsOf } from '../src/lounge/windows.js'; import { anything, dice, furnished } from './freely.js';
 
 const ids = Array.from({ length: 30 }, (_, i) => `disc-${i}`); stock(ids.map((id) => ({ id, title: id, artist: 'Nobody', theme: {} })), () => {});
@@ -195,6 +195,20 @@ test('what stands on a table keeps out of what is higher beside it', () => {
   assert.match(trouble(room, tea, { at: [17, 16] }), /bookcase is in the way/); const at = nearest(room, tea, { at: [17.2, 16] }); assert.ok(Math.abs(at[0] - (side - w / 2)) < 0.02, `${at}`); assert.equal(standing(room, { ...tea, at }).of, table);
   room.things.pop(); into(room, { ...tea, at: [17, 16] }); assert.match(trouble(room, shelf), /tea on a tray is in the way/, 'nor does that come too near'); assert.equal(trouble(room, piece('footstool', [side + 2.8, 16])), null, 'what is lower goes under it');
   const two = into(empty(), piece('sidetable', [10, 16]), piece('sidetable', [14.6, 16]), piece('tablelamp', [11, 16])), lamp = piece('tablelamp', [13.6, 16]); assert.match(trouble(two, lamp), /table lamp is in the way/, 'on the next table'); assert.equal(trouble(two, lamp, { at: [14.6, 16] }), null);
+});
+test('what hangs where a window comes makes way for it, all of it, and nothing else moves', () => {
+  let moved = 0, none = 0, other = 0; const area = (t) => sizeOf(t)[0] * sizeOf(t)[1], names = Object.keys(PIECES).filter((is) => PIECES[is].wall && !PIECES[is].fixed);
+  for (let i = 0; i < 220; i++) {
+    const d = dice(41 + i * 733), room = empty({ windows: [], ledge: ids.slice(0, d.pick([0, 0, 5, 12, 24])) }); for (let k = 0; k < 4 + (i % 5) * 6; k++) { const side = d.pick(Object.keys(LONG)), t = hung(d.pick(names), side, [d.up(LONG[side]), d.up(25)]), at = nearest(room, t, {}, 4); if (at) into(room, { ...t, at }); }
+    for (let k = 0; k < 3; k++) {
+      const is = d.pick(Object.keys(WINDOWS)), side = d.pick(Object.keys(LONG)), q = { is, side, at: [d.up(LONG[side]), d.up(25)], size: [...d.pick(Object.values(WINDOWS[is][1]))] }, at = nearest(spare(room), q, {}, 30); if (!at) continue; q.at = at; const text = bytes(room), was = room.things.map((t) => [t, t.side, t.at]);
+      room.windows.push(q); const way = makeWay(room, q); if (!way) { room.windows.pop(); assert.equal(bytes(room), text, 'and only asking changes nothing'); none++; continue; }
+      const went = new Set(way.map(([t]) => t)); for (const [t, to] of way) { if (t.is && to.side !== t.side) other++; carry(room, t, to); } moved += way.length; assert.equal(firstTrouble(back(room, `${i}`)), null, `${i}`); assert.equal(room.things.length, was.length); for (const [t, s, a] of was) if (!went.has(t)) assert.deepEqual([t.side, t.at], [s, a], 'nothing else');
+      const big = way.map(([t]) => t).filter((t) => t.is).map(area); assert.deepEqual(big, [...big].sort((a, b) => b - a), 'the largest looks for a place first');
+    }
+  }
+  assert.ok(moved > 300 && other > 5 && none > 0, `${moved} made way, ${other} to another wall, ${none} times there was no place`);
+  const room = empty({ windows: [], ledge: ids.slice(0, 9) }), q = { is: 'sash', side: 'back', at: [...shelfOf(room).at], size: [8, 14] }; q.at[1] = 13; room.windows.push(q); const [[shelf, to]] = makeWay(room, q); assert.equal(room.shelf, null); assert.ok(!shelf.is); carry(room, shelf, to); assert.deepEqual(room.shelf, shelfOf(room)); assert.equal(firstTrouble(room), null, 'the records too');
 });
 test('a window, a thing on a wall and the records are asked and moved like anything else', () => {
   const room = empty({ windows: [{ is: 'round', side: 'left', at: [10, 12], size: [7, 7] }], ledge: ids.slice(0, 9) }), [glass] = room.windows; into(room, hung('poster', 'back', [24, 14])); const [poster] = room.things;

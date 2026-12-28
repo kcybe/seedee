@@ -4,14 +4,15 @@ import * as THREE from 'three';
 import { ROOMS, leaves, HASH } from '../cd/rooms.js';
 import { FLAT, paintInto, target, tile } from './tiles.js';
 import { ROOM } from './stuff.js';
-import { DEEP, FAR, arch, inRoom, outline, panes } from './openings.js';
+import { DEEP, FAR, arch, inRoom, outline, panes, stillOwn } from './openings.js';
 import { PANES } from './places.js';
 
 const { w: W, d: D, h: H } = ROOM, f = (v) => v.toFixed(3), EYE = 8.5, SOFT = 0.3; // from where one looks at it. Of how much higher one is only so much counts: from far above, as a small box, a window would only show the street
-const VERTEX = 'attribute vec4 on; varying vec3 vP; varying vec4 vOn; void main() { vP = (modelMatrix * vec4(position, 1.0)).xyz; vOn = on; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0); '
+const VERTEX = 'attribute vec4 on; attribute float still; varying vec3 vP; varying vec4 vOn; varying float vStill; void main() { vP = (modelMatrix * vec4(position, 1.0)).xyz; vOn = on; vStill = still; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0); '
   + `if (abs(vP.z) < ${f(D / 2 + DEEP / 2)} && cameraPosition.x * sign(vP.x) > ${f(W / 2)}) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }`; // the wall it is in is cut away as long as one is behind it
 const BEYOND = /* glsl */`
   varying vec3 vP; varying vec4 vOn; // where on the glass, from its middle, and half of how large that is
+  varying float vStill; // how much it is still the window its light came with, which has all this painted on its glass (shells.js)
   uniform float uTime; uniform vec3 uRoom;
   const vec2 AWAY = vec2(${f(W / 2 + FAR)}, ${f(D / 2 + FAR)});
   // Where one looks at behind this point: along the walls of that large room, from the middle of the one at the back, and up. And how far that is.
@@ -78,30 +79,34 @@ const GARDEN = /* glsl */`
     }
     gl_FragColor = vec4(mix(c, vec3(1.0, 0.99, 0.94), 0.16), 1.0);
   }`;
+// The leaves behind the window that Daylight comes with, at a place `p` of the room: in there (shells.js), and here as long as it hangs where it did.
+export const LEAFY = /* glsl */`vec2 q = p.zy; vec2 wind = vec2(sin(uTime * 0.31), 0.6 * sin(uTime * 0.23 + 1.0)); float a = textureLod(uMap, q * 0.05 + wind * 0.002, 3.2).r, b = textureLod(uMap, q.yx * vec2(-0.09, 0.09) + 0.37 + wind.yx * 0.002, 2.6).r, up = smoothstep(4.0, 21.0, p.y);
+          vec3 sky = mix(vec3(0.96, 0.97, 0.94), vec3(0.86, 0.93, 0.99), up), leaf = mix(vec3(0.62, 0.72, 0.50), vec3(0.42, 0.55, 0.36), b); vec3 c = mix(leaf, sky, saturate(0.25 + a * 0.55 + b * 0.35)); c = mix(c, vec3(1.0, 0.99, 0.95), 0.42);`;
 const LIGHT = 'vec3 light(vec3 c) { return pow(max(c, 0.0), vec3(2.2)); } vec3 shown(vec3 c) { return pow(max(c, 0.0), vec3(1.0 / 2.2)) + (hash(gl_FragCoord.xy) - 0.5) / 160.0; }';
 
 // Each says how its glass is painted, out of `o`, where one looks at, in screen colours. `map` is what it needs painted before, and `live` paints that anew for each picture.
 const KINDS = {
   // The city from high up, in the rain: the drops, and what they do to the lights, are those of the look (cd/rooms.js), only as large on every window, and on glass that doesn't move with what is behind.
-  city: ({ renderer, time, city }) => {
+  city: ({ renderer, time, city, own: its }) => {
     const rt = target(1024, 512, { wrapS: THREE.MirroredRepeatWrapping, wrapT: THREE.ClampToEdgeWrapping }), lights = new THREE.ShaderMaterial({ uniforms: { uTime: time }, depthTest: false, depthWrite: false, vertexShader: FLAT, fragmentShader: city });
     const own = ROOMS.city.draw, drops = own.slice(own.indexOf('// Drops that sit'), own.indexOf('// dark and polished')).replace('0.4, wet)', '4.4, wet)');
     return { rt, made: [lights], live: () => paintInto(renderer, rt, lights), pars: /* glsl */`varying vec2 u; ${HASH} ${LIGHT} vec2 gFar; float under(float most) { return 1.0; }
-      vec3 city(vec2 q, float blur) { q += gFar; vec2 t = vec2(q.x / 0.72 * 0.125 + 0.5, (q.y / 0.72 + 1.7) * 0.25); float high = max(t.y - 0.45, 0.0); t.y -= high * 0.35; float low = smoothstep(0.0, -0.22, t.y); return light(textureLod(uMap, vec2(t.x, abs(t.y)), blur - 0.7 + 2.5 * low).rgb) * mix(1.0, 0.10, low) + vec3(0.012, 0.015, 0.024) * smoothstep(0.2, 0.7, high); } // below is the wet street, with the lights in it, and above the towers are drawn out a little, and the clouds have some of their light
-      ${drops}`, paint: /* glsl */`vec2 q = vec2(on / 1.95, (vP.y - 3.2) / 3.4 - 1.7) * 0.72; gFar = vec2((o.x - 2.0) / 4.6, (o.y - 0.7) / 6.1 - 1.7) * 0.72 - q; gl_FragColor = vec4(shown(glass(pane(q) * 1.35)), 1.0);` };
+      vec3 city(vec2 q, float blur) { q += gFar; vec2 t = vec2(q.x / 0.72 * 0.125 + 0.5, (q.y / 0.72 + 1.7) * 0.25); float high = max(t.y - 0.45, 0.0) * (1.0 - vStill); t.y -= high * 0.35; float low = smoothstep(0.0, -0.22, t.y); return light(textureLod(uMap, vec2(t.x, abs(t.y)), blur - 0.7 + 2.5 * low).rgb) * mix(1.0, 0.10, low) + vec3(0.012, 0.015, 0.024) * smoothstep(0.2, 0.7, high); } // below is the wet street, with the lights in it, and above the towers are drawn out a little, and the clouds have some of their light
+      ${drops}`, paint: /* glsl */`vec2 q = vec2(on / 1.95, (vP.y - 3.2) / 3.4 - 1.7) * 0.72, e = vOn.zw + 0.35 - abs(vOn.xy); gFar = (vec2((o.x - 2.0) / 4.6, (o.y - 0.7) / 6.1 - 1.7) * 0.72 - q) * (1.0 - vStill);
+      q = mix(q, vec2((on - ${f((its.from + its.to) / 2)}) / ${f((its.to - its.from) / 8)}, (vP.y - ${f(its.low)}) / ${f((its.high - its.low) / 4)} - 1.7) * 0.72, vStill); vec3 c = pane(q) * 1.35; gl_FragColor = vec4(shown(mix(glass(c), c * (0.75 + 0.25 * smoothstep(0.0, 1.2, min(e.x, e.y))), vStill)), 1.0);` };
   },
   dusk: () => ({ pars: `${HASH} ${LIGHT} uniform sampler2D uClouds; uniform float uSun; float hill(float x, float a, float b) { return a * sin(x * 0.31 + b) + 0.5 * a * sin(x * 0.83 + b * 2.1) + 0.12 * a * sin(x * 3.1 + b); }`, uniforms: { uClouds: tile.clouds }, paint: /* glsl */`
-      float x = (o.x - uSun) * 0.72 + 3.4, y = 8.6 + (o.y - 8.6) * 0.72, up = clamp((y - 6.0) / 15.0, 0.0, 1.0); vec3 c = mix(vec3(1.0, 0.66, 0.33), mix(vec3(0.96, 0.52, 0.42), vec3(0.46, 0.40, 0.60), smoothstep(0.35, 1.0, up)), smoothstep(0.0, 0.45, up));
+      float x = mix((o.x - uSun) * 0.72 + 3.4, -vP.z, vStill), y = mix(8.6 + (o.y - 8.6) * 0.72, vP.y, vStill), up = clamp((y - 6.0) / 15.0, 0.0, 1.0); vec3 c = mix(vec3(1.0, 0.66, 0.33), mix(vec3(0.96, 0.52, 0.42), vec3(0.46, 0.40, 0.60), smoothstep(0.35, 1.0, up)), smoothstep(0.0, 0.45, up));
       float cl = texture2D(uClouds, vec2(x * 0.010, y * 0.055)).b * 0.65 + texture2D(uClouds, vec2(x * 0.031 + 0.3, y * 0.14)).b * 0.35; c = mix(c, vec3(1.0, 0.80, 0.58), smoothstep(0.52, 0.66, cl) * 0.55 * (1.0 - 0.4 * up));
       float d = length(vec2(x - 3.4, y - 8.6)); c += vec3(1.0, 0.62, 0.26) * 0.55 * exp(-d * 0.28); c = mix(c, vec3(1.0, 0.95, 0.80), 1.0 - smoothstep(1.25, 1.38, d));
       c = mix(c, vec3(0.62, 0.36, 0.38), smoothstep(0.03, -0.03, y - 7.3 - hill(x, 0.55, 1.2))); c = mix(c, vec3(0.36, 0.21, 0.27), smoothstep(0.03, -0.03, y - 6.0 - hill(x, 0.7, 4.0))); c = mix(c, vec3(0.17, 0.10, 0.15), smoothstep(0.03, -0.03, y - 4.5 - hill(x, 0.5, 2.6)));
-      gl_FragColor = vec4(shown(glass(light(min(c, 1.0)))), 1.0);` }),
+      c = light(min(c, 1.0)); gl_FragColor = vec4(shown(mix(glass(c), c, vStill)), 1.0);` }),
   // The leaves whose shade is in the sun move a little, and so do those in the garden.
   garden: ({ renderer }) => {
     const rt = leaves(renderer), far = target(1024, 512, { wrapS: THREE.MirroredRepeatWrapping, wrapT: THREE.ClampToEdgeWrapping }), m = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, vertexShader: FLAT, fragmentShader: GARDEN });
-    return { rt, leaves: true, made: [far, m], once: () => paintInto(renderer, far, m), uniforms: { uGarden: { value: far.texture } }, pars: `${HASH} ${LIGHT} uniform sampler2D uGarden;`, paint: /* glsl */`
+    return { rt, leaves: true, made: [far, m], once: () => paintInto(renderer, far, m), uniforms: { uGarden: { value: far.texture } }, pars: `${HASH} ${LIGHT} uniform sampler2D uGarden; float saturate(float v) { return clamp(v, 0.0, 1.0); } vec3 leafy(vec3 p) { ${LEAFY} return c; }`, paint: /* glsl */`
       vec2 wind = vec2(sin(uTime * 0.31 + o.x * 0.2), 0.6 * sin(uTime * 0.23 + 1.0 + o.x * 0.13)) * smoothstep(2.0, 16.0, o.y) * 0.12; float y = o.y * 0.8 + wind.y + 2.0; if (y < 0.0) y = abs(mod(y + 4.0, 8.0) - 4.0); // all the way down it is the hedge, to and fro
-      gl_FragColor = vec4(shown(glass(light(textureLod(uGarden, vec2((o.x * 0.8 + wind.x + 30.0) / 60.0, y / 30.0), 0.0).rgb))), 1.0);` };
+      vec3 c = glass(light(textureLod(uGarden, vec2((o.x * 0.8 + wind.x + 30.0) / 60.0, y / 30.0), 0.0).rgb)); if (vStill > 0.0) c = mix(c, light(leafy(vP)), vStill); gl_FragColor = vec4(shown(c), 1.0);` };
   },
   street: ({ renderer, tubes, signs }) => {
     const rt = target(2048, 1024, { wrapS: THREE.MirroredRepeatWrapping, wrapT: THREE.ClampToEdgeWrapping }), m = new THREE.ShaderMaterial({ uniforms: { uTubeA: tubes[0], uTubeB: tubes[1], uSigns: { value: signs ? 1 : 0 } }, depthTest: false, depthWrite: false, vertexShader: FLAT, fragmentShader: STREET });
@@ -114,17 +119,18 @@ const KINDS = {
 
 // ---------- what the light throws ----------
 // The light is followed back from each point of its picture to every window, and the brightest of them counts, for none of them stands in the light of another. The bars are those of frames.js.
-const MASK = (tree) => /* glsl */`
+const MASK = (tree, usual) => /* glsl */`
   varying vec2 u; uniform mat4 uBack; uniform float uTime, uSoft; uniform int uMany; uniform vec4 uAt[${PANES}], uHow[${PANES}], uMore[${PANES}]; ${tree ? 'uniform sampler2D uMap;' : ''}
   float bar(float d, float w) { return smoothstep(w - uSoft, w + uSoft, abs(d)); }
   float rows(float x, float gap) { return (fract(x / gap + 0.5) - 0.5) * gap; }
   // \`p\` from the middle, \`h\` half of its size, \`k\`: its wall, its kind and its panes, \`m\`: its arch, its posts, its ring
   float opening(vec2 p, vec2 h, vec4 k, vec4 m) {
-    float d; vec2 a = vec2(h.x, max(m.x, 0.001)), q = vec2(p.x, p.y - h.y + m.x); if (k.y > 2.5) d = (length(p / h) - 1.0) * min(h.x, h.y); else d = m.x > 0.0 && q.y > 0.0 ? (length(q / a) - 1.0) * min(a.x, a.y) : max(abs(p.x) - h.x, abs(p.y) - h.y);
-    float s = uSoft, c = 1.0 - smoothstep(-s, s, d + 0.35); if (c <= 0.0) return 0.0;
+    float d; vec2 a = vec2(h.x, max(m.x, 0.001)), q = vec2(p.x, p.y - h.y + m.x); if (k.y > 2.5 && k.y < 3.5) d = (length(p / h) - 1.0) * min(h.x, h.y); else d = m.x > 0.0 && q.y > 0.0 ? (length(q / a) - 1.0) * min(a.x, a.y) : max(abs(p.x) - h.x, abs(p.y) - h.y);
+    float s = uSoft, c = 1.0 - smoothstep(-s, s, d + (k.y > 3.5 ? 0.0 : 0.35)); if (c <= 0.0) return 0.0;
     if (k.y < 0.5) c *= bar(rows(p.x + h.x, 2.0 * h.x / k.z), 0.07) * bar(rows(p.y + h.y, h.y / k.w), 0.07) * bar(p.y, 0.19);
     else if (k.y < 1.5) c *= m.y > 0.0 ? bar(abs(p.x) - m.y, 0.26) : 1.0;
     else if (k.y < 2.5) { float n = m.z + 1.0; c *= bar(q.y, 0.16) * bar(p.y + h.y, 1.9); c *= q.y < 0.0 ? bar(rows(p.x + h.x, 2.0 * h.x / k.z), 0.06) * bar(rows(q.y, (2.0 * h.y - m.x - 2.1) / k.w), 0.06) * bar(p.x, 0.17) : bar(length(q / a) - 0.42, 0.1 / a.y) * mix(1.0, bar(length(q) * sin(rows(atan(q.y / a.y, q.x / a.x), 3.14159 / n)), 0.06), step(0.42, length(q / a))); }
+    else if (k.y > 3.5) c *= bar(rows(p.x + h.x, 2.0 * h.x / k.z), k.y < 4.5 ? 0.19 : 0.05) * (k.w > 1.5 ? bar(rows(p.y + h.y, 2.0 * h.y / k.w), 0.19) : 1.0);
     else { float r = length(p); c *= bar(r * sin(rows(atan(p.y, p.x), 6.28318 / k.z)), 0.08) * (m.w > 0.0 ? bar(r - m.w, 0.08) : 1.0); }
     return c;
   }
@@ -133,32 +139,32 @@ const MASK = (tree) => /* glsl */`
     if (uMany == 0) { gl_FragColor = vec4(vec3(1.0 - smoothstep(0.30, 0.5, length(u - 0.5))), 1.0); return; } // a lamp
     vec4 a = uBack * vec4(u * 2.0 - 1.0, -1.0, 1.0), b = uBack * vec4(u * 2.0 - 1.0, 1.0, 1.0); vec3 p = a.xyz / a.w, d = b.xyz / b.w - p; float most = 0.0;
     for (int i = 0; i < ${PANES}; i++) {
-      if (i >= uMany) break; vec4 w = uAt[i], k = uHow[i]; vec2 at; float way = k.x < 0.5 ? d.z : k.x < 1.5 ? d.x : -d.x; if (way <= 0.0) continue;
-      if (k.x < 0.5) { vec3 q = p + d * ((${f(-D / 2 - DEEP)} - p.z) / d.z); at = vec2(q.x + ${f(W / 2)}, q.y); } else { vec3 q = p + d * (((k.x < 1.5 ? ${f(-W / 2 - DEEP)} : ${f(W / 2 + DEEP)}) - p.x) / d.x); at = vec2(${f(D / 2)} + (k.x < 1.5 ? -q.z : q.z), q.y); }
+      if (i >= uMany) break; vec4 w = uAt[i], k = uHow[i]; vec2 at; float way = k.x < 0.5 ? d.z : k.x < 1.5 ? d.x : -d.x; if (way <= 0.0) continue; float deep = k.y > 3.5 ? 0.4 : ${f(DEEP)}; // where its bars are
+      if (k.x < 0.5) { vec3 q = p + d * ((${f(-D / 2)} - deep - p.z) / d.z); at = vec2(q.x + ${f(W / 2)}, q.y); } else { vec3 q = p + d * (((k.x < 1.5 ? ${f(-W / 2)} - deep : ${f(W / 2)} + deep) - p.x) / d.x); at = vec2(${f(D / 2)} + (k.x < 1.5 ? -q.z : q.z), q.y); }
       at -= w.xy; if (abs(at.x) > w.z + 0.5 || abs(at.y) > w.w + 0.5) continue; float c = opening(at, w.zw, k, uMore[i]);
-      ${tree ? 'if (c > 0.0) { vec2 q = at + w.zw; c *= mix(1.0, tree(q * vec2(0.62, 0.52) + w.x * 0.37, q / w.zw * vec2(3.1, 4.0)), 0.92); }' : ''} most = max(most, c);
+      ${tree ? `if (c > 0.0) { bool left = k.x > 0.5 && k.x < 1.5; vec2 q = vec2(left ? -at.x : at.x, at.y) + w.zw; c *= mix(1.0, tree(q * vec2(0.62, 0.52) + ((left ? ${f(D)} - w.x : w.x) - ${f(usual)}) * 0.37, q / w.zw * vec2(3.1, 4.0)), 0.92); }` : ''} most = max(most, c);
     }
     gl_FragColor = vec4(vec3(most), 1.0);
   }`;
-const SIDES = ['back', 'left', 'right'], IS = ['sash', 'picture', 'tall', 'round'];
+const SIDES = ['back', 'left', 'right'], IS = ['sash', 'picture', 'tall', 'round', 'plain', 'steel'];
 
 /** The outside of a room of this light. `glaze` gives it other windows, and only that costs anything: what is painted, and how, is made once. */
 export class Outside {
   constructor(renderer, S, { time, city, tubes }) {
-    const { kind, signs } = S.outside, k = KINDS[kind]({ renderer, time, city, tubes, signs }); this.renderer = renderer; this.k = k; this.scene = new THREE.Scene(); this.live = k.live; k.once?.();
+    const { kind, signs } = S.outside, k = KINDS[kind]({ renderer, time, city, tubes, signs, own: S.window }); this.S = S; this.renderer = renderer; this.k = k; this.scene = new THREE.Scene(); this.live = k.live; k.once?.();
     this.uniforms = { uTime: time, uMap: { value: k.rt?.texture ?? null }, uRoom: { value: new THREE.Color() }, uSun: { value: 0 }, ...k.uniforms };
     // It leaves no depth behind: where it can be seen in the room is found out by drawing it once more (World.drawPane), and whether that is as far away as before would be up to the rounding.
     this.glass = new THREE.ShaderMaterial({ toneMapped: false, depthWrite: false, uniforms: this.uniforms, vertexShader: VERTEX, fragmentShader: `uniform sampler2D uMap; ${BEYOND} ${k.pars} void main() { vec3 o = beyond(); float on = abs(vP.z) > ${f(D / 2 + DEEP / 2)} ? vP.x : sign(vP.x) * (${f((W + D) / 2)} + vP.z); ${k.paint} }` });
     const all = () => Array.from({ length: PANES }, () => new THREE.Vector4()), tree = !!k.leaves;
-    this.mask = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, vertexShader: FLAT, uniforms: { uBack: { value: new THREE.Matrix4() }, uTime: time, uMap: this.uniforms.uMap, uSoft: { value: S.key.sun ? 0.1 : 0.55 }, uMany: { value: 0 }, uAt: { value: all() }, uHow: { value: all() }, uMore: { value: all() } }, fragmentShader: MASK(tree) });
+    this.mask = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, vertexShader: FLAT, uniforms: { uBack: { value: new THREE.Matrix4() }, uTime: time, uMap: this.uniforms.uMap, uSoft: { value: S.key.sun ? 0.1 : 0.55 }, uMany: { value: 0 }, uAt: { value: all() }, uHow: { value: all() }, uMore: { value: all() } }, fragmentShader: MASK(tree, S.window ? D / 2 + (S.window.from + S.window.to) / 2 : 0) });
   }
   /** Where the glass is. Without any, there is nothing to draw. */
   glaze(windows) {
-    const pos = [], on = [], idx = []; for (const q of windows) {
-      const way = outline(q, 0.1), o = pos.length / 3, put = (x, y) => { pos.push(...inRoom(q.side, q.at[0] + x, q.at[1] + y, -DEEP)); on.push(x, y, q.size[0] / 2 - 0.35, q.size[1] / 2 - 0.35); }; put(0, 0); for (const [x, y] of way) put(x, y); way.forEach((_, i) => idx.push(o, o + 1 + i, o + 1 + ((i + 1) % way.length)));
+    const pos = [], on = [], still = [], idx = []; for (const q of windows) {
+      const way = outline(q, 0.1), o = pos.length / 3, put = (x, y) => { pos.push(...inRoom(q.side, q.at[0] + x, q.at[1] + y, -DEEP)); on.push(x, y, q.size[0] / 2 - 0.35, q.size[1] / 2 - 0.35); still.push(own); }, own = stillOwn(this.S, q); put(0, 0); for (const [x, y] of way) put(x, y); way.forEach((_, i) => idx.push(o, o + 1 + i, o + 1 + ((i + 1) % way.length)));
     }
     const was = this.scene.children[0]; was?.geometry.dispose(); if (!windows.length) { was?.removeFromParent(); return; }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('on', new THREE.Float32BufferAttribute(on, 4)); g.setIndex(idx); g.computeBoundingSphere(); if (was) was.geometry = g; else this.scene.add(new THREE.Mesh(g, this.glass));
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('on', new THREE.Float32BufferAttribute(on, 4)); g.setAttribute('still', new THREE.Float32BufferAttribute(still, 1)); g.setIndex(idx); g.computeBoundingSphere(); if (was) was.geometry = g; else this.scene.add(new THREE.Mesh(g, this.glass));
   }
   /** What the light comes in by, or nothing if it is a lamp. */
   shade(windows) {

@@ -3,13 +3,12 @@
 import { useEffect, useLayoutEffect, useRef, type KeyboardEvent, type PointerEvent as Pointer } from 'react';
 import { footOf, marks } from '~/lounge/moving.js';
 import { radians, sizeOf, standing } from '~/lounge/places.js';
-import { PIECES } from '~/lounge/pieces.js';
 import type { Desk, Moves } from './moves';
+import { defOf } from './Pieces';
 import './moving.css';
 
 const Icon = ({ d }: { d: string }) => <svg viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg>;
 const LINES = 6, NEAR = 54, EDGE = 26, KNOB = 20; // lines there can be at once; pixels from the middle of a thing to its handle at least, from that to the edge of the picture, and to the thing it turns
-const flat = (t: { is: string }) => (PIECES as unknown as Record<string, { lies?: boolean }>)[t.is].lies;
 
 /** `turns`: whether what is chosen can be turned. */
 export function Over({ desk, moves, world, turns, name }: { desk: Desk; moves: Moves; world: { w: number; h: number; clear: { top: number; bottom: number }; outline(t: unknown): number[] | null; after?: (() => void) | null }; turns: boolean; name: string }) {
@@ -27,7 +26,7 @@ export function Over({ desk, moves, world, turns, name }: { desk: Desk; moves: M
     // before the thing, on the side it looks to, so it goes round with it
     const a = radians(t.deg!), h = (standing(doc, t) as { y: number }).y, far = Math.hypot(...sizeOf(t) as [number, number]) / 2 + 0.6, m = eye.spot([t.at[0], h, t.at[1]]), p = eye.spot([t.at[0] + Math.sin(a) * far, h, t.at[1] + Math.cos(a) * far]), dx = p[0] - m[0], dy = p[1] - m[1], n = Math.hypot(dx, dy) || 1, k = Math.max(1, NEAR / n);
     const x = m[0] + dx * k, y = m[1] + dy * k, within = (v: number, from: number, to: number) => Math.min(to - EDGE, Math.max(from + EDGE, v)), upon = (x: number, y: number) => box![0] - KNOB < x && x < box![2] + KNOB && box![1] - KNOB < y && y < box![3] + KNOB;
-    if (box && !flat(t)) {
+    if (box && !defOf(t).lies) {
       // not on the thing itself: farther out that way, or else below it, beside it or above, whatever there is room for, and in the corner that is nearest if it fills the picture
       let out = 0; while (upon(x + dx / n * out, y + dy / n * out) && out < 600) out += 4; const [l, u, r, d] = box, mid = (l + r) / 2;
       const free = [[x + dx / n * out, y + dy / n * out], [mid, d + KNOB + 2], [r + KNOB + 2, m[1]], [l - KNOB - 2, m[1]], [mid, u - KNOB - 2]].find(([x, y]) => x === within(x, 0, world.w) && y === within(y, top, end))

@@ -20,14 +20,29 @@ export function within({ is, at, size, ...q }, [along, up]) {
 export const areaOf = (q) => q.size[0] * q.size[1] * (q.is === 'round' ? Math.PI / 4 : 1) - (q.is === 'tall' ? arch(q) * q.size[0] * (1 - Math.PI / 4) : 0);
 /**
  * How it is divided: so many panes across and down. A sash window has `down` in each of its two halves, and a tall one over its whole width and up to its arch, with so many spokes in that. In a wide picture
- * window two posts stand `post` from its middle, and in a round one there are `spokes`, and a ring round the middle if it is large enough.
+ * window two posts stand `post` from its middle, and in a round one there are `spokes`, and a ring round the middle if it is large enough. A plain one has a grid, that gets calmer the wider it is, and one of steel
+ * only has uprights: both as in the walls that a light comes with (shells.js).
  */
 export function panes({ is, size: [w, h], ...q }) {
   const fit = (long, one, most) => clamp(Math.round(long / one), 1, most);
   if (is === 'sash') return { across: fit(w, 3.1, 7), down: fit(h / 2, 3.6, 4) }; if (is === 'picture') return { post: w >= 14 && w > h ? w * 0.27 : 0 };
   if (is === 'tall') { const across = 2 * fit(w / 2, 2.7, 5); return { across, down: fit(h - arch({ is, size: [w, h], ...q }), 3.7, 6), spokes: across < 4 ? 2 : 4 }; }
+  if (is === 'plain') return { across: fit(w, 4.7, 6), down: fit(h, w > 12 ? 8.5 : 5.1, 4) }; if (is === 'steel') return { across: fit(w, 4.9, 6), down: 1 };
   const d = Math.min(w, h); return { spokes: d < 8.5 ? 4 : 8, ring: d < 6 ? 0 : d < 8.5 ? 0.3 : 0.36 };
 }
+
+// ---------- the one a light comes with ----------
+/** The window that belongs to a kind of light, written as any other: this is what it turns into once somebody takes it. shells.js counts from the middle of the room, and along the left wall to the front. */
+export function ownOf({ window: q }) {
+  if (!q) return null; const mid = (q.from + q.to) / 2, tidy = (list) => list.map((v) => Math.round(v * 1000) / 1000);
+  return { is: q.down > 1 ? 'plain' : 'steel', side: q.side, at: tidy([q.side === 'back' ? W / 2 + mid : D / 2 + (q.side === 'left' ? -mid : mid), (q.low + q.high) / 2]), size: tidy([q.to - q.from, q.high - q.low]), ...(q.down < 2 && { tint: '#0b0d10' }) };
+}
+const NEAR = 4;
+/** How much this is still that window, from 1 to 0: where it was, the light and what one sees through it are as they always were, and they become those of the others on the first steps away from there. So nobody
+ * who only touches it sees the room change. */
+export function stillOwn(S, q) { const o = ownOf(S); return !o || o.is !== q.is || o.side !== q.side ? 0 : clamp(1 - Math.hypot(...[0, 1].flatMap((i) => [o.at[i] - q.at[i], o.size[i] - q.size[i]])) / NEAR, 0, 1); }
+// From one light to another. What isn't a number can't be mixed, and is that of the nearer one.
+const mix = (a, b, k) => (typeof b === 'number' ? a + (b - a) * k : Array.isArray(b) ? b.map((v, i) => mix(a[i] ?? v, v, k)) : b && typeof b === 'object' ? Object.fromEntries(Object.entries(b).map(([n, v]) => [n, mix(a[n] ?? v, v, k)])) : k < 0.5 ? a : b);
 
 // ---------- what light comes in ----------
 export const DEEP = 1.05; // from the wall to the glass
@@ -51,6 +66,10 @@ export const areas = (windows) => windows.reduce((sum, q) => { sum[q.side] += ar
  * `through` says whether it comes in by the windows: without any, and where the light of the room is its own, it is a lamp somewhere over us.
  */
 export function lightOf(S, windows) {
+  const own = windows.length === 1 && S.window ? stillOwn(S, windows[0]) : 0, now = lightBy(S, windows); if (!own) return now; const { key, fill, env } = S, was = { key: { penumbra: 0.4, ...key }, fill, env };
+  return { ...now, ...(own === 1 ? was : mix({ key: now.key, fill: now.fill, env: now.env }, was, own)) };
+}
+function lightBy(S, windows) {
   const a = areas(windows), all = a.back + a.left + a.right, east = a.right > a.left || (a.right === a.left && !!S.key.pane), to = east ? 1 : -1, open = S.outside.light && all > 0;
   if (!open) return { key: S.bare?.key ?? S.key, fill: fillOf(S, windows, all), env: envOf(S, windows, all), through: false, east };
   const { side, behind, corner = behind } = S.outside.light, [x, y, z] = !a.back ? side : a.left || a.right ? corner : behind, from = [to * x, y, z], lit = windows.filter((q) => shines(q.side, from));
