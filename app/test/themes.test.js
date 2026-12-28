@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { contrast, lch, mix } from '../src/lib/colour.ts';
-import { FINISHES, THEMES, THEME_IDS, codeOf, paper, readLook, tones } from '../src/lib/looks.ts';
+import { FINISHES, MODELS, THEMES, THEME_IDS, codeOf, paper, readLook, tones, withModel } from '../src/lib/looks.ts';
 import { home, suite } from './device.js';
 import { app, own, signIn, somebody, until } from './steps.js';
 
@@ -20,6 +20,24 @@ test('a look is read back from its code, and nothing else is read as one', () =>
   assert.equal(codeOf('night', look.changes), code);
   assert.equal(readLook('night-black-dark').code, 'night', 'what is as it was isn’t a change');
   for (const bad of [undefined, null, 7, {}, '', 'nope', 'Night', 'night-', 'night--dark', 'night-dark-light', 'night-r12345', 'night-r1234567', 'night-rGGGGGG', 'night-r7a3b2c-r7a3b2c', 'night-url(x)', 'night-r7a3b2c;color:red', '<img src=x>', '__proto__', 'constructor', 'night-constructor', 'night-__proto__', ' night', 'night walnut', `night${'-dark'.repeat(80)}`]) assert.equal(readLook(bad), null, String(bad));
+});
+
+test('which player it is is a part of the code, and one that is chosen brings what it is at its best in', () => {
+  assert.equal(readLook('night-other'), null); MODELS.other = { name: 'Other', finish: 'ivory' };
+  try {
+    const { code, model, finish } = readLook('night-other'); assert.deepEqual([code, model, finish], ['night-other', 'other', 'black'], 'by itself it changes nothing else');
+    assert.equal(readLook('night-light-dffb347-walnut-other-r7a3b2c').code, 'night-r7a3b2c-other-walnut-dffb347-light');
+    assert.equal(readLook('night-classic').code, 'night'); assert.equal(readLook('night-walnut').model, 'classic', 'as in every code there was before');
+    for (const bad of ['other', 'night-other-other', 'night-other-classic', 'night-Other', 'night-others', 'night-model']) assert.equal(readLook(bad), null, bad);
+    const then = (from, model) => { const l = readLook(from); return codeOf(l.theme, { ...l.changes, ...withModel(l, model) }); };
+    assert.equal(then('night', 'other'), 'night-other-ivory'); assert.equal(then('night-other-ivory', 'classic'), 'night', 'and back');
+    assert.equal(then('night-walnut', 'other'), 'night-other-walnut', 'what somebody chose stays'); assert.equal(then('night-other-walnut', 'classic'), 'night-walnut');
+  } finally { delete MODELS.other; }
+});
+
+test('light letters have a plate behind them on whatever is light or coloured', () => {
+  for (const finish of ['white', 'jelly', 'cobalt', 'ivory', 'grey', 'mint', 'yellow', 'red']) assert.equal(readLook(`studio-${finish}`).plate, '#101113', finish);
+  for (const finish of ['black', 'piano']) assert.equal(readLook(`studio-${finish}`).plate, undefined, finish);
 });
 
 const records = ['#000000', '#ffffff', '#ff0000', '#00ff00', '#0000ff', '#ffff00', '#ff00ff', '#00ffff', '#808080', '#7f97ad', '#120f10', '#f4f1e8'];
@@ -139,6 +157,22 @@ suite('looks', (it) => [
       const { name, pass } = await a.page.evaluate(() => { const look = document.querySelector('.look:has(:checked)'), r = document.createRange(), box = ({ left, right, top, bottom }) => ({ left, right, top, bottom }); r.selectNodeContents(look.querySelector('.view + span')); return { name: box(r.getBoundingClientRect()), pass: box(look.querySelector('.pass').getBoundingClientRect()) }; });
       assert.ok(pass.top >= name.bottom || pass.left >= name.right, `${width}: ${JSON.stringify({ name, pass })}`);
     }
+  }),
+  it('another player is chosen from pictures of them, also with the keyboard, and comes in what suits it', async ({ s, on }) => {
+    const ada = await s.member('Ada'), a = await on({ as: ada }), { page } = a, save = page.getByRole('button', { name: 'Save', exact: true });
+    // one more than there are, which looks like the first
+    const more = (file, from, to) => page.route(file, async (r) => { const there = await r.fetch(), body = await there.text(); assert.ok(body.includes(from), file); await r.fulfill({ response: there, body: body.replace(from, to) }); });
+    await more('**/src/lib/looks.ts*', 'MODELS = {', "MODELS = { other: { name: 'Other', finish: 'ivory' },"); await more('**/src/cd/models/index.js*', 'BUILD = {', 'BUILD = { other: classic,');
+    await page.route('**/looks/models/other.webp', async (r) => r.fulfill({ response: await r.fetch({ url: `${home}/looks/models/classic.webp` }) }));
+    await page.goto(`${home}/settings`); await page.click('text=Make your own');
+    const players = page.getByRole('radiogroup', { name: 'Player' }), of = page.getByRole('radiogroup', { name: 'Made of' }), is = async (code, model, finish) => { await dressed(a, code); assert.equal(await page.evaluate(() => __cd.player.model), model); assert.equal(await of.getByRole('radio', { name: finish, exact: true }).isChecked(), true); };
+    await is('studio', 'classic', 'Aluminium'); assert.equal(await players.getByRole('radio', { name: 'Classic' }).isChecked(), true);
+    assert.ok(await players.locator('img').evaluateAll((all) => Promise.all(all.slice(0, 2).map((i) => i.decode().then(() => i.naturalWidth === 224)))).then((all) => all.every(Boolean)));
+    await pick(a, 'Other'); await is('studio-other-ivory', 'other', 'Ivory');
+    await page.keyboard.press('ArrowRight'); await page.waitForFunction(() => document.activeElement.name === 'model' && __cd.player.model !== 'other'); await page.keyboard.press('ArrowLeft'); await is('studio-other-ivory', 'other', 'Ivory');
+    await pick(a, 'Classic'); await is('studio', 'classic', 'Aluminium');
+    await pick(a, 'Red'); await pick(a, 'Other'); await is('studio-other-red', 'other', 'Red');
+    await save.click(); await page.getByRole('radio', { name: 'Your Studio' }).waitFor(); await until(async () => await keptBy(s, ada) === 'studio-other-red studio-other-red');
   }),
   it('one is passed on, and seen before it is taken', async ({ s, on }) => {
     const ada = await s.member('Ada'), a = await on({ as: ada, at: '/settings' });

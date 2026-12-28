@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLive } from '~/lib/live';
 import { keep, tryOn, worn } from '~/lib/look';
-import { FINISHES, THEMES, THEME_IDS, codeOf, isOwn, nameOf, readLook, type Changes, type Finish, type Look } from '~/lib/looks';
+import { FINISHES, MODELS, MODEL_IDS, THEMES, THEME_IDS, codeOf, isOwn, nameOf, readLook, withModel, type Changes, type Finish, type Look } from '~/lib/looks';
 import { picture } from '~/lib/player';
 import { isApp } from '~/lib/server';
 import { say } from '~/lib/use';
@@ -53,7 +53,7 @@ export function Picture({ look }: { look: Look }) {
   return <canvas className="view" ref={canvas} aria-hidden="true" />;
 }
 
-const SWATCH: Record<Finish, string> = { aluminium: '#cfd0d4', black: '#33343a', white: '#f4f3ef', walnut: '#7a4b2c', concrete: '#a3a29d', jelly: '#8fd3e4', piano: '#0b0c0e', cobalt: '#1d1ff2' };
+const SWATCH: Record<Finish, string> = { aluminium: '#cfd0d4', black: '#33343a', white: '#f4f3ef', walnut: '#7a4b2c', concrete: '#a3a29d', jelly: '#8fd3e4', piano: '#0b0c0e', cobalt: '#1d1ff2', ivory: '#ece2c8', grey: '#8f8f8b', mint: '#a3d8c3', yellow: '#f6c80a', red: '#c4170f' };
 
 const readIn = (linkOrCode: string) => readLook(linkOrCode.trim().split('/').at(-1));
 
@@ -70,8 +70,9 @@ function Make({ from, done }: { from: Look; done(): void }) {
       <Picture look={look} />
       <div>
         <label className="row"><span>Room</span><input type="color" autoFocus value={look.changes.room ?? theme.room} onChange={(e) => change({ room: e.target.value })} /></label>
-        <div className="row" role="radiogroup" aria-label="Player">
-          <span>Player</span>
+        <Players look={look} pick={change} />
+        <div className="row" role="radiogroup" aria-label="Made of">
+          <span>Made of</span>
           <div className="finishes">
             {(Object.keys(FINISHES) as Finish[]).map((f) => <input key={f} type="radio" name="finish" title={FINISHES[f]} aria-label={FINISHES[f]} style={{ background: SWATCH[f] }} checked={f === look.finish} onChange={() => change({ finish: f })} />)}
           </div>
@@ -84,6 +85,25 @@ function Make({ from, done }: { from: Look; done(): void }) {
           <Job className="cta" job={save}>Save</Job><button className="cta quiet" type="button" onClick={done}>Cancel</button>
           {isOwn(from) && <Job className="text-btn" job={async () => { await keep(readLook(from.theme)!, mine.filter((m) => m.code !== from.code)); done(); }}>Remove</Job>}
         </div>
+      </div>
+    </div>
+  );
+}
+
+// Which player it is. There are more than fit, so they are a row that goes on at the side; the one that is chosen is brought into sight.
+function Players({ look, pick }: { look: Look; pick(c: Changes): void }) {
+  const row = useRef<HTMLDivElement>(null);
+  useEffect(() => { const r = row.current!, l = r.querySelector<HTMLElement>(':checked')!.parentElement!, over = Math.min(0, l.offsetLeft - 40 - r.scrollLeft) || Math.max(0, l.offsetLeft + l.offsetWidth + 40 - r.scrollLeft - r.clientWidth); if (over) r.scrollLeft += over; }, [look.model]);
+  return (
+    <div className="players">
+      <div className="row"><span>Player</span></div>
+      <div role="radiogroup" aria-label="Player" ref={row}>
+        {MODEL_IDS.map((m) => (
+          <label key={m}>
+            <input type="radio" name="model" checked={m === look.model} onChange={() => pick(withModel(look, m))} />
+            <img src={`/looks/models/${m}.webp`} alt="" width={224} height={140} loading="lazy" draggable={false} /><span>{MODELS[m].name}</span>
+          </label>
+        ))}
       </div>
     </div>
   );

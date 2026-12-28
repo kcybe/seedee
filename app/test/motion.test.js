@@ -1,7 +1,10 @@
 // The discs and the player: nothing goes through anything and nothing jumps (motion.js).
 import assert from 'node:assert/strict';
 import { suite } from './device.js';
+import { MODEL_IDS } from '../src/lib/looks.ts';
 import { JOLT, TALL, WIDE, first, room, see, settled } from './motion.js';
+
+const FEW = 4, some = Array.from({ length: Math.ceil(MODEL_IDS.length / FEW) }, (_, i) => MODEL_IDS.slice(i * FEW, (i + 1) * FEW)); // so many players to a page, that several can be tried side by side
 
 suite('motion', (it) => [
   it('what is solid is as big as what is drawn, and one thing in another is noticed', async (on) => {
@@ -41,6 +44,10 @@ suite('motion', (it) => [
       await does.visit('one', 12); does.cut('a visitor'); __cd.openShelf(); does.go(1); does.eject(); does.cut('which leaves from the shelf'); await does.load(0); does.eject(); does.cut('disc 1');
     });
   }),
+  ...some.flatMap((models) => [['', WIDE], [' on a phone', TALL]].map(([where, viewport]) => it(`a disc goes into every player and comes out of it${where}: ${models.join(', ')}`, async (on) => {
+    const a = await settled(on, { viewport }, 3);
+    await see(a, async (models) => { for (const m of models) { await does.wears(m); does.cut(`${m} is put there`); await does.load(1); does.cut(`${m}, a disc goes in`); does.eject(); does.cut(`${m}, it comes out`); } }, models);
+  }))),
   it('one disc, and two', async (on) => {
     for (const n of [1, 2]) { const a = await settled({ ...on, s: { ...on.s, member: async () => on.ada ??= await on.s.member('Ada') } }, {}, n); await see(a, async (n) => { for (let i = 0; i < n; i++) { await does.load(i); does.cut(`disc ${i + 1} of ${n} goes in`); if (n > 1 && !i) { await does.load(1, 12); does.cut('the other one instead'); } does.eject(); does.cut(`disc ${i + 1} of ${n} comes out`); } }, n); }
   }),

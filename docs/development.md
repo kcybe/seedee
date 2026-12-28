@@ -124,9 +124,17 @@ It holds every solid in the room against every other, 120 times a second, and sa
 
 `app/src/cd/sounds/make.py` makes the sounds of the shelf and the player again. They are clicks like those of an iPod's wheel, made in code, with public-domain recordings of drums behind the bigger ones.
 
-## Rooms
+## Rooms and players
 
 To add a look that everybody gets, put it in `app/src/lib/looks.ts`, then run `node scripts/look-pictures.mjs` in `app/` for its picture.
+
+A player is a function in `app/src/cd/models/`, which puts one together with the kit beside it (`kit.js`): a body of any outline, a lid or none, the display, the six keys, and whatever else it is to have. Add it to `index.js` there and to `MODELS` in `looks.ts`, take its picture with `node scripts/look-pictures.mjs` and its name, and run this:
+
+```sh
+node --test test/models.test.js test/motion.test.js
+```
+
+It tries every player there is: whether its keys can be reached and its display is in sight, whether it can be made of anything, and whether a disc goes in and comes out again without touching it.
 
 ## Logo and icons
 
