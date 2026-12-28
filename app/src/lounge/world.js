@@ -328,7 +328,7 @@ export class World {
   }
   // Look round by so much of the picture, and come nearer.
   turn(dx, dy) {
-    if (this.close > 0.5) return this.slide(dx, dy); const v = this.roomView(), wide = v.h * this.w / this.h, loose = clamp((32 - wide) / 2, 0, 9) + 7 * this.aim.near, far = this.deco ? Math.max(loose, v.aside) : loose, a = this.aim, k = loose > 1 ? 0.35 : 1;
+    if (this.nigh) return this.slide(dx, dy); const v = this.roomView(), wide = v.h * this.w / this.h, loose = clamp((32 - wide) / 2, 0, 9) + 7 * this.aim.near, far = this.deco ? Math.max(loose, v.aside) : loose, a = this.aim, k = loose > 1 ? 0.35 : 1;
     a.az = clamp(a.az - dx * 34 * k, -13, 13); a.el = clamp(a.el + (this.deco ? this.#nod(dy, v) : dy) * 16, -5, 8); a.x = clamp(a.x - dx * wide * 0.9, -far, far); this.wake?.();
   }
   // While one decorates one can look up as far as the walls go, and down to the front of the floor. Something for a wall lets one do that at once; otherwise the eye goes higher or lower first, as ever.
@@ -339,9 +339,9 @@ export class World {
     const most = (dy > 0 ? 8 - a.el : -5 - a.el) / 16; if (Math.abs(dy) <= Math.abs(most)) return dy; go(dy - most, -DOWN, v.top); return most;
   }
   // The same for something that is held at the edge of the picture: along the walls for what hangs, and over the floor for all else.
-  drift(dx, dy) { const v = this.roomView(), a = this.aim; if (dx) this.turn(dx, 0); a.up = this.chosen?.side ? clamp(a.up + dy * v.h, 0, v.top) : clamp(a.up + dy * v.h, -DOWN, Math.max(0, a.up)); this.wake?.(); }
+  drift(dx, dy) { if (this.nigh) return this.slide(dx, dy); const v = this.roomView(), a = this.aim; if (dx) this.turn(dx, 0); a.up = this.chosen?.side ? clamp(a.up + dy * v.h, 0, v.top) : clamp(a.up + dy * v.h, -DOWN, Math.max(0, a.up)); this.wake?.(); }
   // How it is looked at right now. Whatever goes by places in the picture has to be asked again when this is another.
-  get sight() { const l = this.look; return [l.az, l.el, l.x, l.near, l.up, l.deco, l.sway, l.rise, this.faces, this.w, this.h].join(); }
+  get sight() { const l = this.look; return [l.az, l.el, l.x, l.near, l.up, l.along, l.into, l.zoom, l.deco, l.sway, l.rise, this.close, this.faces, this.w, this.h].join(); }
   #boxOf(t) {
     const o = t === this.doc.board ? this.board : t.is ? this.furniture.get(t) : this.ledge, def = PIECES[t.is]; if (!o) return null; const b = new THREE.Box3().setFromObject(o);
     if (def?.wall && t.side === 'back') { const [w, h] = sizeOf(t); b.min.set(o.position.x - w / 2, o.position.y - h / 2, BACK); b.max.set(b.min.x + w, b.min.y + h, BACK + 1); } else if (def?.hangs) b.max.y = Math.min(b.max.y, def.hangs + def.high / 2); // without what it throws on the wall, or hangs by
@@ -353,7 +353,7 @@ export class World {
   // Turns the eye as little as it takes for a thing to be in sight, or as near the middle as it gets, and steps back if one had come too close for that. Gives how much of it can be seen then.
   // As long as so much of it is in sight as `enough` says, the eye stays.
   seek(t, middle = false, enough = 0.97) {
-    const o = t === this.doc.board ? this.board : t.is ? this.furniture.get(t) : this.ledge, b = this.#boxOf(t); if (!b) return 0; const { look, aim, clear, close } = this; this.close = 0; const was = { ...look }, from = { ...aim };
+    if (this.nigh) return this.#beside(t, enough); const o = t === this.doc.board ? this.board : t.is ? this.furniture.get(t) : this.ledge, b = this.#boxOf(t); if (!b) return 0; const { look, aim, clear, close } = this; this.close = 0; const was = { ...look }, from = { ...aim };
     const corners = this.#corners(b); let best = null;
     const part = (at, start, end) => { const a = (Math.min(...at) - start) / (end - start), b = (Math.max(...at) - start) / (end - start); return clamp((Math.min(b, 0.98) - Math.max(a, 0.02)) / Math.min(0.96, Math.max(0.001, b - a)), 0, 1); }; // how much of it is within the picture, and not under what lies over that
     const test = (to) => {
@@ -378,19 +378,27 @@ export class World {
   }
   // Close by there is nothing to turn. Whoever furnishes goes along the sideboard and over it, and comes nearer or steps back until there is all of it.
   slide(dx, dy) {
-    if (!this.deco) return; const a = this.aim, v = this.shelfView(a), { w, d } = BOARD, k = Math.sin(v.el * DEG); a.along = clamp(a.along - dx * v.h * this.w / this.h, -w / 2, w / 2); a.into = clamp(a.into - dy * v.h / Math.max(0.3, k), -d / 2, d / 2); this.wake?.();
+    if (!this.deco) return; const a = this.aim, v = this.shelfView(a), wide = v.h * this.w / this.h, deep = v.h / Math.max(0.3, Math.sin(v.el * DEG)), most = (size, seen) => Math.max(0, (size - seen) / 2 + 1.5); // no farther than one sees its end well
+    a.along = clamp(a.along - dx * wide, -most(BOARD.w, wide), most(BOARD.w, wide)); a.into = clamp(a.into - dy * deep, -most(BOARD.d, deep), most(BOARD.d, deep)); this.wake?.();
   }
+  /** Whether one is close to it, or on the way there. */
+  get nigh() { return (this.way?.to ?? this.close) > 0.5; }
   /** How far to both sides of the middle of the picture one sees of it. */
   get wide() { return this.shelfView({ ...this.aim, along: 0 }).h * this.w / this.h / 2; }
-  // Goes along until something that stands on it is in the picture. Of what is nearer to us than its middle one sees less to both sides.
-  toward(t) {
-    const { aim } = this, v = this.shelfView({ ...aim, along: 0 }), [u, z] = this.onBoard(standing(this.doc, t)), half = this.wide * (1 - (z - this.onBoard(v)[1]) * v.tan / v.h) * 0.94 - Math.hypot(...sizeOf(t)) / 2;
-    aim.along = half <= 0 ? u : clamp(aim.along, u - half, u + half); this.wake?.();
+  // Goes along until something that stands on it is in the picture, unless as much of it is as `enough` says.
+  #beside(t, enough) {
+    const { look, aim, clear, close, w, h } = this, was = { ...look }, bottom = h - clear.bottom, off = (a, b, from, to) => (b - a > to - from ? (from + to - a - b) / 2 : Math.max(0, from - a) - Math.max(0, b - to)); this.close = 1; let all = 0;
+    // what stands nearer to us goes by faster, so it takes a few times to be right
+    for (let i = 0; i < 6; i++) {
+      Object.assign(look, aim); this.see(false); const at = this.outline(t); if (!at) break; const [l, u, r, d] = at, part = (a, b, from, to) => clamp((Math.min(b, to) - Math.max(a, from)) / Math.max(1, b - a), 0, 1); all = part(l, r, 0, w) * part(u, d, clear.top, bottom);
+      if (!i && all >= enough) break; const dx = off(l, r, w * 0.03, w * 0.97), dy = off(u, d, clear.top, bottom); if (Math.abs(dx) + Math.abs(dy) < 1) break; this.slide(dx / w, dy / h);
+    }
+    Object.assign(look, was); this.close = close; this.see(false); this.stir(); return all;
   }
   // As seen from the middle of the sideboard, and turned as it is: along it, and to the front.
   onBoard({ x, z }) { const b = boardAt(this.doc), c = Math.cos(b.ry), s = Math.sin(b.ry); return [(x - b.x) * c - (z - b.z) * s, (x - b.x) * s + (z - b.z) * c]; }
   nearer(by) {
-    if (this.close > 0.5) { if (this.deco) { const a = this.aim, one = this.shelfView({ ...a, zoom: 0 }).h, all = (BOARD.w + 1) / (this.w / this.h); a.zoom = clamp(a.zoom + by * 1.6, Math.min(0, Math.max(-1.6, Math.log2(one / all))), 1); this.wake?.(); } return; }
+    if (this.nigh) { if (this.deco) { const a = this.aim, one = this.shelfView({ ...a, zoom: 0 }).h, all = (BOARD.w + 1) / (this.w / this.h); a.zoom = clamp(a.zoom + by * 1.6, Math.min(0, Math.max(-1.6, Math.log2(one / all))), 1); this.slide(0, 0); } return; }
     this.aim.near = clamp(this.aim.near + by, 0, 1); this.turn(0, 0); }
   shelfView(l = this.look) {
     const tall = this.w < this.h * 0.95, b = boardAt(this.doc), v = tall ? { y: 0.62, z: -0.9, el: 16, h: 4.3, w: 2.15, most: 5.1 } : { y: 0.40, z: -0.9, el: 15.5, h: 3.3, w: 3.7, most: 7.2 }, c = Math.cos(b.ry), s = Math.sin(b.ry), px = SPOT.player[0] + l.along, pz = SPOT.player[1] + v.z + l.into + 0.5 * l.deco, a = this.w / this.h;

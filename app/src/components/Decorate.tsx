@@ -27,7 +27,7 @@ export interface World {
   w: number; h: number; readonly wide: number; deco?: boolean; aim: { deco: number; x: number; up: number; along: number; into: number; zoom: number }; look: { x: number }; order?: string[];
   show(doc: unknown, ids: string[]): void; place(but?: { thing: unknown; lift: number } | null): void; choose(t: unknown, bad?: boolean): void; pick(x: number, y: number): { thing: Thing } | null; picks(x: number, y: number): { thing: Thing; part?: string }[];
   onFloor(x: number, y: number): Point | null; eye: Eye; before?: (() => void) | null; after?: (() => void) | null;
-  turn(dx: number, dy: number): void; drift(dx: number, dy: number): void; nearer(by: number): void; seek(t: unknown, middle?: boolean, enough?: number): number; outline(t: unknown): number[] | null; readonly sight: string; calm: boolean; toward(t: unknown): void; clear: { top: number; bottom: number }; wake?: () => void;
+  turn(dx: number, dy: number): void; drift(dx: number, dy: number): void; nearer(by: number): void; seek(t: unknown, middle?: boolean, enough?: number): number; outline(t: unknown): number[] | null; readonly sight: string; calm: boolean; clear: { top: number; bottom: number }; wake?: () => void;
 }
 
 const shells = SHELLS as unknown as Record<string, { name: string; look: string; wall: string; dark: boolean; places: string[] }>, rooms = ROOMS as unknown as Record<string, { name: string; line: string; style?: string; room: Room }>, records = byId as Record<string, { id: string; title: string; artist: string }>;
@@ -44,7 +44,6 @@ type Spot = { at: Cell; deg?: number };
 
 // ---------- what is done to the room ----------
 // Where a new piece may go when it couldn't be seen in the middle: first in front of what is there, and at the back last. In the measures of the room.
-const LOW = '(max-height: 500px) and (min-width: 701px)'; // a phone on its side: there the row lies over the room (moving.css has it too)
 const ON = [[0, 0], [-0.3, 0], [0.3, 0], [0, 0.3], [0, -0.3], [-0.38, 0.3], [0.38, 0.3], [-0.38, -0.3], [0.38, -0.3]]; // parts of a table, from its middle
 const BY = [[1.95, 0.9], [-2.1, 0.9], [3.2, 1.2], [-3.4, 1.4], [0, 2], [3, -0.4], [-2.85, -0.35], [4.5, 0.6], [5.6, 0.2], [6.6, 0.4], [-4.7, 1.5], [-6, 1.5]]; // on the sideboard: beside the player first, where they are seen from close by
 const AROUND = [[0, 5], [-6, 4], [6, 4], [0, 9], [-7, 9], [7, 9], [-11, 3], [11, 3], [-12, 9], [12, 9], [-6, -3], [6, -3], [-12, -5], [12, -5]];
@@ -117,7 +116,7 @@ class Work {
     if (next.done) { this.tell(this.near ? 'There’s no room left on the sideboard' : d.wall ? 'There’s no room left on the wall' : `There’s no room for ${d.lies ? 'another rug' : 'it'}`); return false; }
     const spots = [next.value]; let best: { seen: number; at: Spot } | null = null;
     // it faces the room from whichever side it stands at
-    const look = ({ at, deg }: Spot) => { t.at = at; if (!d.wall) t.deg = deg; const on = d.tops && topOver(this.doc, at) === this.doc.board; if (!on && t.deg === 90 && at[0] > W / 2 + 6 && !trouble(this.doc, t, { deg: 270 })) t.deg = 270; world.place(); if (this.near) { world.toward(t); return 1; } Object.assign(world.aim, aim); return world.seek(t); };
+    const look = ({ at, deg }: Spot) => { t.at = at; if (!d.wall) t.deg = deg; const on = d.tops && topOver(this.doc, at) === this.doc.board; if (!on && t.deg === 90 && at[0] > W / 2 + 6 && !trouble(this.doc, t, { deg: 270 })) t.deg = 270; world.place(); Object.assign(world.aim, aim); return world.seek(t); };
     this.into(t); for (let i = 0; i < 12 && spots[i]; i++) { const at = spots[i], seen = look(at); if (!best || seen > best.seen + 0.05) best = { seen, at }; if (seen > 0.7) break; this.out(t); const n = all.next(); this.into(t); if (!n.done) spots.push(n.value); } if (t.at !== best!.at.at) look(best!.at);
     this.commit(before); this.sel = t; world.choose(t); this.again(); const on = topOver(this.doc, t.at) as Thing | undefined; this.tell(d.tops && on && !t.side ? `${d.name} added, on ${low(its(on))}` : `${d.name} added`, true); return true;
   }
@@ -210,7 +209,7 @@ export function Decorate({ world, doc, mine, change, done, tray, near = false, r
   const [placing, setPlacing] = useState(false); // "Move" is on: what is chosen goes where one taps
   useEffect(() => setPlacing(false), [sel]);
   // From close by there is only the sideboard and what stands on it. For anything else one goes back into the room first.
-  const closer = () => { w.settle(); setPlacing(false); if (!little) w.choose(null); setTab('pieces'); setAll(flat.matches); reach?.(1); if (little) world.toward(sel); }, away = () => { if (!near) return; w.settle(); w.near = false; reach?.(0); };
+  const closer = () => { w.settle(); setPlacing(false); if (!little) w.choose(null); setTab('pieces'); setAll(flat.matches); reach?.(1); if (little) world.seek(sel); }, away = () => { if (!near) return; w.settle(); w.near = false; reach?.(0); };
   const place = (on: boolean) => { setPlacing(on); if (on) { moves.named(); tell('Tap where it should go'); } };
 
   useEffect(() => {
@@ -238,7 +237,7 @@ export function Decorate({ world, doc, mine, change, done, tray, near = false, r
   useLayoutEffect(() => { if (all) again(); }, []); // they go over the room, which wasn't there yet when they were asked for
 
   // What lies over the picture, so that nothing one needs to see is put under it.
-  useLayoutEffect(() => { const t = foot.current!.querySelector('.deco-tray')!, bottom = matchMedia(LOW).matches ? Math.max(0, floor.current!.getBoundingClientRect().bottom - t.getBoundingClientRect().top) : 0; world.clear = { top: small ? 52 : 0, bottom }; });
+  useLayoutEffect(() => { const t = foot.current!.querySelector('.deco-tray')!, bottom = flat.matches ? Math.max(0, floor.current!.getBoundingClientRect().bottom - t.getBoundingClientRect().top) : 0; world.clear = { top: small ? 52 : 0, bottom }; });
 
   useEffect(() => { if (document.activeElement === document.body) floor.current?.focus({ preventScroll: true }); }); // what had the focus is gone
   const toTray = () => requestAnimationFrame(() => foot.current?.querySelector<HTMLElement>('.deco-tabs [aria-pressed=true]')?.focus({ preventScroll: true }));
@@ -335,7 +334,7 @@ export function Decorate({ world, doc, mine, change, done, tray, near = false, r
   const hand: Hand = {
     pull, pulled: () => { const was = pulled.current; pulled.current = false; return was; },
     add: (is, tint) => { if (!defs[is].tops) away(); if (!w.add(is, tint)) return; moves.named(); use(is); if (small) setAll(false); floor.current?.focus({ preventScroll: true }); },
-    go: (t) => { const on = moves.on(w.doc.board).includes(t); if (!on) away(); w.choose(t); moves.named(); if (w.near) world.toward(t); else world.seek(t, true); if (small) setAll(false); floor.current?.focus({ preventScroll: true }); },
+    go: (t) => { const on = moves.on(w.doc.board).includes(t); if (!on) away(); w.choose(t); moves.named(); world.seek(t, true); if (small) setAll(false); floor.current?.focus({ preventScroll: true }); },
     walls: () => { w.choose(null); setTab('walls'); setAll(false); toTray(); },
   };
 
@@ -354,7 +353,7 @@ export function Decorate({ world, doc, mine, change, done, tray, near = false, r
   // A thing in the room is chosen: the lines over the pieces are about it, and the pieces make way only for covers.
   const covers = !!sel && mine.length > 0 && (board || onWall || !!def?.holds), shown = sel && tab !== 'here' ? 'pieces' : tab;
   const on = sel ? moves.on(sel) : [];
-  const toRoom = near && <button type="button" className="chip leave" aria-label="Back to the room" onClick={() => { away(); again(); }}><Left /><span>{small ? 'Room' : 'Back to the room'}</span></button>;
+  const toRoom = near && !placing /* the arrows can be there */ && <button type="button" className="chip leave" aria-label="Back to the room" onClick={() => { away(); again(); }}><Left /><span>{small ? 'Room' : 'Back to the room'}</span></button>;
   const closeUp = reach && !near && (board || little) && <button type="button" className="deco-pill" onClick={closer}>Look from close by</button>;
   const ends = <>
     <button type="button" className="deco-plain" aria-label="Undo" title="Undo" aria-disabled={!w.past.length} onClick={() => w.undo()}><Icon d={UNDO} /></button>

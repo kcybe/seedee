@@ -11,7 +11,7 @@ interface Place { at: Cell; deg?: number; side?: string; size?: string; on: Line
 export interface Desk {
   doc: { board: Thing; things: Thing[]; shelf: Thing | null }; sel: Thing | null; readonly text: string;
   /** One is close to the sideboard, and only moves what stands on it. */ near: boolean;
-  world: { eye: Eye; readonly sight: string; w: number; h: number; calm?: boolean; drift(dx: number, dy: number): void; seek(t: unknown, middle?: boolean, enough?: number): number; place(but?: { thing: unknown; lift: number } | null): void; choose(t: unknown, bad?: boolean): void; picks(x: number, y: number): { thing: Thing; part?: string }[]; toward(t: unknown): void; wake?: () => void };
+  world: { eye: Eye; readonly sight: string; w: number; h: number; calm?: boolean; drift(dx: number, dy: number): void; seek(t: unknown, middle?: boolean, enough?: number): number; place(but?: { thing: unknown; lift: number } | null): void; choose(t: unknown, bad?: boolean): void; picks(x: number, y: number): { thing: Thing; part?: string }[]; wake?: () => void };
   state(): Map<Thing, Thing>; put(m: Map<Thing, Thing>): void; out(t: Thing): void; commit(before: string, same?: boolean): void; choose(t: Thing | null): void; again(): void; tell(s: string, seen?: boolean): void;
 }
 interface Defs { [is: string]: { name: string; wall?: boolean; lies?: boolean; tops?: boolean; top?: number } }
@@ -116,7 +116,7 @@ export class Moves {
   step(dx: number, dz: number, { far = false, on = false } = {}) {
     if (this.held?.up || this.spin) return; const { w, only } = this, t = w.sel, k = only ? (far ? FEEL.more : FEEL.small) : far ? FEEL.stride : FEEL.step, way = `${dx} ${dz}`; if (!t) return; const a = only ? radians(only.deg!) : 0, c = Math.cos(a), s = Math.sin(a), by = [(dx * c + dz * s) * k, (dz * c - dx * s) * k]; // as one sees it
     const past = !on && this.stuck?.t === t && this.stuck.way === way, before = w.text, got = nudge(w.doc, t, by, { past, only }) as { at: Cell; why: string | null; went: boolean }; this.stuck = null;
-    if (got.went) { this.set(t, got); w.commit(before, on); if (only) w.world.toward(t); this.show(); this.speak(t); return; }
+    if (got.went) { this.set(t, got); w.commit(before, on); this.show(); this.speak(t); return; }
     if (on) return; const more = !past && nudge(w.doc, t, by, { past: true, only }).went; if (more) this.stuck = { t, way }; w.tell(more ? `${got.why}. Once more goes past it.` : got.why ?? 'That’s as far as it goes');
   }
   /** To the next eighth, or by a little: to the left (1) or to the right (-1). */
