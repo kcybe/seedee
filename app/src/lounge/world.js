@@ -151,7 +151,7 @@ export class World {
   }
   // When it is let go, and whenever else the windows are others than before: holes, light, shadows and what mirrors itself, all as the document has it now. Where that has no word about windows, all is built as it was.
   glaze() {
-    const windows = windowsIn(this.doc); if (!windows) { if (this.shell.theirs) this.show(this.doc, this.ids); return; } this.shell.hang(windows); this.shell.light(windows); this.glazed = JSON.stringify(windows); this.letKept(); this.shine(); this.paper(); this.setLamps(); this.stir(true);
+    const windows = windowsIn(this.doc); if (!windows) { if (this.shell.theirs) this.show(this.doc, this.ids); return; } this.shell.hang(windows); this.shell.light(windows); this.glazed = JSON.stringify(windows); this.letKept(); this.shine(); this.paper(); const b = boardAt(this.doc); this.dim = this.lack(b); this.off = this.apart(b); this.setLamps(); this.stir(true);
   }
   // Where a wall is under a finger, as the document has places on it, and which window is there, unless something stands before it.
   wallAt(x, y) {
@@ -231,7 +231,7 @@ export class World {
     // how far to both sides of the player one has to see for what stands near it, and if little of the light of the room gets there, there is more of the look's
     this.beside = Math.max(0, ...riders(doc, doc.board).map((t) => { const [u, z] = this.onBoard(standing(doc, t)), r = Math.max(...sizeOf(t)) / 2; return Math.abs(u) - r < 2.6 ? (Math.abs(u) + r) / (1 - (z + 0.25) * TAN / 3.3) + 0.1 : 0; /* what is nearer to us is larger */ }));
     this.fore = riders(doc, doc.board).some((t) => { const [u, v] = this.onBoard(standing(doc, t)); return Math.abs(u) < 2 && v > 1.5; }) ? 1 : 0; // the name of the disc in front is written where that would be
-    this.dim = this.lack(b);
+    this.dim = this.lack(b); this.off = this.apart(b);
     this.setLamps(); this.stir();
   }
   // How much less light the front of the sideboard gets from the window or the large lamp than at the worst of the four places it had before it could stand anywhere: from 0 to 1.
@@ -239,6 +239,11 @@ export class World {
     const { from, to, angle } = this.shell.S.key, at = new THREE.Vector3(), k = new THREE.Vector3(...from), way = new THREE.Vector3(...to).sub(k).normalize();
     const lit = ({ x, z, ry }) => { at.set(x, PIECES.sideboard.top + 0.6, z).sub(k).normalize(); return smooth(Math.cos(angle * 1.1), Math.cos(angle * 0.7), at.dot(way)) * clamp(-(at.x * Math.sin(ry) + at.z * Math.cos(ry)) * 0.8 - at.y * 0.6, 0, 1); };
     return clamp(Math.min(...this.shell.S.places.map((p) => { const [, x, z, turn] = PLACES[p]; return lit({ x, z, ry: turn * Math.PI / 4 }); })) - lit(b), 0, 1);
+  }
+  // The lamp for all of the room has a place in it, and a sideboard may stand right below that now, where it would make a disc pale. How far it is moved away from close by, to be no nearer than it was to any of those places.
+  apart(b) {
+    const at = ({ x, z }) => new THREE.Vector3(x, PIECES.sideboard.top, z), lamp = new THREE.Vector3(...SHELLS[this.shell.name].fill.at), least = Math.min(...this.shell.S.places.map((p) => at({ x: PLACES[p][1], z: PLACES[p][2] }).distanceTo(lamp))), off = lamp.set(...this.shell.S.fill.at).sub(at(b));
+    return off.multiplyScalar(Math.max(0, least / off.length() - 1));
   }
   // A rug on others: its top is over all of theirs, by enough for the waves in both, or one would see through it in places. No higher than that, for what stands on rugs stands on the floor. Its fringe has to come up more, it's thinner.
   lay(t, o) {
@@ -328,7 +333,7 @@ export class World {
   }
   // Look round by so much of the picture, and come nearer.
   turn(dx, dy) {
-    if (this.nigh) return this.slide(dx, dy); const v = this.roomView(), wide = v.h * this.w / this.h, loose = clamp((32 - wide) / 2, 0, 9) + 7 * this.aim.near, far = this.deco ? Math.max(loose, v.aside) : loose, a = this.aim, k = loose > 1 ? 0.35 : 1;
+    if (this.nigh) return this.glide(dx, dy); const v = this.roomView(), wide = v.h * this.w / this.h, loose = clamp((32 - wide) / 2, 0, 9) + 7 * this.aim.near, far = this.deco ? Math.max(loose, v.aside) : loose, a = this.aim, k = loose > 1 ? 0.35 : 1;
     a.az = clamp(a.az - dx * 34 * k, -13, 13); a.el = clamp(a.el + (this.deco ? this.#nod(dy, v) : dy) * 16, -5, 8); a.x = clamp(a.x - dx * wide * 0.9, -far, far); this.wake?.();
   }
   // While one decorates one can look up as far as the walls go, and down to the front of the floor. Something for a wall lets one do that at once; otherwise the eye goes higher or lower first, as ever.
@@ -339,7 +344,7 @@ export class World {
     const most = (dy > 0 ? 8 - a.el : -5 - a.el) / 16; if (Math.abs(dy) <= Math.abs(most)) return dy; go(dy - most, -DOWN, v.top); return most;
   }
   // The same for something that is held at the edge of the picture: along the walls for what hangs, and over the floor for all else.
-  drift(dx, dy) { if (this.nigh) return this.slide(dx, dy); const v = this.roomView(), a = this.aim; if (dx) this.turn(dx, 0); a.up = this.chosen?.side ? clamp(a.up + dy * v.h, 0, v.top) : clamp(a.up + dy * v.h, -DOWN, Math.max(0, a.up)); this.wake?.(); }
+  drift(dx, dy) { if (this.nigh) return this.glide(dx, dy); const v = this.roomView(), a = this.aim; if (dx) this.turn(dx, 0); a.up = this.chosen?.side ? clamp(a.up + dy * v.h, 0, v.top) : clamp(a.up + dy * v.h, -DOWN, Math.max(0, a.up)); this.wake?.(); }
   // How it is looked at right now. Whatever goes by places in the picture has to be asked again when this is another.
   get sight() { const l = this.look; return [l.az, l.el, l.x, l.near, l.up, l.along, l.into, l.zoom, l.deco, l.sway, l.rise, this.close, this.faces, this.w, this.h].join(); }
   #boxOf(t) {
@@ -377,7 +382,7 @@ export class World {
     return n / 9;
   }
   // Close by there is nothing to turn. Whoever furnishes goes along the sideboard and over it, and comes nearer or steps back until there is all of it.
-  slide(dx, dy) {
+  glide(dx, dy) {
     if (!this.deco) return; const a = this.aim, v = this.shelfView(a), wide = v.h * this.w / this.h, deep = v.h / Math.max(0.3, Math.sin(v.el * DEG)), most = (size, seen) => Math.max(0, (size - seen) / 2 + 1.5); // no farther than one sees its end well
     a.along = clamp(a.along - dx * wide, -most(BOARD.w, wide), most(BOARD.w, wide)); a.into = clamp(a.into - dy * deep, -most(BOARD.d, deep), most(BOARD.d, deep)); this.wake?.();
   }
@@ -391,14 +396,14 @@ export class World {
     // what stands nearer to us goes by faster, so it takes a few times to be right
     for (let i = 0; i < 6; i++) {
       Object.assign(look, aim); this.see(false); const at = this.outline(t); if (!at) break; const [l, u, r, d] = at, part = (a, b, from, to) => clamp((Math.min(b, to) - Math.max(a, from)) / Math.max(1, b - a), 0, 1); all = part(l, r, 0, w) * part(u, d, clear.top, bottom);
-      if (!i && all >= enough) break; const dx = off(l, r, w * 0.03, w * 0.97), dy = off(u, d, clear.top, bottom); if (Math.abs(dx) + Math.abs(dy) < 1) break; this.slide(dx / w, dy / h);
+      if (!i && all >= enough) break; const dx = off(l, r, w * 0.03, w * 0.97), dy = off(u, d, clear.top, bottom); if (Math.abs(dx) + Math.abs(dy) < 1) break; this.glide(dx / w, dy / h);
     }
     Object.assign(look, was); this.close = close; this.see(false); this.stir(); return all;
   }
   // As seen from the middle of the sideboard, and turned as it is: along it, and to the front.
   onBoard({ x, z }) { const b = boardAt(this.doc), c = Math.cos(b.ry), s = Math.sin(b.ry); return [(x - b.x) * c - (z - b.z) * s, (x - b.x) * s + (z - b.z) * c]; }
   nearer(by) {
-    if (this.nigh) { if (this.deco) { const a = this.aim, one = this.shelfView({ ...a, zoom: 0 }).h, all = (BOARD.w + 1) / (this.w / this.h); a.zoom = clamp(a.zoom + by * 1.6, Math.min(0, Math.max(-1.6, Math.log2(one / all))), 1); this.slide(0, 0); } return; }
+    if (this.nigh) { if (this.deco) { const a = this.aim, one = this.shelfView({ ...a, zoom: 0 }).h, all = (BOARD.w + 1) / (this.w / this.h); a.zoom = clamp(a.zoom + by * 1.6, Math.min(0, Math.max(-1.6, Math.log2(one / all))), 1); this.glide(0, 0); } return; }
     this.aim.near = clamp(this.aim.near + by, 0, 1); this.turn(0, 0); }
   get tall() { return this.w < this.h * 0.95; }
   shelfView(l = this.look) {
@@ -451,7 +456,7 @@ export class World {
     this.ring.material.uniforms.uFine.value = 1 - 0.84 * k;
     // nothing may stand between the eye and the shelf
     const from = c.position, to = new THREE.Vector3(v.x, v.y, v.z), d = to.clone().sub(from), n = d.length(); d.normalize(); const q = new THREE.Vector3();
-    for (const [t, o] of this.furniture) { const def = PIECES[t.is]; if (def.wall) { const seen = !past[t.side]; if (o.visible !== seen) { o.visible = seen; this.touched.union(o.userData.box); } continue; } if (def.lies) continue; q.copy(o.position).sub(from); const along = q.dot(d), off = Math.hypot(q.x - d.x * along, q.z - d.z * along), big = Math.max(...def.size) / 2; const hide = k > 0.25 && along < n - 1 && off < big + h * this.w / this.h / 2 * clamp(along / n, 0, 1) + 0.4 && standing(this.doc, t).of !== this.doc.board; if (o.visible === hide) { o.visible = !hide; this.touched.union(o.userData.box); } }
+    for (const [t, o] of this.furniture) { const def = PIECES[t.is]; if (def.wall) { const seen = t.side === 'left' ? c.position.x > L : t.side === 'right' ? c.position.x < R : !past.back; if (o.visible !== seen) { o.visible = seen; this.touched.union(o.userData.box); } continue; } if (def.lies) continue; q.copy(o.position).sub(from); const along = q.dot(d), off = Math.hypot(q.x - d.x * along, q.z - d.z * along), big = Math.max(...def.size) / 2; const hide = k > 0.25 && along < n - 1 && off < big + h * this.w / this.h / 2 * clamp(along / n, 0, 1) + 0.4 && standing(this.doc, t).of !== this.doc.board; if (o.visible === hide) { o.visible = !hide; this.touched.union(o.userData.box); } }
   }
   far() { // little of the player can be seen from the other side of the room
     const all = this.close > 0.12, p = this.player; p.seam.visible = all && !!p.kit.seam; p.glow.visible = all && p.light > 0; if (this.fine === all) return; this.fine = all;
@@ -491,7 +496,7 @@ export class World {
     const r = this.renderer, s = this.scene, t0 = performance.now(), { shell, close: c, sun: look } = this; this.due = this.owes = false; r.info.reset();
     if (clock.value > this.open && this.open < 1) { clock.value = this.open; this.flicker(); } // as a small box it is a still picture, and on the way there what burns comes to rest
     this.see(part); this.far();
-    this.near.intensity = look ? look.power * 0.85 * (shell.S.close ?? 1) * (1 + 1.1 * this.dim) * c * c : 0; this.key.intensity = this.keyPower * (1 - 0.55 * c);
+    this.near.intensity = look ? look.power * 0.85 * (shell.S.close ?? 1) * (1 + 1.1 * this.dim) * c * c : 0; this.key.intensity = this.keyPower * (1 - 0.55 * c); this.fill.position.set(...shell.S.fill.at).addScaledVector(this.off, c);
     if (look) { const b = this.board, at = new THREE.Vector3(SPOT.player[0] + this.look.along, PIECES.sideboard.top, SPOT.player[1]); b.updateMatrixWorld(); if (this.lights_ !== this.look.along) { this.lights_ = this.look.along; this.nearDue = true; } this.near.target.position.copy(b.localToWorld(at.clone())); this.near.position.copy(b.localToWorld(at.add(new THREE.Vector3(...look.from)))); }
     s.updateMatrixWorld(); s.matrixWorldAutoUpdate = false; // once for all that is drawn of it now
     // While a piece is in the air its two shadows take turns, a picture each, and the last picture has them both.
