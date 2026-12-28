@@ -29,9 +29,10 @@ export function Lounge({ of }: { of: Profile }) {
   const collection = useCollection();
 
   const look = `Look through ${of.me ? 'your' : 'the'} discs`, home = () => { if (router.history.location.state.cube) router.history.back(); else void navigate({ to: '/people/$handle', params: { handle: of.handle }, replace: true }); };
-  const stay = () => visit((v) => v.reach(0)), done = () => setDeco(null), shut = () => setSongs(false);
+  const stay = () => visit((v) => v.reach(0)), began = useRef(false), done = () => { setDeco(null); if (!of.shelf.length) stay(); }, back = deco && shelf && !began.current ? stay : done, shut = () => setSongs(false);
   // A step back is first out of what one does in here. What was changed is sent once Decorate is gone, which puts down what is still held.
-  useLayoutEffect(() => (deco ? inside(done) : songs ? inside(shut) : shelf ? inside(stay) : undefined), [!deco, songs, shelf]);
+  useLayoutEffect(() => (deco ? inside(back) : songs ? inside(shut) : shelf ? inside(stay) : undefined), [!deco, songs, shelf]);
+  useEffect(() => { if (!shelf) began.current = false; }, [shelf]);
   useEffect(() => { if (!deco) { visit((v) => v.settle()); void save(); } }, [!deco]);
   useEffect(() => () => void save(), []);
   // The one that is in the player goes on or is paused, any other goes in. A disc that is still on its way gets there first, and of what is asked for meanwhile only the last one follows.
@@ -67,7 +68,7 @@ export function Lounge({ of }: { of: Profile }) {
       <title>{`${of.me ? 'Your room' : `${of.name}’s room`} · Seedee`}</title>
       {deco && world ? (
         <Suspense>
-          <Decorate world={world} tray={(high, wide) => visit((v) => v.tray(high, wide))} doc={deco} mine={visit((v) => v.ids) ?? []} change={(room) => keep(of, room)} done={done} />
+          <Decorate world={world} tray={(high, wide) => visit((v) => v.tray(high, wide))} doc={deco} mine={visit((v) => v.ids) ?? []} change={(room) => keep(of, room)} done={done} back={back} near={shelf} reach={(to) => visit((v) => v.reach(to))} />
         </Suspense>
       ) : (
         <>
@@ -76,10 +77,10 @@ export function Lounge({ of }: { of: Profile }) {
             <h1 className="sr">{of.me ? 'Your room' : `${of.name}’s room`}</h1>
             {shelf ? <button type="button" className="chip leave" onClick={stay}><Left /><span>Back to the room</span></button>
               : of.me ? <i /> : <button type="button" className="chip whose" title={`${of.name}’s profile`} onClick={home}><Avatar name={of.name} picture={of.picture} /><bdi>{of.name}</bdi></button>}
-            {!shelf && <div>
-              {of.shelf.length > 0 && <button type="button" className="chip wide" aria-label={look} title={look} onClick={() => visit((v) => v.reach(1))}>Discs</button>}
-              {of.me && <button type="button" className="chip solid" onClick={() => (visit((v) => v.newer) ? say('A newer Seedee furnished this room. Update this one to change it.') : (shut(), setDeco(visit((v) => v.doc) ?? null)))} onPointerEnter={() => void import('./Decorate')}>Decorate</button>}
-            </div>}
+            <div>
+              {!shelf && of.shelf.length > 0 && <button type="button" className="chip wide" aria-label={look} title={look} onClick={() => visit((v) => v.reach(1))}>Discs</button>}
+              {of.me && <button type="button" className="chip solid" onClick={() => (visit((v) => v.newer) ? say('A newer Seedee furnished this room. Update this one to change it.') : (shut(), began.current = shelf, setDeco(visit((v) => v.doc) ?? null)))} onPointerEnter={() => void import('./Decorate')}>Decorate</button>}
+            </div>
           </header>
           <footer>
             {shelf && front && <Front disc={front} mine={of.me} play={() => play(front)} />}

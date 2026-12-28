@@ -7,6 +7,7 @@ export const ROOMS = {
       { is: 'monstera', at: [12, 2], turn: 5, tint: 'terracotta' }, { is: 'crate', at: [2, 6], turn: 1, tint: 'walnut' },
     ],
     wall: [{ is: 'frame', at: [18, 15], tint: 'walnut' }, { is: 'frame', at: [23, 15], tint: 'walnut' }],
+    more: [{ is: 'camera', exact: [10.05, 3.7, 340], tint: 'black' }], finish: { needs: 2 }, // beside the player
     ledge: 15 } },
   daylight: { name: 'Daylight', line: 'Oak, linen and a window to the garden', room: { v: 1, look: 'daylight', shell: 'daylight', board: { place: 'right', tint: 'oak' },
     things: [

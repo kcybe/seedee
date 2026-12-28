@@ -211,10 +211,10 @@ export class Visit {
 
   // ---------- in the room ----------
   #said() { const w = this.world, shelf = !!(w.way ? w.way.to : w.close > 0.5), front = shelf ? w.row.front?.id ?? null : null; if (shelf !== this.told?.shelf || front !== this.told?.front) { this.told = { shelf, front }; this.tell({ shelf, front: front && this.discs.get(front) }); } }
-  // To the shelf, with this disc in front, or back into the room.
+  // To the shelf, with this disc in front, or back into the room. Without discs there is nothing to see there, but whoever furnishes can put something there.
   reach(to, id) {
     const w = this.world, at = id ? w.order.indexOf(id) : -1; if (at >= 0) { w.row.go(at); if (w.close < 0.02) w.row.cursor = at; }
-    if (to && !w.order.length) return false; Object.assign(w.aim, { sway: 0, rise: 0 }); w.reach(to, to ? 1050 : 850); this.#said(); return true;
+    if (to && !w.order.length && !w.deco) return false; Object.assign(w.aim, { sway: 0, rise: 0 }); w.reach(to, to ? 1050 : 850); this.#said(); return true;
   }
   look(dx, dy) { const w = this.world; w.aim.sway = w.aim.rise = 0; w.turn(dx, dy); }
   nearer(by) { this.world.nearer(by); }

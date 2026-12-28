@@ -1,16 +1,16 @@
 // Colour: pop, neon, the seventies and a house full of plants.
 export const ROOMS = {
-  pop: { name: 'Pop', style: 'pop', line: 'Every colour, and a cactus', room: { v: 1, look: 'studio', shell: 'studio', finish: { wall: ['plaster', '#f0b6bd'], floor: ['checks', '#e58a9c'] }, board: { place: 'left', tint: 'white' },
+  pop: { name: 'Pop', style: 'pop', line: 'Every colour, and a cactus', room: { v: 1, look: 'studio', shell: 'studio', finish: { wall: ['plaster', '#f0b6bd'], floor: ['checks', '#e58a9c'], needs: 2 }, board: { place: 'left', tint: 'white' },
     things: [
       { is: 'popsofa', at: [10, 2], turn: 0, tint: 'poolside' }, { is: 'blobchair', at: [6, 7], turn: 1, tint: 'butter' }, { is: 'stacktable', at: [10, 6], turn: 0, tint: 'primary' },
       { is: 'mushroomlamp', at: [2, 6], turn: 0, tint: 'tangerine' }, { is: 'cactus', at: [12, 6], turn: 2, tint: 'green' }, { is: 'duck', at: [5, 1], turn: 1, tint: 'yellow' },
     ],
-    wall: [{ is: 'smile', at: [21, 14], tint: 'sunny' }, { is: 'wavymirror', at: [28, 14], tint: 'lilac' }],
+    wall: [{ is: 'smile', at: [21, 14], tint: 'sunny' }, { is: 'wavymirror', at: [28, 14], tint: 'lilac' }], more: [{ is: 'dinosaur', exact: [5.7, 3.8, 35], tint: 'fern' }],
     ledge: 15 } },
-  neon: { name: 'Neon', style: 'neon', line: 'Insert coin, turn it up', room: { v: 1, look: 'night', shell: 'neon', finish: { wall: ['tiles', '#4a3f68'], floor: ['tiles', '#2a2735'] }, board: { place: 'left', tint: 'black' },
+  neon: { name: 'Neon', style: 'neon', line: 'Insert coin, turn it up', room: { v: 1, look: 'night', shell: 'neon', finish: { wall: ['tiles', '#4a3f68'], floor: ['tiles', '#2a2735'], needs: 2 }, board: { place: 'left', tint: 'black' },
     things: [
       { is: 'arcade', at: [10, 2], turn: 7, tint: 'violet' }, { is: 'synth', at: [7, 7], turn: 0, tint: 'ink' }, { is: 'gamingchair', at: [11, 6], turn: 6, tint: 'violet' }, { is: 'lightbars', at: [7, 3], turn: 0, tint: 'dusk' },
-      { is: 'glowcube', at: [4, 5], turn: 1, tint: 'blue' }, { is: 'beanbag', at: [3, 8], turn: 0, tint: 'plum' },
+      { is: 'glowcube', at: [4, 5], turn: 1, tint: 'blue' }, { is: 'beanbag', at: [3, 8], turn: 0, tint: 'plum' }, { is: 'cassettes', at: [5, 1], turn: 0, tint: 'violet', exact: [10.1, 3.6, 345] },
     ],
     wall: [{ is: 'neondisc', at: [19, 17], tint: 'pink' }],
     ledge: 15 } },

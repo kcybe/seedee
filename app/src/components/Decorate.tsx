@@ -24,10 +24,10 @@ type Doc = { look: string; shell: string; board: Thing; things: Thing[]; ledge: 
 type Point = { x: number; y: number; z: number };
 /** What decorating asks of the room that is drawn. Places on the screen are counted from its own corner. */
 export interface World {
-  w: number; h: number; deco?: boolean; aim: { deco: number; x: number; up: number }; look: { x: number }; order?: string[];
+  w: number; h: number; deco?: boolean; aim: { deco: number; x: number; up: number; along: number; into: number; zoom: number }; look: { x: number }; order?: string[];
   show(doc: unknown, ids: string[]): void; place(but?: { thing: unknown; lift: number } | null): void; choose(t: unknown, bad?: boolean): void; pick(x: number, y: number): { thing: Thing } | null; picks(x: number, y: number): { thing: Thing; part?: string }[];
   onFloor(x: number, y: number): Point | null; eye: Eye; before?: (() => void) | null; after?: (() => void) | null;
-  turn(dx: number, dy: number): void; drift(dx: number, dy: number): void; nearer(by: number): void; seek(t: unknown, middle?: boolean, enough?: number): number; outline(t: unknown): number[] | null; readonly sight: string; calm: boolean; clear: { top: number; bottom: number }; wake?: () => void;
+  turn(dx: number, dy: number): void; drift(dx: number, dy: number): void; nearer(by: number): void; seek(t: unknown, middle?: boolean, enough?: number): number; outline(t: unknown): number[] | null; readonly sight: string; calm: boolean; toward(t: unknown): void; clear: { top: number; bottom: number }; wake?: () => void;
 }
 
 const shells = SHELLS as unknown as Record<string, { name: string; look: string; wall: string; dark: boolean; places: string[] }>, rooms = ROOMS as unknown as Record<string, { name: string; line: string; style?: string; room: Room }>, records = byId as Record<string, { id: string; title: string; artist: string }>;
@@ -40,10 +40,13 @@ const its = (t: Thing) => `The ${low(defs[t.is].name)}`;
 const Icon = ({ d }: { d: string }) => <svg viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg>;
 const UNDO = 'M8.5 5L4.5 9l4 4M5 9h9a5 5 0 010 10h-4', REDO = 'M15.5 5l4 4-4 4M19 9h-9a5 5 0 000 10h4', CCW = 'M4.5 5v5h5M5 10a7.500 7.500 0 11-.5 4.500', CW = 'M19.500 5v5h-5M19 10a7.500 7.500 0 10.5 4.500', BIN = 'M4.500 7h15M9.500 7V4.500h5V7M6.500 7l.8 12.500h9.400L17.500 7M10.200 10.500v5.500M13.800 10.500v5.500', MOVE = 'M12 3.500v17M3.500 12h17M9.300 6.200L12 3.500l2.700 2.700M9.300 17.800l2.700 2.700 2.700-2.700M6.200 9.300L3.500 12l2.700 2.700M17.800 9.300l2.700 2.700-2.700 2.700', TOP = 'M5 5h14M12 20V9.500M7.500 13.500L12 9l4.500 4.500';
 
+type Spot = { at: Cell; deg?: number };
+
 // ---------- what is done to the room ----------
 // Where a new piece may go when it couldn't be seen in the middle: first in front of what is there, and at the back last. In the measures of the room.
 const LOW = '(max-height: 500px) and (min-width: 701px)'; // a phone on its side: there the row lies over the room (moving.css has it too)
 const ON = [[0, 0], [-0.3, 0], [0.3, 0], [0, 0.3], [0, -0.3], [-0.38, 0.3], [0.38, 0.3], [-0.38, -0.3], [0.38, -0.3]]; // parts of a table, from its middle
+const BY = [[1.95, 0.9], [-2.1, 0.9], [3.2, 1.2], [-3.4, 1.4], [0, 2], [2.4, -0.3], [-2.6, -0.3], [4.5, 0.6], [5.6, 0.2], [6.6, 0.4], [-4.7, 1.5], [-6, 1.5]]; // on the sideboard: beside the player first, where they are seen from close by
 const AROUND = [[0, 5], [-6, 4], [6, 4], [0, 9], [-7, 9], [7, 9], [-11, 3], [11, 3], [-12, 9], [12, 9], [-6, -3], [6, -3], [-12, -5], [12, -5]];
 // One of these lives as long as somebody decorates. The document in it is changed in place, because the room knows each thing by itself and only moves what was moved. How things are moved is in moves.ts.
 class Work {
@@ -51,6 +54,7 @@ class Work {
   coming: Thing | null = null; // a new piece on its way out of the row or the grid, before it is in the room
   trial: string | null = null; // how it was before a colour that is still being mixed
   given = '';
+  near = false;
   constructor(public doc: Doc, public world: World, public mine: string[], public tell: (s: string, seen?: boolean) => void, public again: () => void, public change: (doc: Room) => void) { this.given = this.text; this.moves = new Moves(this, defs); }
   get text() { return written(this.doc); }
   get all() { return [this.doc.board, ...this.doc.things]; }
@@ -86,34 +90,35 @@ class Work {
   full(is: string) { const s = defs[is].lamp && lampsIn(this.doc) >= LAMPS ? 'Four lamps are as many as a room can have' : this.doc.things.length >= MOST ? `A room holds ${MOST} things` : null; if (s) this.tell(s); return !!s; }
   // It isn't in the room yet, so it is where nothing can be standing on it. A rug is as large as it is of use, if there is room for that.
   make(is: string, tint?: string): Thing {
-    const d = defs[is], t: Thing = { is, at: [-50, -50], ...(d.wall ? { side: 'back' } : { deg: 0 }), tint: tint ?? Object.keys(d.tints)[0], ...(d.holds ? { disc: this.mine.find((id) => !this.doc.things.some((t) => t.disc === id)) ?? this.mine[0] ?? null } : {}) };
+    const d = defs[is], t: Thing = { is, at: [-50, -50], ...(d.wall ? { side: 'back' } : { deg: this.near ? this.doc.board.deg! : 0 }), tint: tint ?? Object.keys(d.tints)[0], ...(d.holds ? { disc: this.mine.find((id) => !this.doc.things.some((t) => t.disc === id)) ?? this.mine[0] ?? null } : {}) };
     if (d.lies) for (const size of ['l', 'm', 's']) { if (size === 'm') delete t.size; else t.size = size; if (nearest(this.doc, t, { at: [W / 2, D / 2] }, Infinity)) break; }
     return t;
   }
   // Where a new piece might go, the best first: something small on a table, first of all on the one that is chosen or that the chosen thing stands on, and the rest in the middle of what one sees.
-  *places(t: Thing): Generator<Cell> {
+  // On the sideboard it looks where that looks, and from close by there is no other place.
+  *places(t: Thing): Generator<Spot> {
     const { doc, world, sel } = this, d = defs[t.is], mine = sel && !sel.side && sel.is && defs[sel.is].tops ? topOver(doc, sel.at) : sel, mid = world.onFloor(world.w / 2, world.h * 0.55), near: Cell = d.wall ? [W / 2 + clamp(world.look.x, -10, 10), 14] : [W / 2 + (mid?.x ?? 0), D / 2 + clamp(mid?.z ?? 0, -8, 8)], off = (o: Thing) => (o === mine ? -1 : Math.hypot(o.at[0] - near[0], o.at[1] - near[1]));
-    const place = (at: Cell, far: number) => nearest(doc, t, { at }, far) as Cell | null;
-    if (d.tops) for (const o of this.all.filter((o) => defs[o.is].top).sort((a, b) => off(a) - off(b))) {
+    const { deg } = t, { board } = doc, only = this.near ? board : undefined, place = (at: Cell, far: number, deg = t.deg) => { const got = nearest(doc, t, { at, deg }, far, undefined, only) as Cell | null; return got && { at: got, deg }; };
+    if (d.tops) for (const o of only ? [only] : this.all.filter((o) => defs[o.is].top).sort((a, b) => off(a) - off(b))) {
       // the middle of it, and then more and more to the sides. Where it stands free comes before where others push it aside, or they would all end up in one heap
-      const [w, l] = sizeOf(o), a = radians(o.deg), c = Math.cos(a), n = Math.sin(a), pushed: Cell[] = [];
-      for (const [i, j] of ON) {
-        const x = i * w, z = j * l, to: Cell = [o.at[0] + x * c + z * n, o.at[1] - x * n + z * c], at = place(to, 2.5); if (!at || topOver(doc, at) !== o) continue;
-        if (Math.hypot(at[0] - to[0], at[1] - to[1]) < 0.3) yield at; else pushed.push(at);
+      const [w, l] = sizeOf(o), a = radians(o.deg), c = Math.cos(a), n = Math.sin(a), pushed: Spot[] = [], out = ([x]: number[]) => Math.max(0, Math.abs(x - world.aim.along) - 1.9);
+      for (const [x, z] of o !== board ? ON.map(([i, j]) => [i * w, j * l]) : only ? [...BY].sort((a, b) => out(a) - out(b)) : BY) {
+        const to: Cell = [o.at[0] + x * c + z * n, o.at[1] - x * n + z * c], got = place(to, 2.5, o === board ? o.deg : deg); if (!got || topOver(doc, got.at) !== o) continue;
+        if (Math.hypot(got.at[0] - to[0], got.at[1] - to[1]) < 0.3) yield got; else pushed.push(got);
       }
       yield* pushed;
     }
-    const first = place(near, Infinity); if (!first) return; yield first;
+    const first = place(only ? only.at : near, Infinity); if (!first) return; yield first; if (only) return;
     for (const [x, z] of d.lies ? [] : AROUND) { const at = place(d.wall ? [near[0] + x, 14 + z / 4] : [W / 2 + x, D / 2 + z], 8); if (at) yield at; }
   }
   add(is: string, tint?: string) {
     const d = defs[is], { world } = this; if (this.full(is)) return false; this.settle(); /* first, or the place that is found is free only for as long as something is held */ const before = this.text, aim = { ...world.aim }, t = this.make(is, tint);
-    let all = this.places(t), next = all.next(); if (next.done && !d.wall) { t.deg = 90; all = this.places(t); next = all.next(); } // what doesn't fit facing us may still stand along a side
-    if (next.done) { this.tell(d.wall ? 'There’s no room left on the wall' : `There’s no room for ${d.lies ? 'another rug' : 'it'}`); return false; }
-    const spots = [next.value]; let best: { seen: number; at: Cell } | null = null;
+    let all = this.places(t), next = all.next(); if (next.done && !d.wall && !this.near) { t.deg = 90; all = this.places(t); next = all.next(); } // what doesn't fit facing us may still stand along a side
+    if (next.done) { this.tell(this.near ? 'There’s no room left on the sideboard' : d.wall ? 'There’s no room left on the wall' : `There’s no room for ${d.lies ? 'another rug' : 'it'}`); return false; }
+    const spots = [next.value]; let best: { seen: number; at: Spot } | null = null;
     // it faces the room from whichever side it stands at
-    const look = (at: Cell) => { t.at = at; if (t.deg && at[0] > W / 2 + 6 && !trouble(this.doc, t, { deg: 270 })) t.deg = 270; world.place(); Object.assign(world.aim, aim); return world.seek(t); };
-    this.into(t); for (let i = 0; i < 12 && spots[i]; i++) { const at = spots[i], seen = look(at); if (!best || seen > best.seen + 0.05) best = { seen, at }; if (seen > 0.7) break; this.out(t); const n = all.next(); this.into(t); if (!n.done) spots.push(n.value); } if (t.at !== best!.at) look(best!.at);
+    const look = ({ at, deg }: Spot) => { t.at = at; if (!d.wall) t.deg = deg; const on = d.tops && topOver(this.doc, at) === this.doc.board; if (!on && t.deg === 90 && at[0] > W / 2 + 6 && !trouble(this.doc, t, { deg: 270 })) t.deg = 270; world.place(); if (this.near) { world.toward(t); return 1; } Object.assign(world.aim, aim); return world.seek(t); };
+    this.into(t); for (let i = 0; i < 12 && spots[i]; i++) { const at = spots[i], seen = look(at); if (!best || seen > best.seen + 0.05) best = { seen, at }; if (seen > 0.7) break; this.out(t); const n = all.next(); this.into(t); if (!n.done) spots.push(n.value); } if (t.at !== best!.at.at) look(best!.at);
     this.commit(before); this.sel = t; world.choose(t); this.again(); const on = topOver(this.doc, t.at) as Thing | undefined; this.tell(d.tops && on && !t.side ? `${d.name} added, on ${low(its(on))}` : `${d.name} added`, true); return true;
   }
   remove() {
@@ -193,22 +198,25 @@ const TABS: Record<Tab, string> = { pieces: 'Pieces', here: 'In this room', wall
 
 /** `doc` is how the room is, `mine` the discs of whoever lives there, those shown first in front. `change` gives the room after each step, `done` is for leaving. */
 // `tray` hears how much of the panel's height what one chooses from needs, and of its width, and the room gets out of its way.
-export function Decorate({ world, doc, mine, change, done, tray }: { world: World; doc: Room; mine: string[]; change(doc: Room): void; done(): void; tray?(high: number, wide: number): void }) {
+// `near`: one is close to the sideboard, and `reach` goes there (1) or back into the room (0). `back` is a step back once there is nothing to be let go of any more.
+export function Decorate({ world, doc, mine, change, done, tray, near = false, reach, back = done }: { world: World; doc: Room; mine: string[]; change(doc: Room): void; done(): void; tray?(high: number, wide: number): void; near?: boolean; reach?(to: 0 | 1): void; back?(): void }) {
   const [, again] = useReducer((n: number) => n + 1, 0), [said, setSaid] = useState({ text: '', on: false }), [tab, setTab] = useState<Tab>('pieces'), [mixing, setMixing] = useState(false), [side, setSide] = useState<'wall' | 'floor'>('wall');
   const [all, setAll] = useState(false); // all the pieces are open, beside the room or on a phone over it
-  const root = useRef<HTMLDivElement>(null), floor = useRef<HTMLDivElement>(null), foot = useRef<HTMLDivElement>(null), hush = useRef(0), out = useRef({ change, done }), small = usePhone(), beside = all && !small; out.current = { change, done };
+  const root = useRef<HTMLDivElement>(null), floor = useRef<HTMLDivElement>(null), foot = useRef<HTMLDivElement>(null), hush = useRef(0), out = useRef({ change, back }), small = usePhone(), beside = all && !small; out.current = { change, back };
   // What can be seen in the room is only said to whoever can't see it.
   const tell = (text: string, seen = false) => { setSaid({ text, on: !seen }); clearTimeout(hush.current); hush.current = window.setTimeout(() => setSaid((s) => ({ ...s, on: false })), 2800); };
   const work = useRef<Work>(null); work.current ??= new Work(read(JSON.parse(JSON.stringify(doc)))!, world, mine, tell, again, (d) => out.current.change(d));
-  const w = work.current, { sel, moves } = w, def = sel && defs[sel.is], name = sel && moves.name(sel), board = !!sel && sel === w.doc.board, onWall = !!sel && !sel.is; w.mine = mine; w.world = world;
+  const w = work.current, { sel, moves } = w, def = sel && defs[sel.is], name = sel && moves.name(sel), board = !!sel && sel === w.doc.board, onWall = !!sel && !sel.is; const little = !!sel && moves.on(w.doc.board).includes(sel); w.mine = mine; w.world = world; w.near = near;
   const [placing, setPlacing] = useState(false); // "Move" is on: what is chosen goes where one taps
   useEffect(() => setPlacing(false), [sel]);
+  // From close by there is only the sideboard and what stands on it. For anything else one goes back into the room first.
+  const closer = () => { w.settle(); setPlacing(false); if (!little) w.choose(null); setTab('pieces'); setAll(false); reach?.(1); if (little) world.toward(sel); }, away = () => { if (!near) return; w.settle(); w.near = false; reach?.(0); };
   const place = (on: boolean) => { setPlacing(on); if (on) { moves.named(); tell('Tap where it should go'); } };
 
   useEffect(() => {
     world.deco = true; world.aim.deco = 1; world.show(w.doc, mine); world.choose(w.sel); world.before = () => moves.tick(); world.wake?.(); floor.current?.focus({ preventScroll: true });
     if (import.meta.env.DEV) (window as unknown as { __feel: unknown }).__feel = FEEL; // to be tried otherwise
-    return () => { w.settle(); w.mixed(); moves.end(); world.before = null; world.deco = false; world.aim.deco = world.aim.up = 0; world.clear = { top: 0, bottom: 0 }; world.choose(null); world.wake?.(); clearTimeout(hush.current); };
+    return () => { w.settle(); w.mixed(); moves.end(); world.before = null; world.deco = false; Object.assign(world.aim, { deco: 0, up: 0, along: 0, into: 0, zoom: 0 }); world.clear = { top: 0, bottom: 0 }; world.choose(null); world.wake?.(); clearTimeout(hush.current); };
   }, [world]);
   // It was changed somewhere else, on another device perhaps.
   useEffect(() => { const next = read(JSON.parse(JSON.stringify(doc))); if (next && written(next) !== w.given && !moves.held && !moves.spin && !w.coming) { w.past = []; w.future = []; w.take(next); w.given = w.text; } }, [doc]);
@@ -245,7 +253,7 @@ export function Decorate({ world, doc, mine, change, done, tray }: { world: Worl
       const k = e.key, a = ARROWS[k], mod = e.ctrlKey || e.metaKey, el = e.target as HTMLElement, own = () => { e.preventDefault(); e.stopPropagation(); }; if (!el.closest) return;
       const bar = el.closest('.bar'); if (bar && (k !== 'Escape' || bar.querySelector('[aria-expanded=true]'))) return; // what is over the room has keys of its own
       if (k === 'Escape' && el.matches('.find input') && (el as HTMLInputElement).value) return; // that is emptied first
-      if (k === 'Escape') { own(); if (held.current) held.current(); else if (moves.held || moves.spin) moves.letGo('Left as it was'); else if (el.closest('.deco-mixer')) settled(); else if (placing) setPlacing(false); else if (all && (small || el.closest('.deco-grid'))) close(); else if (w.sel) leave(); else if (all) close(); else out.current.done(); return; }
+      if (k === 'Escape') { own(); if (held.current) held.current(); else if (moves.held || moves.spin) moves.letGo('Left as it was'); else if (el.closest('.deco-mixer')) settled(); else if (placing) setPlacing(false); else if (all && (small || el.closest('.deco-grid'))) close(); else if (w.sel) leave(); else if (all) close(); else out.current.back(); return; }
       if (moves.held || moves.spin || w.coming) { own(); return; } // what a finger holds is put down first
       if (el.matches('input[type=text], input[type=search], select')) return;
       if (mod && k.toLowerCase() === 'z') { own(); if (e.shiftKey) w.redo(); else w.undo(); return; }
@@ -297,7 +305,7 @@ export function Decorate({ world, doc, mine, change, done, tray }: { world: Worl
     const raise = () => { const src = smallOf(is); if (src && !ghost) { ghost = Object.assign(new Image(), { src, className: 'deco-ghost', alt: '' }); root.current!.append(ghost); } show(); };
     const quit = () => { over = pulled.current = true; held.current = null; clearTimeout(rest); hide(); if (!w.coming) return; w.coming = null; if (!moves.letGo('Left as it was')) again(); };
     const begin = () => {
-      on = pulled.current = true; if (moves.held || moves.spin || w.full(is)) { over = true; hide(); return; }
+      on = pulled.current = true; if (moves.held || moves.spin || w.full(is)) { over = true; hide(); return; } if (!defs[is].tops) away();
       w.settle(); w.choose(null); w.coming = w.make(is, tint); held.current = quit; again(); try { b.setPointerCapture(id); } catch { /* it let go already */ } raise();
     };
     const rest = mouse || from === 'row' ? 0 : window.setTimeout(() => { ready = true; held.current = quit; raise(); }, 380);
@@ -325,14 +333,14 @@ export function Decorate({ world, doc, mine, change, done, tray }: { world: Worl
   // On a phone the room comes out from under the pieces once something is chosen. The keys go to the room, so that the arrows move what one has.
   const hand: Hand = {
     pull, pulled: () => { const was = pulled.current; pulled.current = false; return was; },
-    add: (is, tint) => { if (!w.add(is, tint)) return; use(is); if (small) setAll(false); floor.current?.focus({ preventScroll: true }); },
-    go: (t) => { w.choose(t); moves.named(); world.seek(t, true); if (small) setAll(false); floor.current?.focus({ preventScroll: true }); },
+    add: (is, tint) => { if (!defs[is].tops) away(); if (!w.add(is, tint)) return; use(is); if (small) setAll(false); floor.current?.focus({ preventScroll: true }); },
+    go: (t) => { const on = moves.on(w.doc.board).includes(t); if (!on) away(); w.choose(t); moves.named(); if (w.near) world.toward(t); else world.seek(t, true); if (small) setAll(false); floor.current?.focus({ preventScroll: true }); },
     walls: () => { w.choose(null); setTab('walls'); setAll(false); toTray(); },
   };
 
   // ---------- what there is ----------
   const shell = shells[w.doc.shell], finish = w.doc.finish ?? {}, kinds = side === 'wall' ? walls : floors, now = finish[side];
-  const near = () => { const c = new Set<string>(); for (const f of [finish.wall, finish.floor]) if (f) c.add(f[1]); if (!finish.wall) c.add(shell.wall); for (const t of w.all) c.add(hue(defs[t.is].tints, t.tint) as string); return [...c].filter((x) => isColour(x)).slice(0, 14); };
+  const hues = () => { const c = new Set<string>(); for (const f of [finish.wall, finish.floor]) if (f) c.add(f[1]); if (!finish.wall) c.add(shell.wall); for (const t of w.all) c.add(hue(defs[t.is].tints, t.tint) as string); return [...c].filter((x) => isColour(x)).slice(0, 14); };
   const dress = (f: [string, string] | null, trying = false) => w.alter(() => { const next = { ...w.doc.finish }; if (f) next[side] = f; else delete next[side]; if (Object.keys(next).length) w.doc.finish = next; else delete w.doc.finish; }, trying);
   // A colour that was chosen goes along to another kind of wall; the one a wall came with doesn't.
   const wear = (k: string) => dress([k, now && now[1] !== kinds[now[0]][1] ? now[1] : kinds[k][1]]);
@@ -345,6 +353,8 @@ export function Decorate({ world, doc, mine, change, done, tray }: { world: Worl
   // A thing in the room is chosen: the lines over the pieces are about it, and the pieces make way only for covers.
   const covers = !!sel && mine.length > 0 && (board || onWall || !!def?.holds), shown = sel && tab !== 'here' ? 'pieces' : tab;
   const on = sel ? moves.on(sel) : [];
+  const toRoom = near && <button type="button" className="chip leave" aria-label="Back to the room" onClick={() => { away(); again(); }}><Left /><span>{small ? 'Room' : 'Back to the room'}</span></button>;
+  const closeUp = reach && !near && (board || little) && <button type="button" className="deco-pill" onClick={closer}>Look from close by</button>;
   const ends = <>
     <button type="button" className="deco-plain" aria-label="Undo" title="Undo" aria-disabled={!w.past.length} onClick={() => w.undo()}><Icon d={UNDO} /></button>
     <button type="button" className="deco-plain" aria-label="Redo" title="Redo" aria-disabled={!w.future.length} onClick={() => w.redo()}><Icon d={REDO} /></button>
@@ -356,13 +366,13 @@ export function Decorate({ world, doc, mine, change, done, tray }: { world: Worl
       <div ref={floor} className="deco-floor" tabIndex={0} role="application" aria-label={`Your room. ${sel ? `${name} ${onWall ? 'are' : 'is'} chosen.` : `${w.doc.things.length} things in it.`}`} aria-describedby="deco-how" onPointerDown={press} onPointerMove={drag} onPointerUp={lift} onPointerCancel={lift} onContextMenu={(e) => e.preventDefault()} />
       <Over desk={w} moves={moves} world={world} turns={!!def && !def.wall && !placing /* there are buttons for it, and four arrows where it would be */} name={name ?? ''} />
       {placing && sel && <Arrows moves={moves} wall={!!sel.side} />}
-      {small && <div className="deco-top">{ends}</div>}
-      <p id="deco-how" className="deco-how">{sel ? 'Arrows move it, with Shift by more. R turns it, comma and full stop turn it a little. Delete removes it, Escape lets go.' : 'Arrows look about. Choose a thing under In this room.'}</p>
+      {small ? <div className="deco-top">{toRoom}{ends}</div> : near && <div className="deco-top">{toRoom}</div>}
+      <p id="deco-how" className="deco-how">{sel ? 'Arrows move it, with Shift by more. R turns it, comma and full stop turn it a little. Delete removes it, Escape lets go.' : near ? 'Arrows look along the sideboard, plus and minus go nearer and back. Escape leads back to the room.' : 'Arrows look about. Choose a thing under In this room.'}</p>
       <p className="deco-say" role="status" data-on={said.on || undefined}>{said.text}</p>
 
       <div className="deco-foot" ref={foot}>
-        {mixing && sel && def?.any && <Mixer key="tint" colour={tintNow!} near={near()} aside={aside} pick={(c, trying) => w.alter(() => { sel.tint = c; }, trying)} shut={settled} />}
-        {mixing && !sel && tab === 'walls' && <Mixer key={side} colour={paintNow} near={near()} aside={aside} pick={paint} shut={settled} />}
+        {mixing && sel && def?.any && <Mixer key="tint" colour={tintNow!} near={hues()} aside={aside} pick={(c, trying) => w.alter(() => { sel.tint = c; }, trying)} shut={settled} />}
+        {mixing && !sel && tab === 'walls' && <Mixer key={side} colour={paintNow} near={hues()} aside={aside} pick={paint} shut={settled} />}
         <div className="deco-tray">
           <div className="deco-head">
             {sel ? (
@@ -384,7 +394,7 @@ export function Decorate({ world, doc, mine, change, done, tray }: { world: Worl
 
           {!sel && beside && <p className="deco-hint">{tab === 'here' ? 'Press a thing to choose it and to see where it is.' : 'Press a piece to add it, or drag it to where it should stand.'}</p>}
           <Pieces show={shown === 'pieces' || shown === 'here' ? shown : null} aside={covers}
-            about={placing ? <p className="deco-hint">Tap where it should go</p> : onWall ? <p className="deco-hint">{w.doc.shelf ? 'They stay here when the sideboard moves' : 'They go along with the sideboard'}</p> : sel && def && <>{def.lies && <div className="deco-chips deco-sizes" role="group" aria-label="Size">{RUGS.map(([k, short, long]) => <button key={k} type="button" aria-label={long} title={long} aria-pressed={(sel.size ?? 'm') === k} onClick={() => moves.size(k)}>{short}</button>)}</div>}<Strip label="Colour" className="deco-dots">{Object.entries(def.tints).map(([k, [name, c]]) => <Dot key={k} colour={c} name={name} on={sel.tint === k} pick={() => { setMixing(false); w.alter(() => { sel.tint = k; }); }} />)}{isColour(sel.tint) && <Dot colour={sel.tint} name={`Your colour, ${sel.tint}`} on pick={() => setMixing(true)} />}{def.any && any}</Strip>{on.length ? <div className="deco-goes"><span aria-hidden="true">On it</span><Strip label="On it">{on.map((t, i) => <button key={i} type="button" aria-label={defs[t.is].name} title={defs[t.is].name} onClick={() => { w.choose(t); moves.named(); }}><Small of={t.is} /></button>)}</Strip></div> : board ? w.doc.ledge.length > 0 && <button type="button" className="deco-pill" onClick={() => w.choose(moves.records)}>Move the records</button> : <Goes is={sel.is} have={new Set(w.all.map((t) => t.is))} hand={hand} />}</>} things={w.all} chosen={sel} hand={hand} open={all} setOpen={(open) => (open ? setAll(true) : close())} over={root} />
+            about={placing ? <p className="deco-hint">Tap where it should go</p> : onWall ? <p className="deco-hint">{w.doc.shelf ? 'They stay here when the sideboard moves' : 'They go along with the sideboard'}</p> : sel && def && <>{def.lies && <div className="deco-chips deco-sizes" role="group" aria-label="Size">{RUGS.map(([k, short, long]) => <button key={k} type="button" aria-label={long} title={long} aria-pressed={(sel.size ?? 'm') === k} onClick={() => moves.size(k)}>{short}</button>)}</div>}<Strip label="Colour" className="deco-dots">{Object.entries(def.tints).map(([k, [name, c]]) => <Dot key={k} colour={c} name={name} on={sel.tint === k} pick={() => { setMixing(false); w.alter(() => { sel.tint = k; }); }} />)}{isColour(sel.tint) && <Dot colour={sel.tint} name={`Your colour, ${sel.tint}`} on pick={() => setMixing(true)} />}{def.any && any}</Strip>{closeUp}{on.length ? <div className="deco-goes"><span aria-hidden="true">On it</span><Strip label="On it">{on.map((t, i) => <button key={i} type="button" aria-label={defs[t.is].name} title={defs[t.is].name} onClick={() => { w.choose(t); moves.named(); }}><Small of={t.is} /></button>)}</Strip></div> : board ? w.doc.ledge.length > 0 && <button type="button" className="deco-pill" onClick={() => w.choose(moves.records)}>Move the records</button> : !closeUp && <Goes is={sel.is} have={new Set(w.all.map((t) => t.is))} hand={hand} />}</>} things={w.all} chosen={sel} hand={hand} near={near} open={all} setOpen={(open) => (open ? setAll(true) : close())} over={root} />
           {!sel && tab === 'walls' && <div className="deco-find">
             <div className="deco-chips" role="group" aria-label="Which">{(['wall', 'floor'] as const).map((k) => <button key={k} type="button" aria-pressed={k === side} onClick={() => setSide(k)}>{k === 'wall' ? 'Walls' : 'Floor'}</button>)}</div>
             <Strip label="Colour" className="deco-dots">{now && !PAINTS.some(([, c]) => c === now[1]) && <Dot colour={now[1]} name={now[1] === kinds[now[0]][1] ? 'As it comes' : `Your colour, ${now[1]}`} on pick={() => {}} />}{now && now[1] !== kinds[now[0]][1] && <Dot colour={kinds[now[0]][1]} name="As it comes" on={false} pick={() => paint(kinds[now[0]][1])} />}{PAINTS.map(([name, c]) => <Dot key={c} colour={c} name={name} on={now?.[1] === c} pick={() => { setMixing(false); paint(c); }} />)}{any}</Strip>

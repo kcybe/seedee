@@ -11,7 +11,7 @@ const floors = Object.keys(PIECES).filter((is) => PIECES[is].floor && !PIECES[is
 
 // ---------- written down ----------
 test('a room with nothing new in it is written as it always was', () => {
-  for (const name of Object.keys(ROOMS)) {
+  const names = Object.keys(ROOMS).filter((name) => !ROOMS[name].room.finish?.needs); assert.ok(names.length > 10); for (const name of names) {
     const was = begin(name, ids), now = writeRoom(readRoom(structuredClone(was))), text = JSON.stringify(now); assert.ok(!/"(exact|size|more|shelf|windows|needs)":/.test(text), name); assert.equal(bytes(readRoom(text)), text, name);
     assert.deepEqual([...now.things, ...now.wall].map((t) => [t.is, t.at, t.turn ?? 0]), [...was.things, ...was.wall].map((t) => [t.is, t.at, t.turn ?? 0]), name); assert.equal(now.board.place, was.board.place); assert.ok(known(now), name);
   }
@@ -211,4 +211,16 @@ test('what one could catch on: edges and middles', () => {
   const front = on.find((l) => l.how === 'edge' && Math.abs(l.dir[0] - Math.sin(a)) < 1e-9 && l.at > 12 * l.dir[0] + 10 * l.dir[1]), off = (sd + td) / 2, spot = [12 + off * Math.sin(a), 10 + off * Math.cos(a)]; assert.ok(Math.abs(spot[0] * front.dir[0] + spot[1] * front.dir[1] - front.at) < 1e-9, 'flat before the sofa'); assert.equal(trouble(turned, table, { at: spot }), null); assert.match(trouble(turned, table, { at: spot.map((v, i) => v - front.dir[i] * 0.2) }), /sofa is in the way/); assert.ok(sw > sd);
   assert.deepEqual(lines(turned, { ...table, deg: 77 })[2], []); assert.equal(lines(turned, { ...table, deg: 120 })[2].length, 6); assert.equal(lines(turned, piece('sidetable', [20, 12]))[2].length, 6, 'round ones touch it at any angle');
   const wall = empty({ ledge: ids.slice(0, 9), windows: [{ is: 'sash', side: 'back', at: [28, 12], size: [6, 8] }] }), p = hung('poster', 'back', [20, 14]), [pw, ph] = sizeOf(p), shelf = shelfOf(wall), [along, up] = lines(wall, p); has(along, shelf.at[0] + 7.1 + pw / 2, 'edge', undefined); has(along, shelf.at[0], 'middle'); has(up, 11.7 + 2.1, 'middle'); has(along, 28 - 3.4 - pw / 2, 'edge', wall.windows[0]); has(up, 1 + ph / 2, 'edge', null); has(lines(wall, shelf)[1], 25 - 4.45, 'edge', null);
+});
+test('three of the furnished rooms have something beside the player, which stays as it was put', () => {
+  const some = Object.keys(ROOMS).filter((name) => ROOMS[name].room.finish?.needs); assert.equal(some.length, 3);
+  for (const name of some) { const room = readRoom(begin(name, ids)), text = bytes(room); assert.equal(firstTrouble(room), null, name); assert.equal(bytes(readRoom(text)), text, name); assert.ok(known(text), name); assert.ok(riders(room, room.board).some((t) => Math.hypot(t.at[0] - room.board.at[0], t.at[1] - room.board.at[1] - 0.75) < 2.7 && t.deg % 45), name); }
+});
+test('from close by a thing stays on the sideboard, however that stands, and floor and other tables are no place for it', () => {
+  for (const deg of [0, 30, 90, 215]) {
+    const room = empty(); carry(room, room.board, { at: [16, 14], deg }); const duck = piece('duck', [-50, -50], deg), a = (deg * Math.PI) / 180, on = (u, v) => [16 + u * Math.cos(a) + v * Math.sin(a), 14 - u * Math.sin(a) + v * Math.cos(a)];
+    into(room, piece('coffeetable', on(0, 7), deg)); assert.equal(firstTrouble(room), null);
+    for (const [u, v] of [[1.95, 0.9], [-2.1, 0.9], [0, 0.7], [0, 5], [0, 7], [-12, 0], [7.6, 2]]) { const at = nearest(room, duck, { at: on(u, v) }, Infinity, [], room.board); assert.ok(at, `${deg}: ${u}, ${v}`); assert.equal(standing({ ...room, things: [...room.things, { ...duck, at }] }, { ...duck, at }).of, room.board, `${deg}: ${u}, ${v}`); assert.equal(trouble(room, duck, { at }, [], room.board), null); if (Math.abs(u) === 1.95) assert.ok(off(at, on(u, v)) < 0.03, 'where there is room it stays'); }
+    assert.match(trouble(room, duck, { at: on(0, 7) }, [], room.board), /doesn’t fit on the sideboard/); assert.equal(trouble(room, duck, { at: on(0, 7) }), null, 'from the room it is a place');
+  }
 });

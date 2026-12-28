@@ -95,12 +95,14 @@ interface Props {
   /** There is something else to choose from in the place of the row. */
   aside: boolean;
   things: Thing[]; chosen: Thing | null; hand: Hand;
+  /** Only what can stand on the sideboard. */
+  near?: boolean;
   /** Whether the grid is open, and where it is laid. */
   open: boolean; setOpen(open: boolean): void; over: { current: HTMLElement | null };
 }
-export function Pieces({ show, about, aside, things, chosen, hand, open, setOpen, over }: Props) {
+export function Pieces({ show, about, aside, things, chosen, hand, near = false, open, setOpen, over }: Props) {
   const [kind, setKind] = useState(''), [style, setStyle] = useState(''), [words, setWords] = useState(''), small = usePhone(), row = useRef<HTMLDivElement>(null), here = show === 'here';
-  const { none, groups, tints, there, walls } = useMemo(() => find(words, style) as Found, [words, style]), typed = !!words.trim(), styles = useMemo(() => [...new Set((pieces() as string[]).map((is) => styleOf(defs[is]) as string))].sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b)), []);
+  const { none, groups, tints, there, walls } = useMemo(() => { const all = find(words, style) as Found; if (!near || all.none) return all; const groups = all.groups.map((g) => ({ ...g, list: g.list.filter((is) => defs[is].tops) })).filter((g) => g.list.length); return { ...all, groups, none: groups.length ? undefined : 'That’s too large for the sideboard.' }; }, [words, style, near]), typed = !!words.trim(), styles = useMemo(() => [...new Set((pieces() as string[]).map((is) => styleOf(defs[is]) as string))].sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b)), []);
   const mine = useMemo(() => byKind(things, (t: Thing) => defs[t.is]) as Group<Thing>[], [things, things.length, show, open, chosen]);
   const kinds = useMemo(() => [...new Set(groups.map((g) => g.kind).filter((k) => k !== undefined))], [groups]), only = kind && kinds.includes(kind) ? kind : '';
   useEffect(() => { row.current?.querySelector('.deco-tiles')?.scrollTo(0, 0); }, [kind, style, words, here]);

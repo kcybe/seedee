@@ -470,7 +470,7 @@ export class World {
     if (drew) this.after?.(); return drew;
   }
   // To the shelf (1) or back into the room (0).
-  reach(to, ms, then) { if (this.calm) { this.close = this.row.out = to; this.stir(); then?.(); } else { this.way = { from: this.close, to, t: 0, ms, then }; this.stir(); } }
+  reach(to, ms, then) { Object.assign(this.aim, { along: 0, into: 0, zoom: 0 }); if (this.calm) { this.close = this.row.out = to; this.stir(); then?.(); } else { this.way = { from: this.close, to, t: 0, ms, then }; this.stir(); } }
 
   // Draws it. A `part` of it is only what is there of it as a box on the page, and that goes into the lower left corner of the canvas, so many times as large.
   draw(part = false) { if (part && this.shows) this.twin.follow(this.shows(), performance.now(), true); if (blind()) { this.due = this.owes = false; this.see(part); this.far(); this.scene.updateMatrixWorld(); return; } this.borrow(() => { try { this.paint(part); } finally { this.scene.matrixWorldAutoUpdate = true; } }); }

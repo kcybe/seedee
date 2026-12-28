@@ -5,7 +5,7 @@
 //   spot(p)    where a point is in the picture: [x, y], in pixels
 import { ROOM } from './stuff.js';
 import { PIECES } from './pieces.js';
-import { LONG, degrees, lines, nearest, radians, riders, round, sizeOf, standing, topOver, trouble } from './places.js';
+import { LONG, SPOT, degrees, lines, nearest, radians, riders, round, sizeOf, standing, topOver, trouble } from './places.js';
 
 /** All that says how moving feels. It is in one place so that it can be tried otherwise; the app itself never changes it. */
 export const FEEL = {
@@ -15,7 +15,9 @@ export const FEEL = {
   past: 'over',         // what is in the way: 'over', it slides along it and jumps once the pointer is past the middle; 'along', it only slides; 'through', it floats until it is let go
   far: 10,              // units from the pointer to look for a place. Half of the largest sofa and half of what goes round it
   held: 2.5,            // units from the pointer from which on it is worth saying what is in the way
+  near: 0.8,            // the same from close by
   step: 0.5, stride: 2.5,        // units an arrow goes, and with Shift
+  small: 0.1, more: 0.5,         // the same from close by
   quarter: 45, little: 5,        // degrees for R, and for , and .
   eighth: 4,                     // degrees to each side of every 45 within which turning is caught
   slip: 7,                       // units a thing may be pushed so that it can be turned, or be larger: a sofa at a wall needs 6 to stand askew
@@ -35,6 +37,7 @@ const cut = ([from, way], i, v) => { const k = (v - from[i]) / way[i]; return k 
 const SHELF = [14.2, 2], reach = (t, x, z) => { const [w, d] = (isShelf(t) ? SHELF : sizeOf(t)).map((v) => v / 2); if (defOf(t).round && !t.side) return w; const a = t.side ? 0 : radians(t.deg), c = Math.cos(a), s = Math.sin(a); return w * Math.abs(c * x - s * z) + d * Math.abs(s * x + c * z); };
 const reaches = (t) => [reach(t, 1, 0), reach(t, 0, 1)];
 const inOf = (o, x, z) => { const a = radians(o.deg), c = Math.cos(a), s = Math.sin(a), X = x - o.at[0], Z = z - o.at[1]; return [X * c - Z * s, X * s + Z * c]; }; // as seen from its middle, and turned as it is
+const outOf = (o, u, v) => { const a = radians(o.deg), c = Math.cos(a), s = Math.sin(a); return [o.at[0] + u * c + v * s, o.at[1] - u * s + v * c]; };
 
 // ---------- what a pointer means ----------
 // The floor, or the height at which something hangs. Over the top of it one looks at the back wall, and then it is meant to be there.
@@ -61,6 +64,8 @@ function under(room, t, ray, again = false) {
   const q = under(room, t, [from, [best.at[0] - from[0], -from[1], best.at[1] - from[2]]], true), o = q && topOver(room, q); if (!o || o === t) return q;
   const [w, d] = sizeOf(o), to = q.map((v, i) => v + (best.at[i] - v) * 9), [, k] = over(inOf(o, ...q), inOf(o, ...to), [w / 2, d / 2], PIECES[o.is].round) ?? [0, 0]; return q.map((v, i) => v + (to[i] - v) * k * 0.999); // at the far edge, which is the nearest to where one points
 }
+// The place on this table that one points at, or the one at its edge that is nearest to it.
+function across(o, ray) { const p = cut(ray, 1, PIECES[o.is].top); if (!p) return null; const [w, d] = sizeOf(o).map((v) => v / 2), [u, v] = inOf(o, p[0], p[2]); return outOf(o, clamp(u, -w, w), clamp(v, -d, d)); }
 // The wall one points at. It stays the one it is until another is clearly meant.
 const onto = { back: (ray) => { const p = cut(ray, 2, 0); return p && [p[0], p[1]]; }, left: (ray) => { const p = cut(ray, 0, 0); return p && [D - p[2], p[1]]; }, right: (ray) => { const p = cut(ray, 0, W); return p && [p[2], p[1]]; } };
 function hung(ray, side, sides) {
@@ -97,21 +102,22 @@ function linesFor(room, t, to, all, tables, feel) {
 // ---------- held by a pointer ----------
 /**
  * A thing that a pointer holds, from here on: `to` says where it is for every place of the pointer, and wants to be asked once for a picture. The room isn't changed by it, but whoever holds the thing may move
- * it along (`carry`), it is asked for all the same. `off`: how far the point it stands on is from the pointer, in pixels; without it, as far as it is now. `sides`: the walls it may go to.
+ * it along (`carry`), it is asked for all the same. `only`: the table on which it stays, as one looks at that from close by, and points at its top. `off`: how far the point it stands on is from the pointer, in pixels; without it, as far as it is now. `sides`: the walls it may go to.
  */
 export class Hold {
-  constructor(room, t, eye, [x, y], { finger = false, off, isNew = false, sides = t.side ? [t.side] : [], feel = FEEL } = {}) {
-    Object.assign(this, { room, t, eye, finger, isNew, sides, feel, x, y, on: isShelf(t) ? [] : riders(room, t), from: { at: [...t.at], deg: t.deg, side: t.side }, is: null, far: 0, all: new Map() });
+  constructor(room, t, eye, [x, y], { finger = false, off, isNew = false, sides = t.side ? [t.side] : [], only = null, feel = FEEL } = {}) {
+    Object.assign(this, { room, t, eye, finger, isNew, sides, only, feel, x, y, on: isShelf(t) ? [] : riders(room, t), from: { at: [...t.at], deg: t.deg, side: t.side }, is: null, far: 0, all: new Map() });
     const s = off ? null : eye.spot(footOf(room, t)); this.off = off ?? [s[0] - x, s[1] - y]; if (!isNew) this.is = this.from;
     this.tables = new Map(); for (const o of room.things) if (!o.side && PIECES[o.is].tops && o !== t) { const { of } = standing(room, o); if (of) this.tables.set(o, of); }
     // what a finger covers is shown over it
-    const p = isNew ? [W / 2, 0, D / 2] : footOf(room, t), w = isShelf(t) ? 14 : sizeOf(t)[0]; this.above = finger && w * this.#px(p, [1, 0, 0]) < feel.covered ? feel.above : 0;
+    const p = isNew ? (only ? pointOf(only, PIECES[only.is].top) : [W / 2, 0, D / 2]) : footOf(room, t), w = isShelf(t) ? 14 : sizeOf(t)[0]; this.above = finger && w * this.#px(p, [1, 0, 0]) < feel.covered ? feel.above : 0;
   }
   #px(p, way) { const [a, b] = [-0.5, 0.5].map((k) => this.eye.spot(p.map((v, i) => v + way[i] * k))); return Math.max(0.01, between(a, b)); }
   #lines(to) { const key = `${to.side} ${to.deg} ${to.size ?? ''}`; let all = this.all.get(key); if (!all) this.all.set(key, all = lines(this.room, this.t, to)); return all; }
   /** Where the pointer wishes it to be, whatever is there. */
   wish(x, y) {
     const { room, t } = this; this.far = Math.max(this.far, Math.hypot(x - this.x, y - this.y)); const ray = this.eye.ray(x + this.off[0], y + this.off[1] - Math.min(this.above, this.isNew ? Infinity : this.far));
+    if (this.only) { const at = across(this.only, ray); return at && { at, deg: t.deg }; }
     if (t.side) return hung(ray, (this.is ?? t).side, this.sides); const { hangs, tops } = PIECES[t.is], at = tops ? under(room, t, ray) : flat(ray, hangs ?? 0); return at && { at, deg: t.deg };
   }
   // Within the room, and onto whatever lines are near.
@@ -132,14 +138,14 @@ export class Hold {
    * there is no place near, and it stays where it was last.
    */
   to(x, y, { free = false } = {}) {
-    const w = this.wish(x, y); if (!w) return this.last ?? null; const { room, t, feel, on } = this, [at, caught] = this.#caught(w, free), to = { ...w, at }, is = this.is; let got = null;
+    const w = this.wish(x, y); if (!w) return this.last ?? null; const { room, t, feel, on, only } = this, [at, caught] = this.#caught(w, free), to = { ...w, at }, is = this.is; let got = null;
     if (feel.past === 'through') { const why = trouble(room, t, to, on); this.goal = to; return this.last = { ...to, at: at.map(round), on: why ? [] : caught, why, bad: !!why }; }
     if (feel.past === 'along' && is && is.side === to.side) got = this.#along(is, to);
     else { // where it is it may be, so no place that is farther away than that is of any use
-      const off = is && is.side === to.side ? between(is.at, at) + 0.02 : Infinity; got = nearest(room, t, to, Math.min(feel.far, off), on) ?? (off < feel.far ? is.at : null);
+      const off = is && is.side === to.side ? between(is.at, at) + 0.02 : Infinity; got = nearest(room, t, to, Math.min(feel.far, off), on, only) ?? (off < feel.far ? is.at : null);
     }
-    if (!got) return this.last = { ...(is ?? to), on: [], why: trouble(room, t, to, on) ?? 'There’s no room for it there', bad: true };
-    const why = between(got, at) > feel.held ? trouble(room, t, to, on) : null, still = caught.filter((l) => Math.abs((l.dir ? got[0] * l.dir[0] + got[1] * l.dir[1] : got[l.i]) - l.at) < 0.02);
+    if (!got) return this.last = { ...(is ?? to), on: [], why: trouble(room, t, to, on, only) ?? 'There’s no room for it there', bad: true };
+    const why = between(got, at) > (only ? feel.near : feel.held) ? trouble(room, t, to, on, only) : null, still = caught.filter((l) => Math.abs((l.dir ? got[0] * l.dir[0] + got[1] * l.dir[1] : got[l.i]) - l.at) < 0.02);
     this.is = { ...to, at: got }; return this.last = { ...this.is, on: still, why, bad: false };
   }
   // Only ever a little on from where it is, so that it never gets past anything.
@@ -153,17 +159,17 @@ export class Hold {
  * One step of an arrow, `by` so much to the right and towards us, or on a wall along it and down. It stops where it touches something, says in `why` what that is, and isn't caught by anything. `past`: it was
  * stopped there before, and now goes on behind that.
  */
-export function nudge(room, t, by, { past = false, on = isShelf(t) ? [] : riders(room, t) } = {}) {
-  const way = t.side ? [by[0], -by[1]] : by, far = Math.hypot(...way), at = (k) => t.at.map((v, i) => v + (way[i] / far) * k), no = (k) => trouble(room, t, { at: at(k).map(round) }, on), touch = (k) => nearest(room, t, { at: at(k) }, 0.3, on) ?? at(k).map(round);
+export function nudge(room, t, by, { past = false, on = isShelf(t) ? [] : riders(room, t), only = /** @type {any} */ (null) } = {}) {
+  const way = t.side ? [by[0], -by[1]] : by, far = Math.hypot(...way), at = (k) => t.at.map((v, i) => v + (way[i] / far) * k), no = (k) => trouble(room, t, { at: at(k).map(round) }, on, only), touch = (k) => nearest(room, t, { at: at(k) }, 0.3, on, only) ?? at(k).map(round);
   const edge = (a, b) => { while (Math.abs(b - a) > 0.004) { const m = (a + b) / 2; if (no(m)) b = m; else a = m; } return a; }, STEP = 0.2; let good = 0, why = null, bad = 0;
   for (let k = Math.min(STEP, far); ; k = Math.min(far, k + STEP)) { why = no(k); if (why) { bad = k; break; } good = k; if (k === far) break; }
   if (!why) return { at: touch(good), why: null, went: true }; const stop = touch(edge(good, bad)), went = (stop[0] - t.at[0]) * way[0] + (stop[1] - t.at[1]) * way[1] > 0.005 * far; if (went || !past) return { at: went ? stop : [...t.at], why, went };
   const most = (t.side ? long(t.side) : [W, D]).reduce((n, v) => n + v, 0); for (let k = bad + STEP; k < most; k += STEP) if (!no(k)) return { at: touch(edge(k, k - STEP)), why: null, went: true }; return { at: [...t.at], why, went: false };
 }
 /** Turned to this, and pushed out of what is in the way then, but no more than a little. `at`: where it stood before it was pushed, so that it comes back there when it's turned on. */
-export function turnTo(room, t, deg, { at = t.at, on = riders(room, t), feel = FEEL } = {}) { deg = degrees(deg); const to = nearest(room, t, { at, deg }, feel.slip, on); return to ? { at: to, deg, why: null } : { at: [...t.at], deg: t.deg, why: trouble(room, t, { at, deg }, on) ?? 'There’s no room to turn it' }; }
-/** To the next eighth, to the left (1) or to the right (-1), and over those at which it can't stand. */
-export function eighth(room, t, way, how = {}) { const { quarter } = how.feel ?? FEEL, first = way > 0 ? Math.floor(t.deg / quarter + 1e-6) + 1 : Math.ceil(t.deg / quarter - 1e-6) - 1; let not = null; for (let i = 0; i < 360 / quarter; i++) { const got = turnTo(room, t, (first + way * i) * quarter, how); if (!got.why) { if (got.deg !== degrees(t.deg)) return got; break; } not ??= got; } return not ?? { at: [...t.at], deg: t.deg, why: 'There’s no room to turn it' }; }
+export function turnTo(room, t, deg, { at = t.at, on = riders(room, t), only = /** @type {any} */ (null), feel = FEEL } = {}) { deg = degrees(deg); const to = nearest(room, t, { at, deg }, feel.slip, on, only); return to ? { at: to, deg, why: null } : { at: [...t.at], deg: t.deg, why: trouble(room, t, { at, deg }, on, only) ?? 'There’s no room to turn it' }; }
+/** To the next eighth, to the left (1) or to the right (-1), and over those at which it can't stand. From close by they are those of what it stands on. */
+export function eighth(room, t, way, how = {}) { const { quarter } = how.feel ?? FEEL, base = how.only?.deg ?? 0, is = (t.deg - base) / quarter, first = way > 0 ? Math.floor(is + 1e-6) + 1 : Math.ceil(is - 1e-6) - 1; let not = null; for (let i = 0; i < 360 / quarter; i++) { const got = turnTo(room, t, base + (first + way * i) * quarter, how); if (!got.why) { if (got.deg !== degrees(t.deg)) return got; break; } not ??= got; } return not ?? { at: [...t.at], deg: t.deg, why: 'There’s no room to turn it' }; }
 /** The angle at which a pointer is, seen from the middle of a thing, for turning it by hand. */
 export function angleAt(room, t, eye, [x, y]) { const p = cut(eye.ray(x, y), 1, standing(room, t).y); return p && Math.atan2(t.at[1] - p[2], p[0] - t.at[0]) * (180 / Math.PI); }
 
@@ -178,13 +184,15 @@ export function marks(room, t, on) {
 }
 
 const nameOf = (o) => (isShelf(o) ? 'records' : PIECES[o.is].name.toLowerCase());
+// What stands on the sideboard is somewhere about the player.
+function besides(room, t) { const [u, v] = inOf(room.board, ...t.at), [x, z] = SPOT.player; return Math.abs(u - x) < 0.9 ? v > z ? ', before the player' : ', behind the player' : u < x ? Math.abs(u) < 3.4 ? ', to the left of the player' : ', on the left' : Math.abs(u) < 3.4 ? ', to the right of the player' : ', on the right'; }
 /** Where a thing is, in words, for whoever doesn't see it. */
 export function whereIs(room, t) {
   if (t.side) {
     const [x, y] = t.at, k = x / LONG[t.side], over = [room.board, ...room.things].filter((o) => !o.side && large(o) && !defOf(o).lies).find((o) => { const r = reaches(o), [off, at, by] = t.side === 'back' ? [o.at[1] - r[1], o.at[0], r[0]] : t.side === 'left' ? [o.at[0] - r[0], D - o.at[1], r[1]] : [W - o.at[0] - r[0], o.at[1], r[1]]; return off < 3 && Math.abs(at - x) < by; });
     return `On the ${t.side} wall, ${over ? `over the ${nameOf(over)}` : k < 0.36 ? 'on the left' : k > 0.64 ? 'on the right' : 'in the middle'}${y > 16 ? ', high up' : y < 7 ? ', low down' : ''}`;
   }
-  const { of } = standing(room, t); if (of) return `On the ${nameOf(of)}`; const [x, z] = t.at, r = reaches(t), by = [x - r[0] < 0.3 && 'left', W - x - r[0] < 0.3 && 'right'].find(Boolean), back = z - r[1] < 0.3;
+  const { of } = standing(room, t); if (of) return `On the ${nameOf(of)}${of === room.board ? besides(room, t) : ''}`; const [x, z] = t.at, r = reaches(t), by = [x - r[0] < 0.3 && 'left', W - x - r[0] < 0.3 && 'right'].find(Boolean), back = z - r[1] < 0.3;
   const place = back && by ? `In the back ${by} corner` : back ? 'Against the back wall' : by ? `Against the ${by} wall` : null, across = x < W * 0.36 ? 'on the left' : x > W * 0.64 ? 'on the right' : null, deep = z < D * 0.36 ? 'at the back' : z > D * 0.64 ? 'in front' : null;
   const [near] = PIECES[t.is].lies ? [] : [room.board, ...room.things].filter((o) => o !== t && !o.side && !defOf(o).lies && !defOf(o).hangs && !standing(room, o).of).map((o) => { const q = reaches(o); return [Math.hypot(...[0, 1].map((i) => Math.max(0, Math.abs(o.at[i] - t.at[i]) - q[i] - r[i]))), o]; }).filter(([d]) => d < 1.5).sort((a, b) => a[0] - b[0]);
   const next = (o) => { const gap = Math.abs(z - o.at[1]) - r[1] - reaches(o)[1]; return gap < 0 ? 'beside' : z > o.at[1] ? 'before' : 'behind'; }; // as one sees it from where one looks in

@@ -21,7 +21,7 @@ export const SPOT = { player: [0, 0.75], rack: -5.6, top: [5.35, 0.15] };
 // What is kept there, as seen from its middle: from where to where along it and to the front, from which height on, and why. All else is for whatever one likes to put there, also right beside the player. It is
 // as much as any of the players takes with its lid open, the row when it is leafed through, and a case on its way (twin.js). test/lane.test.js measures them against this, so run it after changing a number.
 const TIGHT = 'It’s too high there: the discs go past';
-export const KEPT = [[-0.9, 0.9, -0.35, 1.65, 0, 'The player is in the way'], [-7.8, -3.4, -9, 0.95, 0, 'Your records are in the way'], [-3.7, 3.7, -9, -0.9, 0, 'Your records are in the way'],
+export const KEPT = [[-0.9, 0.9, -0.35, 1.65, 0, 'The player is in the way'], [-7.8, -3.4, -9, 0.95, 0, 'Your records are in the way'], [-3.7, 2.9, -9, -0.9, 0, 'Your records are in the way'], [2.9, 3.4, -9, -1.4, 0, 'Your records are in the way'],
   [-0.95, 1.4, -0.9, 0.85, 0.58, TIGHT], [-1.55, 1.4, 0.85, 9, 0.55, TIGHT]];
 const FRONT = 1.3;  // where the floor ends towards us there is no wall, and things may stand over it by so much
 const SKIRTING = 1; // how high it is
@@ -199,34 +199,34 @@ const full = (room, t) => (isShelf(t) || t === room.board ? null : isWindow(t) ?
 
 /**
  * Why a thing can't be where it is, in words, or null if it can. It may be one that isn't in the room, a window, the sideboard or the shelf; and with `to` ({ at, deg, size, side }) it is about being there instead.
- * The answer is for all that goes along: what stands on it (`on`, as for `carry`), and the records over the sideboard.
+ * The answer is for all that goes along: what stands on it (`on`, as for `carry`), and the records over the sideboard. `only`: the table it has to stand on.
  */
-export function trouble(room, t, to, on = riders(room, t)) { return ask(room, t, to, on, on); }
-function ask(room, t, to, on, along, less = SLACK) {
+export function trouble(room, t, to, on = riders(room, t), only) { return ask(room, t, to, on, on, SLACK, only); }
+function ask(room, t, to, on, along, less = SLACK, only) {
   if (isShelf(t) && !to && !rows(room)) return null; // a shelf without records isn't seen, so it's in nobody's way, but it's put where the first of them will fit
   const down = !to && t.low; to = to ? { ...t, ...to } : t; const [x, z] = to.at.map(round), no = full(room, t); if (no) return no; if (onSide(to)) { const f = wall(room, t, to, less / 2); return f.why(x, z + f.up); }
-  const see = look(room, t), top = PIECES[t.is].tops && !down && topAt(see.all, [x, z]); return (top ? surface(room, t, to, less, see, LEAN, top) : floor(room, t, to, less, see, on, LEAN, along)).why(x, z);
+  const see = look(room, t), top = only ? see.all.find((o) => o.of === only) : PIECES[t.is].tops && !down && topAt(see.all, [x, z]); return (top ? surface(room, t, to, less, see, LEAN, top) : floor(room, t, to, less, see, on, LEAN, along)).why(x, z);
 }
 /** The first thing that can't be where it is, and why. Each answers for itself. */
 export function firstTrouble(room) { for (const t of [...room.things, ...room.windows ?? [], ...room.shelf ? [room.shelf] : [], room.board]) { const why = ask(room, t, undefined, riders(room, t), [], SLACK + HAIR); if (why) return [t, why]; } return null; }
 
 /**
- * The nearest place to a wanted one (`to` and `on`, as for `trouble`) where a thing may be, or null if there is none within `far` units. What is in its way pushes it out by the shortest way, so along a
+ * The nearest place to a wanted one (`to`, `on` and `only`, as for `trouble`) where a thing may be, or null if there is none within `far` units. What is in its way pushes it out by the shortest way, so along a
  * wall it slides, and past the middle of what it can't go through it is on the other side. It touches the others and no more, and only uses what `trouble` lets pass where that takes it a good deal nearer, such as into a gap.
  * What is in the room can always stay: asked for the very place it has, this gives that, or one less than 2.5 cm beside it, if `trouble` lets it pass.
  */
-export function nearest(room, t, to, far = 5, on = riders(room, t)) {
+export function nearest(room, t, to, far = 5, on = riders(room, t), only) {
   to = { ...t, ...to }; if (full(room, t)) return null; const hung = onSide(to), see = hung ? null : { ...look(room, t), seek: { x: to.at[0], z: to.at[1], far } }; let best = null;
-  const near = hung || !PIECES[t.is].tops ? [] : see.all.filter((o) => Math.hypot(o.shape.x - to.at[0], o.shape.z - to.at[1]) < far + Math.hypot(o.shape.w, o.shape.d)), under = (x, z) => (near.length ? topAt(see.all, [x, z])?.of : null);
+  const near = hung || !PIECES[t.is].tops ? [] : see.all.filter((o) => (!only || o.of === only) && Math.hypot(o.shape.x - to.at[0], o.shape.z - to.at[1]) < far + Math.hypot(o.shape.w, o.shape.d)), under = (x, z) => (near.length ? topAt(see.all, [x, z])?.of : null);
   const field = (i, less, lean = less) => (hung ? wall(room, t, to, less / 2) : i ? surface(room, t, to, less, see, lean, near[i - 1]) : floor(room, t, to, less, see, on, lean)), sure = [];
-  for (const less of [0, defOf(t).lies ? SLACK : LOOSE]) for (let i = 0; i <= near.length; i++) {
+  for (const less of [0, defOf(t).lies ? SLACK : LOOSE]) for (let i = only ? 1 : 0; i <= near.length; i++) {
     const most = best ? best.off - (less ? 0.25 : 0) : far + 0.005; if (most <= 0) continue; const f = field(i, less), up = f.up ?? 0;
-    const p = closest(to.at[0], to.at[1] + up, most, f.lines, (x, z) => !f.why(x, z) && (i > 0 || hung || !under(x, z))); if (!p) continue; const ok = sure[i] ??= field(i, SLACK, LEAN);
+    const p = closest(to.at[0], to.at[1] + up, most, f.lines, (x, z) => !f.why(x, z) && (i > 0 ? !only || under(x, z) === only : hung || !under(x, z))); if (!p) continue; const ok = sure[i] ??= field(i, SLACK, LEAN);
     // written down it is a hair beside that, and has to be right there too. Only in a sharp corner between two rugs the first such place is farther away
     let at = null, least = Infinity; for (let k = 1; k <= 8 && !at; k++) for (let a = -k; a <= k; a++) for (let b = -k; b <= k; b++) { if (k > 1 && Math.max(Math.abs(a), Math.abs(b)) < k) continue; const x = round(p.x + a / 100), z = round(p.z - up + b / 100), off = Math.hypot(x - p.x, z + up - p.z); if (off < least && !ok.why(x, z + up) && (hung || (x >= 0 && z >= 0 && x <= W && z <= D && !!under(x, z) === i > 0))) { least = off; at = [x, z]; } }
     if (at) best = { at, off: p.off };
   }
-  return (!best || best.off >= 0.25) && stays(room, t, to) && !trouble(room, t, to, on) ? to.at.map(round) : best && best.at;
+  return (!best || best.off >= 0.25) && stays(room, t, to) && !trouble(room, t, to, on, only) ? to.at.map(round) : best && best.at;
 }
 const alike = (a, b) => (Array.isArray(a) ? a.every((v, i) => round(v) === round(b[i])) : (a ?? 'm') === (b ?? 'm'));
 // Whether that is where a thing of the room is already, as it is.
