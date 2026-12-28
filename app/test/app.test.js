@@ -178,7 +178,7 @@ suite('the app', (it) => [
     await button.click(); await page.getByRole('button', { name: 'Add OK Computer to your collection' }).first().waitFor(); assert.deepEqual(await a.shelf(), ['Kid A']);
   }),
   it('on a laptop with a touch screen a finger on a cover opens the disc, and presses nothing that can’t be seen', async ({ s, on }) => {
-    const ada = await s.member('Ada'), storageState = await (await on({ as: ada })).context.storageState(), laptop = await launch(['--blink-settings=availablePointerTypes=6']); // a mouse and a finger
+    const ada = await s.member('Ada'), storageState = await (await on({ as: ada })).context.storageState(), laptop = await launch(['--blink-settings=availablePointerTypes=6,availableHoverTypes=2,primaryPointerType=4,primaryHoverType=2']); // a mouse and a finger, and the mouse comes first
     try {
       const a = await on({ at: '/store', context: await laptop.newContext({ viewport: { width: 900, height: 600 }, reducedMotion: 'reduce', storageState }) }), { page } = a, tile = page.locator('.grid li', { hasText: 'OK Computer' }).first(), cdp = await page.context().newCDPSession(page);
       assert.deepEqual(await page.evaluate(() => ['(hover: hover)', '(any-pointer: coarse)'].map((q) => matchMedia(q).matches)), [true, true]);
