@@ -14,5 +14,6 @@ import puck from './puck.js';
 import boombox from './boombox.js';
 import toy from './toy.js';
 import console from './console.js';
+import jukebox from './jukebox.js';
 
-export const BUILD = { classic, atelier, turntable, suitcase, component, tripod, valve, frame, monolith, sport, puck, boombox, toy, console, booth };
+export const BUILD = { classic, atelier, turntable, suitcase, component, tripod, valve, frame, monolith, sport, puck, boombox, toy, console, booth, jukebox };
