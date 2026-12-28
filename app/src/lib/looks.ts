@@ -12,6 +12,7 @@ export const MODELS = {
   atelier: { name: 'Atelier', finish: 'white' },
   turntable: { name: 'Turntable', finish: 'walnut' },
   suitcase: { name: 'Suitcase', finish: 'mint' },
+  component: { name: 'Component', finish: 'aluminium' },
 } satisfies Record<string, { name: string; finish: Finish }>;
 export type ModelId = keyof typeof MODELS;
 export const MODEL_IDS = Object.keys(MODELS) as ModelId[];
