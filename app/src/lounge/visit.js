@@ -63,7 +63,7 @@ export class Visit {
     if (first) stage.renderer.domElement.addEventListener('webglcontextrestored', this.lost);
     for (const is of new Set(['sideboard', ...room.things.map((t) => t.is)])) if (!shaped(is)) { await idle(); if (other()) return false; shapeOf(is); }
     await idle(); if (other()) return false;
-    const w = this.world = first ? new World(stage.renderer, { calm: calm.matches }) : this.world; if (first) { await idle(); if (other()) return false; }
+    const w = this.world = first ? new World(stage.renderer, { calm: calm.matches }) : this.world; w.shows = () => this.engine.seen(); if (first) { await idle(); if (other()) return false; }
     w.open = this.open; w.dpr = stage.lent; this.#measure(); w.show(room, ids); this.tell({ front: null });
     if (blind()) { this.ready = true; this.tell({ ready: true, trouble: false }); return true; }
     await idle(); if (other()) return false;
@@ -91,10 +91,10 @@ export class Visit {
   // How long a picture takes here, all the way to the last pixel. With too many of them it gets fewer, and where even that is too slow nothing flies.
   #judge() {
     const { world: w, stage } = this, gl = stage.renderer.getContext(), px = new Uint8Array(4), end = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px), cost = (job, n) => { let best = Infinity; for (let i = 0; i < n; i++) { end(); const t = performance.now(); job(); end(); best = Math.min(best, performance.now() - t); if (best > 500) break; } return best; };
-    if (this.slow || (this.slow = byProcessor(gl) || cost(() => w.draw(true), 2) > 70)) { w.calm = true; w.blunt(); return; }
+    if (this.slow || (this.slow = byProcessor(gl) || cost(() => w.draw(true), 2) > 70)) { w.calm = w.slow = true; w.blunt(); return; }
     const at = w.open; w.open = 1;
     for (let n = 0; n < 3; n++) { const ms = cost(() => w.draw(), 3), now = stage.lent; if (ms <= MOST || now <= 0.75) { this.slow = ms > 45; break; } this.dpr = Math.max(0.75, Math.floor(now * Math.max(0.6, Math.sqrt(MOST / ms)) * 20) / 20); this.engine.lend(this.frame, this.dpr); w.dpr = stage.lent; }
-    w.calm = calm.matches || this.slow; if (this.slow) w.blunt(); if (w.shell.alive === 'pane' && !w.calm) { w.drawPane(); w.due = true; } // so that nothing has to be made for it later
+    w.calm = calm.matches || this.slow; w.slow = this.slow; if (this.slow) w.blunt(); if (w.shell.alive === 'pane' && !w.calm) w.drawPane(); w.drawPlayer(); w.drawPlayer(); w.due = true; // so that nothing has to be made for these later
     w.open = at;
   }
 
@@ -217,13 +217,13 @@ export class Visit {
   look(dx, dy) { const w = this.world; w.aim.sway = w.aim.rise = 0; w.turn(dx, dy); }
   nearer(by) { this.world.nearer(by); }
   leaf(by) { const { row } = this.world; row.go(Math.round(row.aim) + by); this.#said(); }
-  // What is there: 'shelf', the disc in front, another one, or nothing to press.
-  at(x, y) {
+  // What is there: 'shelf', a key of the player, the disc in front, another one, or nothing to press. A finger may miss a key by `by` pixels.
+  at(x, y, by = 0) {
     const w = this.world; if (w.way) return null;
-    if (w.close > 0.5) { const i = w.pickCase(x, y); return i < 0 ? null : i === Math.round(w.row.aim) ? { front: true } : { case: i }; }
+    if (w.close > 0.5) { const key = this.engine.seen().keys && w.pickKey(x, y, by); if (key) return { key }; const i = w.pickCase(x, y); return i < 0 ? null : i === Math.round(w.row.aim) ? { front: true } : { case: i }; }
     const on = w.pick(x, y); return on?.thing?.is === 'sideboard' || on?.part ? { shelf: true, disc: on.disc } : null;
   }
-  press(x, y) { const on = this.at(x, y); if (!on) return null; if (on.shelf) this.reach(1, on.disc); else if (on.case !== undefined) { this.world.row.go(on.case); this.#said(); } return on; }
+  press(x, y, by) { const on = this.at(x, y, by); if (!on) return null; if (on.key) this.engine.press(on.key); else if (on.shelf) this.reach(1, on.disc); else if (on.case !== undefined) { this.world.row.go(on.case); this.#said(); } return on; }
   // The document was changed by whoever decorates; the world shows it already. Gives what is to be saved: a disc that isn't on the profile any more, or not yet, can't
   // be shown, but it hasn't left the room for that. Null for a room that couldn't be read again as it is: nobody would get into it any more to put that right, so it is never saved.
   changed(room) {

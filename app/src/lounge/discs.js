@@ -72,13 +72,15 @@ export function buildRack(ids, wood) {
 }
 
 // ---------- the row, of real cases ----------
-const SIDE = 5, turned = new THREE.Euler(0, 0, 0, 'YXZ'), at = {};
+const SIDE = 5, turned = new THREE.Euler(0, 0, 0, 'YXZ');
 export class Row {
   constructor(stir) { this.group = new THREE.Group(); this.cases = []; this.cursor = this.aim = 0; this.out = 0; this.stir = stir; }
   fill(ids) { const keep = new Map(this.cases.map((c) => [c.album.id, c])); this.cases = ids.map((id) => { const c = keep.get(id); keep.delete(id); return c ?? new Case(byId[id], this.stir); }); for (const c of keep.values()) c.strip(); this.aim = this.cursor = Math.min(this.cursor, Math.max(0, ids.length - 1)); }
   go(to) { this.aim = Math.min(this.cases.length - 1, Math.max(0, to)); this.stir(); }
   // Its picture is there now, or a better one.
   again(id) { const c = this.cases.find((o) => o.album.id === id); if (c?.group) { c.drawn = false; this.stir(); } }
+  // Where a case stands that nobody has taken: in the row, or as far out of the rack as they are by now.
+  stands(i) { const d = i - this.cursor, r = row(d, {}), late = Math.min(1, Math.max(0, this.out * 1.9 - (d + SIDE) * 0.085)), k = 1 - (1 - late) ** 3; return Object.assign(r, { x: r.x + (-5.4 - r.x) * (1 - k), y: r.y + 0.9 * Math.sin(k * Math.PI) * (1 - k * 0.4), z: r.z + (0.5 - r.z) * (1 - k) * 0.4, ry: r.ry + (Math.PI / 2 - r.ry) * (1 - k), k }); }
   get front() { return this.cases[Math.round(this.aim)]?.album ?? null; }
   // `out`: how far they are out of the rack, from 0 to 1. They come from its side, one after the other. Says whether anything moved.
   update(dt, calm) {
@@ -88,9 +90,8 @@ export class Row {
       const d = i - this.cursor, near = Math.abs(d) < SIDE + 0.6 && this.out > 0.001;
       if (!near) { if (c.group?.parent) { c.group.removeFromParent(); moved = true; } if (c.group && Math.abs(d) > SIDE + 5) c.strip(); return; }
       if (!c.build().parent) { this.group.add(c.group); moved = true; }
-      row(d, at); const late = Math.min(1, Math.max(0, this.out * 1.9 - (d + SIDE) * 0.085)), k = 1 - (1 - late) ** 3;
-      if (c.place(at.x + (-5.4 - at.x) * (1 - k), at.y + 0.9 * Math.sin(k * Math.PI) * (1 - k * 0.4), at.z + (0.5 - at.z) * (1 - k) * 0.4, turned.set(0, at.ry + (Math.PI / 2 - at.ry) * (1 - k), 0))) moved = true;
-      c.group.visible = k > 0.02;
+      const { x, y, z, ry, k } = this.stands(i); if (c.place(x, y, z, turned.set(0, ry, 0))) moved = true;
+      c.group.visible = c.near = k > 0.02;
     });
     for (const c of this.cases) if (!c.group) c.drawn = false;
     return moved || this.cursor !== this.aim;

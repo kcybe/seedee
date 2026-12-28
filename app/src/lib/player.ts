@@ -51,6 +51,8 @@ export interface Engine {
   picture(look: Look, canvas: HTMLCanvasElement): void; // draws the player as it is in that look
   hush(): () => void;                    // makes room for another sound; gives what ends that
   lend(frame: ((now: number) => void) | null, dpr?: number): unknown; // the canvas, while a page covers the room: that draws on it instead, with the renderer of the stage it gets (cd/stage.js)
+  seen(): unknown;                       // the player as it is by now, for the one in a room, which has to look like it (lounge/twin.js)
+  settle(): Promise<void>;               // hurries what is under way with a disc; done when it is over
   touch(): void;                         // call inside the tap that will start music, or phones stay silent
 }
 

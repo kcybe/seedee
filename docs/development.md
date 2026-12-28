@@ -115,10 +115,10 @@ A download carries the licences of what it is made of. `scripts/notices.mjs` wri
 The case, the disc and the lid follow `app/src/cd/moves.js`. After changing a number there, run this in `app/`:
 
 ```sh
-node --test test/motion.test.js test/shelf.test.js
+node --test test/motion.test.js test/shelf.test.js test/twin.test.js
 ```
 
-It holds every solid in the room against every other, 120 times a second, and says what met what, how deep and when.
+It holds every solid in the room against every other, 120 times a second, and says what met what, how deep and when. The last one does so for the player in a profile's room (`app/src/lounge/twin.js`), which follows the one on the shelf.
 
 ## Sounds
 

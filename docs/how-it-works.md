@@ -20,6 +20,16 @@ A picture can be a JPEG, PNG or WebP of up to 8 MB, or one of your covers. The s
 
 *Copy link* is in the same panel once others can find you, and if your server has an address they can reach. Whoever opens the link needs an account on it.
 
+## The room
+
+Everybody's room has a sideboard with their discs and a CD player on it. It's your player, in your own room and in somebody else's: what turns in it is what you hear, its display says the same as the one on the shelf, and it shows no one else what you play.
+
+Press the sideboard to go close. Leaf through the discs, press *Play disc*, and the one in front goes in; if there is another in there, that comes out first. The keys of the player work as they do on the shelf. Escape or the arrow takes you back, one step at a time.
+
+While something plays there is a strip in the corner. Its list opens the songs on the disc, with where in the song you are, shuffle, repeat and *Eject*. Space pauses, S shuffles and R repeats. Leave the room and the music goes on.
+
+On a computer without a graphics card, the disc doesn't fly, and the display is drawn anew every two seconds.
+
 ## The shelf
 
 The button at the top shows all your discs or only your favourites, and sorts them by artist, title, year, when you added them or how long you listened to them. Each device remembers its own choice, and the collection page follows it. Whatever is shown, the disc in the player stays on the shelf.

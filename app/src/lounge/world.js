@@ -17,6 +17,7 @@ import { PLACES, STEP } from './grid.js';
 import { AWAY, Cube, END } from './cube.js';
 import { HOLDS, LEDGE, Row, buildLedge, buildRack, clearMaterials, letKitGo } from './discs.js';
 import { byId, coverCanvas, drawCover } from './records.js';
+import { Twin } from './twin.js';
 
 export const blind = () => import.meta.env.DEV && window.__noDraw; // as in cd/stage.js: tests run the clock without drawing
 const DEG = Math.PI / 180, { w: W, d: D, h: H } = ROOM, TAN = 2 * Math.tan(12 * DEG), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -36,7 +37,7 @@ function deep(r, shadow, job) {
 }
 const OUT = new THREE.Matrix4().makeTranslation(0, H / 2, 0).scale(new THREE.Vector3(1 + 0.6 / W, 1 + 0.6 / H, 1 + 0.6 / D)).multiply(new THREE.Matrix4().makeTranslation(0, -H / 2, 0)), IN = OUT.clone().invert();
 const SLICE = 8; // milliseconds of getting ready between two pictures of the page
-const LIVES = { pane: 45, sun: 90, thing: 80 }; // milliseconds between two pictures of rain, of leaves in the sun, and of a fire
+const LIVES = { pane: 45, sun: 90, thing: 80, song: 80 }, SLOW = 2000; // milliseconds between two pictures of rain, of leaves in the sun, of a fire, and of a disc that turns on the other side of the room; and between two of the player from close by where the processor draws
 
 function rendererOf(canvas) {
   const r = new THREE.WebGLRenderer({ canvas, failIfMajorPerformanceCaveat: false, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true });
@@ -58,7 +59,7 @@ export class World {
     this.furniture = new Map(); this.stuffed = new THREE.Group(); s.add(this.stuffed);
     this.board = new THREE.Group(); s.add(this.board); this.top = new THREE.Group(); this.board.add(this.top);
     this.player = new Player(); this.player.group.position.set(SPOT.player[0], PIECES.sideboard.top, SPOT.player[1]); this.board.add(this.player.group); this.player.display.idle('INSERT DISC');
-    this.row = new Row(() => this.stir()); this.row.group.position.set(SPOT.player[0], PIECES.sideboard.top, SPOT.player[1]); this.board.add(this.row.group);
+    this.row = new Row(() => this.stir()); this.row.group.position.set(SPOT.player[0], PIECES.sideboard.top, SPOT.player[1]); this.board.add(this.row.group); this.twin = new Twin(this.player, this.row);
     this.mark(); this.lit = { value: 1 }; this.last = 0; this.touched = new THREE.Box3(); this.owed = { key: new THREE.Box3(), main: new THREE.Box3() };
   }
   // Something looks different. With `shadows` all of them are drawn anew; `touch` says that only what stands in this box does.
@@ -341,15 +342,17 @@ export class World {
     for (const [t, o] of this.furniture) { const def = PIECES[t.is]; if (def.wall || def.lies) continue; q.copy(o.position).sub(from); const along = q.dot(d), off = Math.hypot(q.x - d.x * along, q.z - d.z * along), big = Math.max(...def.size) / 2; const hide = k > 0.25 && along < n - 1 && off < big + h * this.w / this.h / 2 * clamp(along / n, 0, 1) + 0.4 && standing(this.doc, t).of !== this.doc.board; if (o.visible === hide) { o.visible = !hide; this.touched.union(o.userData.box); } }
   }
   far() { // little of the player can be seen from the other side of the room
-    const all = this.close > 0.12, p = this.player; if (this.fine === all) return; this.fine = all;
-    p.group.traverse((o) => { if (o.userData.fine) o.visible = all; }); p.pauseGlyph.visible = false; p.glow.visible = p.seam.visible = false;
+    const all = this.close > 0.12, p = this.player; p.seam.visible = all && !!p.kit.seam; p.glow.visible = all && p.light > 0; if (this.fine === all) return; this.fine = all;
+    p.group.traverse((o) => { if (o.userData.fine) o.visible = all; }); this.twin.sign(all);
   }
 
   tick(now) {
     const dt = Math.min(0.2, (now - this.last) / 1000 || 0.016); this.last = now; let moved = false;
     for (const k of ['az', 'el', 'x', 'near', 'deco', 'sway', 'rise']) { const to = this.aim[k], v = this.look[k], n = this.calm ? to : Math.abs(to - v) < 0.002 ? to : v + (to - v) * (1 - 0.0009 ** dt); if (n !== v) { this.look[k] = n; moved = true; } }
     if (this.row.out > 0 || this.row.group.children.length || this.row.cursor !== this.row.aim) if (this.row.update(dt, this.calm)) { moved = true; this.shadeNear = true; }
-    if (this.player.display.update(now, 0, [])) moved = moved || this.close > 0.1;
+    const news = this.shows ? this.twin.follow(this.shows(), now, this.calm, dt) : this.player.display.update(now, 0, []) ? 1 : 0;
+    if (news > 1) { moved = true; if (this.twin.casts) this.shadeNear = true; }
+    const sings = news === 1 && now - (this.sang ?? 0) >= (this.slow ? this.close > 0.5 ? SLOW : Infinity : this.close > 0.12 ? 0 : LIVES.song); if (sings) this.sang = now; this.sings = news > 0;
     if (this.way) { const w = this.way, t = w.t = Math.min(1, w.t + (dt * 1000) / w.ms), k = t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2; this.close = w.from + (w.to - w.from) * k; this.row.out = w.to ? Math.max(0.002, clamp((k - 0.35) / 0.65, 0, 1) * (1 - w.from) + w.from) : w.from * clamp(1 - k * 1.7, 0, 1); moved = true; if (t === 1) { this.way = null; w.then?.(); } }
     if (moved) this.due = true;
     // The rain and the leaves: gently, and not at all for who wants no movement. What the sun throws through leaves is drawn anew for each picture, so that waits until the room stands still around us.
@@ -359,14 +362,16 @@ export class World {
       if (shell.alive === 'sun') this.borrow(() => shell.shine(this.key));
       if (burns && this.open === 1) { this.flicker(); this.due = true; } else if (pane) airs = this.close < 0.5; else this.due = true;
     }
-    const drew = this.due; if (this.due) this.draw(); else if (airs && !blind()) this.borrow(() => this.drawPane());
+    // Both keep the room as it is without what they draw, so where there is rain it is drawn anew for the disc.
+    const drew = this.due; if (sings && pane && this.close < 0.5 && this.kept?.glass) { this.kept.now = false; airs = true; }
+    if (this.due) this.draw(); else if (airs && !blind()) this.borrow(() => this.drawPane()); else if (sings) this.drawPlayer();
     return drew;
   }
   // To the shelf (1) or back into the room (0).
   reach(to, ms, then) { if (this.calm) { this.close = this.row.out = to; this.stir(); then?.(); } else { this.way = { from: this.close, to, t: 0, ms, then }; this.stir(); } }
 
   // Draws it. A `part` of it is only what is there of it as a box on the page, and that goes into the lower left corner of the canvas, so many times as large.
-  draw(part = false) { if (blind()) { this.due = false; this.see(part); this.scene.updateMatrixWorld(); return; } this.borrow(() => { try { this.paint(part); } finally { this.scene.matrixWorldAutoUpdate = true; } }); }
+  draw(part = false) { if (part && this.shows) this.twin.follow(this.shows(), performance.now(), true); if (blind()) { this.due = false; this.see(part); this.far(); this.scene.updateMatrixWorld(); return; } this.borrow(() => { try { this.paint(part); } finally { this.scene.matrixWorldAutoUpdate = true; } }); }
   paint(part) {
     const r = this.renderer, s = this.scene, t0 = performance.now(), { shell, close: c, sun: look } = this; this.due = false; r.info.reset();
     if (clock.value > this.open && this.open < 1) { clock.value = this.open; this.flicker(); } // as a small box it is a still picture, and on the way there what burns comes to rest
@@ -387,7 +392,7 @@ export class World {
     r.shadowMap.needsUpdate = true; // of all lights, only those that are due are drawn
     const k = part || 1, at = part ? { x: 0, y: this.H - this.rect.h * k, w: this.rect.w * k, h: this.rect.h * k } : this.region; r.setRenderTarget(null); r.setClearColor(this.page, 1); if (!part) r.clear();
     this.within(at, () => { if (part) r.clear(); r.render(s, this.camera); if (shell.pane.children.length) r.render(shell.pane, this.camera); if (!part) this.corners(at); });
-    if (this.kept) this.kept.now = false;
+    if (this.kept) this.kept.now = false; if ((this.slow || this.sings) && !part && this.open === 1 && !(this.kept?.glass && c < 0.5)) this.keep(); // so that it needn't be drawn once more for that
     this.count = { shaded: due, calls: r.info.render.calls, triangles: r.info.render.triangles, ms: performance.now() - t0 }; this.drawn = (this.drawn ?? 0) + 1;
   }
   // The shadows of one lamp, all of them or those of what stands in the `box`. What throws a shadow is in the same place of its map as the shadow is.
@@ -399,20 +404,40 @@ export class World {
   // Only what is behind the window is another picture now. A browser throws away what is on the canvas once it has shown it, so the room is kept as it was, with
   // where the window can be seen in it, and the two are put together again.
   drawPane() {
-    const r = this.renderer, { pane, time } = this.shell, size = r.getDrawingBufferSize(new THREE.Vector2()); let k = this.kept;
-    if (k?.x !== size.x || k?.y !== size.y || k?.of !== pane) {
-      this.letKept(); const [glass] = pane.children, m = glass.material, room = new THREE.FramebufferTexture(size.x, size.y), mask = { value: new THREE.FramebufferTexture(size.x, size.y) };
-      k = this.kept = { x: size.x, y: size.y, of: pane, room, mask, white: new THREE.MeshBasicMaterial({ toneMapped: false }), whole: new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, uniforms: { t: { value: room } }, vertexShader: FLAT, fragmentShader: 'varying vec2 u; uniform sampler2D t; void main() { gl_FragColor = vec4(texture2D(t, u).rgb, 1.0); }' }), scene: new THREE.Scene() };
+    const r = this.renderer, { pane, time } = this.shell, k = this.store(pane);
+    if (!k.glass) {
+      const [glass] = pane.children, m = glass.material, mask = { value: new THREE.FramebufferTexture(k.x, k.y) }; Object.assign(k, { mask, white: new THREE.MeshBasicMaterial({ toneMapped: false }), scene: new THREE.Scene() });
       k.glass = new THREE.ShaderMaterial({ uniforms: { ...m.uniforms, uSeen: mask }, vertexShader: m.vertexShader, fragmentShader: `uniform sampler2D uSeen; ${m.fragmentShader.replace(/\}\s*$/, 'gl_FragColor.a = texelFetch(uSeen, ivec2(gl_FragCoord.xy), 0).r; }')}`, transparent: true, depthTest: false, depthWrite: false, toneMapped: false });
       const o = new THREE.Mesh(glass.geometry, k.glass); o.frustumCulled = false; k.scene.add(o);
     }
     if (!k.now) {
-      this.paint(false); this.scene.matrixWorldAutoUpdate = true; r.copyFramebufferToTexture(k.room); r.setClearColor(0, 1); r.clear(true, false, false);
-      this.within(this.f, () => { pane.overrideMaterial = k.white; r.render(pane, this.camera); pane.overrideMaterial = null; }); r.copyFramebufferToTexture(k.mask.value); k.now = true;
+      this.paint(false); this.scene.matrixWorldAutoUpdate = true; this.keep(pane); r.setClearColor(0, 1); r.clear(true, false, false);
+      this.within(this.f, () => { pane.overrideMaterial = k.white; r.render(pane, this.camera); pane.overrideMaterial = null; }); r.copyFramebufferToTexture(k.mask.value);
     }
     this.lived = time.value; this.shell.live(); paintInto(r, null, k.whole); this.within(this.f, () => { r.render(k.scene, this.camera); this.corners(this.f); });
   }
-  letKept() { const k = this.kept; if (!k) return; for (const o of [k.room, k.mask.value, k.white, k.whole, k.glass]) o.dispose(); this.kept = null; }
+  // A disc that turns, and a display that counts: of a room that stands still otherwise only the part of the picture with the player in it is drawn anew.
+  drawPlayer() {
+    this.sung = (this.sung ?? 0) + 1; if (blind()) return;
+    this.borrow(() => {
+      const r = this.renderer, s = this.scene, k = this.store(); if (!k.now) { this.paint(false); s.matrixWorldAutoUpdate = true; if (!k.now) this.keep(); return; }
+      const { x, y, w, h } = this.playerAt(); if (w <= 0 || h <= 0) return; this.far(); s.updateMatrixWorld(); r.setRenderTarget(null); paintInto(r, null, k.whole);
+      this.within(this.f, () => { r.setScissor(x, this.H - y - h, w, h); r.setClearColor(this.page, 1); r.clear(); r.render(s, this.camera); if (this.shell.pane.children.length) r.render(this.shell.pane, this.camera); });
+    });
+  }
+  // Where in the window the player is, with the light it throws on what it stands on.
+  playerAt() {
+    const { f, player: { group, foot } } = this, { min, max } = group.userData.size, wide = Math.max(1, foot.x + 0.3, max.x, -min.x), deep = Math.max(1, foot.z + 0.3, max.z, -min.z), at = new THREE.Vector3(), box = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const x of [-wide, wide]) for (const y of [0, Math.max(0.62, max.y)]) for (const z of [-deep, deep]) { const [u, v] = this.screen(group.localToWorld(at.set(x, y, z))); box[0] = Math.min(box[0], u); box[1] = Math.min(box[1], v); box[2] = Math.max(box[2], u); box[3] = Math.max(box[3], v); }
+    const [l, t, r, b] = [Math.max(0, Math.floor(box[0])), Math.max(0, Math.floor(box[1])), Math.min(f.w, Math.ceil(box[2])), Math.min(f.h, Math.ceil(box[3]))]; return { x: f.x + l, y: f.y + t, w: r - l, h: b - t };
+  }
+  // What is on the canvas now is the room to draw into, until it is drawn again. `of`: for whom.
+  keep(of) { const k = this.store(of); this.renderer.copyFramebufferToTexture(k.room); k.now = true; }
+  store(of = this.shell.alive === 'pane' && !this.slow ? this.shell.pane : null) {
+    const size = this.renderer.getDrawingBufferSize(new THREE.Vector2()), k = this.kept; if (k && k.x === size.x && k.y === size.y && k.of === of) return k; this.letKept(); const room = new THREE.FramebufferTexture(size.x, size.y);
+    return (this.kept = { x: size.x, y: size.y, of, room, now: false, whole: new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, uniforms: { t: { value: room } }, vertexShader: FLAT, fragmentShader: 'varying vec2 u; uniform sampler2D t; void main() { gl_FragColor = vec4(texture2D(t, u).rgb, 1.0); }' }) });
+  }
+  letKept() { const k = this.kept; if (!k) return; for (const o of [k.room, k.mask?.value, k.white, k.whole, k.glass]) o?.dispose(); this.kept = null; }
 
   // Everything it needs of the graphics card, before anybody sees any of it.
   async ready() {
@@ -451,7 +476,7 @@ export class World {
     this.stuffed.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) { const u = r.properties.get(m).uniforms; for (const k of ['uPrint']) if (u?.[k]?.value?.isTexture) prints.add(u[k].value); } });
     for (const t of [...prints, ...Object.values(this.prints ?? {})]) t.dispose(); for (const [t, o] of [...this.furniture]) this.drop(t, o);
     for (const o of [this.body, this.ledge, this.rack]) o?.userData.dispose?.(); this.row.dispose(); this.letKept(); this.shell?.dispose(); this.cube.dispose(); this.mirror?.dispose(); this.around?.dispose(); this.studio?.dispose();
-    this.player.dispose();
+    this.twin.dispose(); this.player.dispose();
     for (const l of [this.key, this.main, this.near]) l.dispose(); for (const { a, b, c } of this.shades) for (const rt of [a, b, c]) rt.dispose(); this.depth.dispose(); this.blur.dispose(); this.nooks?.geometry.dispose(); this.nooks?.material.dispose(); this.ring.geometry.dispose(); this.ring.material.dispose();
     letKitGo(); letShapesGo(); letTilesGo(); whenScanned(() => {}); if (this.own) r.dispose();
   }
@@ -471,6 +496,10 @@ export class World {
     return best;
   }
   pickCase(x, y) { const c = this.ray(x, y); let best = -1, near = Infinity; this.row.cases.forEach((k, i) => { if (!k.group?.parent) return; const [h] = c.intersectObject(k.hit, false); if (h && h.distance < near) { near = h.distance; best = i; } }); return best; }
+  pickKey(x, y, by) {
+    const { hits } = this.player, [on] = this.ray(x, y).intersectObjects(hits, false); if (on) return on.object.userData.key; if (!by) return null;
+    const [near] = hits.map((h) => { const [u, v] = this.screen(h.getWorldPosition(new THREE.Vector3())); return [Math.hypot(u - x, v - y), h.userData.key]; }).sort((a, b) => a[0] - b[0]); return near[0] < by ? near[1] : null;
+  }
   screen(v) { const p = v.clone().project(this.camera); return [(p.x * 0.5 + 0.5) * this.w, (0.5 - p.y * 0.5) * this.h]; }
 }
 export { SHELLS, PLACES, STEP };

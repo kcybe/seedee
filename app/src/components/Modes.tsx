@@ -5,11 +5,13 @@ import { cd, tell } from '~/lib/player';
 import { Repeat, Shuffle } from './icons';
 import './modes.css';
 
-export function ShuffleKey({ disabled }: { disabled?: boolean }) {
+/** `again`: there is one on the page already. */
+type Mode = { disabled?: boolean; again?: boolean };
+export function ShuffleKey({ disabled, again }: Mode) {
   const { shuffle } = useLive(cd);
-  return <button id="shuffle" className="mode" type="button" aria-label="Shuffle" title="Shuffle (S)" aria-pressed={shuffle} disabled={disabled} onClick={() => tell((e) => e.press('shuffle'))}><Shuffle /></button>;
+  return <button id={again ? undefined : 'shuffle'} className="mode" type="button" aria-label="Shuffle" title="Shuffle (S)" aria-pressed={shuffle} disabled={disabled} onClick={() => tell((e) => e.press('shuffle'))}><Shuffle /></button>;
 }
-export function RepeatKey({ disabled }: { disabled?: boolean }) {
+export function RepeatKey({ disabled, again }: Mode) {
   const { repeat } = useLive(cd);
-  return <button id="repeat" className="mode" type="button" aria-label={REPEATS[repeat]} title={`${REPEATS[repeat]} (R)`} data-on={repeat !== 'off' || undefined} disabled={disabled} onClick={() => tell((e) => e.press('repeat'))}><Repeat one={repeat === 'one'} /></button>;
+  return <button id={again ? undefined : 'repeat'} className="mode" type="button" aria-label={REPEATS[repeat]} title={`${REPEATS[repeat]} (R)`} data-on={repeat !== 'off' || undefined} disabled={disabled} onClick={() => tell((e) => e.press('repeat'))}><Repeat one={repeat === 'one'} /></button>;
 }

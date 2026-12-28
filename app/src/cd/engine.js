@@ -206,7 +206,7 @@ export async function start(canvas, collection, ask) {
     const g = c.unpack(), now = { t: 0 };
     let spin = 0; // how far the disc was turned when the platter stopped
     const place = () => {
-      const { t } = now; c.hero = casing(t); [c.open] = covering(t);
+      const { t } = now; c.hero = casing(c.t = t); [c.open] = covering(t);
       if (g.parent !== scene) return; // in the tray, or on the spindle
       const [x, y, z, much] = landing(t, player.disc);
       g.position.set(x, y, z); g.quaternion.setFromEuler(turned.set(flip(much, calm), 0, spin * hand(Math.max(0, t - LIFTED) / (SEATED - LIFTED))));
@@ -334,8 +334,8 @@ export async function start(canvas, collection, ask) {
     if (!then) tl.call(() => { deck.clear(); idleText(); }, null, home - 0.2);
     glide(tl, S, 'part', 0, then ? 1 : 1.4, then ? home - 0.3 : home);
     // a visitor has no place on the shelf to go back to, and a disc that isn't shown now neither, so it goes out by the side
-    if (visitor) tl.to(c, { away: 5, duration: 0.7, ease: 'power2.in' }, home).call(() => { c.k = c.away = 0; seeOff(c.album); }, null, home + 0.7);
-    else glide(tl, c, 'k', 0, 1.3, home);
+    if (visitor && !inRoom()) tl.to(c, { away: 5, duration: 0.7, ease: 'power2.in' }, home).call(() => { c.k = c.away = 0; seeOff(c.album); }, null, home + 0.7);
+    else { glide(tl, c, 'k', 0, 1.3, home); if (visitor) tl.call(() => seeOff(c.album), null, home + 1.3); } // in a room it goes back among the others first
     if (then) return tl.call(then, null, home + 0.75);
     return tl.call(() => { shoot('browse', 1.5); room(null, 1.7); }, null, home - 0.15)
       .call(() => setView('browse'), null, home + 0.85)
@@ -345,7 +345,7 @@ export async function start(canvas, collection, ask) {
   let running = null;
   const waiting = []; // for the shelf to be there
   function run(tl) {
-    running = tl; if (calm) tl.timeScale(3);
+    running = tl; if (calm) tl.timeScale(3); else if (inRoom()) tl.timeScale(1.5); // there it is one thing of many, and no camera goes along
     if (glass.now.away || document.hidden) setTimeout(finish); // a window that is closed or hidden draws no frames, so it would never get there
     tl.eventCallback('onUpdate', () => {
       tl.data = tl.data.filter(({ name, at }) => !deck.sounds.due(name, (at - tl.time()) / tl.timeScale()));
@@ -355,6 +355,9 @@ export async function start(canvas, collection, ask) {
   }
 
   const hurry = () => { if (running) gsap.to(running, { timeScale: 3.2, duration: 0.4, overwrite: true }); }; // for somebody who has seen it before
+
+  // Done once nothing is under way any more, which is sooner than it would have been. In a room it can be seen, so whoever wants something else there waits for this first.
+  async function calmed() { for (let was = null; S.busy;) { if (running !== was) { was = running; hurry(); } await new Promise((ok) => setTimeout(ok, 40)); } }
 
   // For what a page asks: nobody sees what is under way behind it, so that is over at once. A disc that is still being made ready goes in first.
   let after = null;
@@ -905,6 +908,7 @@ export async function start(canvas, collection, ask) {
   // In the app the window can be a small player, or closed away into the tray. Either way nobody sees the room.
   const asleep = () => glass.now.mini || glass.now.away;
   const sheetOpen = () => document.querySelector('dialog[open]') !== null, covered = () => asleep() || !!document.getElementById('store')?.open;
+  const inRoom = () => !!tenant && document.body.dataset.lounge === 'room'; // the player of a room shows what this one does (seen)
   // Whatever is shown, the disc in the player stands there, and one that is on its way there or back.
   let asked = null, hid = true;
   collection.stays = (a) => [S.loaded, S.hero].some((i) => cases[i]?.album === a) || asked === a;
@@ -1114,7 +1118,11 @@ export async function start(canvas, collection, ask) {
     show: (a) => soon(() => bring(a)),
     touch: () => deck.unlock(),
     picture,
+    // What there is to be seen of the player by now: the case whose disc it has, or is about to get or give back, and all cases that are out.
+    seen() { const at = S.busy && S.hero !== null ? S.hero : S.loaded; return { player, place: deck.place, level: deck.level, bands: deck.bands, on: cases[at] ?? null, out: cases.filter((c) => c.k > 0), keys: S.loaded !== null && !S.busy }; },
+    settle: calmed,
     lend(f, dpr = stage.maxDpr) {
+      if (!f && tenant && running) { finish(); stand(); } // they saw it in the room, and don't see the rest of it again
       if (!f !== !tenant) { settling = 4; pace.wait(performance.now()); }
       const other = !f !== !tenant && stage.art; tenant = f; stage.lend(f ? dpr : 0); if (other) { player.display.stale = true; if (settled) loop(); }
       return stage;

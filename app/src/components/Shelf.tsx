@@ -7,7 +7,7 @@ import { canPlay, followKept, useHere } from '~/lib/keeping';
 import { listenFor } from '~/lib/listening';
 import { followRadio } from '~/lib/radio';
 import { isApp } from '~/lib/server';
-import { cd, clock, greet, startEngine, tell, type Scan } from '~/lib/player';
+import { cd, greet, startEngine, tell, type Scan } from '~/lib/player';
 import { useLive } from '~/lib/live';
 import type { Album } from '~/lib/types';
 import { PANES, usePane } from '~/lib/pane';
@@ -24,13 +24,13 @@ import { Panes } from './Panes';
 import { Pixels, openPixels } from './Pixels';
 import { Playing } from './Playing';
 import { MiniButton } from './Mini';
+import { Scrub } from './Scrub';
 import { Shut } from './Shut';
 import { Note, openSearch } from './Sheet';
 import { Sign, Slider } from './Slider';
 import { Slip } from './Update';
 import { View } from './View';
 
-const time = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const metaLine = (a: Album) => (a.year ? `${a.artist}, ${a.year}` : a.artist);
 const filled = (part: number) => ({ '--f': `${part * 100}%` }) as CSSProperties;
 
@@ -226,36 +226,8 @@ function Transport() {
         <MiniButton />
         <button id="eject" className="text-btn" onClick={() => tell((e) => e.press('eject'))}>Eject</button>
       </div>
-      <Scrub />
+      <Scrub id="seek" now="t-now" end="t-end" />
       <div className="sr" role="status">{said}</div>
     </section>
-  );
-}
-
-// The clock runs with every frame, so this writes to the page itself instead of rendering.
-function Scrub() {
-  const bar = useRef<HTMLInputElement>(null), now = useRef<HTMLOutputElement>(null), end = useRef<HTMLOutputElement>(null);
-  useEffect(() => {
-    const el = bar.current!, say = (o: HTMLOutputElement | null, t: number) => { const s = time(t); if (o && o.textContent !== s) o.textContent = s; };
-    const at = () => (+el.value / 1000) * clock.now.end, fill = () => el.style.setProperty('--f', `${+el.value / 10}%`);
-    let holding = false;
-    const show = () => {
-      if (holding) return;
-      const t = clock.now, v = String(t.end ? Math.round((t.now / t.end) * 1000) : 0);
-      if (el.value !== v) { el.value = v; fill(); }
-      say(now.current, t.now); say(end.current, t.end);
-    };
-    const hold = () => { holding = true; fill(); say(now.current, at()); };
-    const release = () => { tell((e) => e.seek(at())); holding = false; };
-    el.addEventListener('input', hold); el.addEventListener('change', release);
-    const stop = clock.follow(show);
-    return () => { stop(); el.removeEventListener('input', hold); el.removeEventListener('change', release); };
-  }, []);
-  return (
-    <div className="scrub">
-      <output id="t-now" ref={now}>0:00</output>
-      <input id="seek" ref={bar} type="range" min="0" max="1000" defaultValue="0" aria-label="Position in track" />
-      <output id="t-end" ref={end}>0:00</output>
-    </div>
   );
 }
