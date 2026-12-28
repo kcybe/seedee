@@ -225,13 +225,13 @@ export class Visit {
   }
   press(x, y) { const on = this.at(x, y); if (!on) return null; if (on.shelf) this.reach(1, on.disc); else if (on.case !== undefined) { this.world.row.go(on.case); this.#said(); } return on; }
   // The document was changed by whoever decorates; the world shows it already. Gives what is to be saved: a disc that isn't on the profile any more, or not yet, can't
-  // be shown, but it hasn't left the room for that.
+  // be shown, but it hasn't left the room for that. Null for a room that couldn't be read again as it is: nobody would get into it any more to put that right, so it is never saved.
   changed(room) {
-    this.room = readRoom(structuredClone(room)); this.doc = writeRoom(this.room); this.key = JSON.stringify([this.doc, this.ids]);
+    if (!known(room)) return null; this.room = readRoom(room); this.doc = writeRoom(this.room); this.key = JSON.stringify([this.doc, this.ids]);
     const was = this.of.room, out = structuredClone(room), here = (id) => typeof id !== 'string' || this.ids.includes(id) || this.discs.has(id); if (!was) return out;
     was.ledge.forEach((id, i) => { if (!here(id) && out.ledge.length < LEDGE) out.ledge.splice(i, 0, id); });
     const hung = (o) => [...o.wall, ...o.more ?? []], spot = (t) => `${t.side} ${t.exact ?? t.at}`, bare = hung(out).filter((t) => t.disc === null), lost = hung(was).filter((t) => t.disc && !here(t.disc)), give = (same) => { for (const t of [...lost]) { const i = bare.findIndex((o) => o.is === t.is && same(o, t)); if (i >= 0) { bare.splice(i, 1)[0].disc = t.disc; lost.splice(lost.indexOf(t), 1); } } };
-    give((o, t) => spot(o) === spot(t)); give(() => true); return out;
+    give((o, t) => spot(o) === spot(t)); give(() => true); return known(out) ? out : null;
   }
   // Look about a little: where a pointer is, between -1 and 1 each way.
   glance(x, y) { const { aim, close } = this.world; if (calm.matches || this.slow) return; const k = close > 0.5 ? 0.5 : 1; aim.sway = -x * 2.6 * k; aim.rise = y * 1.3 * k; }

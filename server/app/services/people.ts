@@ -79,11 +79,11 @@ const theirs = ({ body, handle, name }: Kept): Album => ({ ...cased(JSON.parse(b
 const shownDiscs = () => db.from('collection').join('records', 'records.id', 'collection.disc').join('profiles', 'profiles.user_id', 'collection.user_id').join('users', 'users.id', 'collection.user_id').whereNotNull('collection.shown').orderBy('collection.shown')
 
 // A room as others get it: a disc that isn't on the page isn't in the room either, or its number would say that there is one. That goes for
-// all of the document, because an app that is newer than this server can write discs where this one knows of none.
+// all of the document, because an app that is newer than this server can write discs where this one knows of none: whatever is a `disc`, wherever
+// it is, and whatever looks like the number of one.
 const DISC = [ALBUM_ID, OWN_ID, MIX_ID, BURN_ID, LOVED_ID, /^yt:[\w-]{11}$/]
 function open(room: Room, shown: Set<string>): Room {
-  const kept = JSON.parse(JSON.stringify({ ...room, ledge: room.ledge.filter((d) => shown.has(d)) }), (_, v) => (typeof v === 'string' && !shown.has(v) && DISC.some((id) => id.test(v)) ? null : v)) as Room
-  return { ...kept, wall: kept.wall.map((t) => (t.disc && !shown.has(t.disc) ? { ...t, disc: null } : t)) }
+  return JSON.parse(JSON.stringify({ ...room, ledge: room.ledge.filter((d) => shown.has(d)) }), (k, v) => (typeof v === 'string' && !shown.has(v) && (k === 'disc' || DISC.some((id) => id.test(v))) ? null : v)) as Room
 }
 
 /** Somebody's page, for whoever is looking. One question to the database says whether they may, so that who hides answers like who isn't there. */

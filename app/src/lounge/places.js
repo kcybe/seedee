@@ -1,11 +1,13 @@
 // Where the things in a room are, and where they may be. A room is what `readRoom` gives (doc.js):
 //   board      { is: 'sideboard', at: [x, z], deg, tint }
-//   things     all there is in it, in one list: { is, at: [x, z], deg, tint, size? }, or on a wall { is, side, at: [along, up], tint, size?, disc? }. `size` is 's', 'l' or 'xl'
+//   things     all there is in it, in one list: { is, at: [x, z], deg, tint, size? }, or on a wall { is, side, at: [along, up], tint, size?, disc? }. `size` is 's', 'l' or 'xl'.
+//              `cell` and `low` are only there where something is as versions up to 0.8.0 left it (steps.js): `low` stands on the floor, although there is a table over it
 //   windows    [{ is, side, at: [along, up], size: [w, h], tint? }], or null: that of its light (windows.js)
 //   shelf      { side, at: [along, up] } where the records hang, or null: over the sideboard
 //   shell, look, finish, ledge
 // A place is the middle of a thing, in units of 10 cm: on the floor from the back left corner, on a wall ('back', 'left' or 'right') from its left end as one looks at it, and from the floor. Only
 // the shelf is held by the middle of its lowest board, because it grows upwards. `deg` turns to the left, seen from above.
+// Whatever is asked here is answered as it would be written down: to 0.01, and in whole degrees.
 import { ROOM } from './stuff.js';
 import { PIECES } from './pieces.js';
 import { windowsOf } from './windows.js';
@@ -13,26 +15,31 @@ import { windowsOf } from './windows.js';
 const { w: W, d: D, h: H } = ROOM, L = -W / 2, BACK = -D / 2, EPS = 1e-9;
 export const LONG = { back: W, left: D, right: D }; // the walls. There is no fourth
 export const SIZES = { s: 0.7, m: 1, l: 1.4, xl: 1.75 }, sizesOf = (is) => (PIECES[is].lies ? ['s', 'm', 'l', 'xl'] : PIECES[is].wall ? ['s', 'm', 'l'] : ['m']);
-export const ON_TOP = 8, DEEP = 3; // so many things on one table, and so many rugs on each other
-// On the sideboard: where the player and the rack stand, and what is kept for them, from where to where along it.
-export const SPOT = { player: [0, 0.75], rack: -5.6, kept: [[-2.3, 2.3, 'The player is in the way'], [-7.8, -3.4, 'Your records are in the way']] };
+export const MOST = 60, PANES = 6, ON_TOP = 8, DEEP = 3; // things in all, windows, things on one table, rugs on each other
+// On the sideboard: where the player and the rack stand, where there is room for something small, and what is kept for the first two, from where to where along it.
+export const SPOT = { player: [0, 0.75], rack: -5.6, top: [5.35, 0.15], kept: [[-2.3, 2.3, 'The player is in the way'], [-7.8, -3.4, 'Your records are in the way']] };
 const FRONT = 1.3;  // where the floor ends towards us there is no wall, and things may stand over it by so much
 const SKIRTING = 1; // how high it is
-const SLACK = 0.05; // so much of a thing doesn't count, because sizes are a little generous. What is put somewhere by `nearest` keeps clear by all of it wherever it can.
+const SLACK = 0.05; // so much of a thing doesn't count, because sizes are a little generous. What is put somewhere by `nearest` keeps clear by all of it wherever it can,
+const LOOSE = 0.04; // and never uses it up, so that there is something left for when places are rounded, also of what goes along
+const LEAN = 0.35;  // a tray that is turned has always been a little in the wall with one corner, on the sideboard and on a small table beside it. `trouble` lets that pass, `nearest` puts nothing there
+const RISE = 0.2;   // things that are over each other by no more than that don't meet: one table is a hair higher than what stands on the next
 
 export const round = (v) => Math.round(v * 100) / 100 + 0; // as fine as places are written down, and never -0
+export const degrees = (v) => ((Math.round(v) % 360) + 360) % 360 || 0;
 export const radians = (deg) => (deg / 45) * (Math.PI / 4);
 const turned = ([x, z], ry) => [x * Math.cos(ry) + z * Math.sin(ry), -x * Math.sin(ry) + z * Math.cos(ry)];
+const isWindow = (t) => Array.isArray(t.size), isShelf = (t) => !t.is, onSide = (t) => !!t.side, NONE = {}, defOf = (t) => (isWindow(t) || isShelf(t) ? NONE : PIECES[t.is]); // a window may be called like a piece
 export const sizeOf = (t) => (Array.isArray(t.size) ? t.size : PIECES[t.is].size.map((v) => v * SIZES[t.size ?? 'm']));
 const low = (t) => PIECES[t.is].name.toLowerCase(), blocks = (t) => `The ${low(t)} is in the way`;
 
 // ---------- shapes ----------
-const shape = (x, z, deg, [w, d], round, less = 0) => { const a = radians(deg); return { x, z, w: Math.max(0, w / 2 - less), d: Math.max(0, d / 2 - less), c: Math.cos(a), s: Math.sin(a), round }; };
-const shapeOf = (t, less) => shape(t.at[0], t.at[1], t.deg ?? 0, sizeOf(t), PIECES[t.is].round, less);
+const shape = (x, z, deg, [wide, deep], round, less = 0) => { const a = radians(deg), w = Math.max(0, wide / 2 - less), d = Math.max(0, deep / 2 - less); return { x, z, w, d, c: Math.cos(a), s: Math.sin(a), round, all: round ? w : Math.hypot(w, d) }; };
+const shapeOf = (t, less) => shape(round(t.at[0]), round(t.at[1]), degrees(t.deg ?? 0), sizeOf(t), PIECES[t.is].round, less);
 // How far it goes from its middle in a direction.
 const reach = (o, x, z) => (o.round ? o.w : o.w * Math.abs(o.c * x - o.s * z) + o.d * Math.abs(o.s * x + o.c * z));
 function apart(a, b) {
-  const X = b.x - a.x, Z = b.z - a.z; if (a.round && b.round) return Math.hypot(X, Z) >= a.w + b.w - EPS;
+  const X = b.x - a.x, Z = b.z - a.z, r = a.all + b.all; if (X * X + Z * Z >= r * r) return true; if (a.round && b.round) return Math.hypot(X, Z) >= r - EPS;
   if (a.round || b.round) { const [o, r] = a.round ? [a, b] : [b, a], u = Math.abs(X * r.c - Z * r.s), v = Math.abs(X * r.s + Z * r.c); return Math.hypot(Math.max(0, u - r.w), Math.max(0, v - r.d)) >= o.w - EPS; }
   const between = (x, z) => Math.abs(X * x + Z * z) >= reach(a, x, z) + reach(b, x, z) - EPS;
   return between(a.c, -a.s) || between(a.s, a.c) || between(b.c, -b.s) || between(b.s, b.c);
@@ -65,15 +72,15 @@ function crossings(a, b, f) {
 function closest(x, z, far, lines, free) {
   if (free(x, z)) return { x, z, off: 0 }; let best = null, near = far;
   const see = (X, Z) => { const off = Math.hypot(X - x, Z - z); if (off < near - EPS && free(X, Z)) { near = off; best = { x: X, z: Z, off }; } };
-  const all = lines.filter((o) => Math.hypot(o.x - x, o.z - z) - o.far < far);
-  for (const { parts } of all) for (const p of parts) {
+  const all = []; for (const o of lines) if (Math.hypot(o.x - x, o.z - z) - o.far < far) for (const p of o.parts) {
     if (p.r) { const l = Math.hypot(x - p.x, z - p.z), k = p.r / l; p.off = Math.abs(l - p.r); if (l > EPS) see(p.x + (x - p.x) * k, p.z + (z - p.z) * k); else for (const [X, Z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) see(p.x + X * p.r, p.z + Z * p.r); }
     else { const X = p.X - p.x, Z = p.Z - p.z, k = Math.min(1, Math.max(0, ((x - p.x) * X + (z - p.z) * Z) / (X * X + Z * Z || 1))), a = p.x + X * k, b = p.z + Z * k; p.off = Math.hypot(a - x, b - z); see(a, b); }
+    if (p.off < near) { p.of = o; if (p.r) { p.a = p.x; p.b = p.z; p.l = p.r; } else { p.a = (p.x + p.X) / 2; p.b = (p.z + p.Z) / 2; p.l = Math.hypot(p.X - p.x, p.Z - p.z) / 2; } all.push(p); }
   }
-  for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
-    const a = all[i], b = all[j]; if (Math.hypot(a.x - b.x, a.z - b.z) > a.far + b.far) continue;
-    for (const p of a.parts) if (p.off < near) for (const q of b.parts) if (q.off < near) crossings(p, q, see);
-  }
+  // Nothing is nearer where two of them cross than the farther of the two, so once that is too far away, so are all that follow.
+  all.sort((p, q) => p.off - q.off); for (let j = 1; j < all.length; j++) { const q = all[j], { of, a, b, l } = q; for (let i = 0; i < j; i++) {
+    if (q.off >= near) return best; const p = all[i], A = p.a - a, B = p.b - b, r = p.l + l + EPS; if (p.of !== of && A * A + B * B <= r * r) crossings(p, q, see);
+  } }
   return best;
 }
 
@@ -83,90 +90,129 @@ export function onWall(side, [along, up], out = 0.01) { return side === 'back' ?
 export const boardAt = (room) => { const { at: [x, z], deg } = room.board; return { x: L + x, z: BACK + z, ry: radians(deg > 180 ? deg - 360 : deg) }; };
 /** Where the records hang: where somebody put them, or over the sideboard, on the wall it has its back to. */
 export function shelfOf(room) {
-  if (room.shelf) return room.shelf; const { at: [x, z], deg } = room.board, side = ['back', 'left', 'back', 'right'][Math.round(deg / 90) % 4], along = side === 'back' ? x : side === 'left' ? D - z : z;
-  return { side, at: [round(Math.min(LONG[side] - SHELF / 2, Math.max(SHELF / 2, along))), 11.7] };
+  if (room.shelf) return room.shelf; const { at, deg } = room.board, side = behind(deg);
+  return { side, at: [round(Math.min(LONG[side] - SHELF / 2, Math.max(SHELF / 2, along(side, ...at)))), HOOK] };
 }
-const SHELF = 14.2, rows = (room) => Math.ceil(room.ledge.length / 8);
-const tops = (room) => [room.board, ...room.things.filter((t) => PIECES[t.is].top)].map((of) => ({ of, shape: shapeOf(of) }));
-const topAt = (all, [x, z]) => all.find((o) => within(o.shape, x, z));
-function rugsUnder(room, t) { // whoever comes later in the list lies on top
-  const on = []; for (const o of room.things) if (PIECES[o.is].lies) { const s = shapeOf(o, SLACK), n = on.reduce((n, [p, m]) => (m >= n && !apart(s, p) ? m + 1 : n), 0); if (o === t) return n; on.push([s, n]); }
+const SHELF = 14.2, HOOK = 11.7, rows = (room) => Math.ceil(room.ledge.length / 8), behind = (deg) => ['back', 'left', 'back', 'right'][Math.round(degrees(deg) / 90) % 4], along = (side, x, z) => (side === 'back' ? x : side === 'left' ? D - z : z);
+const tops = (room, but) => [room.board, ...room.things.filter((t) => PIECES[t.is].top)].filter((t) => t !== but).map((of) => ({ of, shape: shapeOf(of) }));
+// Where two of them are in each other, it is the one whose middle is nearer.
+function topAt(all, at) {
+  const x = round(at[0]), z = round(at[1]); let best, near; for (const o of all) if (within(o.shape, x, z)) {
+    if (!best) { best = o; continue; } const off = ({ of, shape: s }) => { const [u, v] = PIECES[of.is].fixed ? turned(SPOT.top, radians(of.deg)) : [0, 0]; return Math.hypot(x - s.x - u, z - s.z - v); };
+    near ??= off(best); const d = off(o); if (d < near) { near = d; best = o; }
+  }
+  return best;
+}
+/** The table a place is over, or the sideboard. */
+export const topOver = (room, at) => topAt(tops(room), at)?.of;
+// Whoever comes later in the list lies on top. More than may lie on each other can only have been written down by hand: they stay in order, but the heap grows no higher than by one.
+function rugsUnder(room, t) {
+  const on = []; for (const o of room.things) if (PIECES[o.is].lies) { const s = shapeOf(o, SLACK), n = on.reduce((n, [p, m]) => (m >= n && !apart(s, p) ? m + 1 : n), 0); if (o === t) return n < DEEP ? n : DEEP - 1 / (n - DEEP + 2); on.push([s, n]); }
   return 0;
 }
-/** Where a thing is in the room as it is drawn, whose middle is the middle of its floor. `of`: what it stands on, if that isn't the floor. `under`: how many rugs a rug lies on. */
+/** Where a thing is in the room as it is drawn, whose middle is the middle of its floor. `of`: what it stands on, if that isn't the floor. `under`: how many rugs a rug lies on, and always less than DEEP. */
 export function standing(room, t) {
-  const def = PIECES[t.is]; if (def.wall) return onWall(t.side, t.at);
+  if (onSide(t)) return onWall(t.side, t.at); const def = PIECES[t.is];
   const x = L + t.at[0], z = BACK + t.at[1], ry = radians(t.deg); if (def.hangs) return { x, y: def.hangs, z, ry };
   if (def.lies) return { x, y: 0, z, ry, under: rugsUnder(room, t) };
-  const top = def.tops && topAt(tops(room), t.at); return top ? { x, y: PIECES[top.of.is].top, z, ry, of: top.of } : { x, y: 0, z, ry };
+  const top = def.tops && !t.low && topAt(tops(room), t.at); return top ? { x, y: PIECES[top.of.is].top, z, ry, of: top.of } : { x, y: 0, z, ry };
 }
 /** What stands on it, and goes wherever it goes. */
-export const riders = (room, t) => { if (!PIECES[t.is].top) return []; const all = tops(room); return room.things.filter((o) => PIECES[o.is].tops && topAt(all, o.at)?.of === t); };
-/** Puts a thing somewhere else, with all that stands on it. Whether it may be there isn't asked: that is for `trouble` before. If it's held over others meanwhile, `on` is what stood on it when it was taken. */
-export function carry(room, t, { at = t.at, deg = t.deg }, on = riders(room, t)) {
-  const [x, z] = t.at, by = deg - t.deg, turn = (d) => ((d % 360) + 360) % 360;
-  for (const o of on) { const [u, v] = turned([o.at[0] - x, o.at[1] - z], radians(by)); o.at = [at[0] + u, at[1] + v]; o.deg = turn(o.deg + by); delete o.cell; }
-  t.at = [...at]; if (!t.side) t.deg = turn(deg); delete t.cell;
+export const riders = (room, t) => { if (!defOf(t).top) return []; const all = tops(room); return room.things.filter((o) => PIECES[o.is].tops && !o.low && topAt(all, o.at)?.of === t); };
+const beside = (t, o, by) => turned([o.at[0] - t.at[0], o.at[1] - t.at[1]], radians(by)); // where it is from the middle of what it stands on, once that is turned
+/**
+ * Puts a thing somewhere else, with all that stands on it, or gives it another size. Whether it may be there isn't asked: that is for `trouble` before. If it's held over others meanwhile, `on` is what stood on it when
+ * it was taken. Records that hung over the sideboard hang where they are put from then on.
+ */
+export function carry(room, t, { at = t.at, deg = t.deg, side = t.side, size = t.size }, on = riders(room, t)) {
+  if (isShelf(t)) room.shelf = t; const by = side ? 0 : degrees(deg) - degrees(t.deg);
+  for (const o of on) { const [u, v] = beside(t, o, by); o.at = [at[0] + u, at[1] + v]; o.deg = degrees(o.deg + by); delete o.cell; delete o.low; }
+  t.at = [...at]; if (side) t.side = side; else t.deg = degrees(deg); if (Array.isArray(size)) t.size = [...size]; else if (size && size !== 'm') t.size = size; else delete t.size; delete t.cell; delete t.low;
 }
 
 // ---------- where they may be ----------
 // A field is where the middle of a thing may go: `why` says what is against a place, if anything is, and `lines` are where that begins. `less` of everything doesn't count.
-function floor(room, t, to, less, all) {
-  const def = PIECES[t.is], size = sizeOf(to), whole = shape(0, 0, to.deg, size, def.round), m = shape(0, 0, to.deg, size, def.round, less), ex = reach(whole, 1, 0), ez = reach(whole, 0, 1);
-  let x0 = ex, x1 = W - ex, z0 = ez, z1 = D + FRONT - ez; if (def.over) { const [x, z] = turned(def.over, radians(to.deg)), r = def.over[2]; x0 = Math.max(x0, r - x); x1 = Math.min(x1, W - r - x); z0 = Math.max(z0, r - z); z1 = Math.min(z1, D + FRONT - r - z); }
-  x0 -= less; x1 += less; z0 -= less; z1 = Math.min(D, z1 + less); const out = (x, z) => x < x0 - EPS || x > x1 + EPS || z < z0 - EPS || z > z1 + EPS, wall = def.lies && (x0 > x1 || z0 > z1) ? 'It’s too long to lie that way' : 'The wall is in the way';
-  const others = room.things.filter((o) => { const d = PIECES[o.is]; return o !== t && !d.wall && !d.lies === !def.lies && !d.hangs === !def.hangs && !(d.tops && topAt(all, o.at)); }); if (!def.lies && !def.hangs && t !== room.board) others.push(room.board);
-  const shapes = others.map((o) => shapeOf(o, less)), hit = (x, z) => { m.x = x; m.z = z; return shapes.findIndex((o) => !apart(m, o)); };
-  // As many rugs lie on each other as there are of which each lies on every other.
-  const heap = (x, z) => { m.x = x; m.z = z; const on = shapes.filter((o) => !apart(m, o)), more = (n, from) => n >= DEEP || from.some((o, i) => more(n + 1, from.slice(i + 1).filter((p) => !apart(o, p)))); return more(0, on); };
-  return { lines: x0 > x1 || z0 > z1 ? [] : [frame(x0, x1, z0, z1), ...shapes.map((o) => around(o, m))], why: (x, z) => { if (out(x, z)) return wall; if (def.lies) return heap(x, z) ? `Only ${DEEP} rugs can lie on each other` : null; const i = hit(x, z); return i < 0 ? null : blocks(others[i]); } };
+// What stands in the room, on what (`of`), and from where to where it goes up, but for `t`, which is about to move.
+function look(room, t) {
+  const all = tops(room, t); return { all, stands: [room.board, ...room.things].filter((o) => { const d = PIECES[o.is]; return o !== t && !d.wall && !d.lies && !d.hangs; }).map((o) => {
+    const of = PIECES[o.is].tops && !o.low ? topAt(all, o.at)?.of : undefined, y = of ? PIECES[of.is].top : 0; return { t: o, of, y, top: y + PIECES[o.is].high };
+  }) };
 }
-// A tray that is turned has always been a little in the wall with one corner, on the sideboard and on a small table beside it. So `trouble` lets more of that pass than elsewhere.
-function surface(room, t, to, less, all, { of, shape: top }) {
-  const size = sizeOf(to), def = PIECES[t.is], whole = shape(0, 0, to.deg, size, def.round), m = shape(0, 0, to.deg, size, def.round, less), far = (e) => e / 2 - less / 2; // it may stand over the edge by a quarter of itself
+// Whether `t` could touch it at all where it is looked for, which `nearest` says and nobody else.
+const reaches = ({ seek }, m, s) => !seek || Math.hypot(s.x - seek.x, s.z - seek.z) < seek.far + m.all + s.all + 0.1;
+const meet = (a, b) => a.top > b.y + RISE && b.top > a.y + RISE;
+// What stands on a thing goes with it, so it is a part of it here: it mustn't be in the wall either, nor in something high beside the table, and neither may the records over the sideboard be in a picture.
+function floor(room, t, to, less, see, on, lean, along = on) {
+  const def = PIECES[t.is], deg = degrees(to.deg), part = (o, deg, x, z, y, lean) => { const { round, high } = PIECES[o.is], size = sizeOf(o), whole = shape(0, 0, deg, size, round); return { m: shape(0, 0, deg, size, round, less), x, z, y, top: y + high, ex: reach(whole, 1, 0) - lean, ez: reach(whole, 0, 1) - lean }; };
+  const by = deg - degrees(t.deg), parts = [part(to, deg, 0, 0, 0, less), ...along.map((o) => part(o, degrees(o.deg + by), ...beside(t, o, by).map(round), def.top, lean))];
+  let x0 = 0, x1 = W, z0 = 0, z1 = D; for (const { x, z, ex, ez } of parts) { x0 = Math.max(x0, ex - x); x1 = Math.min(x1, W - ex - x); z0 = Math.max(z0, ez - z); z1 = Math.min(z1, D - z, D + FRONT - ez - z); }
+  if (def.over) { const [x, z] = turned(def.over, radians(deg)), r = def.over[2] - less; x0 = Math.max(x0, r - x); x1 = Math.min(x1, W - r - x); z0 = Math.max(z0, r - z); z1 = Math.min(z1, D + FRONT - r - z); }
+  const none = x0 > x1 || z0 > z1, out = (x, z) => !(x >= x0 - EPS && x <= x1 + EPS && z >= z0 - EPS && z <= z1 + EPS), wall = def.lies && none ? 'It’s too long to lie that way' : 'The wall is in the way', m = parts[0].m;
+  const mine = def.lies || def.hangs ? room.things.filter((o) => { const d = PIECES[o.is]; return o !== t && !d.wall && !d.lies === !def.lies && !d.hangs === !def.hangs; }).map((o) => ({ p: parts[0], o, s: shapeOf(o, less) }))
+    : see.stands.filter((s) => !on.includes(s.t)).flatMap((s) => parts.filter((p) => meet(p, s)).map((p) => { const o = shapeOf(s.t, less); return { p, o: s.t, s: { ...o, x: o.x - p.x, z: o.z - p.z } }; }).filter(({ p, s }) => reaches(see, p.m, s)));
+  const hit = (x, z) => mine.find(({ p, s }) => { p.m.x = x; p.m.z = z; return !apart(p.m, s); }), rail = t === room.board && !room.shelf && rows(room) > 0 && over(room, deg, less);
+  // As many rugs lie on each other as there are of which each lies on every other.
+  const heap = (x, z) => { m.x = x; m.z = z; const on = mine.map((o) => o.s).filter((s) => !apart(m, s)), more = (n, from) => n >= DEEP || from.some((o, i) => more(n + 1, from.slice(i + 1).filter((p) => !apart(o, p)))); return more(0, on); };
+  return { box: [x0, x1, z0, z1], m, lines: none ? [] : [frame(x0, x1, z0, z1), ...mine.map(({ p, s }) => around(s, p.m)), ...(rail ? rail.lines : [])],
+    why: (x, z) => { if (out(x, z)) return wall; if (def.lies) return heap(x, z) ? `Only ${DEEP} rugs can lie on each other` : null; const h = hit(x, z); return h ? blocks(h.o) : rail ? rail.why(x, z) : null; } };
+}
+// Records that nobody has put anywhere come along with the sideboard. In their way is what they would hang in on the wall behind it.
+function over(room, deg, less) {
+  const side = behind(deg), f = wall(room, { side }, { side, at: [0, HOOK] }, less / 2), y = HOOK + f.up, lo = SHELF / 2, hi = LONG[side] - lo, far = W + D;
+  const at = (a) => (side === 'back' ? { x: a, z: 0, X: a, Z: D } : { x: 0, z: side === 'left' ? D - a : a, X: W, Z: side === 'left' ? D - a : a });
+  const lines = f.others.filter(({ s }) => Math.abs(s.z - y) < s.d + f.m.d).flatMap(({ s }) => [s.x - s.w - f.m.w, s.x + s.w + f.m.w]).filter((a) => a > lo && a < hi).map((a) => { const p = at(a); return { x: (p.x + p.X) / 2, z: (p.z + p.Z) / 2, far, parts: [p] }; });
+  return { lines, why: (x, z) => f.why(Math.min(hi, Math.max(lo, along(side, x, z))), y) };
+}
+function surface(room, t, to, less, see, lean, { of, shape: top }) {
+  const size = sizeOf(to), def = PIECES[t.is], deg = degrees(to.deg), whole = shape(0, 0, deg, size, def.round), m = shape(0, 0, deg, size, def.round, less), far = (e) => e / 2 - less / 2, y = PIECES[of.is].top, me = { y, top: y + def.high }; // it may stand over the edge by a quarter of itself
   const w = Math.max(0, top.w - far(top.round ? Math.max(whole.w, whole.d) : reach(whole, top.c, -top.s))), d = Math.max(0, top.d - far(reach(whole, top.s, top.c))), edge = { ...top, w, d }, name = low(of);
-  const ex = reach(whole, 1, 0) - less * 7, ez = reach(whole, 0, 1) - less * 7, out = (x, z) => x < ex - EPS || x > W - ex + EPS || z < ez - EPS || z > D + FRONT - ez + EPS;
-  const others = room.things.filter((o) => o !== t && PIECES[o.is].tops && topAt(all, o.at)?.of === of), says = others.map(blocks), shapes = others.map((o) => shapeOf(o, less));
-  if (of === room.board) for (const [a, b, say] of SPOT.kept) { const [x, z] = turned([(a + b) / 2, 0], radians(of.deg)); shapes.push(shape(top.x + x, top.z + z, of.deg, [b - a, top.d * 2], false, less)); says.push(say); }
-  const full = others.length >= ON_TOP && `No more fits on the ${name}`;
-  return { lines: full ? [] : [frame(ex, W - ex, ez, D + FRONT - ez), around(edge, { round: true, w: 0 }), ...shapes.map((o) => around(o, m))],
+  const ex = reach(whole, 1, 0) - lean, ez = reach(whole, 0, 1) - lean, x0 = Math.max(0, ex), z0 = Math.max(0, ez), x1 = W - x0, z1 = Math.min(D, D + FRONT - ez), out = (x, z) => !(x >= x0 - EPS && x <= x1 + EPS && z >= z0 - EPS && z <= z1 + EPS);
+  // in its way is what stands there too, and what is higher than this table, beside it or on another one
+  const same = see.stands.filter((s) => s.of === of), others = [...same, ...see.stands.filter((s) => s.of !== of && s.t !== of && meet(me, s))].filter((s) => reaches(see, m, (s.s = shapeOf(s.t, less)))), says = others.map((s) => blocks(s.t)), shapes = others.map((s) => s.s);
+  if (of === room.board) for (const [a, b, say] of SPOT.kept) { const [x, z] = turned([(a + b) / 2, 0], radians(degrees(of.deg))); shapes.push(shape(top.x + x, top.z + z, degrees(of.deg), [b - a, top.d * 2], false, less)); says.push(say); }
+  const full = same.length >= ON_TOP && `No more fits on the ${name}`;
+  return { lines: full ? [] : [frame(x0, x1, z0, z1), around(edge, { round: true, w: 0 }), ...shapes.map((o) => around(o, m))],
     why: (x, z) => { if (full) return full; if (!within(edge, x, z)) return `It doesn’t fit on the ${name} there`; if (out(x, z)) return 'The wall is in the way'; m.x = x; m.z = z; const i = shapes.findIndex((o) => !apart(m, o)); return i < 0 ? null : says[i]; } };
 }
-// On a wall everything is a rectangle, and `gap` is how far others keep off, to the sides and up and down.
-const isWindow = (t) => Array.isArray(t.size), isShelf = (t) => !t.is, onSide = (t) => !!t.side;
-const shelfBox = (room) => { const { side, at: [x, y] } = shelfOf(room), n = rows(room); return n ? { side, at: [x, y + n * 1.05], size: [SHELF, n * 2.1 + 0.5] } : null; };
+// On a wall everything is a rectangle, and `gap` is how far others keep off, to the sides and up and down. A window has to be cut out of the wall, so none of it may be beside that.
+const shelfBox = (room) => { const shelf = shelfOf(room), n = rows(room); return n ? { of: shelf, side: shelf.side, at: [shelf.at[0], shelf.at[1] + n * 1.05], size: [SHELF, n * 2.1 + 0.5] } : null; };
 function wall(room, t, to, less) {
-  const n = rows(room) || 1, glass = isWindow(t), [w, h] = isShelf(t) ? [SHELF, n * 2.1 + 0.5] : sizeOf(to), up = isShelf(t) ? n * 1.05 : 0, side = glass ? 0.8 : 0, m = shape(0, 0, 0, [w, h], false, less);
-  const x0 = w / 2 + side - less, x1 = LONG[to.side] - x0, y0 = SKIRTING + h / 2 - less, y1 = H - h / 2 + less, others = [], add = (o, x, y, say) => { if (o !== t && o.side === to.side) { const [a, b] = sizeOf(o); others.push([shape(o.at[0], o.at[1], 0, [a + x * 2, b + y * 2], false, less), say]); } };
+  const n = rows(room) || 1, glass = isWindow(t), [w, h] = isShelf(t) ? [SHELF, n * 2.1 + 0.5] : sizeOf(to), up = isShelf(t) ? n * 1.05 : 0, side = glass ? 0.8 : 0, m = shape(0, 0, 0, [w, h], false, less), edge = glass ? 0 : less;
+  const x0 = w / 2 + side - edge, x1 = LONG[to.side] - x0, y0 = SKIRTING + h / 2 - edge, y1 = H - h / 2 + edge, others = [], add = (o, x, y, say) => { if (o !== t && o.side === to.side) { const [a, b] = sizeOf(o); others.push({ of: o.of ?? o, s: shape(o.at[0], o.at[1], 0, [a + x * 2, b + y * 2], false, less), say }); } };
   for (const o of windowsOf(room)) add(o, glass ? 0.8 : 0.4, glass ? 0.8 : 0.3, glass ? 'The other window is too close' : 'That’s the window'); const l = !isShelf(t) && shelfBox(room); if (l) add(l, glass ? 0.4 : 0, glass ? 0.3 : 0, 'Your records are in the way');
   for (const o of room.things) if (onSide(o)) add(o, glass ? 0.4 : 0, glass ? 0.3 : 0, blocks(o));
-  return { up, lines: x0 > x1 || y0 > y1 ? [] : [frame(x0, x1, y0, y1), ...others.map(([o]) => around(o, m))], why: (x, y) => { if (x < x0 - EPS || x > x1 + EPS || y < y0 - EPS || y > y1 + EPS) return 'It doesn’t fit on the wall there'; m.x = x; m.z = y; return others.find(([o]) => !apart(m, o))?.[1] ?? null; } };
+  return { up, m, others, box: [x0, x1, y0 - up, y1 - up], lines: x0 > x1 || y0 > y1 ? [] : [frame(x0, x1, y0, y1), ...others.map(({ s }) => around(s, m))],
+    why: (x, y) => { if (!(x >= x0 - EPS && x <= x1 + EPS && y >= y0 - EPS && y <= y1 + EPS)) return 'It doesn’t fit on the wall there'; m.x = x; m.z = y; return others.find(({ s }) => !apart(m, s))?.say ?? null; } };
 }
-
-/** Why a thing can't be where it is, in words, or null if it can. It may be one that isn't in the room, a window, the sideboard or the shelf; and with `to` ({ at, deg, size, side }) it is about being there instead. */
-export function trouble(room, t, to) {
-  to = to ? { ...t, ...to } : t; const [x, z] = to.at; if (isShelf(t) && !rows(room)) return null; if (onSide(to)) { const f = wall(room, t, to, SLACK / 2); return f.why(x, z + f.up); }
-  const all = tops(room), top = PIECES[t.is].tops && topAt(all, to.at); return (top ? surface(room, t, to, SLACK, all, top) : floor(room, t, to, SLACK, all)).why(x, z);
-}
-/** The first thing that can't be where it is, and why. */
-export function firstTrouble(room) { for (const t of [...room.things, ...room.windows ?? [], ...room.shelf ? [room.shelf] : [], room.board]) { const why = trouble(room, t); if (why) return [t, why]; } return null; }
+const full = (room, t) => (isShelf(t) || t === room.board ? null : isWindow(t) ? (room.windows?.length >= PANES && !room.windows.includes(t) ? `A room holds ${PANES} windows` : null) : room.things.length >= MOST && !room.things.includes(t) ? `A room holds ${MOST} things` : null);
 
 /**
- * The nearest place to a wanted one (`to`, as for `trouble`) where a thing may be, or null if there is none within `far` units. What is in its way pushes it out by the shortest way, so along a
+ * Why a thing can't be where it is, in words, or null if it can. It may be one that isn't in the room, a window, the sideboard or the shelf; and with `to` ({ at, deg, size, side }) it is about being there instead.
+ * The answer is for all that goes along: what stands on it (`on`, as for `carry`), and the records over the sideboard.
+ */
+export function trouble(room, t, to, on = riders(room, t)) { return ask(room, t, to, on, on); }
+/** The same, of a thing where it is, and only of itself. */
+export const troubled = (room, t) => ask(room, t, undefined, riders(room, t), []);
+function ask(room, t, to, on, along) {
+  const down = !to && t.low; to = to ? { ...t, ...to } : t; const [x, z] = to.at.map(round), no = full(room, t); if (no) return no; if (isShelf(t) && !rows(room)) return null; if (onSide(to)) { const f = wall(room, t, to, SLACK / 2); return f.why(x, z + f.up); }
+  const see = look(room, t), top = PIECES[t.is].tops && !down && topAt(see.all, [x, z]); return (top ? surface(room, t, to, SLACK, see, LEAN, top) : floor(room, t, to, SLACK, see, on, LEAN, along)).why(x, z);
+}
+/** The first thing that can't be where it is, and why. Each answers for itself. */
+export function firstTrouble(room) { for (const t of [...room.things, ...room.windows ?? [], ...room.shelf ? [room.shelf] : [], room.board]) { const why = troubled(room, t); if (why) return [t, why]; } return null; }
+
+/**
+ * The nearest place to a wanted one (`to` and `on`, as for `trouble`) where a thing may be, or null if there is none within `far` units. What is in its way pushes it out by the shortest way, so along a
  * wall it slides, and past the middle of what it can't go through it is on the other side. It touches the others and no more, and only uses what `trouble` lets pass where that takes it a good deal nearer, such as into a gap.
  */
-export function nearest(room, t, to, far = 5) {
-  to = { ...t, ...to }; const hung = onSide(to), all = hung ? null : tops(room); let best = null;
-  const fields = (less) => {
-    if (hung) return [wall(room, t, to, less / 2)]; const out = [floor(room, t, to, less, all)];
-    if (PIECES[t.is].tops) for (const o of all) if (o.of !== t && Math.hypot(o.shape.x - to.at[0], o.shape.z - to.at[1]) < far + Math.hypot(o.shape.w, o.shape.d)) out.push(surface(room, t, to, less, all, o));
-    return out;
-  }, loose = fields(SLACK), under = (x, z) => (PIECES[t.is].tops && !hung ? topAt(all, [x, z])?.of : null);
-  for (const less of [0, SLACK]) for (const [i, f] of (less ? loose : fields(0)).entries()) {
-    const up = f.up ?? 0, ok = loose[i], on = i ? under : null, most = best ? best.off - (less ? 0.25 : 0) : far + 0.005; if (most <= 0) continue;
-    const p = closest(to.at[0], to.at[1] + up, most, f.lines, (x, z) => !f.why(x, z) && (i > 0 || hung || !under(x, z))); if (!p) continue;
+export function nearest(room, t, to, far = 5, on = riders(room, t)) {
+  to = { ...t, ...to }; if (full(room, t)) return null; const hung = onSide(to), see = hung ? null : { ...look(room, t), seek: { x: to.at[0], z: to.at[1], far } }; let best = null;
+  const near = hung || !PIECES[t.is].tops ? [] : see.all.filter((o) => Math.hypot(o.shape.x - to.at[0], o.shape.z - to.at[1]) < far + Math.hypot(o.shape.w, o.shape.d)), under = (x, z) => (near.length ? topAt(see.all, [x, z])?.of : null);
+  const field = (i, less, lean = less) => (hung ? wall(room, t, to, less / 2) : i ? surface(room, t, to, less, see, lean, near[i - 1]) : floor(room, t, to, less, see, on, lean)), sure = [];
+  for (const less of [0, LOOSE]) for (let i = 0; i <= near.length; i++) {
+    const most = best ? best.off - (less ? 0.25 : 0) : far + 0.005; if (most <= 0) continue; const f = field(i, less), up = f.up ?? 0;
+    const p = closest(to.at[0], to.at[1] + up, most, f.lines, (x, z) => !f.why(x, z) && (i > 0 || hung || !under(x, z))); if (!p) continue; const ok = sure[i] ??= field(i, SLACK, LEAN);
     // written down it is a hair beside that, and has to be right there too
-    let at = null, near = Infinity; for (const a of [0, -0.01, 0.01]) for (const b of [0, -0.01, 0.01]) { const x = round(p.x + a), z = round(p.z - up + b), off = Math.hypot(x - p.x, z + up - p.z); if (off < near && !ok.why(x, z + up) && (hung || (x >= 0 && z >= 0 && x <= W && z <= D && !!under(x, z) === i > 0))) { near = off; at = [x, z]; } }
+    let at = null, least = Infinity; for (const a of [0, -0.01, 0.01]) for (const b of [0, -0.01, 0.01]) { const x = round(p.x + a), z = round(p.z - up + b), off = Math.hypot(x - p.x, z + up - p.z); if (off < least && !ok.why(x, z + up) && (hung || (x >= 0 && z >= 0 && x <= W && z <= D && !!under(x, z) === i > 0))) { least = off; at = [x, z]; } }
     if (at) best = { at, off: p.off };
   }
   return best && best.at;
@@ -176,15 +222,19 @@ export const findPlace = (room, t) => nearest(room, t, t, Infinity);
 export const lampsIn = (room) => room.things.filter((t) => PIECES[t.is].lamp).length;
 
 /**
- * What a thing could catch on, for whoever moves it: along both directions the places of its middle where it meets a wall or another thing with its edge, or stands in line with the middle of either.
- * Each is { at, how: 'edge' | 'middle', of }, and `of` is null for the walls. Whether it may be there is for `trouble` to say.
+ * What a thing could catch on, for whoever moves it: the lines on which its middle is where it meets a wall or another thing edge to edge, or is in line with the middle of either. Three lists: along the room
+ * (on a wall: along it) and into it (up), each { at, how: 'edge' | 'middle', of }, and those that run askew, because the thing beside is turned: { dir, at, how, of }, on which x * dir[0] + z * dir[1] = at.
+ * `of` is null for the walls. Edges are only there where they lie flat on each other, and are where `nearest` stops too. Whether it may be there is for `trouble` to say.
  */
 export function lines(room, t, to) {
-  to = { ...t, ...to }; const out = [[], []], hung = onSide(to), long = hung ? [LONG[to.side], H] : [W, D], box = (o) => { if (onSide(o)) return sizeOf(o).map((v) => v / 2); const s = shapeOf(o); return [reach(s, 1, 0), reach(s, 0, 1)]; }, own = box(to);
-  const others = (hung ? [...windowsOf(room), ...room.things.filter(onSide)].filter((o) => o.side === to.side) : [room.board, ...room.things.filter((o) => !onSide(o) && !PIECES[o.is].hangs)]).filter((o) => o !== t);
-  for (const i of [0, 1]) {
-    out[i].push({ at: own[i] + (hung && i ? SKIRTING : 0), how: 'edge', of: null }, { at: long[i] / 2, how: 'middle', of: null }, { at: long[i] - own[i], how: 'edge', of: null });
-    for (const o of others) { const e = box(o)[i] + own[i]; out[i].push({ at: o.at[i] - e, how: 'edge', of: o }, { at: o.at[i], how: 'middle', of: o }, { at: o.at[i] + e, how: 'edge', of: o }); }
+  to = { ...t, ...to }; const out = [[], [], []], hung = onSide(to), on = hung ? [] : riders(room, t), f = hung ? wall(room, t, to, 0) : floor(room, t, to, 0, look(room, t), on, 0), up = f.up ?? 0, long = hung ? [LONG[to.side], H] : [W, D];
+  for (const i of [0, 1]) out[i].push({ at: f.box[i * 2], how: 'edge', of: null }, { at: long[i] / 2 - i * up, how: 'middle', of: null }, { at: f.box[i * 2 + 1], how: 'edge', of: null });
+  const add = (list, mid, by, of, more) => { if (by !== null) list.push({ ...more, at: mid - by, how: 'edge', of }, { ...more, at: mid + by, how: 'edge', of }); list.push({ ...more, at: mid, how: 'middle', of }); };
+  if (hung) { for (const { of, s } of f.others) { add(out[0], s.x, s.w + f.m.w, of); add(out[1], s.z - up, s.d + f.m.d, of); } return out; }
+  const deg = degrees(to.deg); for (const o of [room.board, ...room.things]) {
+    const { hangs } = PIECES[o.is]; if (o === t || on.includes(o) || onSide(o) || hangs && !PIECES[t.is].hangs) continue; const s = shapeOf(o), turn = s.round ? (f.m.round ? 0 : deg) : degrees(o.deg), flat = !hangs === !PIECES[t.is].hangs && (s.round || f.m.round || (turn - deg) % 90 === 0), straight = turn % 90 === 0;
+    for (const i of [0, 1]) { const dir = i ? [0, 1] : [1, 0]; add(out[i], i ? s.z : s.x, flat && straight ? reach(s, ...dir) + reach(f.m, ...dir) : null, o); }
+    if (flat && !straight) { const a = radians(turn), c = Math.cos(a), n = Math.sin(a); for (const dir of [[c, -n], [n, c]]) add(out[2], s.x * dir[0] + s.z * dir[1], reach(s, ...dir) + reach(f.m, ...dir), o, { dir }); }
   }
   return out;
 }

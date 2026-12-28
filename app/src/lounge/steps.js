@@ -3,9 +3,9 @@
 import { ROOM } from './stuff.js';
 import { PIECES } from './pieces.js';
 import * as old from './grid.js';
-import { carry, firstTrouble, radians, riders, round, sizeOf, trouble } from './places.js';
+import { SPOT, carry, firstTrouble, radians, riders, round, sizeOf, trouble } from './places.js';
 
-const { STEP, PLACES } = old, { w: W, d: D } = ROOM, L = -W / 2, BACK = -D / 2, TOP = [5.35, 0.15], clamp = (v, most) => Math.min(most, Math.max(0, v));
+const { STEP, PLACES } = old, { w: W, d: D } = ROOM, L = -W / 2, BACK = -D / 2, clamp = (v, most) => Math.min(most, Math.max(0, v));
 // The nearest place on the grid to a point of the room.
 export const cellAt = (x, z) => [clamp(Math.round((x - L) / STEP), 13), clamp(Math.round((z - BACK) / STEP), 11)];
 export const hookAt = (x, y) => [clamp(Math.round(x - L), 32), clamp(Math.round(y), 24)];
@@ -14,7 +14,7 @@ const boards = Object.entries(PLACES).map(([name, [, x, z, turn]]) => [name, { a
 /** Which of the four places the sideboard stands at, or null if it is anywhere else. @type {(board: any) => string | null} */
 export const placeOf = ({ at: [x, z], deg }) => boards.find(([, b]) => b.deg === deg && Math.abs(b.at[0] - x) < 0.005 && Math.abs(b.at[1] - z) < 0.005)?.[0] ?? null;
 
-const topOf = ({ at: [x, z], deg }) => { const a = radians(deg), [u, v] = TOP; return [round(x + u * Math.cos(a) + v * Math.sin(a)), round(z - u * Math.sin(a) + v * Math.cos(a))]; };
+const topOf = ({ at: [x, z], deg }) => { const a = radians(deg), [u, v] = SPOT.top; return [round(x + u * Math.cos(a) + v * Math.sin(a)), round(z - u * Math.sin(a) + v * Math.cos(a))]; };
 const middles = (room, t) => [[room.board, topOf(room.board)], ...room.things.filter((o) => o !== t && PIECES[o.is].top).map((o) => [o, o.at])];
 function land(room, t, cell) { // the place that a cell means, and what is there to stand on
   if (t.side) return { at: [...cell] }; const [x, z] = cell.map((v) => v * STEP); let best = { at: [x, z] }, near = 2.3;
@@ -24,7 +24,7 @@ function land(room, t, cell) { // the place that a cell means, and what is there
 /** What stands on it. While a table is held over another one, what is in the middle of it is its own. */
 export function riding(room, t) { if (!PIECES[t.is].top) return []; const free = riders(room, t); return room.things.filter((o) => o !== t && (o.cell ? land(room, o, o.cell).of === t : free.includes(o))); }
 /** Small things on a cell find what is under them anew. Where tables come and go, that is another one, or none. */
-export function rest(room) { for (const o of room.things) if (o.cell && PIECES[o.is].tops) o.at = land(room, o, o.cell).at; }
+export function rest(room) { for (const o of room.things) if (o.cell && PIECES[o.is].tops) { const { at, of } = land(room, o, o.cell); o.at = at; if (of) delete o.low; } }
 /** Puts a thing on a cell, or the sideboard at a place, and along with it `all` that stands on it. */
 export function put(room, t, to, all = riding(room, t)) {
   const board = t === room.board, on = all.filter((o) => o.cell);

@@ -18,7 +18,7 @@ import './decorate.css';
 
 // The room as lounge/places.js has it, and not as it is written down: that is what `Room` is.
 type Cell = [number, number];
-type Thing = { is: string; at: Cell; deg?: number; side?: string; tint: string; size?: string; disc?: string | null; cell?: Cell };
+type Thing = { is: string; at: Cell; deg?: number; side?: string; tint: string; size?: string; disc?: string | null; cell?: Cell; low?: boolean };
 type Doc = { look: string; shell: string; board: Thing; things: Thing[]; ledge: string[]; shelf: { side: string; at: Cell } | null; finish?: Room['finish'] };
 type Tints = Record<string, [string, string]>;
 interface Def { name: string; kind: string; style?: string; tints: Tints; size: [number, number]; high?: number; any?: boolean; floor?: boolean; wall?: boolean; lies?: boolean; hangs?: number; tops?: boolean; top?: number; holds?: boolean; fixed?: boolean; lamp?: object; round?: boolean }
@@ -72,7 +72,7 @@ class Work {
   give() { this.given = this.text; this.change(JSON.parse(this.given) as Room); }
   // Another document. What is as before in it stays the same object, so that it isn't built again.
   take(next: Doc) {
-    const old = [...this.doc.things], keep = (t: Thing) => { const i = old.findIndex((o) => o.is === t.is && o.tint === t.tint && o.disc === t.disc); if (i < 0) return t; const [o] = old.splice(i, 1); delete o.cell; delete o.size; return Object.assign(o, t); };
+    const old = [...this.doc.things], keep = (t: Thing) => { const i = old.findIndex((o) => o.is === t.is && o.tint === t.tint && o.disc === t.disc); if (i < 0) return t; const [o] = old.splice(i, 1); delete o.cell; delete o.low; delete o.size; return Object.assign(o, t); };
     next.things = next.things.map(keep); next.board = Object.assign(this.doc.board, next.board); this.doc = next; this.good = null; this.trial = null;
     if (this.sel && !this.all.includes(this.sel)) this.sel = null;
     this.world.show(this.doc, this.mine); this.world.choose(this.sel); this.again();
@@ -84,7 +84,7 @@ class Work {
   // Moving. A thing may be carried over places where it can't stand, and says so; it goes back to the last good one if it's left there.
   first(): string | null { const f = firstWrong(this.doc) as [Thing, string] | null; return f && (this.doc.things.includes(f[0]) ? `${its(f[0])} is in the way` : f[1]); }
   wrong(t: Thing): string | null { return t === this.doc.board ? this.first() : wrong(this.doc, t) ?? (riding(this.doc, t) as Thing[]).map((r) => wrong(this.doc, r)).find(Boolean) ?? null; }
-  state = () => new Map(this.all.map((t) => [t, { ...t, at: [...t.at] as Cell, cell: t.cell }]));
+  state = () => new Map(this.all.map((t) => [t, { ...t, at: [...t.at] as Cell, cell: t.cell, low: t.low }]));
   put(m: Map<Thing, Thing>) { for (const [t, v] of m) Object.assign(t, v); }
   move(t: Thing, at: Cell | string, lift = 0) {
     put(this.doc, t, at); const why = this.wrong(t); this.world.place(lift ? { thing: t, lift } : null); this.world.choose(t, !!why); return why;

@@ -23,7 +23,7 @@ interface Visit {
   prepare(of: Profile): Promise<boolean>; stand(el: HTMLElement | null, whose?: string): void; still(): void; touch(x: number, y: number): void; let(): void;
   go(goal: 0 | 1): Promise<boolean>; appear(): void; arrive(): void; lodge(house: HTMLElement | null): void; tray(high: number): void; reach(to: 0 | 1, id?: string): boolean; leaf(by: number): void;
   at(x: number, y: number): Spot | null; press(x: number, y: number): Spot | null; glance(x: number, y: number): void; look(dx: number, dy: number): void; nearer(by: number): void;
-  changed(room: Room): Room; el: HTMLElement | null; house: HTMLElement | null; quit(): void; dispose(): void;
+  changed(room: Room): Room | null; el: HTMLElement | null; house: HTMLElement | null; quit(): void; dispose(): void;
 }
 export type Spot = { shelf?: true; disc?: string | null; front?: true; case?: number };
 
@@ -84,9 +84,9 @@ export function enter(of: Profile, house: HTMLElement) {
 // newer. What the server didn't get is sent again, from whatever page there is by then, but never as somebody else's.
 const RESTS = 900, AGAIN = 5000; // milliseconds after the last change, and after a failure
 let sending: Promise<void> | null = null, timer: ReturnType<typeof setTimeout>, said = false;
-/** One's own room was changed. */
+/** One's own room was changed. What couldn't be read again isn't saved, and what was last good stays. */
 export function keep({ handle, room: before }: Profile, now: Room) {
-  const room = visit?.changed(now) ?? now, whose = listener(), were = mine?.whose === whose && mine.handle === handle ? mine.were : new Set([JSON.stringify(before)]);
+  const room = visit?.changed(now); if (!room) return say('That last change can’t be saved. Your room stays as it was before, so undo it, or change it again.'); const whose = listener(), were = mine?.whose === whose && mine.handle === handle ? mine.were : new Set([JSON.stringify(before)]);
   mine = { whose, handle, room, were, due: true }; clearTimeout(timer); timer = setTimeout(save, RESTS);
 }
 /** Sends what isn't saved yet, if there is any. Done when the server has it, or didn't take it. */

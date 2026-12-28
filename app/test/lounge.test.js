@@ -1,11 +1,11 @@
 // How a lounge is written down, the furnished rooms, and what every piece has to keep to. Nothing is drawn here.
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
-import { LAMPS, LEDGE, MOST, firstTrouble, lampsIn, readRoom, standing, trouble, writeRoom } from '../src/lounge/doc.js'; import { PLACES } from '../src/lounge/grid.js'; import { cellAt, findCell, firstWrong, hookAt, indoors, wrong, put, rest } from '../src/lounge/steps.js';
-import { Box3 } from 'three'; import { FLOORS, WALLS } from '../src/lounge/finishes.js'; import { KINDS, PIECES, build, shapeOf } from '../src/lounge/pieces.js'; import { stock } from '../src/lounge/records.js'; import { ROOMS, begin } from '../src/lounge/rooms.js'; import { SHELLS } from '../src/lounge/shells.js'; import { whenScanned } from '../src/lounge/stuff.js'; import { isColour, tintFor } from '../src/lounge/tints.js';
+import { LAMPS, LEDGE, MOST, firstTrouble, lampsIn, readRoom, standing, trouble, writeRoom, known } from '../src/lounge/doc.js'; import { PLACES } from '../src/lounge/grid.js'; import { cellAt, findCell, firstWrong, hookAt, indoors, wrong, put, rest } from '../src/lounge/steps.js';
+import { Box3 } from 'three'; import { FLOORS, WALLS } from '../src/lounge/finishes.js'; import { KINDS, PIECES, build, shapeOf } from '../src/lounge/pieces.js'; import { stock } from '../src/lounge/records.js'; import { ROOMS, begin } from '../src/lounge/rooms.js'; import { SHELLS } from '../src/lounge/shells.js'; import { whenScanned } from '../src/lounge/stuff.js'; import { isColour, tintFor } from '../src/lounge/tints.js'; import { readLook } from '../src/lib/looks.ts';
 
 const DISCS = Array.from({ length: 30 }, (_, i) => ({ id: `disc-${i}`, title: `Record ${i}`, artist: 'Nobody', theme: {} })), ids = DISCS.map((d) => d.id); stock(DISCS, () => {});
 const room = (more = {}) => ({ v: 1, look: SHELLS.studio.look, shell: 'studio', board: { place: 'left', tint: Object.keys(PIECES.sideboard.tints)[0] }, things: [], wall: [], ledge: [], ...more }), chair = { is: 'armchair', at: [9, 6], turn: 1, tint: 'cognac' }, again = (o) => writeRoom(readRoom(o));
-const on = (is, cell, deg = 0) => ({ is, at: cell.map((v) => v * 2.5), deg, cell }); // as the app has something that is on a cell
+const own = (o, k) => Object.hasOwn(o, k), on = (is, cell, deg = 0) => ({ is, at: cell.map((v) => v * 2.5), deg, cell }); // as the app has something that is on a cell
 
 test('a room comes back as it was written', () => {
   for (const name of Object.keys(ROOMS)) { const a = again(begin(name, ids)); assert.ok(a, name); assert.deepEqual(again(JSON.stringify(a)), a, name); }
@@ -13,9 +13,14 @@ test('a room comes back as it was written', () => {
   assert.deepEqual([a.things.length, a.wall[0].disc, a.ledge, a.finish], [1, 'disc-3', ['disc-1', 'disc-2'], { wall: ['brick', '#a0523c'], floor: ['checks', '#1f1f22'] }]); assert.deepEqual(again(JSON.stringify(a)), a);
 });
 test('what is no room is refused', () => {
-  for (const bad of [null, undefined, 1, 'x', '{', '[]', '"x"', [], {}, room({ v: 2 }), room({ shell: 'cellar' }), room({ shell: '__proto__' }), room({ shell: 'constructor' }), room({ shell: ['studio'] }), room({ look: 'no such look' }), room({ look: null }), room({ things: {} }), room({ wall: 'x' }), room({ ledge: null }),
-    room({ things: Array(MOST + 1).fill(chair) }), room({ things: Array(MOST).fill(chair), wall: [{ is: 'poster', at: [9, 9] }] }), room({ ledge: Array(LEDGE + 1).fill('disc-1') }), JSON.stringify(room({ ledge: ['x'.repeat(20000)] })),
-    ...[[14, 0], [-1, 0], [0, 12], [0.5, 1], ['1', 1], [1], [1, 1, 1], null, 'ab', { 0: 1, 1: 1, length: 2 }, [NaN, 1], [1e9, 1]].map((at) => room({ things: [{ ...chair, at }] })), ...[8, -1, 0.5, '1', NaN].map((turn) => room({ things: [{ ...chair, turn }] })), room({ wall: [{ is: 'poster', at: [33, 3] }] })]) assert.equal(readRoom(bad), null, JSON.stringify(bad)?.slice(0, 120));
+  for (const bad of [null, undefined, 1, 'x', '{', '[]', '"x"', [], {}, room({ v: 2 }), room({ shell: ['studio'] }), room({ look: null }), room({ things: {} }), room({ wall: 'x' }), room({ ledge: null }), JSON.stringify(room({ ledge: ['x'.repeat(20000)] }))]) { assert.equal(readRoom(bad), null, JSON.stringify(bad)?.slice(0, 120)); assert.equal(known(bad), false); }
+});
+test('one thing that isn’t as it should be is left out, and takes nothing along', () => {
+  const lamp = { is: 'floorlamp', at: [2, 8], turn: 0, tint: 'brass' }, first = room({ things: [lamp] }), kept = (o, n, what) => { const a = again(o); assert.ok(a, what); assert.equal(a.things.length + a.wall.length, n, what); assert.equal(known(o), false, what); return a; }; lamp.tint = tintFor(PIECES.floorlamp); assert.ok(known(first));
+  for (const at of [[14, 0], [-1, 0], [0, 12], [0.5, 1], ['1', 1], [1], [1, 1, 1], null, 'ab', { 0: 1, 1: 1, length: 2 }, [NaN, 1], [1e9, 1]]) assert.equal(kept(room({ things: [{ ...chair, at }, lamp] }), 1, `at ${JSON.stringify(at)}`).things[0].is, 'floorlamp');
+  for (const turn of [8, -1, 0.5, '1', NaN, null]) kept(room({ things: [{ ...chair, turn }, lamp] }), 1, `turn ${turn}`); kept(room({ things: [lamp], wall: [{ is: 'poster', at: [33, 3] }] }), 1);
+  kept(room({ things: Array(MOST + 1).fill(chair) }), MOST); kept(room({ things: Array(MOST).fill(chair), wall: [{ is: 'poster', at: [9, 9] }] }), MOST); assert.equal(kept(room({ things: [lamp], ledge: ids.slice(0, LEDGE + 1) }), 1).ledge.length, LEDGE);
+  for (const [k, v] of [['shell', 'cellar'], ['shell', '__proto__'], ['shell', 'constructor'], ['look', 'no such look']]) { const a = kept(room({ things: [lamp], [k]: v }), 1, `${k} ${v}`); assert.ok(own(SHELLS, a.shell) && readLook(a.look), 'and there is another light, or look, for it'); }
 });
 test('what isn’t known is left out, and the rest stays', () => {
   const a = again(room({ things: [chair, { is: 'throne', at: [1, 1] }, { is: '__proto__', at: [1, 1] }, { is: 'constructor', at: [1, 1] }, null, 7, { is: 'poster', at: [3, 3] }, { is: 'sideboard', at: [3, 3] }], wall: [{ ...chair }, { is: 'poster', at: [9, 14], tint: 'none' }, { is: 'frame', at: [20, 14], disc: { id: 1 } }], ledge: ['disc-1', 'disc-1', 'gone', 4, '__proto__'], board: { place: 'attic', tint: 'plaid' }, extra: 'x' }));
