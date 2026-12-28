@@ -29,6 +29,14 @@
 .deco-ghost { position: fixed; z-index: 6; left: -48px; top: -48px; width: 96px; height: 96px; object-fit: contain; pointer-events: none !important; filter: drop-shadow(0 8px 12px rgb(0 0 0 / .3)); }
 @media (hover: hover) { :is(.deco-tile, .deco-goes button):hover { background: var(--fill); } .deco-all:hover, .deco-more:hover::before { background: var(--pressed); } }
 
+/* Where the room beside it is narrow, what is under it is said in fewer words, and then takes two lines */
+@media (max-width: 1060px) { .deco-grid .deco-style select { width: 118px; padding-left: 14px; padding-right: 30px; } .deco-grid .find input { text-overflow: ellipsis; } }
+@media (min-width: 701px) and (max-width: 1060px) {
+  .deco[data-beside] .deco-tabs { flex: 1; } .deco[data-beside] .deco-tabs button { flex: 1; padding: 5px 4px; } .deco[data-beside] .deco-tabs span { display: none; }
+  .deco[data-beside] .deco-chosen > .deco-chips { overflow-x: auto; scrollbar-width: none; } .deco[data-beside] .deco-chosen:has(.deco-chips) b { flex: none; }
+}
+@media (min-width: 701px) and (max-width: 820px) { .deco[data-beside] .deco-head { flex-wrap: wrap; gap: 8px; } .deco[data-beside] :is(.deco-tabs, .deco-chosen) { flex: 1 1 100%; } .deco[data-beside] .deco-ends { margin-left: auto; } }
+
 /* On a phone: a sheet over the lower part of the room, which stays in sight over it */
 @media (max-width: 700px) {
   .deco-find:has(.find) { flex-wrap: wrap; height: 92px; gap: 4px 8px; } .deco-find:has(.find) > .find { order: -2; flex: 1; height: 44px; border-radius: 22px; } .deco-find:has(.find) > .deco-all { order: -1; } .deco-find:has(.find) > .deco-chips { flex: 1 0 100%; } .deco-all { height: 44px; border-radius: 22px; }
