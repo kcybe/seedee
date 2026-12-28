@@ -3,6 +3,7 @@
 import { Link, useNavigate, useRouter, useRouterState, type AnyRouter } from '@tanstack/react-router';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { stepBack } from '~/lib/back';
+import { isShelf, useHome } from '~/lib/home';
 import { useLive } from '~/lib/live';
 import type { Only } from '~/routes/search';
 import { canListen } from '~/lib/listen';
@@ -12,27 +13,29 @@ import { Dock } from './Dock';
 import { Glass, Left, Mic, Wordmark } from './icons';
 import { Me } from './Me';
 
+const isRoom = (path: string) => /^\/people\/[^/]+\/room$/.test(path);
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
-function show(sheet: HTMLDialogElement) {
-  if (sheet.matches(':modal')) return;
-  sheet.showModal();
+// `start`: it is the page Seedee starts with, one's own room. Then it's no dialog for the browser, or a phone's Back would only try to shut it, and never lead out of Seedee.
+function show(sheet: HTMLDialogElement, start = false) {
+  if (sheet.open && sheet.matches(':modal') !== start) return;
+  if (sheet.open) sheet.close(); if (start) sheet.show(); else sheet.showModal();
 }
 // The keyboard on a phone only comes up when the field gets the focus inside the tap, so this doesn't wait for the page.
 export function openSearch(router: AnyRouter) {
   show(byId<HTMLDialogElement>('store'));
-  if (router.state.location.pathname === '/') router.navigate({ to: '/store', state: { find: true } });
+  const { pathname } = router.state.location; if (/^\/(shelf)?$/.test(pathname) || isRoom(pathname)) router.navigate({ to: '/store', state: { find: true } });
   byId<HTMLInputElement>('find').focus(); byId<HTMLInputElement>('find').select();
 }
 
 export function Sheet({ children }: { children: ReactNode }) {
   const sheet = useRef<HTMLDialogElement>(null), page = useRef<HTMLElement>(null), router = useRouter(), navigate = useNavigate();
   const { path, was } = useRouterState({ select: (s) => ({ path: s.location.pathname, was: s.resolvedLocation?.pathname }), structuralSharing: true });
-  const open = path !== '/';
+  const room = useHome(), open = !isShelf(path, room), start = path === '/'; // `start`: on this sheet that is one's own room
 
   useLayoutEffect(() => {
-    if (open) show(sheet.current!); else if (sheet.current!.open) sheet.current!.close();
-  }, [open]);
+    if (open) show(sheet.current!, start); else if (sheet.current!.open) sheet.current!.close();
+  }, [open, start]);
   // a new page takes the focus, unless somebody is typing
   useEffect(() => { if (open && document.activeElement?.id !== 'find') page.current?.focus({ preventScroll: true }); }, [open, was]);
 
@@ -46,17 +49,18 @@ export function Sheet({ children }: { children: ReactNode }) {
     };
     addEventListener('keydown', key); return () => removeEventListener('keydown', key);
   }, [open, router]);
-  const close = () => { if (router.state.location.pathname !== '/') navigate({ to: '/' }); }; // the browser can shut it all the same, if `cancel` comes twice without a press in between
+  const close = () => { const { pathname } = router.state.location; if (pathname === '/' && !isShelf('/')) show(sheet.current!, true); else if (!isShelf(pathname)) navigate({ to: '/' }); }; // the browser can shut it all the same, if `cancel` comes twice without a press in between
 
   return (
     <dialog className="store" id="store" aria-label="Collection and store" ref={sheet} onCancel={(e) => { if (e.target !== e.currentTarget) return; /* a dialog in here, or a file that wasn't chosen after all */ e.preventDefault(); stepBack(router); }} onClose={() => { if (sheet.current!.open) return; /* the browser tells a moment later, and by then it can be open again */ close(); byId('browse')?.focus({ preventScroll: true }); } /* and not the link that opened it, or Enter would open it again */} data-scroll-restoration-id="sheet">
       <header className="bar">
         <div className="bar-lead">
-          <button className="bar-btn" id="store-back" aria-label="Back" title="Back" onClick={() => stepBack(router)}><Left /></button>
-          <Link className="bar-name" id="store-home" to="/" aria-label="Seedee, home" title="Home"><Wordmark /></Link>
+          <button className="bar-btn" id="store-back" hidden={start} aria-label="Back" title="Back" onClick={() => stepBack(router)}><Left /></button>
+          <Link className="bar-name" id="store-home" to="/" aria-label="Seedee, home" title="Home" onClick={() => { if (start) stepBack(router); /* there already, so only out of what is open */ }}><Wordmark /></Link>
           <Find />
         </div>
         <nav className="tabs" aria-label="Pages"><Link to="/collection">Collection</Link><Link to="/store">Store</Link></nav>
+        {open && (start || isRoom(path)) && <button type="button" className="bar-btn seek" aria-label="Search" title="Search (/)" onClick={() => openSearch(router)}><Glass /></button>}
         {open && <Me />}
       </header>
       <main className="page" id="page" tabIndex={-1} ref={page}>{children}</main>

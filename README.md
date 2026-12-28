@@ -56,6 +56,8 @@ Everybody has a profile, with their discs and a room. Press the small room and y
 
 Begin with one of fifteen, such as a whisky library, a tearoom, a loft or neon, or with an empty one. Then change the walls, the floor and the light, and put every piece exactly where you want it, turned as you like, until it's yours. Look for a piece by whatever you call it: *couch* finds the sofas. Your discs stand on the sideboard with the player, with whatever little things you put beside it, and visitors can look through them. Go close and play one: the player in the room is the real one, with keys that work.
 
+Like it there? Switch on *Start in your room* in the settings, and Seedee opens in it, with all your discs, the songs, the lyrics and the search at hand. The shelf is one press away.
+
 On a server with more people the search finds them too, but only those who [let themselves be found](docs/how-it-works.md#profiles). At first nobody but you sees your profile.
 
 ### Looks
@@ -123,9 +125,9 @@ On Windows, run `scripts/build-app.sh --bundles nsis` in Git Bash, then the inst
 | | Shelf | Playing |
 |---|---|---|
 | Mouse or touch | drag, scroll, click a case | the buttons on screen, or the keys on the player itself |
-| Keyboard | arrows, Enter, letters to jump, `/` or Ctrl/⌘ K to search | Space, ← → for tracks, Shift ← → for 10 seconds, ↑ ↓ for volume, M to mute, L to heart the song, S to shuffle, R to repeat, Esc for the shelf |
+| Keyboard | arrows, Enter, letters to jump, `/` or Ctrl/⌘ K to search | Space, ← → for tracks, Shift ← → for 10 seconds, ↑ ↓ for volume, M to mute, L to heart the song, S to shuffle, R to repeat, Esc for the shelf (not in your room) |
 
-On the pages, the arrow at the top and Esc both go back one step, and the name beside the arrow goes straight to the shelf.
+On the pages, the arrow at the top and Esc both go back one step, and the name beside the arrow goes straight to where Seedee starts: the shelf, or your room. If it starts in your room, *Discs* leads to the shelf there, and Esc back from it.
 
 Media keys work too, and the app can take [three shortcuts](docs/how-it-works.md#in-the-app) from the whole computer. And if you've seen the disc go in often enough, click, or press Space or Enter, and it hurries up.
 

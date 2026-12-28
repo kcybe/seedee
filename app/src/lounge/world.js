@@ -20,6 +20,7 @@ import { PLACES, STEP } from './grid.js';
 import { AWAY, Cube, END } from './cube.js';
 import { HOLDS, LEDGE, Row, buildLedge, buildRack, clearMaterials, letKitGo } from './discs.js';
 import { byId, coverCanvas, drawCover } from './records.js';
+import { MOVE, fit } from './rest.js';
 import { Twin } from './twin.js';
 
 export const blind = () => import.meta.env.DEV && window.__noDraw; // as in cd/stage.js: tests run the clock without drawing
@@ -41,7 +42,7 @@ function deep(r, shadow, job) {
 }
 const OUT = new THREE.Matrix4().makeTranslation(0, H / 2, 0).scale(new THREE.Vector3(1 + 0.6 / W, 1 + 0.6 / H, 1 + 0.6 / D)).multiply(new THREE.Matrix4().makeTranslation(0, -H / 2, 0)), IN = OUT.clone().invert();
 const SLICE = 8; // milliseconds of getting ready between two pictures of the page
-const LIVES = { pane: 45, sun: 90, thing: 80, song: 80 }, SLOW = 2000; // milliseconds between two pictures of rain, of leaves in the sun, of a fire, and of a disc that turns on the other side of the room; and between two of the player from close by where the processor draws
+const LIVES = { pane: 45, sun: 90, thing: 80, song: 80, rest: 50 }, SLOW = 2000; // milliseconds between two pictures of rain, of leaves in the sun, of a fire, of a disc that turns on the other side of the room, and of one that is there for hours (rest); and between two of the player from close by where the processor draws
 
 // The windows somebody has put in, as far as they are known, or null where a room has the one of its light.
 const isWindow = (q) => Array.isArray(q?.size) && Object.hasOwn(WINDOWS, q.is), windowsIn = (doc) => (Array.isArray(doc.windows) ? doc.windows.filter(isWindow) : null);
@@ -52,6 +53,10 @@ function rendererOf(canvas) {
   r.setOpaqueSort((a, b) => a.renderOrder - b.renderOrder || a.z - b.z || a.id - b.id); return r;
 }
 
+// From one way of looking to another: `k` is how far, and all of it gets there as quickly as the distance changes, so it's a straight way. `turn` is the same for the angles.
+const mixed = (p, q, s) => p + (q - p) * s;
+function between(a, b, k, turn = k) { const h = a.h * (b.h / a.h) ** k, t = Math.abs(b.h - a.h) < a.h * 0.01 ? k : (h - a.h) / (b.h - a.h), m = mixed; return { x: m(a.x, b.x, t), y: m(a.y, b.y, t), z: m(a.z, b.z, t), az: m(a.az, b.az, turn), el: m(a.el, b.el, turn), h, tan: m(a.tan, b.tan, turn), sx: m(a.sx ?? 0, b.sx ?? 0, t), sy: m(a.sy ?? 0, b.sy ?? 0, t) }; }
+
 export class World {
   // `on` is the renderer of the app, or a canvas to make one for.
   constructor(on, { calm = false } = {}) {
@@ -61,7 +66,8 @@ export class World {
     paintTiles(r); whenScanned(() => this.stir(true));
     const s = this.scene = new THREE.Scene(); s.matrixWorldAutoUpdate = true;
     this.camera = new THREE.PerspectiveCamera(24, 1, 1, 160); this.camera.layers.enable(1);
-    this.view = { x: 0, y: 7.2, z: -3, az: 0, el: 9, h: 20 }; this.look = { az: 0, el: 0, x: 0, near: 0, deco: 0, sway: 0, rise: 0, up: 0, along: 0, into: 0, zoom: 0 }; this.clear = { top: 0, bottom: 0 }; this.aim = { ...this.look }; this.close = 0;
+    this.view = { x: 0, y: 7.2, z: -3, az: 0, el: 9, h: 20 }; this.look = { az: 0, el: 0, x: 0, near: 0, deco: 0, sway: 0, rise: 0, sx: 0, sy: 0, up: 0, along: 0, into: 0, zoom: 0 }; this.clear = { top: 0, bottom: 0 }; this.aim = { ...this.look }; this.close = 0; this.closer = 0; // how near the shelf the eye is, and the same by how large all of it is by now
+    this.start = null; this.stand = { from: null, to: null, t: 1 }; this.fits = new Map(); // of the room somebody starts with: { by, apart, whole, cover }, and where the eye rests in it (rest.js)
     this.lights(); this.occlusion(); this.cube = new Cube(); s.add(this.cube.group);
     this.furniture = new Map(); this.stuffed = new THREE.Group(); s.add(this.stuffed);
     this.board = new THREE.Group(); s.add(this.board); this.top = new THREE.Group(); this.board.add(this.top);
@@ -125,7 +131,7 @@ export class World {
       shell.group.traverse((o) => { o.renderOrder = 1; }); // it is behind everything, so it is drawn when most of it is covered already
       wall(); this.lamp = new THREE.Color(look.lamp).convertLinearToSRGB(); this.dress(look); this.board.userData.known = null;
     }
-    this.lit.value = 1; this.ids = ids;
+    this.lit.value = 1; this.ids = ids; this.fits.clear();
     this.place(); this.stir(true);
   }
   // The player is of this look. If it is another model, all of it shows in this room, its body keeps the light in or out, and what can be seen of it from far away is found anew.
@@ -346,7 +352,7 @@ export class World {
   // The same for something that is held at the edge of the picture: along the walls for what hangs, and over the floor for all else.
   drift(dx, dy) { if (this.nigh) return this.glide(dx, dy); const v = this.roomView(), a = this.aim; if (dx) this.turn(dx, 0); a.up = this.chosen?.side ? clamp(a.up + dy * v.h, 0, v.top) : clamp(a.up + dy * v.h, -DOWN, Math.max(0, a.up)); this.wake?.(); }
   // How it is looked at right now. Whatever goes by places in the picture has to be asked again when this is another.
-  get sight() { const l = this.look; return [l.az, l.el, l.x, l.near, l.up, l.along, l.into, l.zoom, l.deco, l.sway, l.rise, this.close, this.faces, this.w, this.h].join(); }
+  get sight() { const l = this.look; return [l.az, l.el, l.x, l.near, l.up, l.along, l.into, l.zoom, l.deco, l.sway, l.rise, this.close, this.faces, this.w, this.h, this.stand.t].join(); }
   #boxOf(t) {
     const o = t === this.doc.board ? this.board : t.is ? this.furniture.get(t) : this.ledge, def = PIECES[t.is]; if (!o) return null; const b = new THREE.Box3().setFromObject(o);
     if (def?.wall && t.side === 'back') { const [w, h] = sizeOf(t); b.min.set(o.position.x - w / 2, o.position.y - h / 2, BACK); b.max.set(b.min.x + w, b.min.y + h, BACK + 1); } else if (def?.hangs) b.max.y = Math.min(b.max.y, def.hangs + def.high / 2); // without what it throws on the wall, or hangs by
@@ -437,65 +443,94 @@ export class World {
   }
   // The two walls that are left are the one at the back and the one the shelf stands at.
   get side() { return shelfOf(this.doc).side === 'right' ? -1 : 1; }
+  // The room as it is looked at while nobody is at the shelf: from where one stands in it, or where the eye rests if it is the one somebody starts with, and on the way between those.
+  stands() {
+    const { from, to, t } = this.stand, at = (f) => (f ? f.h && f.tan ? f : this.rested(f) : this.roomView()), v = t < 1 ? between(at(from), at(to), t * t * (3 - 2 * t)) : at(to);
+    return this.start && !this.start.whole ? { ...v, most: this.rested(this.fitted(false)).h } : v;
+  }
+  fitted(by) { const { cover } = this.start, key = [by, this.w, this.h, cover.right, cover.below, this.player.model].join(); const f = this.fits.get(key) ?? fit(this, by, cover); this.fits.delete(key); this.fits.set(key, f); if (this.fits.size > 8) this.fits.delete(this.fits.keys().next().value); return f; }
+  /** Whether the eye is on the player, and not on all of the room. */
+  get attends() { return this.close >= 0.5 || !!(this.start && !this.start.whole && this.stand.to?.by); }
+  // Whether it is on its way to where it should rest now. That can be another place because a disc plays, or something else lies over the picture; if only the window is another one, it is there at once.
+  rests(dt, now = this.calm) {
+    const { start: o, stand: s } = this; if (this.way?.to === 1 && !now) return false; const to = o && !o.whole ? this.fitted(o.by && !o.apart) : null; let moved = false;
+    if (to !== s.to) { const size = `${this.w} ${this.h}`, there = now || this.close > 0.9 || (s.size !== size && !!to === !!s.to); if (!there) Object.assign(s, { from: s.t < 1 ? this.stands() : s.to, t: 0 }); else if (s.size === size || now) s.t = 1; Object.assign(s, { to, size }); moved = true; }
+    if (s.t < 1) { s.t = Math.min(1, s.t + dt * 1000 / MOVE); moved = true; } return moved;
+  }
+  // How it is looked at from there. `still`: by itself, without what a pointer or a finger adds.
+  rested(f, still = false) {
+    const l = still ? this.none ??= { ...this.look, az: 0, el: 0, x: 0, near: 0, sway: 0, rise: 0 } : this.look, near = 1 - 0.42 * l.near, h = f.h * near, free = h / f.all, { sx, sy } = f;
+    if (f.by) { const { x, z, ry } = f.b, c = Math.cos(ry), s = Math.sin(ry), px = SPOT.player[0] + f.along, pz = SPOT.player[1] - 0.9; return { x: x + px * c + pz * s, y: PIECES.sideboard.top + f.up * free, z: z - px * s + pz * c, az: ry / DEG + l.az * 0.5 + l.sway, el: 11 + l.el * 0.5 + l.rise, h, tan: TAN, sx, sy }; }
+    const S = this.shell.S.view, wide = free * (this.w - 2 * sx) / (this.h - 2 * sy), y = f.y - 1.2 * l.near, x = f.x + l.x, most = (room) => Math.asin(clamp(room / dist, 0, 1)) / DEG;
+    let tan = TAN, dist = h / tan; const over = () => { const eye = y + Math.min(H - 0.6 - y, dist * Math.sin((S.el + 8) * DEG)); return dist > AWAY + 3 && eye + (y + free / 2 - eye) * (dist - AWAY - 3) / dist > H - 0.3; }; while (tan < 1.1 && over()) dist = h / (tan += 0.02);
+    return { x, y, z: -3, az: clamp(S.az * smooth(14, 30, wide) + l.az + l.sway, -most(-L - 0.8 + x), most(-L - 0.8 - x)), el: Math.min(S.el + l.el + l.rise, most(H - 0.6 - y)), h, tan, sx, sy };
+  }
+  look_(v) { this.gaze(v, false, 0, 0, 1); }
+  // Points the camera that way. Where something lies over a side of the picture, what is looked at is in the middle of the rest of it. Gives which way that is.
+  gaze(v, part, x = 0, y = 0, p = this.open) {
+    const c = this.camera, dist = v.h / v.tan, az = v.az * DEG, el = v.el * DEG, { sx = 0, sy = 0 } = v, of = part ? this.rect : this.region;
+    c.position.set(v.x + dist * Math.sin(az) * Math.cos(el), v.y + dist * Math.sin(el), v.z + dist * Math.cos(az) * Math.cos(el)); c.lookAt(v.x, v.y, v.z); c.near = Math.max(0.3, dist * 0.12); c.far = dist + 60; c.fov = 2 * Math.atan(v.tan / 2) / DEG; this.dist = dist;
+    if (part || p < 1) c.setViewOffset(this.w, this.h, of.x - this.f.x - x + sx * p, of.y - this.f.y - y + sy * p, of.w, of.h); else if (sx || sy) c.setViewOffset(this.w, this.h, sx, sy, this.w, this.h); else if (c.view?.enabled) c.clearViewOffset(); else c.updateProjectionMatrix();
+    c.updateMatrixWorld(); return new THREE.Vector3(v.x, v.y, v.z).sub(c.position).normalize();
+  }
   see(part) {
-    const a = this.roomView(), b = this.shelfView(), k = this.close, c = this.camera, m = (p, q, s) => p + (q - p) * s;
-    // What is looked at gets to its place as quickly as the distance shrinks, so it's a straight way in.
-    const between = (a, b, k, turn) => { const h = a.h * (b.h / a.h) ** k, t = clamp((a.h - h) / Math.max(0.001, a.h - b.h), 0, 1); return { x: m(a.x, b.x, t), y: m(a.y, b.y, t), z: m(a.z, b.z, t), az: m(a.az, b.az, turn), el: m(a.el, b.el, turn), h, tan: m(a.tan, b.tan, turn) }; };
+    const a = this.stands(), b = { ...this.shelfView(), sx: this.look.sx, sy: this.look.sy }, k = this.close, c = this.camera;
     let v = between(a, b, k, k * k * (3 - 2 * k)), x = 0, y = 0; const p = this.open;
-    if (p < 1) { const from = this.boxView(), room = v.h; v = between(from, v, p, p); const u = clamp((1 / v.h - 1 / from.h) / (1 / room - 1 / from.h), 0, 1); x = from.sx * (1 - u); y = from.sy * (1 - u); } // on the screen it grows evenly to all sides out of where it was
+    if (p < 1) { const from = this.boxView(), room = v.h; const { sx, sy } = v; v = { ...between(from, v, p, p), sx, sy }; const u = clamp((1 / v.h - 1 / from.h) / (1 / room - 1 / from.h), 0, 1); x = from.sx * (1 - u); y = from.sy * (1 - u); } // on the screen it grows evenly to all sides out of where it was
     // On the way the eye is wide open and gets low and close, so what stands in front comes near, and one feels how deep the room is.
     if (p < 1) { const b = 6.75 * p * p * (1 - p); v.tan *= 1 + 2.1 * b; v.az += 12 * b * this.side; v.el -= 9 * b; }
-    const { h } = v, dist = h / v.tan, az = v.az * DEG, el = v.el * DEG;
-    c.position.set(v.x + dist * Math.sin(az) * Math.cos(el), v.y + dist * Math.sin(el), v.z + dist * Math.cos(az) * Math.cos(el)); c.lookAt(v.x, v.y, v.z); c.near = Math.max(0.3, dist * 0.12); c.far = dist + 60; c.fov = 2 * Math.atan(v.tan / 2) / DEG; this.dist = dist;
-    const of = part ? this.rect : this.region; if (part || p < 1) c.setViewOffset(this.w, this.h, of.x - this.f.x - x, of.y - this.f.y - y, of.w, of.h); else if (c.view?.enabled) c.clearViewOffset(); else c.updateProjectionMatrix();
-    c.updateMatrixWorld();
+    this.closer = p < 1 || !a.most ? k : clamp(Math.log(a.most / v.h) / Math.log(a.most / b.h), 0, 1);
+    const d = this.gaze(v, part, x, y), from = c.position, n = this.dist;
     this.cube.cut(END + (AWAY - END) * smooth(0.5, 1, p), this.side, this.lean.up * (1 - p)); this.cube.look(c.position);
     // From close by one may be behind a wall, which is clear from there, but what hangs on it isn't, nor the frame of its window.
-    const past = { left: k > 0.25 && c.position.x < L, right: k > 0.25 && c.position.x > R, back: k > 0.25 && c.position.z < BACK };
+    const rests = this.start && !this.start.whole && k <= 0.25, by = k > 0.25 || (rests && this.stand.to?.by), past = { left: by && c.position.x < L, right: by && c.position.x > R, back: by && c.position.z < BACK };
     for (const o of this.shell.group.children) { const { side, on, part, trim } = o.userData, at = side ?? on ?? (trim && part); if (at) o.visible = !past[at] && (o.visible || at === 'back' || !(part ?? on ?? at === this.shell.S.window?.side)); /* those at the sides cube.js has just seen to, all but the tubes of neon */ } this.ledge.visible = !past[shelfOf(this.doc).side];
     this.ring.material.uniforms.uFine.value = 1 - 0.84 * k;
     // nothing may stand between the eye and the shelf
-    const from = c.position, to = new THREE.Vector3(v.x, v.y, v.z), d = to.clone().sub(from), n = d.length(); d.normalize(); const q = new THREE.Vector3();
-    for (const [t, o] of this.furniture) { const def = PIECES[t.is]; if (def.wall) { const seen = t.side === 'left' ? c.position.x > L : t.side === 'right' ? c.position.x < R : !past.back; if (o.visible !== seen) { o.visible = seen; this.touched.union(o.userData.box); } continue; } if (def.lies) continue; q.copy(o.position).sub(from); const along = q.dot(d), off = Math.hypot(q.x - d.x * along, q.z - d.z * along), big = Math.max(...def.size) / 2; const hide = k > 0.25 && along < n - 1 && off < big + h * this.w / this.h / 2 * clamp(along / n, 0, 1) + 0.4 && standing(this.doc, t).of !== this.doc.board; if (o.visible === hide) { o.visible = !hide; this.touched.union(o.userData.box); } }
+    const q = new THREE.Vector3(), { h } = v, eye = rests && this.closer > 0.25 && new THREE.Ray(from, this.player.group.getWorldPosition(new THREE.Vector3()).sub(from).normalize());
+    for (const [t, o] of this.furniture) { const def = PIECES[t.is]; if (def.wall) { const seen = t.side === 'left' ? c.position.x > L : t.side === 'right' ? c.position.x < R : !past.back; if (o.visible !== seen) { o.visible = seen; this.touched.union(o.userData.box); } continue; } if (def.lies) continue; q.copy(o.position).sub(from); const along = q.dot(d), off = Math.hypot(q.x - d.x * along, q.z - d.z * along), big = Math.max(...def.size) / 2; const hide = rests ? !!eye && this.covers(eye, o, n) : k > 0.25 && along < n - 1 && off < big + h * this.w / this.h / 2 * clamp(along / n, 0, 1) + 0.4 && standing(this.doc, t).of !== this.doc.board; if (o.visible === hide) { o.visible = !hide; this.touched.union(o.userData.box); } }
   }
+  // From where the eye rests only what covers the player itself is left out, or a room would be half empty all day.
+  covers(eye, o, n) { const hit = eye.intersectBox(local.copy(o.userData.box).expandByScalar(0.7), new THREE.Vector3()); return !!hit && hit.distanceTo(eye.origin) < n - 2 && standing(this.doc, o.userData.thing).of !== this.doc.board; }
   far() { // little of the player can be seen from the other side of the room
-    const all = this.close > 0.12, p = this.player; p.seam.visible = all && !!p.kit.seam; p.glow.visible = all && p.light > 0; if (this.fine === all) return; this.fine = all;
+    const all = this.closer > 0.12, p = this.player; p.seam.visible = all && !!p.kit.seam; p.glow.visible = all && p.light > 0; if (this.fine === all) return; this.fine = all;
     p.group.traverse((o) => { if (o.userData.fine) o.visible = all; }); this.twin.sign(all);
   }
 
   tick(now) {
     const dt = Math.min(0.2, (now - this.last) / 1000 || 0.016); this.last = now; let moved = false;
     this.before?.(); // whoever holds something in the room moves it now, once for a picture
-    for (const k of ['az', 'el', 'x', 'near', 'deco', 'sway', 'rise', 'up', 'along', 'into', 'zoom']) { const to = this.aim[k], v = this.look[k], n = this.calm ? to : Math.abs(to - v) < 0.002 ? to : v + (to - v) * (1 - 0.0009 ** dt); if (n !== v) { this.look[k] = n; moved = true; } }
+    for (const k of ['az', 'el', 'x', 'near', 'deco', 'sway', 'rise', 'sx', 'sy', 'up', 'along', 'into', 'zoom']) { const to = this.aim[k], v = this.look[k], n = this.calm ? to : Math.abs(to - v) < 0.002 ? to : v + (to - v) * (1 - 0.0009 ** dt); if (n !== v) { this.look[k] = n; moved = true; } }
+    if (this.rests(dt)) moved = true;
     if (this.faces !== this.facesTo) { const to = this.facesTo, off = to - this.faces; this.faces = this.calm || Math.abs(off) < 0.01 ? to : this.faces + off * (1 - 0.0009 ** dt); moved = true; }
     if (this.row.busy && this.row.update(dt, this.calm)) { moved = true; this.shadeNear = true; }
     const news = this.shows ? this.twin.follow(this.shows(), now, this.calm, dt) : this.player.display.update(now, 0, []) ? 1 : 0;
     if (news > 1) { moved = true; if (this.twin.casts) this.shadeNear = true; }
     if (news === 1) this.owes = true; // also what comes too soon after the last picture is drawn, once its time has come
-    const sings = this.owes && news < 2 && now - (this.sang ?? 0) >= (this.slow ? this.close > 0.5 ? SLOW : Infinity : this.close > 0.12 ? 0 : LIVES.song); if (sings) { this.sang = now; this.owes = false; } this.sings = news > 0;
-    if (this.way) { const w = this.way, t = w.t = Math.min(1, w.t + (dt * 1000) / w.ms), k = t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2; this.close = w.from + (w.to - w.from) * k; this.row.out = w.to ? Math.max(0.002, clamp((k - 0.35) / 0.65, 0, 1) * (1 - w.from) + w.from) : w.from * clamp(1 - k * 1.7, 0, 1); moved = true; if (t === 1) { this.way = null; w.then?.(); } }
+    const sings = this.owes && news < 2 && now - (this.sang ?? 0) >= (this.slow ? this.close > 0.5 ? SLOW : Infinity : this.closer > 0.12 ? (this.start && this.closer < 0.9 && !this.twin.casts ? LIVES.rest : 0) : LIVES.song); if (sings) { this.sang = now; this.owes = false; } this.sings = news > 0;
+    if (this.way) { const w = this.way, t = w.t = Math.min(1, w.t + (dt * 1000) / w.ms), k = t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2; this.close = w.from + (w.to - w.from) * k; this.row.out = w.to === 1 ? Math.max(0.002, clamp((k - 0.35) / 0.65, 0, 1) * (1 - w.out) + w.out) : w.out * clamp(1 - k * 1.7, 0, 1); moved = true; if (t === 1) { this.way = null; w.then?.(); } }
     if (moved) this.due = true;
     // The rain and the leaves: gently, and not at all for who wants no movement. What the sun throws through leaves is drawn anew for each picture, so that waits until the room stands still around us.
-    let airs = false; const { shell, burns } = this, pane = shell?.alive === 'pane', every = burns && !pane ? LIVES.thing : LIVES[shell?.alive], since = now - (this.blew ?? 0);
-    if (every && !this.calm && (this.open === 1 || pane) && since > every) {
+    let airs = false; const { shell, burns } = this, pane = shell?.alive === 'pane', every = burns && !pane ? LIVES.thing : LIVES[shell?.alive], since = now - (this.blew ?? 0), both = pane && this.attends && this.close < 0.5; // rain around a player that isn't close by: one picture for the two of them
+    if (every && !this.calm && (this.open === 1 || pane) && (since > every || (both && sings))) {
       const by = Math.min(0.12, since / 1000); shell.time.value += by; clock.value += by; this.blew = now;
       if (shell.alive === 'sun') this.borrow(() => shell.shine(this.key));
-      if (burns && this.open === 1) { this.flicker(); this.due = true; } else if (pane) airs = true; else this.due = true;
+      if (burns && this.open === 1) { this.flicker(); this.due = true; } else if (pane) { airs = true; if (both && this.owes) { this.sang = now; this.owes = false; } } else this.due = true;
     }
     // Both keep the room as it is without what they draw, so where there is rain it is drawn anew for the disc.
-    const drew = this.due; if (sings && pane && this.close < 0.5 && this.kept?.glass) { this.kept.now = false; airs = true; }
-    if (this.due) this.draw(); else if (airs && this.close < 0.5 && !blind()) this.borrow(() => this.drawPane()); else if (sings || airs) this.drawPlayer();
+    const drew = this.due; if (sings && pane && !this.attends && this.kept?.glass) { this.kept.now = false; airs = true; }
+    if (this.due) this.draw(); else if (airs && !this.attends && !blind()) this.borrow(() => this.drawPane()); else if (sings || airs) this.drawPlayer();
     if (drew) this.after?.(); return drew;
   }
   // To the shelf (1) or back into the room (0).
-  reach(to, ms, then) { Object.assign(this.aim, { along: 0, into: 0, zoom: 0 }); if (this.calm) { this.close = this.row.out = to; this.stir(); then?.(); } else { this.way = { from: this.close, to, t: 0, ms, then }; this.stir(); } }
+  reach(to, ms, then) { Object.assign(this.aim, { along: 0, into: 0, zoom: 0 }); if (this.calm) { this.close = to; this.row.out = to === 1 ? 1 : 0; this.stir(); then?.(); } else { this.way = { from: this.close, out: this.row.out, to, t: 0, ms, then }; this.stir(); } }
 
   // Draws it. A `part` of it is only what is there of it as a box on the page, and that goes into the lower left corner of the canvas, so many times as large.
   draw(part = false) { if (part && this.shows) this.twin.follow(this.shows(), performance.now(), true); if (blind()) { this.due = this.owes = false; this.see(part); this.far(); this.scene.updateMatrixWorld(); return; } this.borrow(() => { try { this.paint(part); } finally { this.scene.matrixWorldAutoUpdate = true; } }); }
   paint(part) {
-    const r = this.renderer, s = this.scene, t0 = performance.now(), { shell, close: c, sun: look } = this; this.due = this.owes = false; r.info.reset();
+    const r = this.renderer, s = this.scene, t0 = performance.now(), { shell, sun: look } = this; this.due = this.owes = false; r.info.reset();
     if (clock.value > this.open && this.open < 1) { clock.value = this.open; this.flicker(); } // as a small box it is a still picture, and on the way there what burns comes to rest
-    this.see(part); this.far();
+    this.see(part); this.far(); const c = this.closer;
     this.near.intensity = look ? look.power * 0.85 * (shell.S.close ?? 1) * (1 + 1.1 * this.dim) * c * c : 0; this.key.intensity = this.keyPower * (1 - 0.55 * c); this.fill.position.set(...shell.S.fill.at).addScaledVector(this.off, c);
     if (look) { const b = this.board, at = new THREE.Vector3(SPOT.player[0] + this.look.along, PIECES.sideboard.top, SPOT.player[1]); b.updateMatrixWorld(); if (this.lights_ !== this.look.along) { this.lights_ = this.look.along; this.nearDue = true; } this.near.target.position.copy(b.localToWorld(at.clone())); this.near.position.copy(b.localToWorld(at.add(new THREE.Vector3(...look.from)))); }
     s.updateMatrixWorld(); s.matrixWorldAutoUpdate = false; // once for all that is drawn of it now

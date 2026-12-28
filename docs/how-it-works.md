@@ -54,6 +54,18 @@ The best place for them is beside the player, where they are seen from close by.
 
 Rugs come in four sizes, and up to three can lie on each other.
 
+### Starting in your room
+
+Seedee opens on the shelf. With *Start in your room* in the settings it opens in your room instead, on every device you're signed in on, and the name at the top leads there too. The first time you're in a room you have furnished, it asks you about that, once.
+
+It is the same player and the same shelf, so everything is where your hands expect it. The disc in front is named at the bottom, with *Play disc*, the arrows, the slider and its heart. *Discs*, or the arrow keys, takes you close to look through them. While nothing plays you see all of your room, and once a disc plays you're nearer to the player and what you've put beside it. Its songs, the lyrics and what comes next are beside the player, or out of the way, with the button next to *Eject*. What you play in the collection, the store or somebody's profile goes into the player in your room. The wheel, or two fingers, takes you a step back to see all of the room, and to the player again.
+
+*Shelf* leads to the shelf as it always was, and *Room* on the shelf leads to your room, whether you start there or not.
+
+If you haven't furnished a room, there is one to begin with, and *Make it yours* changes it. Nothing is saved before you do.
+
+The room is never in the way of the music. Where it can't be drawn or can't be loaded, you get the shelf. The same goes for a device that takes too long to draw it, and there the settings have a button to start in the room all the same. A small picture of your room is kept on the device, so it is there at once when Seedee opens; it goes when you sign out.
+
 ## The shelf
 
 The button at the top shows all your discs or only your favourites, and sorts them by artist, title, year, when you added them or how long you listened to them. Each device remembers its own choice, and the collection page follows it. Whatever is shown, the disc in the player stays on the shelf.

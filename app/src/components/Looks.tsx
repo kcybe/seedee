@@ -8,6 +8,7 @@ import { isApp } from '~/lib/server';
 import { say } from '~/lib/use';
 import { Job, Section, Sorter } from './discs';
 import { Plus } from './icons';
+import { StartSwitch } from './Start';
 import { PixelsRow } from './Pixels';
 import { Part } from './settings';
 import './looks.css';
@@ -37,6 +38,7 @@ export function Looks() {
         <button className="look" type="button" onClick={() => setFrom(readLook(look.theme))}><span className="view"><Plus /></span><span>Make your own</span></button>
       </div>
       <PixelsRow />
+      <StartSwitch />
     </Part>
   );
 }

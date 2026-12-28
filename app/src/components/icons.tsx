@@ -9,6 +9,7 @@ export const Here = () => <svg className="here" viewBox="0 0 24 24" aria-hidden=
 export const Left = () => <Icon d="M15 5l-7 7 7 7" />;
 export const Right = () => <Icon d="M9 5l7 7-7 7" />;
 export const Glass = () => <Icon d="M16.7 10.5a6.2 6.2 0 11-12.4 0 6.2 6.2 0 0112.4 0zM15.2 15.2L20 20" />;
+export const Cube = () => <Icon d="M12 3l8 4.500v9L12 21l-8-4.500v-9zM4 7.500l8 4.500 8-4.500M12 12v9" />;
 export const Up = () => <Icon d="M5 15l7-7 7 7" />;
 export const Down = () => <Icon d="M5 9l7 7 7-7" />;
 export const Radio = () => <Icon d="M12 12h.01M8.8 15.2a4.5 4.5 0 010-6.4M15.2 8.8a4.5 4.5 0 010 6.4M5.6 18.4a9 9 0 010-12.8M18.4 5.6a9 9 0 010 12.8" />;

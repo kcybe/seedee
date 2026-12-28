@@ -14,7 +14,11 @@
 [data-lounge] .store { transition: none; } [data-lounge]:is([data-lounge=going], [data-lounge=room]) :is(.store, .bar) { background: transparent; } [data-lounge]:is([data-lounge=going], [data-lounge=room]) .bar { -webkit-backdrop-filter: none; backdrop-filter: none; }
 [data-lounge]:not([data-lounge=page]) .room-cube canvas { visibility: hidden; transition: none; } [data-lounge]:not([data-lounge=page]) .room-cube > span { opacity: 0; transition: none; }
 [data-lounge]:is([data-lounge=going], [data-lounge=fade], [data-lounge=room]) .store { overflow: hidden; } [data-lounge] #root > :not(#stage, dialog) { opacity: 0 !important; transition: none !important; } [data-lounge] .store::backdrop { background: none; }
-@media (max-width: 760px) { [data-lounge=room] .bar .find { display: none; } }
+/* On a phone the search has no room beside the pages, so there is a button for it. The field stays where the keyboard finds it, or a phone wouldn’t open its own, and is over the bar while somebody is in it. */
+@media (max-width: 760px) {
+  :is([data-home], [data-lounge=room]) .bar { grid-template-columns: auto 1fr auto auto auto; } :is([data-home], [data-lounge=room]) .bar .own { grid-column: 5; } :is([data-home], [data-lounge=room]) .bar .seek { display: grid; grid-column: 4; margin: 0; }
+  :is([data-home], [data-lounge=room]) .bar .find { grid-area: auto; position: absolute; z-index: 1; top: 10px; left: 20px; right: 20px; width: auto; background: linear-gradient(var(--fill), var(--fill)) var(--room); } :is([data-home], [data-lounge=room]) .bar .find:not(:focus-within) { opacity: 0; pointer-events: none; }
+}
 
 /* What lies in the room, at its edges (Lounge.tsx) */
 .lounge { z-index: 2; --gap: 12px; font-size: 14px; } .lounge::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 11%, transparent); pointer-events: none; opacity: 0; transition: opacity .3s; } .lounge[data-there]::after { opacity: 1; }
@@ -26,7 +30,7 @@
 .lounge :is(.chip, .playing, .on-disc) { background: rgb(24 24 27 / .66); -webkit-backdrop-filter: blur(18px) saturate(1.5); backdrop-filter: blur(18px) saturate(1.5); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .1); color: #fff; }
 .lounge > :is(header, footer) :focus-visible { outline: 2px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 6px rgb(0 0 0 / .55); }
 .lounge > footer:has(.front)::before { content: ''; position: absolute; z-index: -1; inset: -130px calc(var(--gap) * -1) calc(var(--gap) * -1); border-radius: 0 0 var(--round) var(--round); background: linear-gradient(transparent, rgb(0 0 0 / .06) 14%, rgb(0 0 0 / .32) 34%, rgb(0 0 0 / .6) 54%, rgb(0 0 0 / .78)); }
-.chip { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 40px; min-width: 40px; padding: 0 18px; border-radius: 20px; font-weight: 600; white-space: nowrap; transition: scale .25s var(--ease), background .2s; position: relative; } .chip::before { content: ''; position: absolute; inset: -2px; } .chip:active { scale: .96; } @media (hover: hover) { .lounge .chip:hover { background: rgb(24 24 27 / .82); } }
+.chip { display: inline-flex; text-decoration: none; align-items: center; justify-content: center; gap: 4px; min-height: 40px; min-width: 40px; padding: 0 18px; border-radius: 20px; font-weight: 600; white-space: nowrap; transition: scale .25s var(--ease), background .2s; position: relative; } .chip::before { content: ''; position: absolute; inset: -2px; } .chip:active { scale: .96; } @media (hover: hover) { .lounge .chip:hover { background: rgb(24 24 27 / .82); } }
 .chip.leave { padding-left: 11px; } .chip.whose { gap: 8px; padding-left: 6px; min-width: 0; max-width: 100%; } .whose .avatar { width: 28px; height: 28px; } .whose bdi { overflow: hidden; text-overflow: ellipsis; }
 .chip svg { width: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .lounge .floor { position: absolute; inset: 0; border-radius: inherit; touch-action: none; -webkit-touch-callout: none; } .floor[data-over] { cursor: pointer; }

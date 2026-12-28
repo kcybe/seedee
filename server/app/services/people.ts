@@ -86,6 +86,9 @@ function open(room: Room, shown: Set<string>): Room {
   return JSON.parse(JSON.stringify({ ...room, ledge: room.ledge.filter((d) => shown.has(d)) }), (k, v) => (typeof v === 'string' && !shown.has(v) && (k === 'disc' || DISC.some((id) => id.test(v))) ? null : v)) as Room
 }
 
+/** One's own room, as it was written down. */
+export async function roomOf(id: number): Promise<Room | null> { const row = await db.from('profiles').where('user_id', id).select('room').first() as { room: string | null } | null; return row?.room ? JSON.parse(row.room) as Room : null }
+
 /** Somebody's page, for whoever is looking. One question to the database says whether they may, so that who hides answers like who isn't there. */
 export async function profileOf(viewer: number, handle: string): Promise<Profile> {
   const row = await everybody().where('profiles.handle', plain(handle)).where((q) => { void q.where('profiles.seen', true).orWhere('profiles.user_id', viewer) }).select('profiles.room', 'users.created_at').first() as Row & { room: string | null; created_at: string } | null

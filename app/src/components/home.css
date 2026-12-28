@@ -1,0 +1,60 @@
+/* The room somebody starts with (Home.tsx): the controls of the shelf in the dark glass of all that floats in a room (lounge.css). What is said here is only where they are and how much
+   room they take. Which of them is there goes by the same as on the shelf ([data-view] in styles.css). */
+.home { --strip: 0px; --side: 340px; } .home::before { opacity: 0; }
+body:not(:has(#still)) .home:not([data-there]) :is(.browse, .sleeve, .transport, .chip, .chooser > button, .mini) { background: rgb(24 24 27 / .84); } /* over the bare page, until there is a room */
+.lounge.home > header { opacity: 1; z-index: 3; } .lounge.home > header > * { pointer-events: auto; }
+.home > header > .mini { grid-column: 2; border-radius: 20px; } .home .chip:disabled { opacity: .5; }
+.home :is(.browse, .sleeve, .transport, .chooser > button, .mini, .slip-key) {
+  --ink: #fff; --room: #1d1d1f; --lift: #000; --soft: rgb(255 255 255 / .78); --hair: rgb(255 255 255 / .28); --tint: #fff; --fill: rgb(255 255 255 / .12); --heart: #ff6b7d; --alarm: #ffa89e; --waiting: 62%; --panel: #2a2a2e; --raised: rgb(255 255 255 / .2); --heading: initial; --heading-over: 0px;
+  color: #fff; background: rgb(24 24 27 / .66); -webkit-backdrop-filter: blur(18px) saturate(1.5); backdrop-filter: blur(18px) saturate(1.5); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .1);
+}
+.home :is(.browse, .sleeve, .transport) { position: absolute; z-index: 1; border-radius: 18px; translate: 0; transition: opacity .3s, visibility 0s linear .3s; }
+[data-view=browse] .home .browse, [data-view=playing] .home :is(.sleeve, .transport) { transition-delay: 0s; }
+.home :is(.browse, .sleeve, .transport) .menu { color: var(--sheet-ink, #1d1d1f); }
+
+/* the disc in front, and what brings another one there */
+.home .browse { inset: auto 0 var(--gap); width: min(820px, 100% - 2 * var(--gap)); margin-inline: auto; padding: 12px 14px 12px 20px; align-items: center; gap: 24px; }
+.home .browse > .cover { flex: none; width: 50px; height: 50px; border-radius: 5px; margin: 0 -10px 0 -6px; } .home .browse .title { flex: 1; min-width: 0; max-width: none; } .home .title h2 { font-size: 20px; line-height: 1.2; letter-spacing: -.02em; -webkit-line-clamp: 1; padding: 0; margin: 0; } .home .title .maker { margin-top: 1px; } .home .title p { font-size: 15px; } .home .browse .title .maker p { -webkit-line-clamp: 1; }
+.home .title > :is(.away-note, .keep) { margin-top: 2px; font-size: 14px; }
+.home .pick:has(.slide) { flex-wrap: nowrap; width: auto; gap: 8px; } .home .pick .slide { flex: none; width: clamp(120px, 17vw, 230px); margin-right: 8px; } .home .pick:has(.slide) .round { display: grid; }
+.home .cta { height: 44px; padding: 0 22px; } .home .round { width: 44px; height: 44px; }
+.home .browse .empty { position: static; padding: 6px 0; gap: 6px; } .home .browse .empty h2 { font-size: 22px; }
+
+/* what plays */
+.home .transport { inset: auto 0 var(--gap); width: min(820px, 100% - 2 * var(--gap)); margin-inline: auto; padding: 8px 16px 6px; gap: 0 14px; }
+.home .now { font-size: 15px; line-height: 1.3; } .home .keys { gap: 10px; } .home .keys button { width: 42px; height: 42px; } .home .keys .mode { width: 36px; height: 36px; } .home #play { width: 48px; height: 48px; } .home .keys svg { width: 25px; } .home #play svg { width: 31px; } .home .keys .mode svg { width: 20px; }
+.home .side { gap: 6px; } .home #vol { width: 84px; margin-right: 8px; } .home #panel { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; } .home #panel[aria-expanded=true] { background: rgb(255 255 255 / .18); } @media (hover: hover) { .home #panel:hover { background: rgb(255 255 255 / .12); } } .home #panel svg { display: block; }
+
+/* its songs, its lyrics and what comes next, beside the player */
+.home .sleeve { inset: calc(var(--gap) + 48px) var(--gap) var(--gap) auto; width: var(--side); padding: 18px 18px 14px; justify-content: flex-start; background: rgb(24 24 27 / .72); }
+.home .sleeve h2 { font-size: 20px; line-height: 1.2; letter-spacing: -.02em; -webkit-line-clamp: 2; scale: 1; padding: 0; margin: 0; } .home .sleeve .maker { margin: 2px 0 12px; } .home .sleeve .panes { position: static; margin: 0 -8px 6px; }
+.home .sleeve .line { font-size: 21px; }
+@media (min-width: 761px), (max-height: 479px) { [data-view=playing] .home:has(.sleeve) .transport { inset-inline: 0 calc(var(--side) + var(--gap)); width: min(820px, 100% - var(--side) - 3 * var(--gap)); } }
+
+@media (min-width: 761px) and (max-width: 1080px), (max-height: 479px) { .home { --side: 280px; } .home .transport { gap: 0 10px; padding-inline: 14px; } .home .keys { gap: 4px; } }
+@media (min-width: 761px) and (max-width: 1080px) and (min-height: 480px) { .home:has(.sleeve) .transport { grid-template: 'now side' 'keys scrub' / auto minmax(0, 1fr); padding-block: 8px; } .home:has(.sleeve) .now { grid-area: now; } .home:has(.sleeve) .side { grid-area: side; } .home:has(.sleeve) .keys { grid-area: keys; margin-left: -8px; } .home:has(.sleeve) .scrub { grid-area: scrub; } }
+@media (max-height: 479px) { .home:has(.sleeve) .transport .side > :is(svg, #vol) { display: none; } }
+
+/* where there is a finger, everything can be hit without aiming, also what looks smaller */
+@media (pointer: coarse) {
+  .home .keys :is(button, .mode, #play), .home #panel, .bar .seek { min-width: 44px; min-height: 44px; } .home .keys { gap: 6px; } .home :is(header .chip, .chooser > button, .mini, #eject, .maker > button, .now > button, .sleeve .panes button) { position: relative; } .home :is(header .chip, .chooser > button, .mini, #eject, .maker > button, .now > button, .sleeve .panes button)::after { content: ''; position: absolute; inset: 50% auto auto 50%; width: max(100%, 44px); height: max(100%, 44px); translate: -50% -50%; }
+}
+
+/* the letter, over the disc in front */
+.home .sign { position: absolute; top: 24%; translate: -50% 0; --tall: 84px; } .home .slip { position: absolute; top: calc(var(--gap) + 44px); left: var(--gap); translate: 0; } .home .slip-card { left: 0; translate: 0; }
+
+@media (max-width: 760px) {
+  .home > header { grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px; } .home > header .chip { padding: 0 13px; } .home > header .chip.leave { padding: 0 14px 0 9px; } .home > header > div { gap: 6px; } .home > header > .mini { grid-area: 2 / 1 / auto / -1; justify-self: center; max-width: 100%; }
+}
+@media (max-width: 760px) and (min-height: 480px) {
+  .home .browse { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px 12px; padding: 14px; text-align: left; } .home .browse > .cover { margin: 0; } .home .browse > :is(.pick, .empty), .home .browse > .title:first-child { grid-column: 1 / -1; } .home .title .maker { justify-content: flex-start; } .home .pick, .home .pick:has(.slide) { width: 100%; justify-content: space-between; } .home .pick .slide { flex: 1; width: auto; margin: 0; } .home .pick:not(:has(.slide)) .cta { flex: 1; }
+  .home .transport { padding: 12px 14px 8px; grid-template-columns: minmax(0, 1fr) auto; } .home .scrub { margin-top: 2px; }
+  .home .sleeve { inset: 42% var(--gap) calc(var(--strip) + 2 * var(--gap)); width: auto; padding: 14px 16px 6px; } .home .sleeve h2 { font-size: 18px; -webkit-line-clamp: 1; padding: 0; } .home .sleeve .maker { margin: 0 0 6px; }
+}
+/* a phone held sideways: what plays is beside its songs, as in a wide window, and those have most of the room */
+@media (max-height: 479px) {
+  .home .sleeve { padding: 10px 14px 8px; } .home .sleeve h2 { font-size: 16px; -webkit-line-clamp: 1; } .home .sleeve .maker { margin: 0 0 2px; font-size: 13px; } .home .sleeve .panes { margin-bottom: 2px; } .home .sleeve .credit { margin-top: 4px; padding: 0; } .home .sleeve .credit :is(span, br) { display: none; }
+}
+@media (max-height: 479px) and (max-width: 760px) { .home { --side: 270px; } .home:has(.sleeve) .now { display: none; } .home:has(.sleeve) .transport { grid-template-columns: minmax(0, 1fr) auto; } .home:has(.sleeve) .scrub { grid-column: 1 / -1; } } /* the song is marked in the list */
+@media (max-width: 440px) { .home > header:has(.chooser) .discs, .home[data-near] > header .solid { display: none; } } /* there is no room for both, and the arrows lead to the discs too */
+@media (prefers-reduced-motion: reduce) { .home, .home * { transition-duration: .01s !important; } }

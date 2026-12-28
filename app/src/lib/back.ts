@@ -6,7 +6,7 @@ const within: (() => void)[] = []; let left: unknown;
 /** Something is open inside the page, and a step back only shuts that, or first what was opened in it. Gives what ends it. */
 export function inside(out: () => void) { within.push(out); return () => { const at = within.lastIndexOf(out); if (at >= 0) within.splice(at, 1); }; }
 
-/** Out of what is open inside the page, or else to the page somebody came from. Who came from none, as the address was opened by itself, gets to the shelf, and out of a room to whose it is. */
+/** Out of what is open inside the page, or else to the page somebody came from. Who came from none, as the address was opened by itself, gets to where Seedee starts, and out of a room to whose it is. */
 export function stepBack(router: AnyRouter): void {
   if (within.length) return within.at(-1)!();
   const { history } = router, now = history.location, at = location.href;

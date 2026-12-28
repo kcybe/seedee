@@ -2,7 +2,8 @@
 // what is kept on this device (kept.ts) stand in for it while it doesn't.
 import { fileOf, homeKept, isKept, keepHome, removeAccount, somethingHere, songHere } from './kept.ts';
 import { Live } from './live.ts';
-import type { Album, Home, Preferences, ServerInfo, Track } from './types.ts';
+import { forgetStill } from './still.ts';
+import type { Album, Home, Preferences, Room, ServerInfo, Track } from './types.ts';
 
 // `place` is what the choice is remembered by: "here" for the server the app runs itself (its address
 // can change), an address for one somewhere else, and "" for the server this page came from.
@@ -28,7 +29,7 @@ export async function letGo() {
   pass = kept && kept.token !== was?.token ? kept : null;
   last = null;
   if (pass || !was) return;
-  write({ passes: others });
+  write({ passes: others }); forgetStill();
   await removeAccount(server.place).catch(() => {});
 }
 
@@ -185,6 +186,8 @@ export async function choiceChanged(change: Preferences) {
   const home = last?.home;
   if (home?.user) await keepAsHome({ ...home, user: { ...home.user, preferences: { ...home.user.preferences, ...change } } });
 }
+/** And of their room, which is only kept with the rest for who starts in it. */
+export async function roomChanged(room: Room) { if (last?.home.user && last.home.room !== undefined) await keepAsHome({ ...last.home, room }); }
 export async function getHome(): Promise<Home> {
   const known = async () => { const home = await homeHere(); if (home) last = { place: server.place, key: pass?.key, home }; return home; };
   const home = !link.now.up && await known();

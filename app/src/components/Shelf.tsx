@@ -1,9 +1,10 @@
 // The room: the canvas with the shelf and the player on it, and the controls around them.
 import { Link, useRouter, useRouterState } from '@tanstack/react-router';
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { SHOWS, idOf, recordOf, seenOn, sung } from '~/lib/collection';
 import { followDownloads, useOffline, type Offline } from '~/lib/downloads';
 import { canPlay, followKept, useHere } from '~/lib/keeping';
+import { covered, isShelf, useHome } from '~/lib/home';
 import { listenFor } from '~/lib/listening';
 import { followRadio } from '~/lib/radio';
 import { isApp } from '~/lib/server';
@@ -13,10 +14,10 @@ import type { Album } from '~/lib/types';
 import { PANES, usePane } from '~/lib/pane';
 import { say, useCollection, useSource, useUser } from '~/lib/use';
 import { AddToDisc } from './Burn';
-import { Heart, SongHeart } from './discs';
+import { Heart, Picture, SongHeart } from './discs';
 import { Keep } from './discovery';
 import { Line, QueueButton } from './Line';
-import { Glass, Head, Left, Right, Wordmark } from './icons';
+import { Cube, Glass, Head, Left, Right, Wordmark } from './icons';
 import { Lyrics } from './Lyrics';
 import { Me } from './Me';
 import { RepeatKey, ShuffleKey } from './Modes';
@@ -35,7 +36,7 @@ const metaLine = (a: Album) => (a.year ? `${a.artist}, ${a.year}` : a.artist);
 const filled = (part: number) => ({ '--f': `${part * 100}%` }) as CSSProperties;
 
 export function Shelf() {
-  const canvas = useRef<HTMLCanvasElement>(null), router = useRouter(), collection = useCollection(), user = useUser(), id = user?.id, bare = useRouterState({ select: (s) => s.location.pathname === '/' });
+  const canvas = useRef<HTMLCanvasElement>(null), router = useRouter(), collection = useCollection(), user = useUser(), id = user?.id, room = useHome(), path = useRouterState({ select: (s) => s.location.pathname }), bare = isShelf(path, room);
   useEffect(() => {
     startEngine(canvas.current!, collection, { search: () => openSearch(router), say, pixels: () => say('Drawn in pixels, as this device is slow at drawing', { name: 'Change', job: openPixels }) });
   }, [collection, router]);
@@ -47,12 +48,14 @@ export function Shelf() {
   return (
     <>
       <canvas id="stage" ref={canvas} aria-hidden="true" />
-      <Top />
-      <Browse />
-      {isApp && <Slip />}
-      <Sign />
-      <Sleeve />
-      <Transport />
+      {(bare || !room) && <>{/* whoever starts in their room has these there (Home.tsx) */}
+        <Top />
+        <Browse />
+        {isApp && <Slip />}
+        <Sign />
+        <Sleeve />
+        <Transport />
+      </>}
       <Pixels />
       {bare && <Note id="room-note" className="room-note" />}
     </>
@@ -60,13 +63,14 @@ export function Shelf() {
 }
 
 function Top() {
-  const router = useRouter(), user = useUser(), { show } = useCollection().view;
+  const router = useRouter(), user = useUser(), room = useHome(), { show } = useCollection().view;
   return (
     <header className="top">
       <div className="lead"><h1 className="mark"><Wordmark /></h1>{user ? <View /> : <div className="opener"><button type="button" aria-haspopup="dialog" onClick={openPixels}>Pixels</button></div> /* who has an account finds it with the looks */}</div>
       <button className="text-btn back" id="back" onClick={() => tell((e) => e.toShelf())}><Left />{SHOWS[user ? show : 'all']}</button>
       <Playing />
       <nav className="top-right" aria-label="Main">
+        {user?.handle && (room ? <Link className="text-btn room-btn" to="/" aria-label="Your room" title="Your room"><Cube /><span>Room</span></Link> : <Link className="text-btn room-btn" to="/people/$handle/room" params={{ handle: user.handle }} aria-label="Your room" title="Your room"><Cube /><span>Room</span></Link>)}
         <Link className="text-btn" to="/collection">Collection</Link>
         <Link className="text-btn" to="/store">Store</Link>
         <button className="text-btn search-btn" id="search-open" aria-label="Search" title="Search (/)" onClick={() => openSearch(router)}><Glass /></button>
@@ -78,8 +82,9 @@ function Top() {
   );
 }
 
-function Browse() {
-  const { front, first, last, loaded, undrawn } = useLive(cd), own = useCollection();
+/** `home`: in the room somebody starts with, where another button leads back to the player. `cover`: with a small one beside the title, where the disc itself is too far away to be seen. */
+export function Browse({ home = false, cover = false }) {
+  const { front, first, last, loaded, playing, undrawn } = useLive(cd), own = useCollection();
   useHere(front);
   if (undrawn) return <Undrawn />;
   const away = !!front && loaded !== front && !canPlay(front);
@@ -87,6 +92,7 @@ function Browse() {
     <section className="browse" id="browse" tabIndex={-1} aria-label="Choose a disc">
       {front ? (
         <>
+          {cover && <Picture key={`cover ${idOf(front)}`} className="cover" name={front.title} src={front.art} />}
           <div className="title swap" id="b-disc" key={idOf(front)}>
             <h2 id="b-title">{front.title.replace(/(\w{2}\.)(?=\S)/g, '$1\u200b') /* LONG.LIVE.A$AP may wrap after a dot */}</h2>
             <div className="maker"><p id="b-artist">{metaLine(front)}</p><Heart disc={front} /></div>
@@ -96,7 +102,7 @@ function Browse() {
           <div className="pick" id="pick">
             <Slider front={front} />
             <button className="round" id="left" aria-label="Previous disc" disabled={first} onClick={() => tell((e) => e.move(-1))}><Left /></button>
-            <button className="cta" id="load" data-away={away || undefined} onClick={() => tell((e) => e.load())}>{loaded === front ? 'Back to player' : 'Play disc'}</button>
+            <button className="cta" id="load" data-away={away || undefined} onClick={() => tell((e) => (home && loaded === front ? e.press('play') : e.load()))}>{loaded !== front ? 'Play disc' : !home ? 'Back to player' : playing ? 'Pause' : 'Play'}</button>
             <button className="round" id="right" aria-label="Next disc" disabled={last} onClick={() => tell((e) => e.move(1))}><Right /></button>
           </div>
         </>
@@ -142,7 +148,7 @@ function sourceOf(a: Album | null, o: Offline | null, here: boolean) {
   return o?.is === 'saved' ? 'Songs saved on the server' : 'Songs from YouTube';
 }
 
-function Sleeve() {
+export function Sleeve() {
   const { sleeve: a, track, song, elsewhere, scans } = useLive(cd), list = useRef<HTMLOListElement>(null), pane = usePane();
   useCollection(); // a burned disc can be changed while it is in the player
   // a song that isn't on the disc, out of the line or taken off while it played, is still heard, and its lyrics with it
@@ -192,7 +198,7 @@ function BigScan({ src, name, of, onClose }: { src?: string | null; name: string
 function useLoveKey() {
   useEffect(() => {
     const press = (e: KeyboardEvent) => {
-      if (e.key.toLowerCase() !== 'l' || e.repeat || e.metaKey || e.ctrlKey || e.altKey || document.body.dataset.view !== 'playing' || document.querySelector('dialog[open]') || (e.target as Element).closest?.('input:not([type=range]), textarea, select')) return;
+      if (e.key.toLowerCase() !== 'l' || e.repeat || e.metaKey || e.ctrlKey || e.altKey || document.body.dataset.view !== 'playing' || covered() || (e.target as Element).closest?.('input:not([type=range]), textarea, select')) return;
       const heart = document.getElementById('t-heart');
       if (!heart) return;
       const was = heart.getAttribute('aria-pressed') === 'true';
@@ -204,7 +210,7 @@ function useLoveKey() {
   }, []);
 }
 
-function Transport() {
+export function Transport({ children }: { children?: ReactNode }) {
   const { sleeve, song, track, elsewhere, playing, note, volume, said } = useLive(cd), from = elsewhere ?? sleeve; // the record of what plays
   useLoveKey();
   return (
@@ -223,6 +229,7 @@ function Transport() {
       <div className="side">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.6V5.4L7.5 9.5z" /><path d="M15.5 9a4.3 4.3 0 010 6M18 6.5a8 8 0 010 11" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" /></svg>
         <input id="vol" type="range" min="0" max="1" step="0.01" value={volume} style={filled(volume)} aria-label="Volume" aria-valuetext={`${Math.round(volume * 100)}%`} onChange={(e) => tell((p) => p.volume(+e.target.value))} />
+        {children}
         <MiniButton />
         <button id="eject" className="text-btn" onClick={() => tell((e) => e.press('eject'))}>Eject</button>
       </div>

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { getAlbum, type From } from './api';
 import { idOf, starter, trackOf, type Collection, type Sung, type View } from './collection';
 import { startRadio, type RadioFrom } from './discovery';
+import { home } from './home';
 import { canPlay, whyNot } from './keeping';
 import { kept } from './kept.ts';
 import { join, waiting } from './line';
@@ -123,7 +124,7 @@ export function useDiscs() {
       say(!next ? `${name} is in line` : t ? `${name} plays next` : `${name} goes in after this disc`);
     },
     /** Brings one of somebody's own to the front of the shelf. */
-    show: (a: Album) => show(collection.reveal(a)),
+    show: (a: Album) => { home.set({ near: true }); return show(collection.reveal(a)); },
     async radio(from: RadioFrom) {
       touch();
       const at = router.state.location.href, a = await startRadio(from);

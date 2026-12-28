@@ -50,6 +50,7 @@ export interface Preferences {
   translateTo?: string;  // the language lyrics are translated to, such as "en"; "" for no translation
   pronounce?: boolean;   // write lyrics in other scripts the way they sound
   even?: boolean;        // false: leave every song as loud as it is
+  startInRoom?: boolean | null; // their own room is the start page, instead of the shelf; null: nobody has asked them yet
 }
 
 // How loud something is: its integrated loudness as ITU-R BS.1770 has it, in LUFS, and its highest sample, 1 being full scale.
@@ -129,7 +130,7 @@ export interface ServerInfo { seedee: string; name: string; fresh: boolean; sign
 // and gets the starter disc. `favourites` are the discs they love, by id or slug, and `played` says how many milliseconds
 // they listened to each disc on their shelf. `closed`: this server has an owner, so a guest can play that and nothing more.
 // `songHearts`: this server keeps hearts on songs too, on a disc in `added`. `others`: somebody else here can be found.
-export interface Home { user: User | null; own: { starters: string[]; added: Album[]; favourites: string[]; played: Record<string, number> } | null; songHearts?: boolean; others?: boolean; closed: boolean; server: ServerInfo }
+export interface Home { user: User | null; own: { starters: string[]; added: Album[]; favourites: string[]; played: Record<string, number> } | null; songHearts?: boolean; others?: boolean; room?: Room | null; closed: boolean; server: ServerInfo } // `room`: only for who starts in theirs, null as long as it isn't furnished
 
 // ---------- profiles ----------
 // A lounge, as it is written down: app/src/lounge/doc.js reads and writes it, and says there what everything means. The server only sees to its size and shape: what is in it is up to the app,

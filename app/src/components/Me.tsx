@@ -6,6 +6,7 @@ import { useDiscsHere } from '~/lib/keeping';
 import { settle } from '~/lib/listening';
 import { save } from '~/lib/lounge';
 import { usePopup } from '~/lib/popup';
+import { preferencesOf } from '~/lib/preferences';
 import { say, useUser } from '~/lib/use';
 import { NAMELESS } from '../../../server/app/services/ids.js';
 import { Avatar } from './Avatar';
@@ -15,7 +16,7 @@ import './me.css';
 /** `leave`: whoever was here is gone, and the app begins anew. `goodbye`: they sign out before that. */
 export function useGoodbye() {
   const router = useRouter(), navigate = useNavigate();
-  const leave = async () => { await navigate({ to: '/' }); router.clearCache(); await router.invalidate({ sync: true }); };
+  const leave = async () => { preferencesOf(null); /* the page they come to isn't to be their room */ await navigate({ to: '/' }); router.clearCache(); await router.invalidate({ sync: true }); };
   return { leave, goodbye: async () => { await Promise.all([settle(), save()]); await signOut(); await leave(); } };
 }
 

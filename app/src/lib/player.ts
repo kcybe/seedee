@@ -10,6 +10,7 @@ export type Key = 'prev' | 'play' | 'next' | 'eject' | 'shuffle' | 'repeat';
 export type Scan = 'disc' | 'back' | 'tray' | 'booklet';
 
 export const cd = new Live({
+  view: 'boot',                  // what the page shows of it: 'browse' the shelf, 'playing' the player, 'loading' a disc on its way (setView in cd/engine.js)
   undrawn: false,                // the room can't be drawn here, so there is no player
   front: null as Album | null,   // the disc in front on the shelf
   first: true, last: true,       // whether that is where the shelf begins or ends

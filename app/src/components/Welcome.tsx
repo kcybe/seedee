@@ -22,7 +22,7 @@ async function find(typed: string) {
 const nearby = (address: string) => { const h = new URL(address).hostname; return !h.includes('.') || /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)|\.(local|lan|home|internal|ts\.net)$/.test(h) || h.startsWith('['); };
 
 export function Welcome({ onReady }: { onReady(): void }) {
-  const [step, setStep] = useState<Step>({ is: 'wait' }), [here, setHere] = useState<Here | null>(null), began = useRef(false);
+  const [step, setStep] = useState<Step>({ is: 'wait' }), [here, setHere] = useState<Here | null>(null), [early, setEarly] = useState(true), began = useRef(false);
   const go = (place: string, address: string) => { connectTo(place, address); onReady(); };
 
   async function open(place: string) {
@@ -42,6 +42,8 @@ export function Welcome({ onReady }: { onReady(): void }) {
     } catch (e) { setStep({ is: 'down', place: HERE, text: wordsOf(e) }); }
   }
 
+  // A server answers at once as a rule, so whoever has a picture of their room there (lib/still.ts) sees that for a second before anything is said about waiting.
+  useEffect(() => { const t = setTimeout(() => setEarly(false), 1000); return () => clearTimeout(t); }, []);
   useEffect(() => {
     if (began.current) return; // React runs this twice while developing
     began.current = true;
@@ -64,7 +66,7 @@ export function Welcome({ onReady }: { onReady(): void }) {
     return () => { over = true; };
   }, [step]);
 
-  if (step.is === 'wait') return <Card quiet={!step.text}><p className="late" role="status">{step.text}</p></Card>;
+  if (step.is === 'wait') return <Card quiet={!step.text} waits={early}><p className="late" role="status">{step.text}</p></Card>;
   if (step.is === 'install') return (
     <Card>
       <h1>{step.before ? 'A new Seedee' : 'Setting up'}</h1>
@@ -102,7 +104,7 @@ export function Welcome({ onReady }: { onReady(): void }) {
   );
 }
 
-const Card = ({ quiet = false, children }: { quiet?: boolean; children: ReactNode }) => <main className="welcome" data-quiet={quiet || undefined}><p className="mark"><Wordmark /></p><div>{children}</div></main>;
+const Card = ({ quiet = false, waits = false, children }: { quiet?: boolean; waits?: boolean; children: ReactNode }) => <main className="welcome" data-quiet={quiet || undefined} data-waits={waits || undefined}><p className="mark"><Wordmark /></p><div>{children}</div></main>;
 
 function Address({ back, found }: { back(): void; found(address: string): void }) {
   const [busy, setBusy] = useState(false), [trouble, setTrouble] = useState(''), [plain, setPlain] = useState<string | null>(null);

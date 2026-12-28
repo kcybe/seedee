@@ -17,7 +17,7 @@ export function View() {
   useEffect(() => {
     if (!open) return;
     // a touch beside it only shuts it, and doesn't also play the disc that is there
-    const leave = (e: PointerEvent) => { if (box.current?.contains(e.target as Node)) return; setOpen(false); if ((e.target as Element).id === 'stage') e.stopPropagation(); };
+    const leave = (e: PointerEvent) => { if (box.current?.contains(e.target as Node)) return; setOpen(false); if ((e.target as Element).matches('#stage, .floor')) e.stopPropagation(); };
     addEventListener('pointerdown', leave, true);
     return () => removeEventListener('pointerdown', leave, true);
   }, [open]);

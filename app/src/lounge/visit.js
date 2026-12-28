@@ -28,6 +28,8 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)'), stills = new Map();
 const dot = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true }), colours = new Map();
 const shown = (css) => { if (!colours.has(css)) { dot.fillStyle = css; dot.fillRect(0, 0, 1, 1); const [r, g, b] = dot.getImageData(0, 0, 1, 1).data; colours.set(css, `rgb(${r}, ${g}, ${b})`); } return colours.get(css); };
 
+const NEARER = 'playing'; // when the eye rests by the player in the room somebody starts with, and not on all of the room: 'playing', 'always' or 'never'
+
 // ---------- covers ----------
 const covers = new Map(), asked = new Set(); // by address
 const addressOf = (d, fine) => (fine ? d.art ?? d.thumb : d.thumb ?? d.art) ?? (d.slug ? `/art/${d.slug}.jpg` : null);
@@ -37,12 +39,13 @@ async function fetched(url, size) {
 }
 
 export class Visit {
-  // `engine` lends the canvas, `on` hears what happens: `tell` a few words about how things are (lib/lounge.ts)
+  // `engine` lends the canvas, `on` hears what happens: `tell` a few words about how things are (lib/lounge.ts). Of a slow device it says whether the shelf is there instead.
   constructor(engine, tell) {
     this.engine = engine; this.tell = tell; this.frame = (now) => this.tick(now); this.open = this.v = this.goal = 0; this.el = null; this.last = 0; this.over = false; this.lean = { az: 0, el: 0, up: 0 }; this.to = { az: 0, el: 0 };
-    this.dpr = undefined; this.fresh = new Set(); this.landing = []; this.between = []; this.house = null; this.low = { is: 0, from: 0, to: 0, t: 1, wide: 0, was: 0, less: 0 };
+    this.dpr = undefined; this.fresh = new Set(); this.landing = []; this.between = []; this.house = null; this.homely = false; this.pulled = 0; this.cover = { right: 0, below: 0, by: false }; this.low = { is: 0, from: 0, to: 0, t: 1, wide: 0, was: 0, less: 0 };
     this.stop = worn.follow(() => { this.dyed = true; }); // the page may have another colour now
     // The graphics card lost all there was. Whoever is there gets it anew, as it is by now, and goes on from where they are; on the shelf that can wait until the next visit.
+    this.gone = () => { if (this.of && !this.away) this.tell({ ready: false }); }; // nothing can be drawn until the graphics card is there again
     this.lost = () => { this.ready = false; this.key = null; stills.clear(); try { this.world?.dispose(); } catch { /* it is gone with all there was */ } if (this.of && !this.away) { this.tell({ ready: false }); void this.#begin(); } };
   }
 
@@ -50,9 +53,9 @@ export class Visit {
   // Makes the room of a profile, a little at a time, and draws the cube.
   prepare(of) {
     if (this.open > 0 || this.flying) { if (of.handle === this.of.handle) { this.later = of; return this.made; } const { el } = this; this.quit(); this.el = el; }
-    const discs = [...of.shelf, ...of.burned.filter((b) => !of.shelf.some((d) => d.id === b.id))].map((d) => ({ ...d, id: d.id ?? d.slug })), ids = discs.slice(0, of.shelf.length).map((d) => d.id);
+    this.stood = null; const discs = [...of.shelf, ...of.burned.filter((b) => !of.shelf.some((d) => d.id === b.id))].map((d) => ({ ...d, id: d.id ?? d.slug })), ids = discs.slice(0, of.shelf.length).map((d) => d.id);
     stock(discs, (g, a, x, y, size) => this.#paint(g, a, x, y, size));
-    const room = readRoom(structuredClone(of.room)) ?? readRoom(begin('empty', ids)), doc = writeRoom(room), key = JSON.stringify([doc, ids]); // the pages know it only as it is written down
+    const room = readRoom(structuredClone(of.room)) ?? readRoom(begin(of.first ?? 'empty', ids)), doc = writeRoom(room), key = JSON.stringify([doc, ids]); // the pages know it only as it is written down
     this.of = of; this.newer = !!of.room && !known(of.room); this.discs = new Map([...of.shelf, ...of.burned].map((d) => [d.id ?? d.slug, d])); if (key === this.key) { if (this.away) this.#back(); return this.made; }
     Object.assign(this, { room, doc, ids }); return this.#begin(key);
   }
@@ -61,18 +64,19 @@ export class Visit {
   }
   async #make(key) {
     const { room, ids } = this, other = () => this.key !== key, stage = this.stage = this.engine.lend(this.frame, this.dpr), first = !this.world || this.world.gone;
-    if (first) stage.renderer.domElement.addEventListener('webglcontextrestored', this.lost);
+    if (this.homely && !blind() && byProcessor(stage.renderer.getContext()) && this.tell({ slow: true })) { this.slow = true; return false; } // that is known beforehand, and there is the shelf. Who wants the room all the same gets it, drawn more simply (#judge)
+    if (first) { const el = stage.renderer.domElement; el.addEventListener('webglcontextlost', this.gone); el.addEventListener('webglcontextrestored', this.lost); }
     for (const [is, size] of [['sideboard'], ...room.things.map((t) => [t.is, t.size])]) { const by = SIZES[size ?? 'm']; if (!shaped(is, by)) { await idle(); if (other()) return false; shapeOf(is, by); } }
     await idle(); if (other()) return false;
-    const w = this.world = first ? new World(stage.renderer, { calm: calm.matches }) : this.world; w.shows = () => this.engine.seen(); if (first) { await idle(); if (other()) return false; }
-    w.open = this.open; w.dpr = stage.lent; this.#measure(); w.show(room, ids); this.tell({ front: null });
+    const w = this.world = first ? new World(stage.renderer, { calm: calm.matches }) : this.world; this.stood = null; w.shows = () => this.engine.seen(); w.start = this.#begins(); if (first) { await idle(); if (other()) return false; }
+    w.open = this.open; w.dpr = stage.lent; this.#measure(); w.show(room, ids); if (first && this.homely && this.open === 1) { this.#settle(); this.#said(); } /* the graphics card was lost, and the eye goes back to where it rests */ this.tell({ front: null });
     if (blind()) { this.ready = true; this.tell({ ready: true, trouble: false }); return true; }
     await idle(); if (other()) return false;
     await w.ready(); if (other()) return false;
     if (!this.#cube()) w.rect = { x: 0, y: 0, w: 300, h: 300 }; const gl = stage.renderer.getContext();
     if (!byProcessor(gl) && !maybeProcessor(gl) && !await w.warm(async () => { await idle(); return !other(); })) return false; // without a graphics card that would only be more to do
     w.draw(true); await Promise.race([Promise.all(this.between), wait(2500)]); this.between = []; if (other()) return false; // that asked for the covers
-    this.#printed(); this.#judge(); this.ready = true;
+    this.#printed(); this.#judge(); if (this.homely && this.slow && this.tell({ slow: true })) return false; this.ready = true;
     this.still(); this.tell({ ready: true, trouble: false }); return true;
   }
   // Somebody left and comes again, and everything is here still.
@@ -140,7 +144,7 @@ export class Visit {
     this.flying = true; this.starts = true; this.fading = this.slow || calm.matches || blind(); return done;
   }
   // There at once: whoever opens the address of a room comes from nowhere.
-  appear() { this.open = this.goal = 1; this.v = 0; this.flying = false; this.world.open = 1; this.world.stir(); this.#in(); this.tell({ at: 'room' }); }
+  appear() { this.open = this.goal = 1; this.v = 0; this.flying = false; this.world.open = 1; this.#settle(); this.world.stir(); this.#in(); this.tell({ at: 'room' }); }
   #page() { return document.getElementById('page'); }
   // One flies straight into the cube, so the page comes past on all sides of it, and is gone before it is large. Nothing of it is laid out again for that. The bar over it stays, but on a
   // phone the search in it has to make room.
@@ -171,7 +175,7 @@ export class Visit {
   tick(now) {
     const dt = Math.min(0.05, (now - this.last) / 1000), { world: w, stage } = this; if (this.flying) this.times?.push(now - this.last); this.last = now;
     if (!w || !this.ready) return;
-    this.#fold(dt);
+    this.#fold(dt); if (this.homely) this.#follow();
     if (stage.w !== w.W || stage.h !== w.H || this.dyed) { this.dyed = false; this.#measure(); if (this.open < 1) { if (this.flying) this.#cube(); else this.still(); } }
     if (this.flying) this.#fly(dt, now);
     else if (this.open === 1) { this.#printed(); w.tick(now); this.#said(); }
@@ -210,22 +214,27 @@ export class Visit {
   }
 
   // ---------- in the room ----------
-  #said() { const w = this.world, shelf = !!(w.way ? w.way.to : w.close > 0.5), front = shelf ? w.row.front?.id ?? null : null; if (shelf !== this.told?.shelf || front !== this.told?.front) { this.told = { shelf, front }; this.tell({ shelf, front: front && this.discs.get(front) }); } }
+  #said() { const w = this.world, shelf = !!(w.way ? w.way.to : w.close > 0.5), front = shelf && !this.homely ? w.row.front?.id ?? null : null; if (shelf !== this.told?.shelf || front !== this.told?.front) { this.told = { shelf, front }; this.tell({ shelf, front: front && this.discs.get(front) }); } }
   // To the shelf, with this disc in front, or back into the room. Without discs there is nothing to see there, but whoever furnishes can put something there.
   reach(to, id) {
-    const w = this.world, at = id ? w.order.indexOf(id) : -1; if (at >= 0) { w.row.go(at); if (w.close < 0.02) w.row.cursor = at; }
+    const w = this.world, at = id ? w.order.indexOf(id) : -1; if (at >= 0 && this.homely) this.engine.leaf(at); else if (at >= 0) { w.row.go(at); if (w.close < 0.02) w.row.cursor = at; }
     if (to && !w.order.length && !w.deco) return false; Object.assign(w.aim, { sway: 0, rise: 0 }); w.reach(to, to ? 1050 : 850); this.#said(); return true;
   }
   look(dx, dy) { const w = this.world; w.aim.sway = w.aim.rise = 0; w.turn(dx, dy); }
-  nearer(by) { this.world.nearer(by); }
-  leaf(by) { const { row } = this.world; row.go(Math.round(row.aim) + by); this.#said(); }
+  // While a disc plays at home, one can step back from the player and see all of the room.
+  // It takes a little of it, or two fingers that don't keep quite still would send the eye to and fro.
+  nearer(by) {
+    const w = this.world, o = w.start; if (!o?.by || w.close || w.aim.near || o.apart === by < 0) { this.pulled = 0; return w.nearer(by); }
+    this.pulled = by * this.pulled > 0 ? this.pulled + by : by; if (Math.abs(this.pulled) > 0.08) { this.pulled = 0; o.apart = by < 0; w.stir(); }
+  }
+  leaf(by) { if (this.homely) return this.engine.move(by); const { row } = this.world; row.go(Math.round(row.aim) + by); this.#said(); }
   // What is there: 'shelf', a key of the player, the disc in front, another one, or nothing to press. A finger may miss some keys by `by` pixels.
   at(x, y, by = 0) {
     const w = this.world; if (w.way) return null;
     if (w.close > 0.5) { const key = this.engine.seen().keys ? w.pickKey(x, y, by) : null; if (key !== null) return key ? { key } : null; const i = w.pickCase(x, y); return i < 0 ? null : i === Math.round(w.row.aim) ? { front: true } : { case: i }; }
     const on = w.pick(x, y); return on?.thing?.is === 'sideboard' || on?.part ? { shelf: true, disc: on.disc } : null;
   }
-  press(x, y, by) { const on = this.at(x, y, by); if (!on) return null; if (on.key) this.engine.press(on.key); else if (on.shelf) this.reach(1, on.disc); else if (on.case !== undefined) { this.world.row.go(on.case); this.#said(); } return on; }
+  press(x, y, by) { const on = this.at(x, y, by); if (!on) return null; if (on.key) this.engine.press(on.key); else if (on.shelf) this.reach(1, on.disc); else if (on.case !== undefined) { if (this.homely) this.engine.leaf(on.case); else this.world.row.go(on.case); this.#said(); } return on; }
   // The document was changed by whoever decorates; the world shows it already. Gives what is to be saved: a disc that isn't on the profile any more, or not yet, can't
   // be shown, but it hasn't left the room for that. Null for a room that couldn't be read again as it is: nobody would get into it any more to put that right, so it is never saved.
   changed(room) {
@@ -240,6 +249,33 @@ export class Visit {
   // Look about a little: where a pointer is, between -1 and 1 each way.
   glance(x, y) { const { aim, close } = this.world; if (calm.matches || this.slow) return; const k = close > 0.5 ? 0.5 : 1; aim.sway = -x * 2.6 * k; aim.rise = y * 1.3 * k; }
 
+  // ---------- the room somebody starts with ----------
+  // The eye rests by the player, and the discs are those of the shelf, in its order and where it is by now: the player that is there anyway sees to all of it (components/Home.tsx).
+  home(yes) {
+    if (yes === this.homely) return; this.homely = yes; this.stood = null; const w = this.world; if (!w?.doc) return; w.start = this.#begins(); this.#aside();
+    if (!yes) { const { ledge } = w.doc, on = new Set(ledge); w.hold = w.row.led = null; w.order = [...ledge, ...w.ids.filter((id) => !on.has(id))]; w.row.fill(w.order); }
+    if (this.open > 0 && !this.away) w.reach(0, 850);
+  }
+  #begins() { return this.homely ? { by: this.cover.by, apart: false, whole: false, cover: this.cover } : null; }
+  #settle() { const w = this.world; w.close = 0; this.#aside(); const { sx, sy } = w.aim; Object.assign(w.look, { sx, sy }); w.rests(0, true); }
+  #follow() {
+    const { shelf } = this.engine.seen(), w = this.world; w.row.led = shelf; if (shelf.order === this.stood) return;
+    this.stood = shelf.order; const all = shelf.order.map((a) => ({ ...a, id: a.id ?? a.slug })), here = new Set(all.map((a) => a.id)); for (const a of all) this.discs.set(a.id, a);
+    stock([...all, ...[...this.discs.values()].map((d) => ({ ...d, id: d.id ?? d.slug })).filter((d) => !here.has(d.id))]); w.hold = w.order = all.map((a) => a.id); w.row.fill(w.order); w.stir();
+  }
+  // So much of the room is under what one plays with: pixels on the right, and below. While a disc plays, the eye rests by the player.
+  clear(right, below, plays = false) { const by = NEARER === 'playing' ? plays : NEARER === 'always'; this.cover = { right, below, by }; const o = this.world?.start; if (o) { if (by !== o.by) o.apart = false; Object.assign(o, { by, cover: this.cover }); } this.#aside(); }
+  #aside() { const w = this.world, { right, below } = this.cover; if (w) Object.assign(w.aim, this.homely && !w.start?.whole ? { sx: right / 2, sy: below / 2 } : { sx: 0, sy: 0 }); }
+  // As one furnishes a room, for as long as somebody does.
+  whole(yes) { const w = this.world; if (!w?.start) return; w.start.whole = yes; w.fits.clear(); this.#aside(); w.stir(); this.#said(); }
+  // What it looks like at rest, with `cover` as it is while nothing plays, for the next time Seedee opens (lib/still.ts). Null while anything else is to be seen.
+  picture(cover) {
+    const { world: w, stage, f, key } = this; if (!w || !this.ready || !this.homely || this.away || this.flying || this.open < 1 || w.way || w.close || w.start.by !== (NEARER === 'always') || w.start.whole || w.stand.t < 1 || this.low.is || blind()) return null;
+    const { look, stand } = w, aim = Object.fromEntries(Object.keys(look).map((k) => [k, 0])), k = stage.lent, by = Math.min(1, 1600 / (f.w * k)), c = document.createElement('canvas'); c.width = Math.round(f.w * k * by); c.height = Math.round(f.h * k * by);
+    w.look = aim; w.start.cover = cover; w.stand = { ...stand, to: w.fitted(false) }; w.draw(); const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(w.canvas, f.x * k, f.y * k, f.w * k, f.h * k, 0, 0, c.width, c.height);
+    w.look = look; w.start.cover = this.cover; w.stand = stand; w.draw(); return { canvas: c, name: key, page: this.#colour(), at: { x: f.x, y: f.y, w: f.w, h: f.h, round: f.round, W: innerWidth, H: innerHeight } };
+  }
+
   // ---------- the end ----------
   // Nobody looks at it now, and the shelf has its canvas back. What was made stays a little, for who comes right back.
   quit() {
@@ -247,5 +283,5 @@ export class Visit {
     const w = this.world; if (w) { w.open = w.close = w.row.out = 0; w.way = null; w.choose(null); for (const k in w.aim) w.aim[k] = w.look[k] = 0; } this.told = this.later = this.mid = null; this.inside = false; Object.assign(this.low, { is: 0, to: 0, t: 1, wide: 0, less: 0 });
     this.#unpose(); delete document.body.dataset.lounge; this.engine.lend(null); this.away = true; this.tell({ at: 'page', shelf: false, front: null });
   }
-  dispose() { this.stop(); this.stage?.renderer.domElement.removeEventListener('webglcontextrestored', this.lost); this.world?.dispose(); this.world = null; this.key = null; covers.clear(); asked.clear(); }
+  dispose() { this.stop(); const el = this.stage?.renderer.domElement; el?.removeEventListener('webglcontextlost', this.gone); el?.removeEventListener('webglcontextrestored', this.lost); this.world?.dispose(); this.world = null; this.key = null; covers.clear(); asked.clear(); }
 }

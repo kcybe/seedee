@@ -168,6 +168,13 @@ test('people on a server', { concurrency: 5 }, async (t) => {
       assert.deepEqual((await page(ada, 'nora')).data.room, newer, 'what was there stays');
     }),
 
+    it('whoever starts in their room gets it with their shelf, and nobody else does', async ({ call, member }) => {
+      const me = call.as(await member('Ada')), other = call.as(await member('Bo')), home = async (who) => (await who('/api/home')).data, start = (startInRoom) => me('/api/account/preferences', patch({ startInRoom })).then((r) => r.status);
+      assert.ok(!('room' in await home(me))); assert.equal(await start(true), 200); assert.equal((await home(me)).user.preferences.startInRoom, true); assert.equal((await home(me)).room, null, 'nothing is furnished yet');
+      assert.equal((await me('/api/profile/room', put(ROOM))).status, 200); assert.deepEqual((await home(me)).room, ROOM); assert.ok(!('room' in await home(other)));
+      assert.equal(await start(false), 200); assert.ok(!('room' in await home(me))); assert.equal((await home(me)).user.preferences.startInRoom, false, 'a no is kept, so that nobody asks again');
+      assert.equal(await start(null), 200); assert.equal(await start('yes'), 422);
+    }),
     it('a picture is drawn anew, and only seen where its owner is', async ({ url, call, people, send }) => {
       const [ada, nora] = await people('Ada', 'Nora');
       const photo = await sharp({ create: { width: 900, height: 600, channels: 3, background: '#c22' } }).withExif({ IFD0: { Copyright: 'Somebody Secret' }, IFD3: { GPSLatitude: '51/1 30/1 0/1' } }).jpeg().toBuffer();

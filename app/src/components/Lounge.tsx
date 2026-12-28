@@ -1,7 +1,7 @@
 // Somebody's room, a panel on the page. What can be done lies in its upper corners and what plays in a lower one, so that nothing stands in the middle of the room; only
 // the disc one looks at on their shelf has its name below it. The room itself is on the canvas behind the sheet, which is clear for as long as this is here
 // (lounge/visit.js, which also says how large the panel is).
-import { useNavigate, useRouter } from '@tanstack/react-router';
+import { Link, useNavigate, useRouter } from '@tanstack/react-router';
 import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type RefObject } from 'react';
 import { inside } from '~/lib/back';
 import { idOf } from '~/lib/collection';
@@ -19,6 +19,7 @@ import './lounge.css';
 import { RepeatKey, ShuffleKey } from './Modes';
 import { Scrub } from './Scrub';
 import { Shut } from './Shut';
+import { Offer } from './Start';
 
 const Decorate = lazy(() => import('./Decorate').then((m) => ({ default: m.Decorate })));
 
@@ -76,7 +77,7 @@ export function Lounge({ of }: { of: Profile }) {
           <header>
             <h1 className="sr">{of.me ? 'Your room' : `${of.name}’s room`}</h1>
             {shelf ? <button type="button" className="chip leave" onClick={stay}><Left /><span>Back to the room</span></button>
-              : of.me ? <i /> : <button type="button" className="chip whose" title={`${of.name}’s profile`} onClick={home}><Avatar name={of.name} picture={of.picture} /><bdi>{of.name}</bdi></button>}
+              : of.me ? <Link className="chip" to="/" title="Your discs, without the room">Shelf</Link> : <button type="button" className="chip whose" title={`${of.name}’s profile`} onClick={home}><Avatar name={of.name} picture={of.picture} /><bdi>{of.name}</bdi></button>}
             <div>
               {!shelf && of.shelf.length > 0 && <button type="button" className="chip wide" aria-label={look} title={look} onClick={() => visit((v) => v.reach(1))}>Discs</button>}
               {of.me && <button type="button" className="chip solid" onClick={() => (visit((v) => v.newer) ? say('A newer Seedee furnished this room. Update this one to change it.') : (shut(), began.current = shelf, setDeco(visit((v) => v.doc) ?? null)))} onPointerEnter={() => void import('./Decorate')}>Decorate</button>}
@@ -85,6 +86,7 @@ export function Lounge({ of }: { of: Profile }) {
           <footer>
             {shelf && front && <Front disc={front} mine={of.me} play={() => play(front)} />}
             <Playing songs={songs} open={setSongs} />
+            {of.me && !shelf && <Offer of={of} />}
           </footer>
         </>
       )}
@@ -150,7 +152,7 @@ function Art({ src }: { src: string }) { const here = useSource(src), [gone, set
 
 // All of the panel: a pointer looks about a little, a finger or a held button turns, and whatever is there can be pressed.
 const NAMES = { prev: () => 'Previous track', play: () => (cd.now.playing ? 'Pause' : 'Play'), next: () => 'Next track', eject: () => 'Eject', shuffle: () => 'Shuffle', repeat: () => REPEATS[cd.now.repeat] };
-function Floor({ shelf, hint, press }: { shelf: boolean; hint: string; press(x: number, y: number, by: number): void }) {
+export function Floor({ shelf, hint, press }: { shelf: boolean; hint: string; press(x: number, y: number, by: number): void }) {
   const down = useRef(new Map<number, { x: number; y: number; x0: number; y0: number; far?: boolean }>()), looked = useRef(0), pinch = useRef(0), pulled = useRef(0), el = useRef<HTMLDivElement>(null);
   const apart = () => { const [a, b] = [...down.current.values()]; return Math.hypot(a!.x - b!.x, a!.y - b!.y); }, pull = (by: number, step: number) => { pulled.current += by; const n = Math.trunc(pulled.current / step); if (n) { pulled.current -= n * step; visit((v) => v.leaf(n)); } };
   useEffect(() => {

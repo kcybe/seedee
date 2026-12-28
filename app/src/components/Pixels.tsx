@@ -1,6 +1,7 @@
 // How big the pixels are that the room is drawn with. It opens over the room because that is where it can be seen: a page would cover it.
 import { useNavigate } from '@tanstack/react-router';
 import { useRef, type CSSProperties } from 'react';
+import { SHELF, home } from '~/lib/home';
 import { useLive } from '~/lib/live';
 import { NAMES, STEPS, pixelate, pixels } from '~/lib/pixels';
 import { Right } from './icons';
@@ -14,7 +15,7 @@ export const openPixels = () => { const b = box(); if (!b || b.open) return; b.s
 /** Where the looks are chosen: how it is, and the way there. */
 export function PixelsRow() {
   const { step } = useLive(pixels), navigate = useNavigate();
-  return <button className="row" type="button" aria-haspopup="dialog" onClick={async () => { await navigate({ to: '/' }); openPixels(); }}>Pixels <span>{NAMES[step]}</span><Right /></button>;
+  return <button className="row" type="button" aria-haspopup="dialog" onClick={async () => { await navigate({ to: home.now.room ? SHELF : '/' }); openPixels(); }}>Pixels <span>{NAMES[step]}</span><Right /></button>;
 }
 
 export function Pixels() {

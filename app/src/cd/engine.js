@@ -32,6 +32,7 @@ import { hearing, listener } from '../lib/listening.ts';
 import { forgetPlace, keepPlace, placeOf } from '../lib/place.ts';
 import { keepVolume, muted, nudged } from '../lib/volume.ts';
 import { AFTER, keepModes } from '../lib/modes.ts';
+import { covered as sheetOpen, isIn as home } from '../lib/home.ts';
 import { followLine, inLine, leave, putBack } from '../lib/line.ts';
 import { soundOf } from '../lib/system.ts';
 
@@ -152,7 +153,7 @@ export async function start(canvas, collection, ask) {
   // what stands around the disc where the way ends. Until all of it has gone by, `S.stand` tells which case is in which place, counted as at
   // that end. A place changes its case only where nobody sees it, so nothing pops up and there is always one case after another.
   const IN = 8, spot = new THREE.Vector3(); // so many discs to each side are in the scene
-  const inSight = () => { let d = 1; for (; d < IN - 1; d++) { row(d, place); if ([-1, 1].every((k) => Math.abs(stage.toScreen(spot.set(k * (place.x - 0.35), place.y, place.z + 0.65))[0] - 0.5) > 0.49)) break; } return d; }; // with one that comes in with the next picture
+  const inSight = () => { let d = 1; if (home()) return IN - 1; /* no more are out in a room */ for (; d < IN - 1; d++) { row(d, place); if ([-1, 1].every((k) => Math.abs(stage.toScreen(spot.set(k * (place.x - 0.35), place.y, place.z + 0.65))[0] - 0.5) > 0.49)) break; } return d; }; // with one that comes in with the next picture
   function shorten(to) {
     const k = cases[S.hero]?.k ?? 0, far = Math.abs(to - S.cursor);
     if (S.held !== null || far > 36) S.leap = true;
@@ -282,7 +283,7 @@ export async function start(canvas, collection, ask) {
     if (look !== now.look) stage.ready(player.group);
     scans.forEach(letGo);
   }
-  const setView = (v) => { document.body.dataset.view = v; };
+  const setView = (v) => { document.body.dataset.view = v; cd.set({ view: v }); };
 
   // ---------- choreography ----------
   // Every sound belongs to a moment in which things touch or part. It is asked for ahead (run), to be heard right then, however fast the sequence goes.
@@ -756,7 +757,7 @@ export async function start(canvas, collection, ask) {
   function leaf(i) { const a = catalog[i]; if (!a || waits(() => leaf(catalog.indexOf(a)))) return; leafTo(i); if (Math.abs(S.focus - S.cursor) > 6) S.leap = true; }
   // The hand on the slider is at this place, which may be between two discs. Says whether the shelf goes along.
   function pull(to) {
-    if (document.body.dataset.view !== 'browse' || covered() || !catalog.length) return false;
+    if (document.body.dataset.view !== 'browse' || away() || !catalog.length) return false;
     if (S.held === null) { drag.free = false; if (!byHand) facing = nearest(); byHand = true; clearTimeout(rest); }
     S.held = gsap.utils.clamp(0, catalog.length - 1, to); if (sweeping()) hasty();
     return true;
@@ -787,8 +788,8 @@ export async function start(canvas, collection, ask) {
 
   addEventListener('keydown', (e) => {
     const v = document.body.dataset.view, onRange = e.target.type === 'range', onButton = e.target.tagName === 'BUTTON' || e.target.tagName === 'A';
-    if (sheetOpen()) return;
-    if (v === 'browse' && (e.key === '/' || ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k'))) { e.preventDefault(); ask.search(); return; }
+    if (sheetOpen() || (home() && e.target.closest?.('input:not([type=range]), textarea, select, [contenteditable]'))) return; // there the search is on the same page, and what is typed into it is for nobody else
+    if ((v === 'browse' || home()) && (e.key === '/' || ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k'))) { e.preventDefault(); ask.search(); return; }
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (S.busy && !onButton && !onRange && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); hurry(); return; }
     if (e.key === ' ' && !onButton && !onRange) { e.preventDefault(); press('play'); }
@@ -798,7 +799,7 @@ export async function start(canvas, collection, ask) {
       else if (e.key === 'ArrowRight') leafTo(S.focus + 1);
       else if (e.key === 'Enter' && !onButton) load(S.focus);
     } else if (v === 'playing') {
-      if (e.key === 'Escape') openShelf();
+      if (e.key === 'Escape') { if (!home()) openShelf(); } // there it is the way back, and that ends here
       else if (deckKey(e)) return;
       else if (e.key === 'ArrowLeft' && !onRange && !e.shiftKey) press('prev'); // with Shift it isn't meant for another song
       else if (e.key === 'ArrowRight' && !onRange && !e.shiftKey) press('next');
@@ -811,15 +812,16 @@ export async function start(canvas, collection, ask) {
 
   // ---------- discs coming and going ----------
   const stir = () => stage.stir();
+  let stood = []; // the discs as they stand by now, another list whenever they stand otherwise
   // Put the cases in the collection's order. What is in front, out or playing stays so.
   function arrange() {
-    const [front, out, playing] = [S.focus, S.hero, S.loaded].map((i) => cases[i]), of = new Map(cases.map((c) => [c.album, c])), stood = cases.map((c, i) => [c, i - S.cursor + c.slip]);
-    cases.splice(0, cases.length, ...catalog.map((a) => of.get(a) ?? new Case(a, stir)));
+    const [front, out, playing] = [S.focus, S.hero, S.loaded].map((i) => cases[i]), of = new Map(cases.map((c) => [c.album, c])), before = cases.map((c, i) => [c, i - S.cursor + c.slip]);
+    cases.splice(0, cases.length, ...catalog.map((a) => of.get(a) ?? new Case(a, stir))); stood = [...catalog];
     const place = (c) => { const i = cases.indexOf(c); return i < 0 ? null : i; };
     S.hero = place(out); S.loaded = place(playing); S.stand = null;
     const by = (place(front) ?? S.focus) - S.focus; S.cursor += by; S.aim += by; // it goes on to where it was going
     // they close up, or make room, but only a shelf that is sorted another way changes places, and that isn't seen
-    const here = stood.filter(([c]) => cases.includes(c)), sorted = here.some(([c], n) => n && cases.indexOf(c) < cases.indexOf(here[n - 1][0]));
+    const here = before.filter(([c]) => cases.includes(c)), sorted = here.some(([c], n) => n && cases.indexOf(c) < cases.indexOf(here[n - 1][0]));
     for (const [c, d] of here) if (sorted) c.slip = c.drift = 0; else c.slip = d - (cases.indexOf(c) - S.cursor);
     if (sorted) openAt(S.hero ?? S.focus + by);
     if (here.length) cases.forEach((c, i) => { if (!here.some(([o]) => o === c)) { c.above = 2.4; c.side = cases[i - 1]?.side ?? -1; } }); // a new one comes down between them
@@ -910,12 +912,13 @@ export async function start(canvas, collection, ask) {
 
   // In the app the window can be a small player, or closed away into the tray. Either way nobody sees the room.
   const asleep = () => glass.now.mini || glass.now.away;
-  const sheetOpen = () => document.querySelector('dialog[open]') !== null, covered = () => asleep() || !!document.getElementById('store')?.open;
-  const inRoom = () => !!tenant && document.body.dataset.lounge === 'room'; // the player of a room shows what this one does (seen)
+  // A page lies over the shelf. One's own room as the start page does too, but there the discs are as much at hand as on the shelf, so only then nobody is by them (`away`).
+  const covered = () => asleep() || !!document.getElementById('store')?.open, away = () => covered() && !(home() && !asleep());
+  const inRoom = () => home() || (!!tenant && document.body.dataset.lounge === 'room'); // the player of a room shows what this one does (seen)
   // Whatever is shown, the disc in the player stands there, and one that is on its way there or back.
   let asked = null, hid = true;
   collection.stays = (a) => [S.loaded, S.hero].some((i) => cases[i]?.album === a) || asked === a;
-  collection.seen = () => !covered();
+  collection.seen = () => !away();
   // ---------- pointer ----------
   const ray = new THREE.Raycaster();
   ray.layers.enableAll();
@@ -951,7 +954,7 @@ export async function start(canvas, collection, ask) {
   canvas.addEventListener('pointercancel', () => { drag.on = false; if (drag.free) settle(); });
   let wheel = 0;
   addEventListener('wheel', (e) => {
-    if (sheetOpen() || document.body.dataset.view !== 'browse') return;
+    if (sheetOpen() || home() /* which has a wheel of its own */ || document.body.dataset.view !== 'browse') return;
     wheel += Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
     if (Math.abs(wheel) > 50) { leafTo(S.focus + Math.sign(wheel)); wheel = 0; }
   }, { passive: true });
@@ -1020,7 +1023,7 @@ export async function start(canvas, collection, ask) {
   // Said once, when there is somebody to see it.
   function explain() { if (explained || pixels.now.own || pixels.now.step < 2 || document.body.dataset.view === 'intro') return; explained = true; if (tell()) ask.pixels(); }
   function tick(now) {
-    const dt = Math.min(stage.art ? 0.08 : 0.05, (now - last) / 1000), hidden = covered(); last = now;
+    const dt = Math.min(stage.art ? 0.08 : 0.05, (now - last) / 1000), hidden = covered(), left = away(); last = now;
     // critically damped spring: the shelf eases into a move as well as out of it.
     // It chases a point that travels at most 18 discs a second, so a long jump glides instead of strobing, and yet a hand that turns the wheel fast is followed.
     // On a long way, or at the hand on the slider, it is as fast as each disc can still be heard, and keeps closer to it.
@@ -1034,7 +1037,7 @@ export async function start(canvas, collection, ask) {
       if (Math.abs(to - S.cursor) < 5e-4 && Math.abs(S.vel) < 5e-3) { S.cursor = to; S.vel = 0; if (stop === null) { S.leap = false; S.stand = null; } } // closer than can be seen
     } else { S.aim = S.cursor; S.vel = 0; S.leap = false; S.stand = null; }
     if (waiting.length && !far()) waiting.splice(0).forEach((ok) => ok());
-    if (hidden !== hid) { hid = hidden; if (hidden) collection.tidy(); }
+    if (left !== hid) { hid = left; if (left) collection.tidy(); }
     stepAside(dt);
     if (byHand) swish(now);
     deck.analyse(dt);
@@ -1088,19 +1091,19 @@ export async function start(canvas, collection, ask) {
   document.addEventListener('visibilitychange', () => { stir(); pace.wait(performance.now()); });
 
   await document.fonts.load('600 34px "Instrument Sans Variable"').catch(() => {});
-  cases.push(...catalog.map((a) => new Case(a, stir)));
+  cases.push(...catalog.map((a) => new Case(a, stir))); stood = [...catalog];
   openAt(S.cursor = S.aim = S.focus = remembered());
-  resize(); await Promise.all(cases.map((c) => c.covered));
+  resize(); if (!home()) await Promise.all(cases.map((c) => c.covered)); // in a room nobody sees these
   idleText(); showShelf();
   // open on the player, then rise to the shelf
-  if (!calm) {
+  if (!calm && !home()) {
     Object.assign(stage.view, { ...shots.load(), y: 0.25, h: 1.25, w: 1.6, az: 26, el: 20 });
     S.part = 1;
     gsap.to(S, { part: 0, duration: 2.2, delay: 0.5, ease: 'power3.out' });
     shoot('browse', 2.6);
   }
   loop(); turns.begin();
-  setView('intro'); settled = true;
+  setView(home() ? 'browse' : 'intro'); settled = true;
   setTimeout(() => { if (document.body.dataset.view === 'intro') setView('browse'); }, calm ? 0 : 1500); // a disc may have been started from the store by now
 
   if (import.meta.env.DEV) window.__cd = { S, sweeping, far, inSight, leaf, pull, release, tick, room, scene, stage, player, cases, deck, gsap, catalog, song, load, eject, focus, openShelf, openPlayer, playTrack, press, collection }; // for the tests
@@ -1121,8 +1124,9 @@ export async function start(canvas, collection, ask) {
     show: (a) => soon(() => bring(a)),
     touch: () => deck.unlock(),
     picture,
-    // What there is to be seen of the player by now: the case whose disc it has, or is about to get or give back, and all cases that are out.
-    seen() { const at = S.busy && S.hero !== null ? S.hero : S.loaded; return { player, place: deck.place, level: deck.level, bands: deck.bands, on: cases[at] ?? null, out: cases.filter((c) => c.k > 0), keys: S.loaded !== null && !S.busy }; },
+    // What there is to be seen of the player by now: the case whose disc it has, or is about to get or give back, and all cases that are out. And of the shelf, for a room with the same
+    // discs: which they are, where it is, and on a long way which case stands in which place.
+    seen() { const at = S.busy && S.hero !== null ? S.hero : S.loaded; return { player, place: deck.place, level: deck.level, bands: deck.bands, on: cases[at] ?? null, out: cases.filter((c) => c.k > 0), keys: S.loaded !== null && !S.busy, shelf: { order: stood, cursor: S.cursor, front: S.focus, stand: S.stand && new Map([...S.stand].map(([n, c]) => [cases.indexOf(c), n])) } }; },
     settle: calmed,
     lend(f, dpr = stage.maxDpr) {
       if (!f && tenant && running?.vars.room) { finish(); stand(); } // they saw it in the room, and don't see the rest of it again. What began on the shelf goes on: the small room on a profile is given back only after that

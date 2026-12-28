@@ -1,9 +1,12 @@
 // Somebody's room. From the cube on their profile the way in is one flight, and this waits for the end of it: nothing on the page may change
 // while it moves. Back is the same the other way round, and begins when the profile is there again.
 import { createFileRoute, lazyRouteComponent, redirect } from '@tanstack/react-router';
+import { Suspense, lazy } from 'react';
 import { getHome, getProfile } from '~/lib/api';
+import { useHome } from '~/lib/home';
 import { fly } from '~/lib/lounge';
 
+const Home = lazy(() => import('~/components/Home').then((m) => ({ default: m.Home })));
 const page = () => import('~/components/Lounge');
 
 export const Route = createFileRoute('/people_/$handle/room')({
@@ -18,5 +21,5 @@ export const Route = createFileRoute('/people_/$handle/room')({
   },
   pendingMs: Infinity,
   gcTime: 0, // whoever comes a second time flies again
-  component: lazyRouteComponent(async () => { const { Lounge } = await page(); return { default: () => { const p = Route.useLoaderData(); return <Lounge key={p.me ? 'me' : `@${p.handle}`} of={p} />; } }; }),
+  component: lazyRouteComponent(async () => { const { Lounge } = await page(); return { default: () => { const p = Route.useLoaderData(), start = useHome() && p.me; /* one's own is the same room, whichever way somebody came */ return start ? <Suspense><Home of={p} /></Suspense> : <Lounge key={p.me ? 'me' : `@${p.handle}`} of={p} />; } }; }),
 });

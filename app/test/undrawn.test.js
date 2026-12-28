@@ -39,5 +39,9 @@ test('without WebGL the page says why nothing plays, and the rest of it works', 
   await page.getByRole('menuitem', { name: 'Play next' }).click();
   await page.waitForURL(`${home}/`); await room.getByRole('button', { name: 'Try again' }).waitFor();
   await page.getByRole('button', { name: 'Your account, Ada' }).click(); await page.getByRole('menuitem', { name: 'Settings' }).click(); await page.getByRole('heading', { name: 'Settings' }).waitFor();
+
+  // who starts in their room gets the same there, and no picture of a room that never comes
+  await s.call.as({ token, key })('/api/account/preferences', { method: 'PATCH', body: { startInRoom: true } }); await page.evaluate(() => localStorage.setItem('seedee.still', JSON.stringify({ whose: 'x', key: '1', at: { x: 0, y: 0, w: 9, h: 9, round: 0, W: 9, H: 9 }, page: '#fff', src: 'data:,' })));
+  await page.goto(home); await why.waitFor(); await page.waitForFunction(() => !('home' in document.body.dataset) && !document.querySelector('#still')?.checkVisibility()); assert.equal(await page.locator('.lounge').count(), 0); await page.getByRole('link', { name: 'Collection', exact: true }).click(); await page.waitForURL(`${home}/collection`);
   assert.deepEqual(errors, []);
 });

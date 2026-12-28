@@ -29,6 +29,7 @@ const preferences = vine.create({
   translateTo: vine.string().trim().maxLength(12).optional(),
   pronounce: vine.boolean({ strict: true }).optional(),
   even: vine.boolean({ strict: true }).optional(),
+  startInRoom: vine.boolean({ strict: true }).nullable().optional(),
 })
 const rules = vine.create({ signups: vine.boolean({ strict: true }) })
 
