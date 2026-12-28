@@ -1,6 +1,6 @@
 # How it works
 
-[Accounts](#accounts) · [Profiles](#profiles) · [The shelf](#the-shelf) · [The store](#the-store) · [Where you were](#where-you-were) · [Where songs live](#where-songs-live) · [From one song to the next](#from-one-song-to-the-next) · [Shuffle and repeat](#shuffle-and-repeat) · [What comes next](#what-comes-next) · [Equalizer](#equalizer) · [Without a connection](#without-a-connection) · [Lyrics](#lyrics) · [Scans](#scans) · [What you play](#what-you-play) · [Scrobbling](#scrobbling) · [Looks](#looks) · [Pixels](#pixels) · [In the app](#in-the-app) · [What goes out](#what-goes-out) · [Limits](#limits)
+[Accounts](#accounts) · [Profiles](#profiles) · [The room](#the-room) · [The shelf](#the-shelf) · [The store](#the-store) · [Where you were](#where-you-were) · [Where songs live](#where-songs-live) · [From one song to the next](#from-one-song-to-the-next) · [Shuffle and repeat](#shuffle-and-repeat) · [What comes next](#what-comes-next) · [Equalizer](#equalizer) · [Without a connection](#without-a-connection) · [Lyrics](#lyrics) · [Scans](#scans) · [What you play](#what-you-play) · [Scrobbling](#scrobbling) · [Looks](#looks) · [Pixels](#pixels) · [In the app](#in-the-app) · [What goes out](#what-goes-out) · [Limits](#limits)
 
 ## Accounts
 

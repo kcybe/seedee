@@ -43,9 +43,14 @@
 .on-disc .scrub { padding: 10px 16px 0; } .on-disc .keys { justify-content: space-between; gap: 8px; padding: 2px 12px 10px; } .on-disc .keys .mode { width: 40px; height: 40px; } .on-disc .keys .eject { width: auto; height: 36px; padding: 0 16px; border-radius: 18px; font-weight: 600; }
 .lounge .none { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 20px; padding: 24px; text-align: center; } .lounge[data-bare] { background: var(--fill); } .page .lounge .none h1 { font-size: clamp(24px, 3vw, 38px); line-height: 1.1; }
 @media (max-width: 1060px) { .lounge > footer:has(.front) .playing { grid-template-columns: 40px repeat(4, 36px); gap: 0 4px; } .lounge > footer:has(.front) .playing p { display: none; } }
-@media (max-height: 720px) and (min-width: 761px) { .front { width: auto; max-width: min(600px, 100%); grid-template-columns: minmax(0, auto) auto; align-items: center; gap: 22px; padding: 0; text-align: left; } .front strong { font-size: 17px; } .lounge > footer { grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(0, 1fr); } .lounge > footer:has(.front)::before { top: -80px; } } /* low, so the name stands beside the buttons and not on the player */
+@media (max-height: 720px) and (min-width: 761px), (max-height: 479px) { .front { width: auto; max-width: min(600px, 100%); grid-template-columns: minmax(0, auto) auto; align-items: center; gap: 22px; padding: 0; text-align: left; } .front strong { font-size: 17px; } .lounge > footer { grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(0, 1fr); } .lounge > footer:has(.front)::before { top: -80px; } } /* low, so the name stands beside the buttons and not on the player */
+/* A phone held sideways: the strip and the name share one line, and in the panel the list stands beside the rest. */
+@media (max-height: 479px) {
+  .lounge > footer { grid-template-columns: auto minmax(0, 1fr); } .lounge > footer > .front { justify-self: center; } .front:has(.chip:not([aria-label])) { gap: 12px; } .front:has(.chip:not([aria-label])) .chip:not([aria-label]), .front:has(.chip:not([aria-label])) .cta { padding: 0 14px; }
+  .on-disc { width: min(600px, 100vw - 40px); height: min(230px, 100dvh - 204px); max-height: none; display: grid; grid-template: minmax(0, 1fr) auto auto / 250px minmax(0, 1fr); } .on-disc header { padding-bottom: 4px; } .on-disc ol { grid-area: 1 / 2 / -1; } .on-disc .scrub { padding-top: 0; } .on-disc .keys { padding-bottom: 6px; }
+}
 [data-lounge=room] .note { bottom: auto; top: 128px; }
-@media (max-width: 760px) {
+@media (max-width: 760px) and (min-height: 480px) {
   .lounge > footer { grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 10px; } .lounge > footer > :is(.front, .plays) { grid-area: auto / 1; justify-self: center; } .lounge > footer > .plays { width: 100%; } .lounge > footer .plays .playing { width: 100%; grid-template-columns: 40px minmax(0, 1fr) repeat(4, 40px); gap: 0; } .lounge > footer:has(.front) .playing p { display: block; }
   .lounge { --gap: 8px; } .on-disc { width: 100%; max-height: min(460px, 100dvh - 250px); } .lounge > footer:has(.on-disc) .front { visibility: hidden; } .front { padding: 0; } .front:has(.chip:not([aria-label])) .cta { padding: 0 16px; } .front:has(.chip:not([aria-label])) .chip:not([aria-label]) { padding: 0 14px; }
 }

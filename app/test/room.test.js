@@ -137,9 +137,9 @@ suite('furnishing one’s own', (it) => [
   }),
   it('leaves the keys to the search and the menu over it', async ({ s, on }) => {
     const ada = await seen(s, 'Ada'), a = await on({ as: ada, at: '/people/ada/room' }), { page } = a, { keyboard } = page, menu = page.locator('.menu.mine'), account = page.getByRole('button', { name: 'Your account, Ada' }).last(); await inside(a);
-    await page.locator('#find').click(); await keyboard.type('a b'); assert.equal(await page.locator('#find').inputValue(), 'a b'); assert.equal(await page.locator('.front').count(), 0); await page.locator('#find').fill('');
     await account.click(); await menu.waitFor(); const one = await page.evaluate(() => document.activeElement.textContent); await keyboard.press('ArrowDown'); assert.notEqual(await page.evaluate(() => document.activeElement.textContent), one); await keyboard.press('Escape'); await menu.waitFor({ state: 'detached' }); assert.equal(new URL(page.url()).pathname, '/people/ada/room');
     await decorate(a); await account.click(); await menu.waitFor(); await keyboard.press('Escape'); await menu.waitFor({ state: 'detached' }); assert.equal(await page.locator('.deco').count(), 1, 'only the menu shuts');
+    await page.locator('.deco-done').click(); await page.locator('#find').click(); await keyboard.type('a b'); assert.equal(await page.locator('#find').inputValue(), 'a b'); assert.equal(await page.locator('.front').count(), 0); // last, because 60 ms after any of these letters a search may begin, which leaves the room
   }),
   it('keeps the keyboard where one is, whatever comes and goes', async ({ s, on }) => {
     const ada = await seen(s, 'Ada'); await furnish(s, ada); const a = await on({ as: ada, at: '/people/ada/room' }), { page } = a, { keyboard } = page, press = async (name) => { await page.getByRole('button', { name, exact: true }).focus(); await keyboard.press('Enter'); }; await inside(a);

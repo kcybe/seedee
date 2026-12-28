@@ -112,7 +112,8 @@ const Icon = ({ d }: { d: string }) => <svg viewBox="0 0 32 32" aria-hidden="tru
 const isIn = (d: Disc) => !!cd.now.loaded && idOf(cd.now.loaded) === idOf(d);
 function Playing({ songs, open }: { songs: boolean; open(yes: boolean): void }) {
   const { sleeve, loaded, song, elsewhere, playing, note, said } = useLive(cd), a = loaded && sleeve && (elsewhere ?? sleeve), none = !a || !song, key = useRef<HTMLButtonElement>(null);
-  useEffect(() => { if (none) open(false); }, [none]);
+  // With the disc the strip and the songs are gone, and the keyboard goes on with what is still there.
+  useEffect(() => { if (!none) return; open(false); if (songs && document.activeElement === document.body) document.querySelector<HTMLElement>('.lounge :is(.front .cta, header .wide)')?.focus({ preventScroll: true }); }, [none]);
   if (none) return null;
   return (
     <div className="plays">

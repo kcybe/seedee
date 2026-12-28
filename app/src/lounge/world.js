@@ -349,10 +349,11 @@ export class World {
   tick(now) {
     const dt = Math.min(0.2, (now - this.last) / 1000 || 0.016); this.last = now; let moved = false;
     for (const k of ['az', 'el', 'x', 'near', 'deco', 'sway', 'rise']) { const to = this.aim[k], v = this.look[k], n = this.calm ? to : Math.abs(to - v) < 0.002 ? to : v + (to - v) * (1 - 0.0009 ** dt); if (n !== v) { this.look[k] = n; moved = true; } }
-    if (this.row.out > 0 || this.row.group.children.length || this.row.cursor !== this.row.aim) if (this.row.update(dt, this.calm)) { moved = true; this.shadeNear = true; }
+    if (this.row.busy && this.row.update(dt, this.calm)) { moved = true; this.shadeNear = true; }
     const news = this.shows ? this.twin.follow(this.shows(), now, this.calm, dt) : this.player.display.update(now, 0, []) ? 1 : 0;
     if (news > 1) { moved = true; if (this.twin.casts) this.shadeNear = true; }
-    const sings = news === 1 && now - (this.sang ?? 0) >= (this.slow ? this.close > 0.5 ? SLOW : Infinity : this.close > 0.12 ? 0 : LIVES.song); if (sings) this.sang = now; this.sings = news > 0;
+    if (news === 1) this.owes = true; // also what comes too soon after the last picture is drawn, once its time has come
+    const sings = this.owes && news < 2 && now - (this.sang ?? 0) >= (this.slow ? this.close > 0.5 ? SLOW : Infinity : this.close > 0.12 ? 0 : LIVES.song); if (sings) { this.sang = now; this.owes = false; } this.sings = news > 0;
     if (this.way) { const w = this.way, t = w.t = Math.min(1, w.t + (dt * 1000) / w.ms), k = t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2; this.close = w.from + (w.to - w.from) * k; this.row.out = w.to ? Math.max(0.002, clamp((k - 0.35) / 0.65, 0, 1) * (1 - w.from) + w.from) : w.from * clamp(1 - k * 1.7, 0, 1); moved = true; if (t === 1) { this.way = null; w.then?.(); } }
     if (moved) this.due = true;
     // The rain and the leaves: gently, and not at all for who wants no movement. What the sun throws through leaves is drawn anew for each picture, so that waits until the room stands still around us.
@@ -371,9 +372,9 @@ export class World {
   reach(to, ms, then) { if (this.calm) { this.close = this.row.out = to; this.stir(); then?.(); } else { this.way = { from: this.close, to, t: 0, ms, then }; this.stir(); } }
 
   // Draws it. A `part` of it is only what is there of it as a box on the page, and that goes into the lower left corner of the canvas, so many times as large.
-  draw(part = false) { if (part && this.shows) this.twin.follow(this.shows(), performance.now(), true); if (blind()) { this.due = false; this.see(part); this.far(); this.scene.updateMatrixWorld(); return; } this.borrow(() => { try { this.paint(part); } finally { this.scene.matrixWorldAutoUpdate = true; } }); }
+  draw(part = false) { if (part && this.shows) this.twin.follow(this.shows(), performance.now(), true); if (blind()) { this.due = this.owes = false; this.see(part); this.far(); this.scene.updateMatrixWorld(); return; } this.borrow(() => { try { this.paint(part); } finally { this.scene.matrixWorldAutoUpdate = true; } }); }
   paint(part) {
-    const r = this.renderer, s = this.scene, t0 = performance.now(), { shell, close: c, sun: look } = this; this.due = false; r.info.reset();
+    const r = this.renderer, s = this.scene, t0 = performance.now(), { shell, close: c, sun: look } = this; this.due = this.owes = false; r.info.reset();
     if (clock.value > this.open && this.open < 1) { clock.value = this.open; this.flicker(); } // as a small box it is a still picture, and on the way there what burns comes to rest
     this.see(part); this.far();
     this.near.intensity = look ? look.power * 0.85 * (shell.S.close ?? 1) * c * c : 0; this.key.intensity = this.keyPower * (1 - 0.55 * c);
@@ -496,9 +497,10 @@ export class World {
     return best;
   }
   pickCase(x, y) { const c = this.ray(x, y); let best = -1, near = Infinity; this.row.cases.forEach((k, i) => { if (!k.group?.parent) return; const [h] = c.intersectObject(k.hit, false); if (h && h.distance < near) { near = h.distance; best = i; } }); return best; }
+  // The key there. Those that can be missed by `by` pixels are the ones that do no harm: the others are small and beside them, so for these it says false if one of them was nearly hit.
   pickKey(x, y, by) {
     const { hits } = this.player, [on] = this.ray(x, y).intersectObjects(hits, false); if (on) return on.object.userData.key; if (!by) return null;
-    const [near] = hits.map((h) => { const [u, v] = this.screen(h.getWorldPosition(new THREE.Vector3())); return [Math.hypot(u - x, v - y), h.userData.key]; }).sort((a, b) => a[0] - b[0]); return near[0] < by ? near[1] : null;
+    const [near] = hits.map((h) => { const [u, v] = this.screen(h.getWorldPosition(new THREE.Vector3())); return [Math.hypot(u - x, v - y), h.userData.key]; }).sort((a, b) => a[0] - b[0]); return near[0] >= by ? null : ['prev', 'play', 'next'].includes(near[1]) && near[1];
   }
   screen(v) { const p = v.clone().project(this.camera); return [(p.x * 0.5 + 0.5) * this.w, (0.5 - p.y * 0.5) * this.h]; }
 }

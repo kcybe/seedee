@@ -346,6 +346,7 @@ export async function start(canvas, collection, ask) {
   const waiting = []; // for the shelf to be there
   function run(tl) {
     running = tl; if (calm) tl.timeScale(3); else if (inRoom()) tl.timeScale(1.5); // there it is one thing of many, and no camera goes along
+    tl.vars.room = inRoom();
     if (glass.now.away || document.hidden) setTimeout(finish); // a window that is closed or hidden draws no frames, so it would never get there
     tl.eventCallback('onUpdate', () => {
       tl.data = tl.data.filter(({ name, at }) => !deck.sounds.due(name, (at - tl.time()) / tl.timeScale()));
@@ -390,7 +391,7 @@ export async function start(canvas, collection, ask) {
     if (S.hero === null && S.part) await hasten();
     while (far()) await new Promise((ok) => waiting.push(ok)); // or on its way from far
     if (!cases.includes(c)) { S.busy = false; if (S.loaded === null) idleText(); else nameTrack(); setView(shot); return goOn(); } // taken off the shelf meanwhile, so all is as it was
-    settleTweens();
+    overtake();
     const insert = () => { if (cases.includes(c)) run(insertTimeline(c, first, back?.at, back?.done)); else { empty(); S.hero = null; S.busy = false; } }; // it may have been taken off the shelf while the other one came out
     if (S.loaded === null) insert(); else run(ejectTimeline(insert));
     goOn();
@@ -401,7 +402,9 @@ export async function start(canvas, collection, ask) {
   function hasten() { if (!closing?.isActive()) { gsap.killTweensOf(S); closing = glide(gsap.timeline(), S, 'part', 0, 0.6); } return closing; }
   let gliding = null; // the way to the shelf or back to the player, which can be turned round at any moment
   function settleTweens() { gliding?.kill(); gliding = null; gsap.killTweensOf([S, player, stage.view, stage.bg.uR]); stage.bg.uR.value = 2.1; }
-  function eject() { if (S.busy || S.loaded === null || waits(eject)) return; S.busy = true; asked = null; settleTweens(); focus(S.loaded); run(ejectTimeline()); }
+  // When a disc is in, only the light of the player is still on its way up. That goes with all of its sequence: with the light alone taken out, gsap goes through its end once more, which says that nothing is under way.
+  function overtake() { running?.kill(); running = null; settleTweens(); }
+  function eject() { if (S.busy || S.loaded === null || waits(eject)) return; S.busy = true; asked = null; overtake(); focus(S.loaded); run(ejectTimeline()); }
 
   function slide(k, part) {
     gliding?.kill(); gliding = gsap.timeline();
@@ -1122,7 +1125,7 @@ export async function start(canvas, collection, ask) {
     seen() { const at = S.busy && S.hero !== null ? S.hero : S.loaded; return { player, place: deck.place, level: deck.level, bands: deck.bands, on: cases[at] ?? null, out: cases.filter((c) => c.k > 0), keys: S.loaded !== null && !S.busy }; },
     settle: calmed,
     lend(f, dpr = stage.maxDpr) {
-      if (!f && tenant && running) { finish(); stand(); } // they saw it in the room, and don't see the rest of it again
+      if (!f && tenant && running?.vars.room) { finish(); stand(); } // they saw it in the room, and don't see the rest of it again. What began on the shelf goes on: the small room on a profile is given back only after that
       if (!f !== !tenant) { settling = 4; pace.wait(performance.now()); }
       const other = !f !== !tenant && stage.art; tenant = f; stage.lend(f ? dpr : 0); if (other) { player.display.stale = true; if (settled) loop(); }
       return stage;

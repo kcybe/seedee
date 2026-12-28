@@ -217,10 +217,10 @@ export class Visit {
   look(dx, dy) { const w = this.world; w.aim.sway = w.aim.rise = 0; w.turn(dx, dy); }
   nearer(by) { this.world.nearer(by); }
   leaf(by) { const { row } = this.world; row.go(Math.round(row.aim) + by); this.#said(); }
-  // What is there: 'shelf', a key of the player, the disc in front, another one, or nothing to press. A finger may miss a key by `by` pixels.
+  // What is there: 'shelf', a key of the player, the disc in front, another one, or nothing to press. A finger may miss some keys by `by` pixels.
   at(x, y, by = 0) {
     const w = this.world; if (w.way) return null;
-    if (w.close > 0.5) { const key = this.engine.seen().keys && w.pickKey(x, y, by); if (key) return { key }; const i = w.pickCase(x, y); return i < 0 ? null : i === Math.round(w.row.aim) ? { front: true } : { case: i }; }
+    if (w.close > 0.5) { const key = this.engine.seen().keys ? w.pickKey(x, y, by) : null; if (key !== null) return key ? { key } : null; const i = w.pickCase(x, y); return i < 0 ? null : i === Math.round(w.row.aim) ? { front: true } : { case: i }; }
     const on = w.pick(x, y); return on?.thing?.is === 'sideboard' || on?.part ? { shelf: true, disc: on.disc } : null;
   }
   press(x, y, by) { const on = this.at(x, y, by); if (!on) return null; if (on.key) this.engine.press(on.key); else if (on.shelf) this.reach(1, on.disc); else if (on.case !== undefined) { this.world.row.go(on.case); this.#said(); } return on; }
