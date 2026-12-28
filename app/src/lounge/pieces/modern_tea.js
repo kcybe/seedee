@@ -1,6 +1,7 @@
 // The tearoom: low, of oak and paper, and with room between things.
 import * as THREE from 'three';
 import { Piece, V, box, noise } from '../shape.js';
+import { matsOf } from './modern_prints.js';
 import { FLAT, bends, bump, chance, clamp, curve, geometry, grained, pad, piping, ring, rounded, sheet, square, sweep, turned } from './modern_shape.js';
 const { PI, sin, cos, min, exp, hypot } = Math;
 
@@ -30,9 +31,10 @@ export function floorchair() {
 }
 
 export const MATS = [18.2, 12.1];
-export function tatami() {
-  const c = new Piece(), w = 6.03, d = MATS[1];
-  for (const i of [-1, 0, 1]) c.add('rug', pad(rounded(w, d, [0.14, 0.14, 0.14, 0.14], 72), 0.3, { r: 0.09, rb: 0.02, faces: 3, mids: 1, arc: 2, open: true, bend(p, k) { if (k.side > 0) p.z += 0.012 * noise(p.x * 0.8 + i * 9, p.y * 0.8, 1); } }), { at: [i * (w + 0.045), 0.16, 0], turn: FLAT, mark: () => [0, 0] });
+// A bigger one is of more mats, not of bigger ones: a mat is about twice as long as it's wide.
+export function tatami(by = 1) {
+  const c = new Piece(), [n, rows] = matsOf(by), gap = 0.045, w = (18.18 * by - (n - 1) * gap) / n, d = (MATS[1] * by - (rows - 1) * gap) / rows;
+  for (let j = 0; j < rows; j++) for (let i = (1 - n) / 2; i < n / 2; i++) c.add('rug', pad(rounded(w, d, [0.14, 0.14, 0.14, 0.14], 72), 0.3, { r: 0.09, rb: 0.02, faces: 3, mids: 1, arc: 2, open: true, bend(p, k) { if (k.side > 0) p.z += 0.012 * noise(p.x * 0.8 + i * 9, p.y * 0.8, 1); } }), { at: [i * (w + gap), 0.16, (j - (rows - 1) / 2) * (d + gap)], turn: FLAT, mark: () => [0, 0] });
   return c.done();
 }
 

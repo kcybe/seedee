@@ -111,6 +111,8 @@ function rugsUnder(room, t) {
   const on = []; for (const o of room.things) if (PIECES[o.is].lies) { const s = shapeOf(o, SLACK), n = on.reduce((n, [p, m]) => (m >= n && !apart(s, p) ? m + 1 : n), 0); if (o === t) return n < DEEP ? n : DEEP - 1 / (n - DEEP + 2); on.push([s, n]); }
   return 0;
 }
+/** The rugs that a rug lies on, all or with a corner. */
+export function beneath(room, t) { const s = shapeOf(t, SLACK), on = []; for (const o of room.things) { if (o === t) break; if (PIECES[o.is].lies && !apart(s, shapeOf(o, SLACK))) on.push(o); } return on; }
 /** Where a thing is in the room as it is drawn, whose middle is the middle of its floor. `of`: what it stands on, if that isn't the floor. `under`: how many rugs a rug lies on, and always less than DEEP. */
 export function standing(room, t) {
   if (onSide(t)) return onWall(t.side, t.at); const def = PIECES[t.is];
@@ -178,7 +180,8 @@ function surface(room, t, to, less, see, lean, { of, shape: top }) {
     why: (x, z) => { if (full) return full; if (!within(edge, x, z)) return `It doesn’t fit on the ${name} there`; if (out(x, z)) return 'The wall is in the way'; const o = hit(x, z); return o ? says[shapes.indexOf(o)] : null; } };
 }
 // On a wall everything is a rectangle, and `gap` is how far others keep off, to the sides and up and down. A window has to be cut out of the wall, so none of it may be beside that.
-const shelfBox = (room) => { const shelf = shelfOf(room), n = rows(room); return n ? { of: shelf, side: shelf.side, at: [shelf.at[0], shelf.at[1] + n * 1.05], size: [SHELF, n * 2.1 + 0.5] } : null; };
+/** The records on the wall as one thing in the way, with the middle of them; null if there are none. */
+export const shelfBox = (room) => { const shelf = shelfOf(room), n = rows(room); return n ? { of: shelf, side: shelf.side, at: [shelf.at[0], shelf.at[1] + n * 1.05], size: [SHELF, n * 2.1 + 0.5] } : null; };
 function wall(room, t, to, less) {
   const n = rows(room) || 1, glass = isWindow(t), [w, h] = isShelf(t) ? [SHELF, n * 2.1 + 0.5] : sizeOf(to), up = isShelf(t) ? n * 1.05 : 0, side = glass ? 0.8 : 0, m = shape(0, 0, 0, [w, h], false, less), edge = glass ? 0 : less;
   const x0 = w / 2 + side - edge, x1 = LONG[to.side] - x0, y0 = SKIRTING + h / 2 - edge, y1 = H - h / 2 + edge, others = [], add = (o, x, y, say) => { if (o !== t && o.side === to.side) { const [a, b] = sizeOf(o); others.push({ of: o.of ?? o, s: shape(o.at[0], o.at[1], 0, [a + x * 2, b + y * 2], false, less), say }); } };

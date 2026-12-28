@@ -6,6 +6,7 @@ import { loadPicture, taken } from '../cd/pictures.js';
 import { byProcessor, maybeProcessor } from '../cd/pace.js';
 import { LEDGE, known, readRoom, writeRoom } from './doc.js';
 import { shapeOf, shaped } from './pieces.js';
+import { SIZES } from './places.js';
 import { stock } from './records.js';
 import { begin } from './rooms.js';
 import { World, blind } from './world.js';
@@ -61,7 +62,7 @@ export class Visit {
   async #make(key) {
     const { room, ids } = this, other = () => this.key !== key, stage = this.stage = this.engine.lend(this.frame, this.dpr), first = !this.world || this.world.gone;
     if (first) stage.renderer.domElement.addEventListener('webglcontextrestored', this.lost);
-    for (const is of new Set(['sideboard', ...room.things.map((t) => t.is)])) if (!shaped(is)) { await idle(); if (other()) return false; shapeOf(is); }
+    for (const [is, size] of [['sideboard'], ...room.things.map((t) => [t.is, t.size])]) { const by = SIZES[size ?? 'm']; if (!shaped(is, by)) { await idle(); if (other()) return false; shapeOf(is, by); } }
     await idle(); if (other()) return false;
     const w = this.world = first ? new World(stage.renderer, { calm: calm.matches }) : this.world; w.shows = () => this.engine.seen(); if (first) { await idle(); if (other()) return false; }
     w.open = this.open; w.dpr = stage.lent; this.#measure(); w.show(room, ids); this.tell({ front: null });
@@ -132,6 +133,7 @@ export class Visit {
   // ---------- the way in and out ----------
   // Into the room (1) or back to the page (0), from wherever it is by now. Done when it is there; false if it was called back on the way.
   go(goal) {
+    if (!goal) this.settle();
     for (const f of this.landing.splice(0)) if (this.goal !== goal) f(false); else this.landing.push(f);
     this.goal = goal; if (this.open === goal && !this.flying) return Promise.resolve(true);
     const done = new Promise((ok) => this.landing.push(ok)); if (this.flying || (goal === 0 && !this.el)) return done;
@@ -227,19 +229,21 @@ export class Visit {
   // The document was changed by whoever decorates; the world shows it already. Gives what is to be saved: a disc that isn't on the profile any more, or not yet, can't
   // be shown, but it hasn't left the room for that. Null for a room that couldn't be read again as it is: nobody would get into it any more to put that right, so it is never saved.
   changed(room) {
-    if (!known(room)) return null; this.room = readRoom(room); this.doc = writeRoom(this.room); this.key = JSON.stringify([this.doc, this.ids]);
-    const was = this.of.room, out = structuredClone(room), here = (id) => typeof id !== 'string' || this.ids.includes(id) || this.discs.has(id); if (!was) return out;
+    this.refused = true; if (!known(room)) return null; const good = () => { this.refused = false; this.room = readRoom(room); this.doc = writeRoom(this.room); this.key = JSON.stringify([this.doc, this.ids]); return out; };
+    const was = this.of.room, out = structuredClone(room), here = (id) => typeof id !== 'string' || this.ids.includes(id) || this.discs.has(id); if (!was) return good();
     was.ledge.forEach((id, i) => { if (!here(id) && out.ledge.length < LEDGE) out.ledge.splice(i, 0, id); });
     const hung = (o) => [...o.wall, ...o.more ?? []], spot = (t) => `${t.side} ${t.exact ?? t.at}`, bare = hung(out).filter((t) => t.disc === null), lost = hung(was).filter((t) => t.disc && !here(t.disc)), give = (same) => { for (const t of [...lost]) { const i = bare.findIndex((o) => o.is === t.is && same(o, t)); if (i >= 0) { bare.splice(i, 1)[0].disc = t.disc; lost.splice(lost.indexOf(t), 1); } } };
-    give((o, t) => spot(o) === spot(t)); give(() => true); return known(out) ? out : null;
+    give((o, t) => spot(o) === spot(t)); give(() => true); return known(out) ? good() : null;
   }
+  // Whoever decorated is done. If their last change couldn't be saved, the room is again as it is saved.
+  settle() { if (!this.refused) return; this.refused = false; this.world?.show(this.room, this.ids); }
   // Look about a little: where a pointer is, between -1 and 1 each way.
   glance(x, y) { const { aim, close } = this.world; if (calm.matches || this.slow) return; const k = close > 0.5 ? 0.5 : 1; aim.sway = -x * 2.6 * k; aim.rise = y * 1.3 * k; }
 
   // ---------- the end ----------
   // Nobody looks at it now, and the shelf has its canvas back. What was made stays a little, for who comes right back.
   quit() {
-    this.let(); this.el = null; this.open = this.goal = this.v = 0; this.flying = false; for (const f of this.landing.splice(0)) f(false); if (!this.ready) this.key = null;
+    this.settle(); this.let(); this.el = null; this.open = this.goal = this.v = 0; this.flying = false; for (const f of this.landing.splice(0)) f(false); if (!this.ready) this.key = null;
     const w = this.world; if (w) { w.open = w.close = w.row.out = 0; w.way = null; w.choose(null); for (const k in w.aim) w.aim[k] = w.look[k] = 0; } this.told = this.later = this.mid = null; this.inside = false; Object.assign(this.low, { is: 0, to: 0, t: 1, wide: 0, less: 0 });
     this.#unpose(); delete document.body.dataset.lounge; this.engine.lend(null); this.away = true; this.tell({ at: 'page', shelf: false, front: null });
   }

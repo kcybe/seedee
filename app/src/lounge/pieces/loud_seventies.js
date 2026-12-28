@@ -1,6 +1,6 @@
 // The seventies: low, round and brown, with orange wherever there was room for it.
 import * as THREE from 'three';
-import { Piece, V, cord, ellipse, lathe, leg, noise, pad, rounded } from '../shape.js';
+import { Piece, V, cord, ellipse, larger, lathe, leg, noise, pad, rounded } from '../shape.js';
 import { FLAT, cornered, brick, bump, chance, clamp, drawn, limb, mix, spread, tipped } from './loud_kit.js';
 const { PI, sin, cos, abs, max, min, exp, hypot, sqrt } = Math;
 
@@ -46,13 +46,14 @@ export function globechair() {
 export const SHAG = [14.4, 10.2];
 export const TUFTS = 1350;
 // Long wool: tufts that lie over one another, each cut into its threads by the stuff they are made of. Along the edge they fall outwards.
-export function shagrug() {
-  const c = new Piece(), [w, d] = SHAG, r = chance(311), o = rounded(w - 1.7, d - 1.7, [2.3, 2.3, 2.3, 2.3], 44, 2.2);
+export function shagrug(by = 1) {
+  const c = new Piece(), [w, d] = larger(SHAG, by), r = chance(311), o = rounded(w - 1.7, d - 1.7, [2.3, 2.3, 2.3, 2.3], 44, 2.2);
   c.add('rug', pad(o, 0.2, { r: 0.15, rb: 0.02, faces: 3, mids: 1, arc: 2, open: true, mark: () => [0, 0] }), { at: [0, 0.11, 0], turn: FLAT });
-  const N = TUFTS, pos = new Float32Array(N * 18), nor = new Float32Array(N * 18), at = new Float32Array(N * 18), idx = [], a2 = (w - 1.5) / 2, b2 = (d - 1.5) / 2, R = 2.4;
+  // a big one is seen from further off: its tufts are a little wider, and there are fewer to a piece of floor
+  const N = Math.round(TUFTS * by ** 1.6), broad = by ** 0.2, pos = new Float32Array(N * 18), nor = new Float32Array(N * 18), at = new Float32Array(N * 18), idx = [], a2 = (w - 1.5) / 2, b2 = (d - 1.5) / 2, R = 2.4;
   for (let i = 0; i < N; i++) {
     let x, z, edge; do { x = (r() * 2 - 1) * a2; z = (r() * 2 - 1) * b2; const X = abs(x) - a2 + R, Z = abs(z) - b2 + R; edge = R - (X > 0 && Z > 0 ? hypot(X, Z) : max(X, Z)); } while (edge < 0);
-    const out = clamp(1 - edge / 0.8), way = out > 0.2 ? Math.atan2(z / b2 ** 2, x / a2 ** 2) + (r() - 0.5) * 0.9 : noise(x * 0.22, z * 0.22, 5) * 5 + (r() - 0.5) * 2.2, long = 1.0 + 0.45 * r(), rise = mix(0.42 + 0.22 * r(), 0.16, out), lx = cos(way), lz = sin(way), wide = 0.5 + 0.16 * r();
+    const out = clamp(1 - edge / 0.8), way = out > 0.2 ? Math.atan2(z / b2 ** 2, x / a2 ** 2) + (r() - 0.5) * 0.9 : noise(x * 0.22, z * 0.22, 5) * 5 + (r() - 0.5) * 2.2, long = 1.0 + 0.45 * r(), rise = mix(0.42 + 0.22 * r(), 0.16, out), lx = cos(way), lz = sin(way), wide = (0.5 + 0.16 * r()) * broad;
     [[-0.1, 0.14, 0.8], [0.45, 0.16 + rise, 1], [1, 0.12 + rise * 0.45, 1.1]].forEach(([t, y, k], row) => { for (const s of [0, 1]) { const q = (i * 6 + row * 2 + s) * 3, X = (s * 2 - 1) * wide * k; pos.set([x + lx * long * t - lz * X, y, z + lz * long * t + lx * X], q); nor.set([lx * (t - 0.3) * 0.7 - lz * (s - 0.5) * 0.5, 0.9, lz * (t - 0.3) * 0.7 + lx * (s - 0.5) * 0.5], q); at.set([1, i * 2 + s, row / 2], q); } });
     for (const q of [i * 6, i * 6 + 2]) idx.push(q, q + 1, q + 2, q + 1, q + 3, q + 2);
   }

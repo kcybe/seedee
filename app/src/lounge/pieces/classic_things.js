@@ -1,6 +1,6 @@
 // What stands around the old chairs: a bar on wheels, books, brass lamps, a fire and what belongs to it, marble and gold.
 import * as THREE from 'three';
-import { Piece, V, cord, lathe, noise, pad, piping, slab, sparing } from '../shape.js';
+import { Piece, V, cord, larger, lathe, noise, pad, piping, slab, sparing, twos } from '../shape.js';
 import { deepen, dome } from './classic_seats.js';
 import { YEARS } from './classic_stuff.js';
 import { spread } from './loud_kit.js';
@@ -256,15 +256,15 @@ export function kentia() {
 // ---------- on the floor ----------
 export const LAID = { plaid: [15, 10], fanrug: [16, 11], hide: [13.4, 11] };
 const laid = ([w, d], o, thick = 0.15) => pad(o, thick, { r: thick * 0.7, rb: 0.02, crown: 0, back: 0, faces: 5, mids: 1, arc: 2, open: true, bend(p, k) { const e = k.s > 0.9 ? 1 : 0; if (k.side >= 0) p.z += 0.03 * noise(p.x * 0.4, p.y * 0.4, 2); p.x += 0.05 * e * noise(p.y * 0.7, 3, 1); p.y += 0.05 * e * noise(p.x * 0.6, 7, 1); }, mark: () => [0, 0] });
-export function plaid() {
-  const c = new Piece(), [w, d] = LAID.plaid, r = chance(9); c.add('rug', laid(LAID.plaid, sparing(w, d, [0.12, 0.12, 0.12, 0.12], { c: 1, x: 24, y: 16 }), 0.2), { at: [0, 0.11, 0], turn: UP });
+export function plaid(by = 1) {
+  const c = new Piece(), size = larger(LAID.plaid, by), [w, d] = size, r = chance(9); c.add('rug', laid(size, sparing(w, d, [0.12, 0.12, 0.12, 0.12], { c: 1, x: twos(24 * by), y: twos(16 * by) }), 0.2), { at: [0, 0.11, 0], turn: UP });
   for (const s of [-1, 1]) for (let z = -d / 2 + 0.15; z < d / 2 - 0.05; z += 0.3) { const x = s * w / 2, l = 0.8 + 0.12 * r(), a = (r() - 0.5) * 0.2; c.add('fringe', cord([[x - s * 0.05, 0.12, z], [x + s * l * 0.45, 0.09, z + a * 0.3], [x + s * l, 0.05, z + a]], 0.055, 4, 2)); } // twisted, so there are fewer and thicker ones
   return c.done();
 }
-export function fanrug() { const c = new Piece(), [w, d] = LAID.fanrug; c.add('rug', laid(LAID.fanrug, sparing(w, d, [0.2, 0.2, 0.2, 0.2], { c: 2, x: 26, y: 18 }), 0.2), { at: [0, 0.11, 0], turn: UP }); return c.done(); }
-export function hiderug() {
+export function fanrug(by = 1) { const c = new Piece(), size = larger(LAID.fanrug, by), [w, d] = size; c.add('rug', laid(size, sparing(w, d, [0.2, 0.2, 0.2, 0.2], { c: 2, x: twos(26 * by), y: twos(18 * by) }), 0.2), { at: [0, 0.11, 0], turn: UP }); return c.done(); }
+export function hiderug(by = 1) {
   // neck, four legs and a tail, of a skin that was never quite even
   const half = [[0, 5.0], [0.9, 5.25], [1.5, 4.7], [2.1, 4.1], [3.5, 4.15], [4.9, 4.7], [5.7, 4.3], [5.5, 3.2], [4.7, 2.2], [4.4, 0.8], [4.5, -0.8], [4.9, -2.2], [6.0, -3.3], [6.4, -4.4], [5.6, -4.9], [4.1, -4.3], [2.4, -4.35], [1.0, -4.8], [0.25, -5.35]], other = half.slice(1).reverse().map(([x, y]) => [-x * 0.98 - 0.05 * sin(y * 3), y * 1.01 - 0.06]);
-  const o = new THREE.CatmullRomCurve3([...half, ...other].reverse().map(([x, y]) => V(x, y, 0)), true, 'catmullrom', 0.5).getSpacedPoints(120).slice(0, -1).map((p) => [p.x, p.y]), c = new Piece(), g = pad(o, 0.12, { r: 0.08, rb: 0.02, crown: 0, back: 0, faces: 4, mids: 1, arc: 2, open: true, bend(p, k) { if (k.side >= 0) p.z += 0.05 * noise(p.x * 0.55, p.y * 0.55, 2) + 0.03; }, mark: () => [0, 0] });
+  const o = new THREE.CatmullRomCurve3([...half, ...other].reverse().map(([x, y]) => V(x * by, y * by, 0)), true, 'catmullrom', 0.5).getSpacedPoints(120).slice(0, -1).map((p) => [p.x, p.y]), c = new Piece(), g = pad(o, 0.12, { r: 0.08, rb: 0.02, crown: 0, back: 0, faces: 4, mids: 1, arc: 2, open: true, bend(p, k) { if (k.side >= 0) p.z += 0.05 * noise(p.x * 0.55, p.y * 0.55, 2) + 0.03; }, mark: () => [0, 0] });
   c.add('rug', g, { at: [0, 0.07, 0], turn: UP }); return c.done();
 }

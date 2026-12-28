@@ -12,7 +12,7 @@ import { FLAT, letTilesGo, paintInto, paintTiles, target } from './tiles.js';
 import { ROOM, clock, flicker, under, whenScanned } from './stuff.js';
 import { PIECES, build, letShapesGo } from './pieces.js';
 import { L, R, BACK, SHELLS, buildShell, wallShade } from './shells.js';
-import { SPOT, boardAt, onWall, shelfOf, sizeOf, standing } from './places.js';
+import { SIZES, SPOT, beneath, boardAt, onWall, shelfBox, shelfOf, sizeOf, standing } from './places.js';
 import { PLACES, STEP } from './grid.js';
 import { AWAY, Cube, END } from './cube.js';
 import { HOLDS, LEDGE, Row, buildLedge, buildRack, clearMaterials, letKitGo } from './discs.js';
@@ -166,6 +166,7 @@ export class World {
 
   // Put everything where the document says. What was there already is only moved.
   place(but) {
+    if (!but) this.facing();
     const { doc } = this, seen = new Set(), b = boardAt(doc); this.air = !!but?.lift; this.boardBox = null;
     const key = `${doc.board.tint} ${doc.ledge.join()} ${this.ids.join()}`;
     if (this.board.userData.known !== key) {
@@ -182,12 +183,11 @@ export class World {
     if (this.board.position.x !== b.x || this.board.position.z !== b.z || this.board.rotation.y !== b.ry || this.ledge.rotation.y !== ry || this.ledge.position.toArray().some((v, i) => v !== to[i])) this.shade = true;
     this.board.position.set(b.x, 0, b.z); this.board.rotation.y = b.ry; this.ledge.position.set(...to); this.ledge.rotation.y = ry;
     for (const t of doc.things) {
-      seen.add(t); let o = this.furniture.get(t); const id = `${t.is} ${t.tint} ${t.disc ?? ''}`;
+      seen.add(t); let o = this.furniture.get(t); const id = `${t.is} ${t.tint} ${t.size ?? ''} ${t.disc ?? ''}`;
       if (o && o.userData.id !== id) { this.drop(t, o); o = null; }
-      if (!o) { o = build(t.is, t.tint, { lit: this.lit, map: t.disc ? this.printOf(t.disc) : null }); if (PIECES[t.is].hangs) this.trim(o, H - PIECES[t.is].hangs); o.userData.id = id; o.userData.thing = t; this.furniture.set(t, o); this.stuffed.add(o); this.small(o); o.traverse((m) => { if (m.isMesh && !['rug', 'fringe'].includes(m.name) && !PIECES[t.is].hangs) m.layers.enable(SHUT); }); }
+      if (!o) { o = build(t.is, t.tint, { lit: this.lit, by: SIZES[t.size ?? 'm'], map: t.disc ? this.printOf(t.disc) : null }); if (PIECES[t.is].hangs) this.trim(o, H - PIECES[t.is].hangs); o.userData.id = id; o.userData.thing = t; this.furniture.set(t, o); this.stuffed.add(o); this.small(o); o.traverse((m) => { if (m.isMesh && !['rug', 'fringe'].includes(m.name) && !PIECES[t.is].hangs) m.layers.enable(SHUT); }); }
       const p = standing(doc, t), had = o.userData.box; o.position.set(p.x, p.y + (t === but?.thing ? but.lift : 0), p.z); o.rotation.y = p.ry;
-      // rugs lie a hair apart, so that they never fight over who is on top
-      if (PIECES[t.is].lies) o.position.y = 0.004 + 0.03 * p.under;
+      if (PIECES[t.is].lies) this.lay(t, o);
       // what it throws a shadow on is where it was and where it is
       const box = boxOf(o); if (!had?.equals(box)) { if (had) this.touched.union(had); this.touched.union(box); if (PIECES[t.is].lamp) this.moved = true; }
     }
@@ -195,6 +195,13 @@ export class World {
     this.burns = [...this.furniture.values()].some((o) => PIECES[o.userData.is].burns);
     this.setLamps(); this.stir();
   }
+  // A rug on others: its top is over all of theirs, by enough for the waves in both, or one would see through it in places. No higher than that, for what stands on rugs stands on the floor. Its fringe has to come up more, it's thinner.
+  lay(t, o) {
+    const top = (o) => (o.userData.top ??= Math.max(...o.children.map(({ geometry: g }) => { g.boundingBox ?? g.computeBoundingBox(); return g.boundingBox.max.y; }))), on = beneath(this.doc, t).map((r) => this.furniture.get(r)).filter(Boolean), y = Math.max(0.004, ...on.map((r) => r.position.y + Math.max(0.03, top(r) + 0.07 - top(o))));
+    o.position.y = y; const fringe = o.children.find((m) => m.name === 'fringe'); if (fringe && t.is !== 'shagrug') fringe.position.y = on.length ? Math.max(0, ...on.map((r) => r.position.y + top(r) + 0.01 - y)) : 0;
+  }
+  // One looks a little to the side where the records are, but not before what one holds is put down.
+  facing() { this.facesTo = { left: -2.2, right: 2.2 }[shelfOf(this.doc).side] ?? 0; if (!this.deco) this.faces = this.facesTo; }
   // What hangs from the ceiling ends there. As a small box the room has none, and a cord would go on into the page.
   trim(o, top) { for (const { geometry: g } of o.children) { const p = g.attributes.position; if (g.userData.trimmed) continue; g.userData.trimmed = true; for (let i = 0; i < p.count; i++) if (p.getY(i) > top) p.setY(i, top); p.needsUpdate = true; g.boundingBox = null; g.computeBoundingSphere(); } }
   // Little parts aren't worth drawing a second time in the shine of the floor.
@@ -243,9 +250,10 @@ export class World {
   }
   choose(t, bad = false) {
     const m = this.ring; this.bad(t, bad); if (!t) { if (m.visible) this.stir(); m.visible = false; return; }
-    const def = PIECES[t.is], u = m.material.uniforms, p = t === this.doc.board ? { ...boardAt(this.doc), y: 0 } : standing(this.doc, t);
-    u.uSize.value.set(...sizeOf(t), def.round ? 1 : 0); u.uInk.value.set(this.shell.S.dark ? '#ffffff' : '#1d1d1f'); u.uBad.value = bad ? 1 : 0;
-    if (def.wall) { const q = onWall(t.side, t.at, 0.06); m.position.set(q.x, q.y, q.z); m.rotation.set(0, q.ry, 0); } else { m.position.set(p.x, p.y + (p.y ? 0.03 : def.lies ? 0.24 : 0.2), p.z); if (def.hangs) m.position.y = 0.2; m.rotation.set(-Math.PI / 2, 0, p.ry, 'YXZ'); m.rotation.set(-Math.PI / 2, 0, 0); m.rotation.z = p.ry; }
+    const q = t.is ? t : shelfBox(this.doc); if (!q) { m.visible = false; return; } // the records on the wall are one thing, and there may be none
+    const def = PIECES[t.is] ?? { wall: true }, u = m.material.uniforms, p = def.wall ? null : t === this.doc.board ? { ...boardAt(this.doc), y: 0 } : standing(this.doc, t);
+    u.uSize.value.set(...sizeOf(q), def.round ? 1 : 0); u.uInk.value.set(this.shell.S.dark ? '#ffffff' : '#1d1d1f'); u.uBad.value = bad ? 1 : 0;
+    if (def.wall) { const at = onWall(q.side, q.at, t.is ? 0.06 : 1.7); m.position.set(at.x, at.y, at.z); m.rotation.set(0, at.ry, 0); } else { m.position.set(p.x, p.y + (p.y ? 0.03 : def.lies ? this.furniture.get(t).userData.box.max.y + 0.05 : 0.2), p.z); if (def.hangs) m.position.y = 0.2; m.rotation.set(-Math.PI / 2, 0, p.ry, 'YXZ'); m.rotation.set(-Math.PI / 2, 0, 0); m.rotation.z = p.ry; }
     m.visible = true; this.stir();
   }
   bad(t, bad) {
@@ -260,7 +268,7 @@ export class World {
   // How the room is looked at, and how the shelf is.
   roomView() {
     const a = this.w / this.h, S = this.shell.S.view, tall = a < 0.95, h = Math.max(21.2, (tall ? 20 : 30) / a), l = this.look, loose = clamp((32 - h * a) / 2, 0, 9), up = (tall ? -3.4 : -2.5) * l.deco;
-    const near = (1 - 0.42 * l.near) * (1 + (tall ? 0 : 0.12) * l.deco), focus = { left: -2.2, right: 2.2 }[shelfOf(this.doc).side] ?? 0;
+    const near = (1 - 0.42 * l.near) * (1 + (tall ? 0 : 0.12) * l.deco), focus = this.faces;
     const x = clamp(l.x, -loose - 7 * l.near, loose + 7 * l.near) + focus * (tall ? 1.4 : 1), y = (tall ? 8.8 : 8.3) + up - 1.2 * l.near, most = (room) => Math.asin(clamp(room / dist, 0, 1)) / DEG;
     // In a tall picture the wall would end before the picture does, so the eye is wide open and closer, until there is ceiling all the way up.
     let tan = TAN, dist = (h * near) / tan; const over = () => { const eye = y + Math.min(H - 0.6 - y, dist * Math.sin((S.el + 8) * DEG)); return dist > AWAY + 3 && eye + (y + h * near / 2 - eye) * (dist - AWAY - 3) / dist > H - 0.3; }; while (tan < 1.1 && over()) dist = (h * near) / (tan += 0.02);
@@ -348,7 +356,9 @@ export class World {
 
   tick(now) {
     const dt = Math.min(0.2, (now - this.last) / 1000 || 0.016); this.last = now; let moved = false;
+    this.before?.(); // whoever holds something in the room moves it now, once for a picture
     for (const k of ['az', 'el', 'x', 'near', 'deco', 'sway', 'rise']) { const to = this.aim[k], v = this.look[k], n = this.calm ? to : Math.abs(to - v) < 0.002 ? to : v + (to - v) * (1 - 0.0009 ** dt); if (n !== v) { this.look[k] = n; moved = true; } }
+    if (this.faces !== this.facesTo) { const to = this.facesTo, off = to - this.faces; this.faces = this.calm || Math.abs(off) < 0.01 ? to : this.faces + off * (1 - 0.0009 ** dt); moved = true; }
     if (this.row.busy && this.row.update(dt, this.calm)) { moved = true; this.shadeNear = true; }
     const news = this.shows ? this.twin.follow(this.shows(), now, this.calm, dt) : this.player.display.update(now, 0, []) ? 1 : 0;
     if (news > 1) { moved = true; if (this.twin.casts) this.shadeNear = true; }
@@ -366,7 +376,7 @@ export class World {
     // Both keep the room as it is without what they draw, so where there is rain it is drawn anew for the disc.
     const drew = this.due; if (sings && pane && this.close < 0.5 && this.kept?.glass) { this.kept.now = false; airs = true; }
     if (this.due) this.draw(); else if (airs && !blind()) this.borrow(() => this.drawPane()); else if (sings) this.drawPlayer();
-    return drew;
+    if (drew) this.after?.(); return drew;
   }
   // To the shelf (1) or back into the room (0).
   reach(to, ms, then) { if (this.calm) { this.close = this.row.out = to; this.stir(); then?.(); } else { this.way = { from: this.close, to, t: 0, ms, then }; this.stir(); } }
@@ -487,14 +497,24 @@ export class World {
   onFloor(x, y) { const { ray } = this.ray(x, y), t = -ray.origin.y / ray.direction.y; return t > 0 ? ray.at(t, new THREE.Vector3()) : null; }
   onHeight(x, y, h) { const { ray } = this.ray(x, y), t = (h - ray.origin.y) / ray.direction.y; return t > 0 ? ray.at(t, new THREE.Vector3()) : null; }
   onWall(x, y) { const { ray } = this.ray(x, y), t = (BACK - ray.origin.z) / ray.direction.z; return t > 0 ? ray.at(t, new THREE.Vector3()) : null; }
+  // The same for lounge/moving.js, in numbers from the back left corner of the floor.
+  get eye() {
+    return this.seer ??= { ray: (x, y) => { const { origin: o, direction: d } = this.ray(x, y).ray; return [[o.x + W / 2, o.y, o.z + D / 2], [d.x, d.y, d.z]]; }, spot: ([x, y, z]) => this.screen(new THREE.Vector3(x - W / 2, y, z - D / 2)) };
+  }
   // Gives what is there: a thing, or the part of the shelf it is.
-  pick(x, y) {
-    const c = this.ray(x, y), box = (this.box ??= new THREE.Box3()), at = new THREE.Vector3(); let best = null, near = Infinity;
+  pick(x, y) { return this.picks(x, y)[0] ?? null; }
+  // All that is there, the nearest first.
+  picks(x, y) {
+    const c = this.ray(x, y), box = (this.box ??= new THREE.Box3()), at = new THREE.Vector3(), out = []; let near = Infinity;
     const hits = c.intersectObjects([this.board, this.stuffed].filter(Boolean), true).filter((h) => { for (let o = h.object; o; o = o.parent) if (!o.visible) return false; return h.object.layers.mask !== 4; });
-    for (const h of hits) { if (h.distance >= near) continue; let o = h.object; while (o && !o.userData.thing && o !== this.board) o = o.parent; near = h.distance; if (o === this.ledge) best = { part: 'ledge', disc: h.instanceId !== undefined ? this.ledge.userData.ids[h.instanceId] : null, thing: this.doc.board }; else if (o === this.rack) best = { part: 'rack', disc: h.instanceId !== undefined ? this.rack.userData.ids[h.instanceId] : null, thing: this.doc.board }; else if (o === this.body || o === this.board) best = { part: 'board', thing: this.doc.board }; else if (o) best = { thing: o.userData.thing }; }
+    for (const h of hits) {
+      let o = h.object, best = null; while (o && !o.userData.thing && o !== this.board) o = o.parent;
+      if (o === this.ledge) best = { part: 'ledge', disc: h.instanceId !== undefined ? this.ledge.userData.ids[h.instanceId] : null, thing: this.doc.board }; else if (o === this.rack) best = { part: 'rack', disc: h.instanceId !== undefined ? this.rack.userData.ids[h.instanceId] : null, thing: this.doc.board }; else if (o === this.body || o === this.board) best = { part: 'board', thing: this.doc.board }; else if (o) best = { thing: o.userData.thing };
+      if (best && !out.some((k) => k.thing === best.thing && (k.part === 'ledge') === (best.part === 'ledge'))) out.push(best); if (out.length === 1 && near === Infinity) near = h.distance;
+    }
     // small and thin things are hard to hit, so what is around them counts too
-    if (this.deco && (!best || PIECES[best.thing.is].lies)) for (const o of this.stuffed.children) { if (PIECES[o.userData.thing.is].lies) continue; box.setFromObject(o); if (c.ray.intersectBox(box, at) && at.distanceTo(c.ray.origin) < near) { near = at.distanceTo(c.ray.origin); best = { thing: o.userData.thing }; } }
-    return best;
+    if (this.deco && (!out.length || PIECES[out[0].thing.is].lies)) { let best = null; for (const o of this.stuffed.children) { if (PIECES[o.userData.thing.is].lies) continue; box.setFromObject(o); if (c.ray.intersectBox(box, at) && at.distanceTo(c.ray.origin) < near) { near = at.distanceTo(c.ray.origin); best = { thing: o.userData.thing }; } } if (best) return [best, ...out.filter((k) => k.thing !== best.thing)]; }
+    return out;
   }
   pickCase(x, y) { const c = this.ray(x, y); let best = -1, near = Infinity; this.row.cases.forEach((k, i) => { if (!k.group?.parent) return; const [h] = c.intersectObject(k.hit, false); if (h && h.distance < near) { near = h.distance; best = i; } }); return best; }
   // The key there. Those that can be missed by `by` pixels are the ones that do no harm: the others are small and beside them, so for these it says false if one of them was nearly hit.

@@ -1,6 +1,6 @@
 // Boho: cane, wool, clay, and everything that grows.
 import * as THREE from 'three';
-import { Piece, V, cord, ellipse, lathe, noise, pad, rounded, smooth } from '../shape.js';
+import { Piece, V, cord, ellipse, larger, lathe, noise, pad, rounded, smooth } from '../shape.js';
 import { FLAT, STEM, between, board, bow, brick, bump, chance, clamp, drawn, leaf, limb, mat, mix, pot, sawn, spread, tipped } from './loud_kit.js';
 import { HANGING, KILIM } from './loud_prints.js';
 const { PI, sin, cos, abs, max, min, exp, hypot, sqrt } = Math;
@@ -50,8 +50,8 @@ export function hangingchair() {
   return c.done();
 }
 
-export function kilim() {
-  const c = new Piece(), [w, d] = KILIM.sheet, [a, b] = KILIM.top, r = chance(61);
+export function kilim(by = 1) {
+  const c = new Piece(), [w, d] = larger(KILIM.sheet, by), [a, b] = larger(KILIM.top, by), r = chance(61);
   c.add('rug', mat(rounded(w, d, [0.1, 0.1, 0.1, 0.1], 120), 0.13), { at: [0, 0.075, 0], turn: FLAT });
   c.add('rug', mat(rounded(a, b, [0.08, 0.08, 0.08, 0.08], 120), 0.11, { mark: () => [0, 0] }), { at: [0, 0.185, 0], turn: [-PI / 2, 0, -KILIM.turn] });
   const X = cos(KILIM.turn), Z = sin(KILIM.turn); for (const s of [-1, 1]) for (let z = -b / 2 + 0.12; z < b / 2 - 0.05; z += 0.25) { const l = 0.62 + 0.2 * r(), q = (r() - 0.5) * 0.26, at = (x, v, y) => [x * X - v * Z, y, x * Z + v * X]; c.add('fringe', cord([at(s * (a / 2 - 0.05), z, 0.21), at(s * (a / 2 + l * 0.5), z + q * 0.3, 0.2), at(s * (a / 2 + l), z + q, 0.165)], 0.05, 4, 2)); }

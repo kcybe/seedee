@@ -1,6 +1,6 @@
 // A house of the fifties: bent plywood, thin legs that lean, and lamps like stars.
 import * as THREE from 'three';
-import { Piece, V, box, noise } from '../shape.js';
+import { Piece, V, box, larger, noise } from '../shape.js';
 import { FLAT, bends, blade, bump, chance, clamp, grained, pad, pipe, piping, ring, rounded, sheet, sweep, turned } from './modern_shape.js';
 const { PI, sin, cos, abs, max, min, exp } = Math;
 
@@ -86,8 +86,8 @@ export function starclock() {
 }
 
 export const ATOM = [16.4, 11.2];
-export function atomrug() {
-  const c = new Piece(), [w, d] = ATOM, n = 132, o = Array.from({ length: n }, (_, i) => { const a = (i / n) * 2 * PI, x = cos(a), y = sin(a), e = 0.42; return [w / 2 * Math.sign(x) * abs(x) ** e, d / 2 * Math.sign(y) * abs(y) ** e]; });
+export function atomrug(by = 1) {
+  const c = new Piece(), [w, d] = larger(ATOM, by), n = 132, o = Array.from({ length: n }, (_, i) => { const a = (i / n) * 2 * PI, x = cos(a), y = sin(a), e = 0.42; return [w / 2 * Math.sign(x) * abs(x) ** e, d / 2 * Math.sign(y) * abs(y) ** e]; });
   c.add('rug', pad(o, 0.36, { r: 0.24, rb: 0.02, faces: 5, mids: 1, arc: 3, open: true, bend(p, k) { if (k.side >= 0) p.z += 0.03 * noise(p.x * 0.4, p.y * 0.4, 2); } }), { at: [0, 0.19, 0], turn: FLAT, mark: () => [0, 0] });
   return c.done();
 }

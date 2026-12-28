@@ -1,6 +1,6 @@
 // Pop: few forms, all of them round, in colours that don't ask first.
 import * as THREE from 'three';
-import { Piece, V, box, cord, ellipse, lathe, noise, pad, piping, rounded } from '../shape.js';
+import { Piece, V, box, cord, ellipse, larger, lathe, noise, pad, piping, rounded } from '../shape.js';
 import { FLAT, bump, chance, clamp, drawn, facing, limb, mat, melted, pot, shaded, skin, spread, tipped, toCapsule, toEgg, far3 } from './loud_kit.js';
 const { PI, sin, cos, abs, max, min, exp, hypot, atan2 } = Math;
 
@@ -66,8 +66,8 @@ export function popsofa() {
 }
 
 export const CHECKS = [16, 11];
-export function checkrug() {
-  const c = new Piece(); c.add('rug', mat(rounded(CHECKS[0], CHECKS[1], [0.9, 0.9, 0.9, 0.9], 160), 0.4), { at: [0, 0.21, 0], turn: FLAT }); return c.done();
+export function checkrug(by = 1) {
+  const c = new Piece(); c.add('rug', mat(rounded(...larger(CHECKS, by), [0.9, 0.9, 0.9, 0.9], 160), 0.4), { at: [0, 0.21, 0], turn: FLAT }); return c.done();
 }
 
 // A cone, a ball, a cube, and a plate on top.

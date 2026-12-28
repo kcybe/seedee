@@ -1,5 +1,6 @@
 // What is drawn for the loud pieces. All of it the first time somebody wants it.
 import * as THREE from 'three';
+import { larger, twos } from '../shape.js';
 const { PI, sin, cos, abs, max, min, hypot, floor } = Math;
 const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)), hash = (x, y) => { const n = sin(x * 127.1 + y * 311.7) * 43758.5453; return n - floor(n); };
 export const sheet = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); draw(g, w, h); return Object.assign(new THREE.CanvasTexture(c), { colorSpace: THREE.SRGBColorSpace, anisotropy: 8 }); };
@@ -12,10 +13,10 @@ export function woven(w, h, at, uneven = 0.10, size = 4) {
 const cloth = (c) => Object.assign(new THREE.CanvasTexture(c), { colorSpace: THREE.SRGBColorSpace, anisotropy: 8 });
 
 // Checks that have started to swim, with a border.
-export const checks = ([a, b, edge]) => cloth(woven(192, 132, (x, y) => {
-  const e = min(x, y, 191 - x, 131 - y); if (e < 5) return edge;
+export const checks = ([a, b, edge], by = 1) => { const W = twos(192 * by), H = twos(132 * by); return cloth(woven(W, H, (x, y) => {
+  const e = min(x, y, W - 1 - x, H - 1 - y); if (e < 5) return edge;
   const u = x + 3.2 * sin(y / 17 + 0.6) + 1.2 * sin(y / 7), v = y + 3.2 * sin(x / 19 + 1.9) + 1.0 * sin(x / 8 + 2); return (floor(u / 20 + 0.2) + floor(v / 20 + 0.15)) % 2 ? a : b;
-}, 0.12, 4));
+}, 0.12, 4)); };
 
 // ---------- what is lit ----------
 // A picture out of the machine's own game, and above it its name.
@@ -63,17 +64,17 @@ export const testcard = lazyOnce(() => sheet(344, 264, (g, w, h) => {
 // ---------- what is woven ----------
 export const KILIM = { sheet: [17, 12.2], top: [13.2, 8.2], turn: 0.085 };
 // A flat rug on top of a bigger one of straw, not quite straight: both are drawn on one sheet.
-export function kilim({ field, dark, light, two, three }) {
-  const W = 176, H = 110, c = woven(W, H, (x, y) => {
+export function kilim({ field, dark, light, two, three }, by = 1) {
+  const W = twos(176 * by), H = twos(110 * by), many = Math.round((W - 54) / 40.7), wide = 3 * floor((W - 54) / many / 3), from = floor((W - many * wide) / 2), c = woven(W, H, (x, y) => {
     const X = abs(x - W / 2 + 0.5), Y = abs(y - H / 2 + 0.5), e = min(x, y, W - 1 - x, H - 1 - y), end = W / 2 - X; if (end < 4) return dark; if (end < 7) return light;
     if (end < 21) { const k = (y + 5) % 20, d = abs(k - 9.5) + abs(end - 14) * 1.4; return d < 3 ? light : d < 6.5 ? three : d < 9.5 ? dark : two; } if (end < 24) return light; if (end < 27) return dark;
     if (e < 3) return dark; if (e < 9) return floor((x + (e > 5 ? 3 : 0)) / 6) % 2 ? light : three; if (e < 11) return dark;
     // three stepped lozenges, one inside the other, and hooks between them
-    const step = (v) => floor(v / 3) * 3, u = step(((x - 27) % 40.7) - 20.3), m = abs(u) * 1.15 + step(Y); if (m < 5) return dark; if (m < 11) return light; if (m < 18) return two; if (m < 22) return dark; if (m < 28) return three; if (m < 31) return light;
+    const step = (v) => floor(v / 3) * 3, u = step(by === 1 ? ((x - 27) % 40.7) - 20.3 : ((x - from + wide) % wide) - wide / 2), m = abs(u) * 1.15 + step(Y); if (m < 5) return dark; if (m < 11) return light; if (m < 18) return two; if (m < 22) return dark; if (m < 28) return three; if (m < 31) return light;
     const q = m % 22; return q < 3 ? dark : q > 11 && q < 14 ? light : field;
   }, 0.14, 4);
-  const [w, h] = KILIM.sheet, px = 74, straw = woven(170, 122, (x, y) => ((x + y * 2) % 6 < 3 ? '#b99a68' : '#a68657'), 0.2, 5);
-  return sheet(w * px, h * px, (g, Wd, Ht) => { g.drawImage(straw, 0, 0, Wd, Ht); g.translate(Wd / 2, Ht / 2); g.rotate(KILIM.turn); const [a, b] = KILIM.top; g.fillStyle = 'rgba(30,18,8,0.30)'; for (let i = 1; i < 7; i++) { g.globalAlpha = 0.25; g.fillRect((-a / 2) * px - i * 2, (-b / 2) * px - i * 2, a * px + i * 4, b * px + i * 4); } g.globalAlpha = 1; g.drawImage(c, (-a / 2) * px, (-b / 2) * px, a * px, b * px); });
+  const [w, h] = larger(KILIM.sheet, by), px = 74, straw = woven(twos(170 * by), twos(122 * by), (x, y) => ((x + y * 2) % 6 < 3 ? '#b99a68' : '#a68657'), 0.2, 5);
+  return sheet(w * px, h * px, (g, Wd, Ht) => { g.drawImage(straw, 0, 0, Wd, Ht); g.translate(Wd / 2, Ht / 2); g.rotate(KILIM.turn); const [a, b] = larger(KILIM.top, by); g.fillStyle = 'rgba(30,18,8,0.30)'; for (let i = 1; i < 7; i++) { g.globalAlpha = 0.25; g.fillRect((-a / 2) * px - i * 2, (-b / 2) * px - i * 2, a * px + i * 4, b * px + i * 4); } g.globalAlpha = 1; g.drawImage(c, (-a / 2) * px, (-b / 2) * px, a * px, b * px); });
 }
 export const HANGING = [4.6, 4.4];
 // Hills, and a moon over them, in thick wool.

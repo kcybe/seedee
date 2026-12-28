@@ -3,12 +3,14 @@ import * as THREE from 'three';
 import { stuff } from '../stuff.js';
 import { CLAYS, WOODS, hue, isColour, wood } from '../tints.js';
 import { bulb } from './first.js';
+import { kept } from '../prints.js';
+import { larger } from '../shape.js';
 import * as seats from './classic_seats.js';
 import * as things from './classic_things.js';
 import * as own from './classic_stuff.js';
 
 const lazy = (f) => { const kept = {}; return (t) => (kept[t] ??= f(t)); };
-const tartans = lazy(own.tartan), fans = lazy(own.fans), cows = lazy(own.cow), rings = lazy(() => own.rings());
+const tartans = kept(own.tartan), fans = kept(own.fans), cows = kept(own.cow), rings = lazy(() => own.rings());
 const HIDES = { oxblood: ['Oxblood', '#4d1814'], cognac: ['Cognac', '#74401f'], bottle: ['Bottle green', '#1c3527'], black: ['Black', '#1d1a19'] };
 const hide = (t) => ({ leather: stuff.leather(hue(HIDES, t)), cord: stuff.cord(hue(HIDES, t)), wood: stuff.walnut('#3a2114', 0.5), brass: stuff.brass('#b98a48'), dark: stuff.painted('#0e0a08', 0.9) });
 const VELVETS = { emerald: ['Emerald', '#0f4a3c'], blush: ['Blush', '#b97b6c'], midnight: ['Midnight', '#1b2545'], gold: ['Gold', '#a67828'] };
@@ -24,7 +26,7 @@ const glowing = (h) => { const c = new THREE.Color(h); return c.multiplyScalar(0
 const TWEEDS = { red: ['Red', '#7d1d1a'], green: ['Green', '#27432f'], grey: ['Grey', '#5c5e60'], oat: ['Oat', '#cdbb9a'] };
 const FANS = { midnight: VELVETS.midnight, emerald: VELVETS.emerald, black: ['Black', '#141314'], blush: VELVETS.blush };
 const COWS = { brown: ['Brown and white', '#5d3620'], black: ['Black and white', '#1c1a1a'], tan: ['Tan and white', '#b98b5c'], plain: ['Plain brown', '#7a5a3e'] };
-const lying = (kind, print, tints, more) => ({ kind: 'rug', any: true, floor: true, lies: true, size: things.LAID[kind], high: 0.4, make: things[kind], tints, stuff: (t) => ({ rug: stuff.rug(print(t), things.LAID[kind]), fringe: stuff.linen('#cdbd9d') }), ...more });
+const lying = (kind, print, tints, more) => ({ kind: 'rug', any: true, floor: true, lies: true, size: things.LAID[kind], high: 0.4, make: things[kind], tints, stuff: (t, lit, map, by) => ({ rug: stuff.rug(print(t, by), larger(things.LAID[kind], by)), fringe: stuff.linen('#cdbd9d') }), ...more });
 const dark = () => stuff.painted('#0e0a08', 0.9);
 
 export const PIECES = {
@@ -45,7 +47,7 @@ export const PIECES = {
   snowshoes: { name: 'Snowshoes', also: ['snow', 'sport', 'hiking'], kind: 'wall', style: 'cabin', wall: true, size: [5.4, 8.4], make: things.snowshoes, tints: { ash: ['Ash', '#b98a55'], dark: ['Dark', '#6b4026'] }, stuff: (t) => ({ wood: t === 'dark' ? stuff.walnut('#7a4d30', 0.3) : stuff.oak('#c08d56'), gut: stuff.cord('#d9c49a'), strap: stuff.leather('#5a3018') }) },
   woodround: { name: 'Slice of a tree', also: ['wood', 'log', 'trunk', 'wall art'], kind: 'wall', style: 'cabin', any: true, wall: true, size: [5.2, 5.2], make: things.woodround, tints: { oak: ['Oak bark', '#4f3b2c'], birch: ['Birch', '#d9d2c4'] }, stuff: (t) => ({ print: stuff.print(rings('oak'), [own.YEARS.r * 2.16, own.YEARS.r * 2.16]), bark: stuff.clay(isColour(t) ? t : { oak: '#4f3b2c', birch: '#d9d2c4' }[t]) }) },
   plaid: lying('plaid', tartans, TWEEDS, { name: 'Plaid rug', also: ['carpet', 'tartan', 'checked', 'wool'], style: 'cabin' }),
-  hiderug: { kind: 'rug', name: 'Cowhide', also: ['carpet', 'rug', 'cow', 'fur', 'skin', 'animal', 'leather'], style: 'cabin', any: true, floor: true, lies: true, size: things.LAID.hide, high: 0.3, make: things.hiderug, tints: COWS, stuff: (t) => ({ rug: stuff.rug(cows(t), things.LAID.hide) }) },
+  hiderug: { kind: 'rug', name: 'Cowhide', also: ['carpet', 'rug', 'cow', 'fur', 'skin', 'animal', 'leather'], style: 'cabin', any: true, floor: true, lies: true, size: things.LAID.hide, high: 0.3, make: things.hiderug, tints: COWS, stuff: (t, lit, map, by) => ({ rug: stuff.rug(cows(t, by), larger(things.LAID.hide, by)) }) },
 
   scallop: { name: 'Scalloped chair', also: ['armchair', 'shell', 'velvet'], part: 'Armchairs', kind: 'seat', style: 'deco', any: true, floor: true, size: [8.6, 8.2], high: 9.2, make: seats.shellchair, tints: VELVETS, stuff: (t) => ({ cloth: stuff.velvet(hue(VELVETS, t)), cord: stuff.velvet(hue(VELVETS, t)), brass: stuff.brass(), dark: dark() }) },
   marbletable: { name: 'Marble table', also: ['side table', 'stone', 'round'], kind: 'table', style: 'deco', any: true, floor: true, size: [4.9, 4.9], round: true, high: 4.75, top: 4.75, make: things.marbletable, tints: MARBLES, stuff: (t) => ({ marble: stone(t), brass: stuff.brass() }) },

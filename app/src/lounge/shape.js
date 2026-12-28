@@ -36,6 +36,8 @@ export function sparing(w, h, [bl, br, tr, tl], { c = 5, x = 6, y = x } = {}, so
   corner(-W + bl, -H + bl, bl, PI); side(x, [-W + bl, -H], [W - br, -H]); corner(W - br, -H + br, br, 1.5 * PI); side(y, [W, -H + br], [W, H - tr]);
   corner(W - tr, H - tr, tr, 0); side(x, [W - tr, H], [-W + tl, H]); corner(-W + tl, H - tl, tl, PI / 2); side(y, [-W, H - tl], [-W, -H + bl]); return Object.assign(pts, { sparing: true });
 }
+// A size `by` times as big, and a number of parts that has two halves.
+export const larger = (size, by = 1) => size.map((v) => v * by), twos = (v) => 2 * Math.round(v / 2);
 export const ellipse = (a, b, n = 64) => Array.from({ length: n }, (_, i) => [a * cos((i / n) * 2 * PI), b * sin((i / n) * 2 * PI)]);
 function inset(pts, d) {
   const N = pts.length;

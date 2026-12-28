@@ -1,4 +1,5 @@
 // Calm and light: the white studio, the tearoom, the house of the fifties and the loft.
+import { larger } from '../shape.js';
 import { stuff } from '../stuff.js';
 import { CLAYS, LEATHERS, WOODS, hue, wood } from '../tints.js';
 import { bulb } from './first.js';
@@ -38,7 +39,7 @@ export const PIECES = {
   // ---------- the tearoom ----------
   lowtable: floor('table', 'Low table', [12.4, 7], 3.4, tea.lowtable, WOODS_, (t) => ({ wood: wood(t), wedge: stuff.painted(t === 'black' ? '#8a6a48' : '#4a2f1f', 0.6) }), { any: true, top: 3.42 }),
   floorchair: floor('seat', 'Floor chair', [4.8, 6.4], 4.9, tea.floorchair, INDIGO, (t) => ({ wood: stuff.oak('#cfa673'), woodedge: stuff.oak('#a87c4c'), cloth: stuff.linen(hue(INDIGO, t)) }), any),
-  tatami: floor('rug', 'Tatami', tea.MATS, 0.32, tea.tatami, { green: ['Green', '#b9b083'], straw: ['Straw', '#cdb27c'], ash: ['Ash', '#b8b1a1'] }, (t) => ({ rug: stuff.rug(prints.mats(t), tea.MATS, false) }), { lies: true }),
+  tatami: floor('rug', 'Tatami', tea.MATS, 0.32, tea.tatami, { green: ['Green', '#b9b083'], straw: ['Straw', '#cdb27c'], ash: ['Ash', '#b8b1a1'] }, (t, lit, map, by) => ({ rug: stuff.rug(prints.mats(t, by), larger(tea.MATS, by), false) }), { lies: true }),
   andon: floor('light', 'Standing lantern', [3.3, 3.3], 8.6, tea.andon, { oak: WOODS.oak, walnut: WOODS.walnut, black: WOODS.black }, (t, lit) => ({ wood: wood(t), shade: stuff.shade('#f4ebd8', lit, { bulb: 4.4, reach: 3.2, power: 0.8, ribs: true, warm: '#ffc68c' }), bulb: bulb(lit) }), { any: true, lamp: { at: [0, 4.6, 0], power: 135, up: -2, down: -2, reach: 2.4 } }),
   screen: floor('thing', 'Slatted screen', [14.2, 2.2], 15.4, tea.screen, WOODS_, (t) => ({ wood: wood(t), brass: stuff.brass() }), any),
   bonsai: floor('plant', 'Bonsai', [4.6, 2.6], 5.2, tea.bonsai, { ink: CLAYS.ink, terracotta: CLAYS.terracotta, white: CLAYS.white, moss: ['Moss', '#5d6b4a'] }, (t) => ({ body: stuff.glazed(hue({ ...CLAYS, moss: ['', '#5d6b4a'] }, t)), soil: stuff.wool('#4a5a2c'), bark: stuff.clay('#6b5140'), leaf: stuff.leaf('#3a6236', '#8fae5c'), heart: stuff.wool('#2d4a2a') }), { any: true, tops: true }),
@@ -50,7 +51,7 @@ export const PIECES = {
   coffeetable: floor('table', 'Coffee table', [13, 5.8], 4.1, fifties.coffeetable, WOODS, (t) => ({ wood: wood(t), brass: stuff.brass(), discs: stuff.inked() }), { any: true, top: 4.1 }),
   starlamp: floor('light', 'Star lamp', [7.2, 7.2], 6.8, fifties.starlamp, { brass: METALS.brass, chrome: METALS.chrome, black: METALS.black }, (t, lit) => ({ brass: metal(t), dark: black(), bulb: bulb(lit) }), { ...round, hangs: 16.4, lamp: { at: [0, 0, 0], power: 230, up: -2, down: -2, reach: 3.4 } }),
   starclock: { name: 'Star clock', kind: 'wall', any: true, wall: true, size: [fifties.STAR, fifties.STAR], make: fifties.starclock, tints: WOODS, stuff: (t) => ({ wood: wood(t), brass: stuff.brass(), face: enamel(t === 'white' ? '#2a2c30' : '#efe9dc'), dark: t === 'white' ? stuff.painted('#efe9dc') : black() }) },
-  atomrug: floor('rug', 'Wool rug', fifties.ATOM, 0.4, fifties.atomrug, { mustard: ['Mustard', '#c98f2b'], teal: ['Teal', '#2d5558'], charcoal: ['Charcoal', '#34363a'] }, (t) => ({ rug: stuff.rug(prints.atoms(t), fifties.ATOM, true) }), { lies: true }),
+  atomrug: floor('rug', 'Wool rug', fifties.ATOM, 0.4, fifties.atomrug, { mustard: ['Mustard', '#c98f2b'], teal: ['Teal', '#2d5558'], charcoal: ['Charcoal', '#34363a'] }, (t, lit, map, by) => ({ rug: stuff.rug(prints.atoms(t, by), larger(fifties.ATOM, by), true) }), { lies: true }),
   rubberplant: floor('plant', 'Rubber plant', [4.2, 4.2], 12.8, fifties.rubberplant, CLAYS_, (t) => ({ body: stuff.glazed(hue(CLAYS, t)), wood: stuff.walnut('#76482b', 0.3), soil: stuff.soil(), bud: stuff.leaf('#8f2f2a', '#c25a48'), leaf: stuff.leaf('#1c4128', '#5e8a4a') }), { ...any, ...round }),
 
   // ---------- the loft ----------

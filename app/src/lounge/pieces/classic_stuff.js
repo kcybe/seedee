@@ -1,7 +1,7 @@
 // What only these pieces are made of: glass, marble, a mirror and a fire. And what is woven or cut for them.
 import * as THREE from 'three';
 import { clock, made } from '../stuff.js';
-import { noise } from '../shape.js';
+import { noise, twos } from '../shape.js';
 import { woven } from '../prints.js';
 const { PI, sin, cos, abs, max, min, hypot, floor, atan2 } = Math;
 
@@ -53,27 +53,28 @@ const toward = (a, b, t) => `#${new THREE.Color(a).lerp(new THREE.Color(b), t).g
 
 // ---------- woven ----------
 const TARTANS = { red: ['#7d1d1a', '#1b2a26', '#d9b45c', '#e8dec8'], green: ['#27432f', '#16222b', '#b9462f', '#d9c48a'], grey: ['#5c5e60', '#26282b', '#b5482f', '#d9d6ce'], oat: ['#cdbb9a', '#5d4634', '#8c3a2a', '#f0e8d6'] };
-export const tartan = (t) => {
+export const tartan = (t, by = 1) => {
   const [base, dark, line, pale] = TARTANS[t] ?? [t, toward(t, '#0c1014', 0.72), toward(t, '#ffffff', 0.35), '#ece2cd'], sett = [];
   for (const [k, n] of [[base, 13], [pale, 1], [base, 13], [dark, 4], [base, 2], [dark, 12], [line, 2], [dark, 12], [base, 2], [dark, 4]]) for (let i = 0; i < n; i++) sett.push(k);
-  return woven(270, 180, (x, y) => ((x + y) % 4 < 2 ? sett[x % sett.length] : sett[y % sett.length]), 0.10, 4);
+  return woven(twos(270 * by), twos(180 * by), (x, y) => ((x + y) % 4 < 2 ? sett[x % sett.length] : sett[y % sett.length]), 0.10, 4);
 };
 // Fans that lie over each other like the scales of a fish, drawn in gold.
 const FANS = { midnight: ['#1c2a5c', '#cda257'], emerald: ['#0f3a32', '#cfa659'], black: ['#141314', '#c9a562'], blush: ['#c79a8a', '#f3e6d2'] };
-export const fans = (t) => { const [field, gold] = FANS[t] ?? [t, '#d3ab62'], alt = toward(field, '#000000', 0.3); return canvas(1280, 880, (g) => {
-  g.fillStyle = field; g.fillRect(0, 0, 1280, 880); const R = 80; g.save(); g.beginPath(); g.rect(62, 62, 1156, 756); g.clip();
-  for (let j = 0, y = 20; y < 960; j++, y += R / 2) for (let x = 62 - (j % 2 ? R : 0) + 0.3; x < 1330; x += 2 * R) {
+export const fans = (t, by = 1) => { const [field, gold] = FANS[t] ?? [t, '#d3ab62'], alt = toward(field, '#000000', 0.3), W = twos(1280 * by), H = twos(880 * by); return canvas(W, H, (g) => {
+  // as many whole fans as go into the other sizes; the first one there was keeps its sliver of an eighth
+  g.fillStyle = field; g.fillRect(0, 0, W, H); const R = by === 1 ? 80 : (W - 124) / 2 / Math.round((W - 124) / 160); g.save(); g.beginPath(); g.rect(62, 62, W - 124, H - 124); g.clip();
+  for (let j = 0, y = 20; y < H + 80; j++, y += R / 2) for (let x = 62 - (j % 2 ? R : 0) + 0.3; x < W + 50; x += 2 * R) {
     g.beginPath(); g.arc(x, y, R, 0, 2 * PI); g.fillStyle = field; g.fill(); g.strokeStyle = gold; g.lineWidth = 5; g.stroke(); g.beginPath(); g.arc(x, y, R * 0.86, 0, 2 * PI); g.lineWidth = 1.8; g.stroke();
     g.beginPath(); g.arc(x, y, R * 0.80, 0, 2 * PI); g.fillStyle = alt; g.fill(); g.lineWidth = 2.6; for (let i = 0; i <= 8; i++) { const a = -PI / 2 + (i / 8 - 0.5) * PI * 0.94; g.beginPath(); g.moveTo(x + cos(a) * R * 0.3, y + sin(a) * R * 0.3); g.lineTo(x + cos(a) * R * 0.79, y + sin(a) * R * 0.79); g.stroke(); }
     g.beginPath(); g.arc(x, y, R * 0.3, 0, 2 * PI); g.fillStyle = gold; g.fill();
   }
-  g.restore(); g.strokeStyle = gold; g.lineWidth = 7; g.strokeRect(58, 58, 1164, 764); g.lineWidth = 2.5; g.strokeRect(44, 44, 1192, 792); g.fillStyle = alt; for (const [x, y, w, h] of [[0, 0, 1280, 26], [0, 854, 1280, 26], [0, 0, 26, 880], [1254, 0, 26, 880]]) g.fillRect(x, y, w, h);
-  const d = g.getImageData(0, 0, 1280, 880), p = d.data; for (let y = 0; y < 880; y++) for (let x = 0; x < 1280; x++) { const o = (y * 1280 + x) * 4, k = (x % 4 === 3 ? 0.90 : 1) * (y % 4 === 3 ? 0.86 : 1) * (0.94 + 0.12 * abs(sin((x >> 2) * 12.9898 + (y >> 2) * 78.233) * 43758.5453 % 1)); p[o] *= k; p[o + 1] *= k; p[o + 2] *= k; } g.putImageData(d, 0, 0);
+  g.restore(); g.strokeStyle = gold; g.lineWidth = 7; g.strokeRect(58, 58, W - 116, H - 116); g.lineWidth = 2.5; g.strokeRect(44, 44, W - 88, H - 88); g.fillStyle = alt; for (const [x, y, w, h] of [[0, 0, W, 26], [0, H - 26, W, 26], [0, 0, 26, H], [W - 26, 0, 26, H]]) g.fillRect(x, y, w, h);
+  const d = g.getImageData(0, 0, W, H), p = d.data, wool = new Float64Array((W >> 2) + 1); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { if (y % 4 === 0 && x % 4 === 0) wool[x >> 2] = 0.94 + 0.12 * abs(sin((x >> 2) * 12.9898 + (y >> 2) * 78.233) * 43758.5453 % 1); const o = (y * W + x) * 4, k = (x % 4 === 3 ? 0.90 : 1) * (y % 4 === 3 ? 0.86 : 1) * wool[x >> 2]; p[o] *= k; p[o + 1] *= k; p[o + 2] *= k; } g.putImageData(d, 0, 0);
 }); };
 // The hide of a cow: patches with soft, hairy edges.
 const COWS = { brown: ['#5d3620', '#e6d9c3'], black: ['#1c1a1a', '#e9e4da'], tan: ['#b98b5c', '#efe4cf'], plain: ['#7a5a3e', '#6a4a30'] };
-export const cow = (t) => { const [a, b] = (COWS[t] ?? [t, '#e9e0d0']).map((h) => new THREE.Color(h).convertLinearToSRGB().toArray()); return canvas(448, 392, (g) => { const d = g.createImageData(448, 392); for (let y = 0; y < 392; y++) for (let x = 0; x < 448; x++) {
-  const X = x / 448 - 0.5, Y = y / 392 - 0.5, hair = 0.10 * noise(x * 0.5, y * 0.07, 4), n = noise(X * 5.2, Y * 4.6, 7.3) + 0.45 * noise(X * 11, Y * 10, 2) + hair - 0.55 * (1 - min(1, abs(X) * 7)) + 0.02, k = min(1, max(0, n * 6 + 0.5)), v = 0.90 + 0.10 * noise(x * 0.7, y * 0.13, 1) - 0.16 * max(0, 1 - abs(X) * 30), o = (y * 448 + x) * 4; for (let i = 0; i < 3; i++) d.data[o + i] = 255 * v * (a[i] * (1 - k) + b[i] * k); d.data[o + 3] = 255; } g.putImageData(d, 0, 0); }); };
+export const cow = (t, by = 1) => { const fine = by > 1 ? 0.75 : 1, W = twos(448 * by * fine), H = twos(392 * by * fine); /* hair is soft, and slow to draw */ const [a, b] = (COWS[t] ?? [t, '#e9e0d0']).map((h) => new THREE.Color(h).convertLinearToSRGB().toArray()); return canvas(W, H, (g) => { const d = g.createImageData(W, H); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+  const X = x / W - 0.5, Y = y / H - 0.5, x_ = x / fine, y_ = y / fine, hair = 0.10 * noise(x_ * 0.5, y_ * 0.07, 4), n = noise(X * 5.2, Y * 4.6, 7.3) + 0.45 * noise(X * 11, Y * 10, 2) + hair - 0.55 * (1 - min(1, abs(X) * 7)) + 0.02, k = min(1, max(0, n * 6 + 0.5)), v = 0.90 + 0.10 * noise(x_ * 0.7, y_ * 0.13, 1) - 0.16 * max(0, 1 - abs(X) * 30), o = (y * W + x) * 4; for (let i = 0; i < 3; i++) d.data[o + i] = 255 * v * (a[i] * (1 - k) + b[i] * k); d.data[o + 3] = 255; } g.putImageData(d, 0, 0); }); };
 // A tree, sawn through: a ring for each year, wide in good ones, and the cracks it got when it dried.
 export const YEARS = { r: 2.36 };
 export const rings = (heart = '#a5703f', sap = '#dcb988') => canvas(512, 512, (g) => {

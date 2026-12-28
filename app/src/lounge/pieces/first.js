@@ -1,5 +1,6 @@
 // What the first lounges are furnished with.
 import * as THREE from 'three';
+import { larger } from '../shape.js';
 import { stuff } from '../stuff.js';
 import * as chairs from './chairs.js';
 import * as things from './things.js';
@@ -8,8 +9,8 @@ import { CLAYS, CLOTHS, LEATHERS, WOODS, hue, wood } from '../tints.js';
 
 const pillow = { petrol: '#c98a3f', rust: '#e0cfae', oat: '#8a4a34', plum: '#c08a55', moss: '#d9c9a4' };
 const lazy = (f) => { const kept = {}; return (t) => (kept[t] ??= f(t)); };
-const rugPrint = { persian: lazy(prints.persian), stripes: lazy(prints.stripes), round: lazy(prints.round_) }, posters = lazy(prints.posterTexture);
-const rug = (kind, tints, more) => ({ kind: 'rug', floor: true, lies: true, size: things.RUGS[kind], high: 0.4, make: things[kind], tints, stuff: (t) => ({ rug: stuff.rug(rugPrint[kind](t), things.RUGS[kind], kind === 'round'), fringe: stuff.linen('#d8c8a6') }), ...more });
+const rugPrint = { persian: prints.kept(prints.persian), stripes: prints.kept(prints.stripes), round: prints.kept(prints.round_) }, posters = lazy(prints.posterTexture);
+const rug = (kind, tints, more) => ({ kind: 'rug', floor: true, lies: true, size: things.RUGS[kind], high: 0.4, make: things[kind], tints, stuff: (t, lit, map, by) => ({ rug: stuff.rug(rugPrint[kind](t, by), larger(things.RUGS[kind], by), kind === 'round'), fringe: stuff.linen('#d8c8a6') }), ...more });
 
 export const PIECES = {
   armchair: { name: 'Leather armchair', also: ['easy chair', 'club chair'], part: 'Armchairs', kind: 'seat', any: true, floor: true, size: [9.0, 9.2], high: 8.3, make: chairs.armchair, tints: LEATHERS, stuff: (t) => ({ leather: stuff.leather(hue(LEATHERS, t)), cord: stuff.cord(hue(LEATHERS, t)), wood: stuff.walnut('#4a2d1c'), brass: stuff.brass(), dark: stuff.painted('#120d0a', 0.9) }) },

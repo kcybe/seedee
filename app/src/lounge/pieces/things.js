@@ -1,7 +1,7 @@
 // The rest of a room: lamps, tables, plants, what hangs on the wall and what lies on the floor.
 import * as THREE from 'three';
-import { Piece, V, cord, ellipse, lathe, leg, noise, pad, slab, sparing } from '../shape.js';
-const { PI, sin, cos, abs, max, min, exp, hypot } = Math;
+import { Piece, V, cord, ellipse, larger, lathe, leg, noise, pad, slab, sparing, twos } from '../shape.js';
+const { PI, sin, cos, abs, max, min, exp, hypot, sqrt } = Math;
 const clamp = (v, a = 0, b = 1) => min(b, max(a, v));
 const chance = (seed) => () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
 
@@ -129,14 +129,14 @@ export function poster() {
 
 // ---------- on the floor ----------
 export const RUGS = { persian: [17, 11.4], stripes: [15.5, 10], round: [12, 12] };
-function flat(kind) {
-  const c = new Piece(), [w, d] = RUGS[kind], thick = kind === 'round' ? 0.42 : 0.15, o = kind === 'round' ? ellipse(w / 2, d / 2, 72) : sparing(w, d, [0.12, 0.12, 0.12, 0.12], { c: 1, x: 26, y: 18 });
+function flat(kind, by = 1) {
+  const c = new Piece(), [w, d] = larger(RUGS[kind], by), thick = kind === 'round' ? 0.42 : 0.15, o = kind === 'round' ? ellipse(w / 2, d / 2, twos(72 * sqrt(by))) : sparing(w, d, [0.12, 0.12, 0.12, 0.12], { c: 1, x: twos(26 * by), y: twos(18 * by) });
   const g = pad(o, thick, { r: thick * 0.7, rb: 0.02, crown: 0, back: 0, faces: 5, mids: 1, arc: 3, open: true, bend(p, k) { const e = k.s > 0.9 ? 1 : 0; p.z += (k.side >= 0 ? 0.03 * noise(p.x * 0.4, p.y * 0.4, 2) : 0); p.x += 0.05 * e * noise(p.y * 0.7, 3, 1); p.y += 0.05 * e * noise(p.x * 0.6, 7, 1); }, mark: () => [0, 0] });
   c.add('rug', g, { at: [0, thick / 2 + 0.01, 0], turn: [-PI / 2, 0, 0] });
   if (kind !== 'round') { const r = chance(5); for (const s of [-1, 1]) for (let z = -d / 2 + 0.12; z < d / 2 - 0.05; z += 0.17) { const x = s * w / 2, l = 0.62 + 0.14 * r(), a = (r() - 0.5) * 0.24; c.add('fringe', cord([[x - s * 0.05, 0.1, z], [x + s * l * 0.5, 0.07, z + a * 0.3], [x + s * l, 0.03, z + a]], 0.032, 4, 2)); } }
   return c.done();
 }
-export const persian = () => flat('persian'), stripes = () => flat('stripes'), round = () => flat('round');
+export const persian = (by) => flat('persian', by), stripes = (by) => flat('stripes', by), round = (by) => flat('round', by);
 
 // ---------- the sideboard, which carries the player ----------
 // Round in front, and with a back nobody sees.
