@@ -1,7 +1,7 @@
 // How a lounge is written down, the furnished rooms, and what every piece has to keep to. Nothing is drawn here.
-import test from 'node:test'; import assert from 'node:assert/strict';
+import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
 import { LAMPS, LEDGE, MOST, PLACES, cellAt, findPlace, firstTrouble, hookAt, indoors, lampsIn, readRoom, standing, trouble } from '../src/lounge/doc.js';
-import { FLOORS, WALLS } from '../src/lounge/finishes.js'; import { KINDS, PIECES, shapeOf } from '../src/lounge/pieces.js'; import { stock } from '../src/lounge/records.js'; import { ROOMS, begin } from '../src/lounge/rooms.js'; import { SHELLS } from '../src/lounge/shells.js'; import { isColour, tintFor } from '../src/lounge/tints.js';
+import { Box3 } from 'three'; import { FLOORS, WALLS } from '../src/lounge/finishes.js'; import { KINDS, PIECES, shapeOf } from '../src/lounge/pieces.js'; import { stock } from '../src/lounge/records.js'; import { ROOMS, begin } from '../src/lounge/rooms.js'; import { SHELLS } from '../src/lounge/shells.js'; import { isColour, tintFor } from '../src/lounge/tints.js';
 
 const DISCS = Array.from({ length: 30 }, (_, i) => ({ id: `disc-${i}`, title: `Record ${i}`, artist: 'Nobody', theme: {} })), ids = DISCS.map((d) => d.id); stock(DISCS, () => {});
 const room = (more = {}) => ({ v: 1, look: SHELLS.studio.look, shell: 'studio', board: { place: 'left', tint: Object.keys(PIECES.sideboard.tints)[0] }, things: [], wall: [], ledge: [], ...more }), chair = { is: 'armchair', at: [9, 6], turn: 1, tint: 'cognac' };
@@ -39,7 +39,7 @@ test('every furnished room can be read, is complete, and nothing in it stands in
   }
 });
 test('no two pieces go by the same key or the same name', async () => {
-  const keys = []; for (const family of ['first', 'classic', 'modern', 'loud']) keys.push(...Object.keys((await import(`../src/lounge/pieces/${family}.js`)).PIECES)); const names = keys.map((k) => PIECES[k].name), twice = (all) => all.filter((x, i) => all.indexOf(x) !== i);
+  const keys = []; for (const family of ['first', 'classic', 'modern', 'loud', 'toys']) keys.push(...Object.keys((await import(`../src/lounge/pieces/${family}.js`)).PIECES)); const names = keys.map((k) => PIECES[k].name), twice = (all) => all.filter((x, i) => all.indexOf(x) !== i);
   assert.deepEqual(twice(keys), [], 'the later one would take the place of the earlier'); assert.deepEqual(twice(names), []);
 });
 test('each kind of light has places for the sideboard, and one can move from any to any other', () => {
@@ -63,4 +63,24 @@ for (const [is, d] of Object.entries(PIECES)) test(`the piece ${is}`, (c) => {
   for (const [slot, g] of Object.entries(shape)) { assert.ok(g.index, `${slot} has an index`); tris += g.index.count / 3; g.computeBoundingBox(); for (const [i, k] of ['x', 'y', 'z'].entries()) { lo[i] = Math.min(lo[i], g.boundingBox.min[k]); hi[i] = Math.max(hi[i], g.boundingBox.max[k]); } }
   const [most, many] = limits(is, d); assert.ok([...lo, ...hi].every(Number.isFinite), 'its shape has no holes in the numbers'); assert.ok(tris <= most, `${tris} triangles, ${most} at most`); assert.ok(Object.keys(shape).length <= many, `${Object.keys(shape).length} materials`);
   if (d.floor && !d.hangs) assert.ok(lo[1] > -0.6, `it reaches ${lo[1].toFixed(2)} into the floor`); if (ms > 40) c.diagnostic(`${is} took ${ms.toFixed(0)} ms to build`);
+});
+
+const TABLES = Object.entries(PIECES).filter(([, d]) => d.top && !d.fixed), SMALL = Object.entries(PIECES).filter(([, d]) => d.tops), bounds = (is) => Object.values(shapeOf(is)).reduce((b, g) => { g.computeBoundingBox(); return b.union(g.boundingBox); }, new Box3());
+test('whatever stands on tables finds room on every one of them, and on the sideboard', () => {
+  assert.ok(TABLES.length > 5 && SMALL.length > 20); const at = [7, 6], base = readRoom(room());
+  for (const [is, d] of SMALL) {
+    const t = { is, at: [5, 1], turn: 0, tint: tintFor(d) }, on = standing(base, t); assert.equal(on.of, base.board, is); assert.equal(on.y, PIECES.sideboard.top); assert.equal(trouble({ ...base, things: [t] }, t), null, is);
+    for (const [table, T] of TABLES) for (let turn = 0; turn < 8; turn++) { const b = { is: table, at: [...at], turn: 0 }, u = { is, at: [...at], turn }, doc = { ...base, things: [b, u] }; assert.deepEqual([standing(doc, u).of, standing(doc, u).y], [b, T.top], `${is} on ${table}`); assert.equal(trouble(doc, u), null, `${is} on ${table}`); }
+  }
+});
+test('a toy is as small as it says, stands on its table and leaves some of it, whichever way it is turned', () => {
+  const toys = SMALL.filter(([, d]) => d.kind === 'toy'), least = Math.min(PIECES.sideboard.size[1], ...TABLES.map(([, d]) => Math.min(...d.size))); assert.ok(toys.length >= 14); assert.equal(Object.values(PIECES).filter((d) => d.kind === 'toy').length, toys.length, 'all of them stand on tables');
+  for (const [is, d] of toys) {
+    const { min, max } = bounds(is), [w, l] = d.size, wide = 2 * Math.max(-min.x, max.x), long = 2 * Math.max(-min.z, max.z); assert.ok(Math.abs(min.y) < 0.03, `${is} stands ${min.y.toFixed(3)} over the table`); assert.ok(Math.abs(max.y - d.high) < 0.06, `${is} is ${max.y.toFixed(2)} high`); assert.ok(d.high <= 3, is);
+    if (d.round) assert.ok(Math.abs(Math.max(wide, long) - w) < 0.06, `${is} is ${Math.max(wide, long).toFixed(2)} across`); else assert.ok(Math.abs(wide - w) < 0.06 && Math.abs(long - l) < 0.06, `${is} is ${wide.toFixed(2)} by ${long.toFixed(2)}`);
+    assert.ok(Math.max(w, l) <= 2.65 && (d.round ? w : Math.hypot(w, l)) < least - 0.5, `${is} is too large for the smallest table`);
+  }
+});
+test('everything one can choose for a room has its small picture', () => {
+  const there = fs.readdirSync(new URL('../src/lounge/small/', import.meta.url)).sort(); assert.deepEqual(there, [...Object.keys(PIECES).filter((is) => !PIECES[is].fixed), ...Object.entries({ room: ROOMS, light: SHELLS, wall: WALLS, floor: FLOORS }).flatMap(([of, all]) => Object.keys(all).map((k) => `${of}-${k}`))].map((n) => `${n}.webp`).sort());
 });

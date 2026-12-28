@@ -3,7 +3,7 @@ export const ROOMS = {
   pop: { name: 'Pop', style: 'pop', line: 'Every colour, and a cactus', room: { v: 1, look: 'studio', shell: 'studio', finish: { wall: ['plaster', '#f0b6bd'], floor: ['checks', '#e58a9c'] }, board: { place: 'left', tint: 'white' },
     things: [
       { is: 'popsofa', at: [10, 2], turn: 0, tint: 'poolside' }, { is: 'blobchair', at: [6, 7], turn: 1, tint: 'butter' }, { is: 'stacktable', at: [10, 6], turn: 0, tint: 'primary' },
-      { is: 'mushroomlamp', at: [2, 6], turn: 0, tint: 'tangerine' }, { is: 'cactus', at: [12, 6], turn: 2, tint: 'green' },
+      { is: 'mushroomlamp', at: [2, 6], turn: 0, tint: 'tangerine' }, { is: 'cactus', at: [12, 6], turn: 2, tint: 'green' }, { is: 'duck', at: [5, 1], turn: 1, tint: 'yellow' },
     ],
     wall: [{ is: 'smile', at: [21, 14], tint: 'sunny' }, { is: 'wavymirror', at: [28, 14], tint: 'lilac' }],
     ledge: 15 } },
@@ -24,7 +24,7 @@ export const ROOMS = {
   boho: { name: 'Boho', style: 'boho', line: 'Cane, wool and too many plants', room: { v: 1, look: 'daylight', shell: 'daylight', finish: { wall: ['plaster', '#e9d9c2'], floor: ['boards', '#a9774a'] }, board: { place: 'left', tint: 'oak' },
     things: [
       { is: 'kilim', at: [7, 7], turn: 0, tint: 'madder' }, { is: 'peacock', at: [9, 5], turn: 1, tint: 'terracotta' }, { is: 'pouf', at: [6, 7], turn: 0, tint: 'cognac' },
-      { is: 'figtree', at: [11, 2], turn: 0, tint: 'terracotta' }, { is: 'pots', at: [2, 6], turn: 0, tint: 'terracotta' }, { is: 'trailing', at: [1, 5], turn: 0, tint: 'white' }, { is: 'guitar', at: [7, 3], turn: 0, tint: 'spruce' },
+      { is: 'figtree', at: [11, 2], turn: 0, tint: 'terracotta' }, { is: 'pots', at: [2, 6], turn: 0, tint: 'terracotta' }, { is: 'trailing', at: [1, 5], turn: 0, tint: 'white' }, { is: 'guitar', at: [7, 3], turn: 0, tint: 'spruce' }, { is: 'dolls', at: [5, 1], turn: 0, tint: 'red' },
     ],
     wall: [{ is: 'weaving', at: [21, 14], tint: 'dusk' }, { is: 'fairylights', at: [8, 19], tint: 'warm' }],
     ledge: 15 } },

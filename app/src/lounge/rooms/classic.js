@@ -24,7 +24,7 @@ export const ROOMS = {
   hotelbar: { name: 'Hotel bar', line: 'Velvet shells, marble and a little gold', style: 'deco', room: { v: 1, look: 'walnut', shell: 'parlour', board: { place: 'left', tint: 'black' }, finish: { wall: ['fans', '#b98a80'], floor: ['checks', '#1f1f22'] },
     things: [
       { is: 'fanrug', at: [9, 7], turn: 0, tint: 'black' }, { is: 'scallop', at: [6, 6], turn: 1, tint: 'emerald' }, { is: 'scallop', at: [11, 6], turn: 0, tint: 'emerald' }, { is: 'marbletable', at: [8, 8], turn: 0, tint: 'white' }, { is: 'columnlamp', at: [9, 1], turn: 0, tint: 'black' },
-      { is: 'kentia', at: [12, 1], turn: 0, tint: 'brass' }, { is: 'tablelamp', at: [5, 1], turn: 0, tint: 'white' }, { is: 'barcart', at: [2, 8], turn: 1, tint: 'brass' },
+      { is: 'kentia', at: [12, 1], turn: 0, tint: 'brass' }, { is: 'tablelamp', at: [5, 1], turn: 0, tint: 'white' }, { is: 'barcart', at: [2, 8], turn: 1, tint: 'brass' }, { is: 'musicbox', at: [8, 8], turn: 7, tint: 'black' },
     ],
     wall: [{ is: 'sunburst', at: [19, 15], tint: 'brass' }],
     ledge: 15 } },

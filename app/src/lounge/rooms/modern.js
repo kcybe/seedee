@@ -24,7 +24,7 @@ export const ROOMS = {
   loft: { name: 'Loft', line: 'Brick, tan leather, and the volume up', room: { v: 1, look: 'walnut', shell: 'parlour', board: { place: 'left', tint: 'walnut' }, finish: { wall: ['brick', '#9a5b45'], floor: ['concrete', '#8f8c87'] },
     things: [
       { is: 'loftsofa', at: [9, 4], turn: 0, tint: 'tan' }, { is: 'factorylamp', at: [7, 4], turn: 0, tint: 'black' }, { is: 'tripod', at: [11, 8], turn: 7, tint: 'black' },
-      { is: 'speaker', at: [7, 1], turn: 0, tint: 'walnut' }, { is: 'speaker', at: [12, 1], turn: 0, tint: 'walnut' }, { is: 'stool', at: [4, 6], turn: 0, tint: 'red' }, { is: 'crate', at: [2, 6], turn: 2, tint: 'oak' },
+      { is: 'speaker', at: [7, 1], turn: 0, tint: 'walnut' }, { is: 'speaker', at: [12, 1], turn: 0, tint: 'walnut' }, { is: 'stool', at: [4, 6], turn: 0, tint: 'red' }, { is: 'crate', at: [2, 6], turn: 2, tint: 'oak' }, { is: 'headphones', at: [5, 1], turn: 7, tint: 'cognac' },
     ],
     wall: [{ is: 'bicycle', at: [24, 14], tint: 'cream' }],
     ledge: 15 } },
