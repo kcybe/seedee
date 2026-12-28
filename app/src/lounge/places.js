@@ -191,14 +191,12 @@ const full = (room, t) => (isShelf(t) || t === room.board ? null : isWindow(t) ?
  * The answer is for all that goes along: what stands on it (`on`, as for `carry`), and the records over the sideboard.
  */
 export function trouble(room, t, to, on = riders(room, t)) { return ask(room, t, to, on, on); }
-/** The same, of a thing where it is, and only of itself. */
-export const troubled = (room, t) => ask(room, t, undefined, riders(room, t), []);
 function ask(room, t, to, on, along) {
   const down = !to && t.low; to = to ? { ...t, ...to } : t; const [x, z] = to.at.map(round), no = full(room, t); if (no) return no; if (isShelf(t) && !rows(room)) return null; if (onSide(to)) { const f = wall(room, t, to, SLACK / 2); return f.why(x, z + f.up); }
   const see = look(room, t), top = PIECES[t.is].tops && !down && topAt(see.all, [x, z]); return (top ? surface(room, t, to, SLACK, see, LEAN, top) : floor(room, t, to, SLACK, see, on, LEAN, along)).why(x, z);
 }
 /** The first thing that can't be where it is, and why. Each answers for itself. */
-export function firstTrouble(room) { for (const t of [...room.things, ...room.windows ?? [], ...room.shelf ? [room.shelf] : [], room.board]) { const why = troubled(room, t); if (why) return [t, why]; } return null; }
+export function firstTrouble(room) { for (const t of [...room.things, ...room.windows ?? [], ...room.shelf ? [room.shelf] : [], room.board]) { const why = ask(room, t, undefined, riders(room, t), []); if (why) return [t, why]; } return null; }
 
 /**
  * The nearest place to a wanted one (`to` and `on`, as for `trouble`) where a thing may be, or null if there is none within `far` units. What is in its way pushes it out by the shortest way, so along a

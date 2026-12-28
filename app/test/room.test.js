@@ -62,6 +62,12 @@ suite('a room', (it) => [
     await button(a, 'Decorate').click(); await page.locator('.deco-tiles button').nth(3).click(); await page.getByText('Your room isn’t saved yet. The disk is full.').first().waitFor();
     assert.equal((await saved(s, ada, 'ada')).things.length, 1); a.refuse = false; await page.getByText('Your room is saved').first().waitFor(); assert.equal((await saved(s, ada, 'ada')).things.length, 2); assert.equal(sent.length, 2);
   }),
+  it('is never saved as something that couldn’t be read again', async ({ s, on }) => {
+    const ada = await seen(s, 'Ada'); await furnish(s, ada); const a = await on({ as: ada, at: '/people/ada/room' }), { page } = a, sent = await puts(a); await inside(a); await decorate(a);
+    const keep = (more) => page.evaluate(async (more) => { const { keep } = await import('/src/lib/lounge.ts'), { of, doc } = window.__visit; keep(of, { ...structuredClone(doc), ...more }); }, more);
+    await keep({ things: [{ is: 'armchair', at: [9, 6], turn: 0.5, tint: 'cognac' }] }); await page.getByText('That last change can’t be saved.').first().waitFor(); await page.waitForTimeout(1300); assert.equal(sent.length, 0); assert.deepEqual((await saved(s, ada, 'ada')).things, ROOM.things, 'the last good one is still there');
+    await tile(a, 3); await until(async () => (await many(s, ada, 'ada')) === 2); assert.equal(sent.length, 1, 'and the next good one is saved');
+  }),
   it('that a newer version furnished is shown, but not changed', async ({ s, on }) => {
     const ada = await seen(s, 'Ada'); await furnish(s, ada, { ...ROOM, things: [...ROOM.things, { is: 'hammock', at: [3, 8], turn: 0, tint: 'oak' }] }); const a = await on({ as: ada, at: '/people/ada/room' }), sent = await puts(a); await inside(a);
     assert.deepEqual(await here(a), ['armchair']); await button(a, 'Decorate').click(); await a.page.getByText('A newer Seedee furnished this room.').first().waitFor(); assert.equal(await a.page.locator('.deco-tiles').count(), 0);

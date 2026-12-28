@@ -17,7 +17,7 @@ import { FLOORS, WALLS } from './finishes.js';
 import { WINDOWS } from './windows.js';
 import { ROOM } from './stuff.js';
 import * as old from './grid.js';
-import { LONG, MOST, PANES, degrees, round, sizesOf, standing, topOver, troubled } from './places.js';
+import { LONG, MOST, PANES, degrees, round, sizesOf, standing, topOver } from './places.js';
 import { readLook } from '../lib/looks.ts';
 export * from './places.js';
 
@@ -96,7 +96,7 @@ export function writeRoom(room) {
     const near = (t.side ? WALL : FLOOR).map((at) => [Math.hypot(at[0] * by - x, at[1] * by - y), at]).filter(([d]) => d <= FAR || top).sort((p, q) => p[0] - q[0]).map(([, at]) => at);
     for (const at of truly && t.cell ? [t.cell, ...near] : near) {
       n.at = [...at]; if (truly && !same(oldSpot(doc, n), [x, y]) || !t.side && old.standing(doc, n).of !== shown.get(top)) continue; const no = old.trouble(doc, n);
-      if (no && !(truly && (at === t.cell ? right || !GHOST.includes(no) : troubled(room, t)))) continue; shown.set(t, n); (t.side ? doc.wall : doc.things).push(n); return true;
+      if (no && !(truly && at === t.cell && (right || !GHOST.includes(no)))) continue; shown.set(t, n); (t.side ? doc.wall : doc.things).push(n); return true;
     }
     return false;
   };

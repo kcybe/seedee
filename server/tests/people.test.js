@@ -124,6 +124,8 @@ test('people on a server', { concurrency: 5 }, async (t) => {
       // nor where only a newer app would write one
       await nora('/api/profile/room', put({ ...ROOM, wall: [], things: [{ is: 'stand', at: [1, 1], disc: 'MPREb_okcomp', holds: [secret, 'kid-a'] }], more: { discs: ['loved:1', 'yt:airbag00000', 'rain'] } }));
       const newer = (await page(ada, 'nora')).data.room; assert.deepEqual([newer.things, newer.more], [[{ is: 'stand', at: [1, 1], disc: null, holds: [null, 'kid-a'] }], { discs: [null, null, 'rain'] }]);
+      const side = (disc) => ({ is: 'frame', side: 'left', exact: [9, 14], tint: 'oak', disc }); await nora('/api/profile/room', put({ ...ROOM, more: [side('blue-hour'), side('kid-a'), side(null)] }));
+      assert.deepEqual((await page(ada, 'nora')).data.room.more, [side(null), side('kid-a'), side(null)], 'nor one that came with the app and is gone from the page, on whichever wall');
     }),
 
     it('burned discs are shown one by one, and can be played, found and taken songs from', async ({ people }) => {
