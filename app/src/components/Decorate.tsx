@@ -10,7 +10,7 @@ import { KINDS, PIECES } from '~/lounge/pieces.js';
 import { byId, drawCover } from '~/lounge/records.js';
 import { ROOMS, begin } from '~/lounge/rooms.js';
 import { SHELLS } from '~/lounge/shells.js';
-import { cellAt, cellOf, findCell, firstWrong, hookAt, indoors, placeOf, put, riding, turn, wrong } from '~/lounge/steps.js';
+import { cellAt, cellOf, findCell, firstWrong, hookAt, indoors, placeOf, put, rest, riding, turn, wrong } from '~/lounge/steps.js';
 import { hue, isColour } from '~/lounge/tints.js';
 import { Check, Down, Glass, Left } from './icons';
 import type { Room } from '../../../server/app/types.ts';
@@ -52,7 +52,7 @@ const UNDO = 'M8.5 5L4.5 9l4 4M5 9h9a5 5 0 010 10h-4', REDO = 'M15.5 5l4 4-4 4M1
 class Work {
   past: string[] = []; future: string[] = []; sel: Thing | null = null; clock = 0;
   good: { t: Thing; state: Map<Thing, Thing>; before: string } | null = null; // how it was when what is being moved last stood well
-  grip: { t: Thing; before: string; state?: Map<Thing, Thing>; off: Point; isNew?: boolean; up?: boolean; why?: string | null } | null = null;
+  grip: { t: Thing; before: string; state: Map<Thing, Thing>; off: Point; isNew?: boolean; up?: boolean; why?: string | null } | null = null;
   trial: string | null = null; // how it was before a colour that is still being mixed
   given = '';
   constructor(public doc: Doc, public world: World, public mine: string[], public tell: (s: string, seen?: boolean) => void, public again: () => void, public change: (doc: Room) => void) { this.given = this.text; }
@@ -60,7 +60,7 @@ class Work {
   get all() { return [this.doc.board, ...this.doc.things]; }
   // What is on a wall comes after all that stands on the floor, here as when it is written down.
   into(t: Thing) { const { things } = this.doc, i = things.findIndex((o) => o.side); things.splice(t.side || i < 0 ? things.length : i, 0, t); }
-  out(t: Thing) { const { things } = this.doc, i = things.indexOf(t); if (i >= 0) things.splice(i, 1); }
+  out(t: Thing) { const { things } = this.doc, i = things.indexOf(t); if (i >= 0) things.splice(i, 1); rest(this.doc); }
 
   // `before`: how the room was; `same`: a further step of the last change
   commit(before: string, same = false) {
@@ -135,7 +135,7 @@ class Work {
     if (shell === this.doc.shell) return; this.settle(); const before = this.text, was = shells[this.doc.shell], next = read({ ...(JSON.parse(before) as Room), shell, look: this.doc.look === was.look ? shells[shell].look : this.doc.look })!; let moved = 0, gone = 0;
     for (let f; (f = firstWrong(next) as [Thing, string] | null) && next.things.includes(f[0]) && moved + gone < MOST * 2;) {
       const [t] = f, at = findCell({ ...next, things: next.things.filter((o) => o !== t) }, t) as Cell | null;
-      if (at && moved < MOST) { put(next, t, at, (riding(next, t) as Thing[]).filter((o) => !o.cell)); moved++; } else { next.things.splice(next.things.indexOf(t), 1); gone++; }
+      if (at && moved < MOST) { put(next, t, at, (riding(next, t) as Thing[]).filter((o) => !o.cell)); moved++; } else { next.things.splice(next.things.indexOf(t), 1); rest(next); gone++; }
     }
     if (next.shelf) { const at = nearest(next, next.shelf, next.shelf, Infinity) as Cell | null; next.shelf = at && { ...next.shelf, at }; } // the records make way for a window too
     this.take(next); this.commit(before); this.again();
@@ -155,7 +155,7 @@ class Work {
   }
   letGo() {
     const g = this.grip; this.grip = null; if (!g?.up) return false; const { t } = g;
-    if (g.why) { this.tell(g.why); if (g.isNew) { this.out(t); this.sel = null; } else this.put(g.state!); } else { this.commit(g.before); if (g.isNew) this.tell(`${defs[t.is].name} added`, true); }
+    if (g.why) { this.tell(g.why); this.put(g.state); /* also what a new table picked up on its way */ if (g.isNew) { this.out(t); this.sel = null; } } else { this.commit(g.before); if (g.isNew) this.tell(`${defs[t.is].name} added`, true); }
     this.good = null; this.world.place(); this.world.choose(this.sel); this.again(); return true;
   }
 }
@@ -300,7 +300,7 @@ export function Decorate({ world, doc, mine, change, done, tray }: { world: Worl
     const steer = (m: TouchEvent) => { const t = m.touches[0], dx = Math.abs(t.clientX - x0), dy = y0 - t.clientY; if ((wide ||= dy > dx) && m.cancelable) m.preventDefault(); };
     const go = (m: globalThis.PointerEvent) => {
       if (m.pointerId !== id) return; const dx = m.clientX - x0, dy = m.clientY - y0;
-      if (!on) { if (mouse ? Math.hypot(dx, dy) < 7 : !(dy < -12 && -dy > Math.abs(dx))) return; on = pulled.current = true; if (w.grip || w.full(is)) return stop(); w.settle(); w.choose(null); w.grip = { t: w.make(is), before, isNew: true, off: { x: 0, y: 0, z: 0 } }; try { b.setPointerCapture(id); } catch { /* it let go already */ } }
+      if (!on) { if (mouse ? Math.hypot(dx, dy) < 7 : !(dy < -12 && -dy > Math.abs(dx))) return; on = pulled.current = true; if (w.grip || w.full(is)) return stop(); w.settle(); w.choose(null); w.grip = { t: w.make(is), state: w.state(), before, isNew: true, off: { x: 0, y: 0, z: 0 } }; try { b.setPointerCapture(id); } catch { /* it let go already */ } }
       const g = w.grip; if (!g) return stop();
       if (!w.doc.things.includes(g.t)) { const r = foot.current?.getBoundingClientRect(); if (r && m.clientY > r.top - 6) return; w.into(g.t); w.sel = g.t; }
       w.carry(...at(m));

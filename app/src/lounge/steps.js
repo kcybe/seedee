@@ -23,12 +23,14 @@ function land(room, t, cell) { // the place that a cell means, and what is there
 }
 /** What stands on it. While a table is held over another one, what is in the middle of it is its own. */
 export function riding(room, t) { if (!PIECES[t.is].top) return []; const free = riders(room, t); return room.things.filter((o) => o !== t && (o.cell ? land(room, o, o.cell).of === t : free.includes(o))); }
+/** Small things on a cell find what is under them anew. Where tables come and go, that is another one, or none. */
+export function rest(room) { for (const o of room.things) if (o.cell && PIECES[o.is].tops) o.at = land(room, o, o.cell).at; }
 /** Puts a thing on a cell, or the sideboard at a place, and along with it `all` that stands on it. */
 export function put(room, t, to, all = riding(room, t)) {
   const board = t === room.board, on = all.filter((o) => o.cell);
   carry(room, t, board ? boards.find(([name]) => name === to)[1] : { at: land(room, t, to).at }, all.filter((o) => !o.cell)); if (!board) t.cell = [...to];
   const under = board ? cellAt(topOf(t)[0] + L, topOf(t)[1] + BACK) : to; for (const o of on) o.cell = [...under];
-  for (const o of room.things) if (o.cell && PIECES[o.is].tops) o.at = land(room, o, o.cell).at;
+  rest(room);
 }
 /** Turns a thing where it is. What is in the middle of it stays as it is. */
 export function turn(room, t, deg) { const { cell } = t; carry(room, t, { deg }, riders(room, t).filter((o) => !o.cell)); if (cell) t.cell = cell; }
