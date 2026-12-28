@@ -81,8 +81,8 @@ function Here({ t, on, no, hand }: { t: Thing; on: boolean; no: string; hand: Ha
 }
 
 /** A few pieces of the same taste as the one that is chosen, which aren't in the room yet. */
-export function Goes({ is, have, hand }: { is: string; have: Set<string>; hand: Hand }) {
-  const some = goesWith(is, have); if (!some.length) return null;
+export function Goes({ is, have, hand, near }: { is: string; have: Set<string>; hand: Hand; near: boolean }) {
+  const some = goesWith(is, have).filter((o) => !near || defs[o].tops); if (!some.length) return null;
   return <div className="deco-goes"><span aria-hidden="true">Goes with this</span><Strip label="Goes with this">{some.map((o) => <button key={o} type="button" aria-label={defs[o].name} title={defs[o].name} onPointerDown={(e) => hand.pull(e, o, 'row')} onClick={() => { if (!hand.pulled()) hand.add(o); }}><Small of={o} /></button>)}</Strip></div>;
 }
 
@@ -102,7 +102,7 @@ interface Props {
 }
 export function Pieces({ show, about, aside, things, chosen, hand, near = false, open, setOpen, over }: Props) {
   const [kind, setKind] = useState(''), [style, setStyle] = useState(''), [words, setWords] = useState(''), small = usePhone(), row = useRef<HTMLDivElement>(null), here = show === 'here';
-  const { none, groups, tints, there, walls } = useMemo(() => { const all = find(words, style) as Found; if (!near || all.none) return all; const groups = all.groups.map((g) => ({ ...g, list: g.list.filter((is) => defs[is].tops) })).filter((g) => g.list.length); return { ...all, groups, none: groups.length ? undefined : 'That’s too large for the sideboard.' }; }, [words, style, near]), typed = !!words.trim(), styles = useMemo(() => [...new Set((pieces() as string[]).map((is) => styleOf(defs[is]) as string))].sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b)), []);
+  const { none, groups, tints, there, walls } = useMemo(() => { const all = find(words, style) as Found; if (!near || all.none) return all; const groups = all.groups.map((g) => ({ ...g, list: g.list.filter((is) => defs[is].tops) })).filter((g) => g.list.length).sort((a, b) => +(b.kind === 'toy') - +(a.kind === 'toy')); return { ...all, groups, none: groups.length ? undefined : 'That’s too large for the sideboard.' }; }, [words, style, near]), typed = !!words.trim(), styles = useMemo(() => [...new Set((pieces() as string[]).map((is) => styleOf(defs[is]) as string))].sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b)), []);
   const mine = useMemo(() => byKind(things, (t: Thing) => defs[t.is]) as Group<Thing>[], [things, things.length, show, open, chosen]);
   const kinds = useMemo(() => [...new Set(groups.map((g) => g.kind).filter((k) => k !== undefined))], [groups]), only = kind && kinds.includes(kind) ? kind : '';
   useEffect(() => { row.current?.querySelector('.deco-tiles')?.scrollTo(0, 0); }, [kind, style, words, here]);

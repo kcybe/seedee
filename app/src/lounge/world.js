@@ -230,6 +230,7 @@ export class World {
     this.burns = [...this.furniture.values()].some((o) => PIECES[o.userData.is].burns);
     // how far to both sides of the player one has to see for what stands near it, and if little of the light of the room gets there, there is more of the look's
     this.beside = Math.max(0, ...riders(doc, doc.board).map((t) => { const [u] = this.onBoard(standing(doc, t)), r = Math.max(...sizeOf(t)) / 2; return Math.abs(u) - r < 2.6 ? Math.abs(u) + r + 0.15 : 0; }));
+    this.fore = riders(doc, doc.board).some((t) => { const [u, v] = this.onBoard(standing(doc, t)); return Math.abs(u) < 2 && v > 1.5; }) ? 1 : 0; // the name of the disc in front is written where that would be
     this.dim = this.lack(b);
     this.setLamps(); this.stir();
   }
@@ -379,9 +380,11 @@ export class World {
   slide(dx, dy) {
     if (!this.deco) return; const a = this.aim, v = this.shelfView(a), { w, d } = BOARD, k = Math.sin(v.el * DEG); a.along = clamp(a.along - dx * v.h * this.w / this.h, -w / 2, w / 2); a.into = clamp(a.into - dy * v.h / Math.max(0.3, k), -d / 2, d / 2); this.wake?.();
   }
+  /** How far to both sides of the middle of the picture one sees of it. */
+  get wide() { return this.shelfView({ ...this.aim, along: 0 }).h * this.w / this.h / 2; }
   // Goes along until something that stands on it is in the picture.
   toward(t) {
-    const p = standing(this.doc, t), [u] = this.onBoard(p), v = this.shelfView({ ...this.aim, along: 0 }), half = v.h * this.w / this.h / 2 * 0.86 - sizeOf(t)[0] / 2, { aim } = this; aim.along = half <= 0 ? u : clamp(aim.along, u - half, u + half); this.wake?.();
+    const p = standing(this.doc, t), [u] = this.onBoard(p), half = this.wide * 0.86 - sizeOf(t)[0] / 2, { aim } = this; aim.along = half <= 0 ? u : clamp(aim.along, u - half, u + half); this.wake?.();
   }
   // As seen from the middle of the sideboard, and turned as it is: along it, and to the front.
   onBoard({ x, z }) { const b = boardAt(this.doc), c = Math.cos(b.ry), s = Math.sin(b.ry); return [(x - b.x) * c - (z - b.z) * s, (x - b.x) * s + (z - b.z) * c]; }
@@ -389,10 +392,10 @@ export class World {
     if (this.close > 0.5) { if (this.deco) { const a = this.aim, one = this.shelfView({ ...a, zoom: 0 }).h, all = (BOARD.w + 1) / (this.w / this.h); a.zoom = clamp(a.zoom + by * 1.6, Math.min(0, Math.max(-1.6, Math.log2(one / all))), 1); this.wake?.(); } return; }
     this.aim.near = clamp(this.aim.near + by, 0, 1); this.turn(0, 0); }
   shelfView(l = this.look) {
-    const tall = this.w < this.h * 0.95, b = boardAt(this.doc), v = tall ? { y: 0.62, z: -0.9, el: 16, h: 4.3, w: 2.15, most: 4.4 } : { y: 0.40, z: -0.9, el: 15.5, h: 3.3, w: 3.7, most: 7.2 }, c = Math.cos(b.ry), s = Math.sin(b.ry), px = SPOT.player[0] + l.along, pz = SPOT.player[1] + v.z + l.into, a = this.w / this.h;
+    const tall = this.w < this.h * 0.95, b = boardAt(this.doc), v = tall ? { y: 0.62, z: -0.9, el: 16, h: 4.3, w: 2.15, most: 5.1 } : { y: 0.40, z: -0.9, el: 15.5, h: 3.3, w: 3.7, most: 7.2 }, c = Math.cos(b.ry), s = Math.sin(b.ry), px = SPOT.player[0] + l.along, pz = SPOT.player[1] + v.z + l.into + 0.5 * l.deco, a = this.w / this.h;
     // It takes in what somebody has put beside the player, but the names on the discs have to stay readable. While one furnishes one looks down on it a little more, to see what stands before what.
     const beside = Math.max(v.w, Math.min(v.most, this.beside * 2)), wide = beside + (v.most - beside) * l.deco, h = Math.max(v.h, wide / a) * 2 ** -l.zoom;
-    return { x: b.x + px * c + pz * s, y: PIECES.sideboard.top + v.y - 0.2 * l.deco, z: b.z - px * s + pz * c, az: b.ry / DEG + l.az * 0.12 + l.sway, el: v.el + l.el * 0.1 + l.rise * 0.6 + 9 * l.deco, h, tan: TAN };
+    return { x: b.x + px * c + pz * s, y: PIECES.sideboard.top + v.y - 0.2 * l.deco - 0.13 * h * this.fore * (1 - l.deco), z: b.z - px * s + pz * c, az: b.ry / DEG + l.az * 0.12 + l.sway, el: v.el + l.el * 0.1 + l.rise * 0.6 + 9 * l.deco, h, tan: TAN };
   }
   // How it is looked at as a box on the page. That it stands somewhere beside the middle of the window only moves the picture, so it looks the same wherever it is.
   boxView() {
@@ -435,7 +438,7 @@ export class World {
     // From close by one may be behind a wall, which is clear from there, but what hangs on it isn't, nor the frame of its window.
     const past = { left: k > 0.25 && c.position.x < L, right: k > 0.25 && c.position.x > R, back: k > 0.25 && c.position.z < BACK };
     for (const o of this.shell.group.children) { const { side, on, part, trim } = o.userData, at = side ?? on ?? (trim && part); if (at) o.visible = !past[at] && (o.visible || at === 'back' || !(part ?? on ?? at === this.shell.S.window?.side)); /* those at the sides cube.js has just seen to, all but the tubes of neon */ } this.ledge.visible = !past[shelfOf(this.doc).side];
-    this.ring.material.uniforms.uFine.value = 1 - 0.7 * k;
+    this.ring.material.uniforms.uFine.value = 1 - 0.84 * k;
     // nothing may stand between the eye and the shelf
     const from = c.position, to = new THREE.Vector3(v.x, v.y, v.z), d = to.clone().sub(from), n = d.length(); d.normalize(); const q = new THREE.Vector3();
     for (const [t, o] of this.furniture) { const def = PIECES[t.is]; if (def.wall) { const seen = !past[t.side]; if (o.visible !== seen) { o.visible = seen; this.touched.union(o.userData.box); } continue; } if (def.lies) continue; q.copy(o.position).sub(from); const along = q.dot(d), off = Math.hypot(q.x - d.x * along, q.z - d.z * along), big = Math.max(...def.size) / 2; const hide = k > 0.25 && along < n - 1 && off < big + h * this.w / this.h / 2 * clamp(along / n, 0, 1) + 0.4 && standing(this.doc, t).of !== this.doc.board; if (o.visible === hide) { o.visible = !hide; this.touched.union(o.userData.box); } }
