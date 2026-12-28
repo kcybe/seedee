@@ -11,7 +11,7 @@ import { frameOf, letFramesGo } from './frames.js';
 import { DEEP, inRoom, lightOf, outline } from './openings.js';
 import { Outside } from './outside.js';
 
-const { w: W, d: D, h: H } = ROOM, L = -W / 2, R = W / 2, BACK = -D / 2, NEAR = 46, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const { w: W, d: D, h: H } = ROOM, L = -W / 2, R = W / 2, BACK = -D / 2, NEAR = 46, AHEAD = D / 2 + 3, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 // Each kind of light. `outside` is what there is behind windows that somebody puts in (outside.js, and openings.js for the light that comes in by them): how much window its fill was made for (`usual`), whether that is
 // the sky's (`sky`), whether the first box of `env` is a window (`box`) or how bright one is and in which colour (`glow`), and from where the light comes, with windows on one side, only at the back (`behind`), and both
@@ -229,7 +229,7 @@ function floorMaterial(kind, mirror, S, tone, renderer, stir) {
 // Paint on plaster, or whatever else a wall is of. Darker into the corners, and where something stands close to it.
 export const wallShade = { value: null }, sideShade = [{ value: null }, { value: null }], sided = { value: new THREE.Vector2() }; // the walls on the left and right have theirs only where something hangs on them (World.occlusion)
 function wallMaterial(kind, colour, side, S, renderer, stir) {
-  const glow = glowing(S, side), paper = PAPERS[kind], F = paper ? PAPER : WALL[kind], back = side === 'back', inks = [0, 1, 2].map(() => ({ value: new THREE.Color() })), raw = { value: 0 }, scan = F?.scan && surface(F.scan, stir);
+  const glow = glowing(S, side), aside = side !== 'back' && side !== 'top', paper = PAPERS[kind], F = paper ? PAPER : WALL[kind], back = side === 'back', inks = [0, 1, 2].map(() => ({ value: new THREE.Color() })), raw = { value: 0 }, scan = F?.scan && surface(F.scan, stir);
   const m = new THREE.MeshPhysicalMaterial({ color: colour, roughness: F?.rough ?? 0.93, specularIntensity: F?.gloss ?? 0.3 });
   if (scan) m.addEventListener('dispose', () => letGo(scan));
   m.userData = { kind, tint(c) {
@@ -241,13 +241,13 @@ function wallMaterial(kind, colour, side, S, renderer, stir) {
     Object.assign(s.uniforms, { uClouds: tile.clouds, uBehind: wallShade }, side === 'side' && { uLeft: sideShade[0], uRight: sideShade[1], uSided: sided }, F && { uInk0: inks[0], uInk1: inks[1], uInk2: inks[2], uRaw: raw }, scan && { uScan: scan }, paper && { uDrawn: drawing(kind, renderer), uSize: { value: paper } }, S.neon && { uTubeA: GLOW.neon[0], uTubeB: GLOW.neon[1] });
     s.vertexShader = s.vertexShader.replace('void main() {', 'varying vec3 vWorld;\nvoid main() { vWorld = (modelMatrix * vec4(position, 1.0)).xyz;');
     s.fragmentShader = s.fragmentShader.replace('void main() {', `varying vec3 vWorld; uniform sampler2D uClouds, uBehind; ${side === 'side' ? 'uniform sampler2D uLeft, uRight; uniform vec2 uSided;' : ''} ${F ? `uniform vec3 uInk0, uInk1, uInk2; uniform float uRaw; ${scan ? `uniform sampler2D uScan; ${SCANNED}` : ''} ${NOISE} ${F.pars}` : ''} ${glow.pars}\nvoid main() {`)
-      .replace('#include <map_fragment>', `vec2 on = ${back ? 'vWorld.xy' : side === 'top' ? 'vWorld.xz' : 'vWorld.zy'}; vec3 c1 = texture2D(uClouds, on * 0.045).rgb, c2 = texture2D(uClouds, on * 0.21 + 0.4).rgb; ${!F ? 'diffuseColor.rgb *= 0.93 + 0.10 * c1.b + 0.04 * c2.b;' : /* glsl */`
+      .replace('#include <map_fragment>', `${aside ? `bool ahead = abs(vWorld.z - ${AHEAD.toFixed(3)}) < 0.001;` : ''} vec2 on = ${back ? 'vWorld.xy' : side === 'top' ? 'vWorld.xz' : `ahead ? vec2(${(R + BACK).toFixed(3)} - vWorld.x, vWorld.y) : vWorld.zy`}; vec3 c1 = texture2D(uClouds, on * 0.045).rgb, c2 = texture2D(uClouds, on * 0.21 + 0.4).rgb; ${!F ? 'diffuseColor.rgb *= 0.93 + 0.10 * c1.b + 0.04 * c2.b;' : /* glsl */`
         vec2 at = on - vec2(${back ? L.toFixed(3) : BACK.toFixed(3)}, 0.0), wide = fwidth(at), lean = vec2(0.0); float px = max(wide.x, wide.y), calm = 1.0 - smoothstep(0.25, 0.75, px / ${F.every.toFixed(2)}), rough = roughness, hidden = 1.0;
-        ${F.deep ? `vec3 eye = cameraPosition - vWorld; float uLean = ${back ? 'eye.x / eye.z' : 'eye.z / abs(eye.x)'}; uLean = abs(uLean) < 0.001 ? 0.001 : uLean;` : ''}
+        ${F.deep ? `vec3 eye = cameraPosition - vWorld; float uLean = ${back ? 'eye.x / eye.z' : 'ahead ? eye.x / eye.z : eye.z / abs(eye.x)'}; uLean = abs(uLean) < 0.001 ? 0.001 : uLean;` : ''}
         { vec3 c = diffuseColor.rgb; ${F.paint} diffuseColor.rgb = c * (0.95 + 0.07 * c1.b + 0.03 * c2.b); }
         ${paper ? '' : 'vec2 e = max(vec2(0.045), wide * 0.75); float h0 = high(at), hr = high(at + vec2(e.x, 0.0)), hl = high(at - vec2(e.x, 0.0)), hu = high(at + vec2(0.0, e.y)), hd = high(at - vec2(0.0, e.y)); lean += vec2(hr - hl, hu - hd) / (2.0 * e) * calm; hidden *= 1.0 - saturate(((hr + hl + hu + hd) * 0.25 - h0) * 13.0) * 0.75 * calm;'}`}`)
       .replace('#include <roughnessmap_fragment>', F ? 'float roughnessFactor = clamp(rough + 0.12 * (c1.b - 0.5), 0.04, 1.0);' : '#include <roughnessmap_fragment>')
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n { vec2 g = ${F && !paper ? '(c1.rg - 0.5) * 0.010 - lean' : '(c1.rg - 0.5) * 0.012 + (c2.rg - 0.5) * 0.02 + (texture2D(uClouds, on * 0.9).rg - 0.5) * 0.03'}; normal = normalize(normal + (viewMatrix * vec4(${back ? 'g, 0.0' : side === 'top' ? 'g.x, 0.0, g.y' : '0.0, g.y, g.x'}, 0.0)).xyz); }`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n { vec2 g = ${F && !paper ? '(c1.rg - 0.5) * 0.010 - lean' : '(c1.rg - 0.5) * 0.012 + (c2.rg - 0.5) * 0.02 + (texture2D(uClouds, on * 0.9).rg - 0.5) * 0.03'}; normal = normalize(normal + (viewMatrix * vec4(${back ? 'g, 0.0' : side === 'top' ? 'g.x, 0.0, g.y' : 'ahead ? vec3(-g.x, g.y, 0.0) : vec3(0.0, g.y, g.x)'}, 0.0)).xyz); }`)
       .replace('#include <aomap_fragment>', /* glsl */`
         float e${F ? '_' : ''} = 1.0; ${side !== 'back' ? `E -= 0.30 * exp(-(vWorld.z - ${BACK.toFixed(2)}) * 0.42);` : ''} ${side !== 'top' ? `E -= 0.34 * exp(-vWorld.y * 0.5) + 0.22 * exp(-(${H.toFixed(1)} - vWorld.y) * 0.4);` : ''} ${back || side === 'top' ? `E -= 0.26 * exp(-(vWorld.x - ${L.toFixed(2)}) * 0.42) + 0.26 * exp(-(${R.toFixed(2)} - vWorld.x) * 0.42);` : ''}
         ${back ? `vec2 k = texture2D(uBehind, vec2(vWorld.x / ${W.toFixed(1)} + 0.5, vWorld.y / ${H.toFixed(1)})).rg; E *= (1.0 - 0.62 * k.r) * (1.0 - 0.5 * k.g); reflectedLight.directDiffuse *= 1.0 - 0.25 * k.r;` : side === 'side' ? `if ((vWorld.x < 0.0 ? uSided.x : uSided.y) > 0.5) { vec2 to = vec2(vWorld.z / ${D.toFixed(1)} + 0.5, vWorld.y / ${H.toFixed(1)}), k = (vWorld.x < 0.0 ? texture2D(uLeft, to).rg : texture2D(uRight, to).rg) * smoothstep(${(D / 2).toFixed(2)}, ${(D / 2 - 1.5).toFixed(2)}, vWorld.z); E *= (1.0 - 0.62 * k.r) * (1.0 - 0.5 * k.g); reflectedLight.directDiffuse *= 1.0 - 0.25 * k.r; }` : ''}
@@ -296,13 +296,15 @@ export function buildShell(name, look, renderer, mirror, finish, stir = () => {}
   const span = { back: [L, R], left: [BACK, NEAR], right: [BACK, NEAR] };
   const ownWalls = () => { for (const side of ['back', 'left', 'right']) { const [a, b] = span[side]; if (q?.side !== side) wall(side, a, b, 0, H); else { wall(side, a, q.from, 0, H); wall(side, q.to, b, 0, H); wall(side, q.from, q.to, 0, q.low); wall(side, q.from, q.to, q.high, H); } } };
   let own = [], ownPane = []; const mine = (build) => { const n = group.children.length, m = made_.length; build(); own.push(...group.children.slice(n)); ownPane.push(...made_.slice(m)); }; if (!windows) mine(ownWalls);
+  // The room is open towards us, but from close by a sideboard that has its back to there one looks that way. This wall can only be seen from inside, so it is never in the way of anybody else.
+  mesh(plane([R, 0, AHEAD], [L, 0, AHEAD], [L, H, AHEAD], [R, H, AHEAD]), null, 'front'); mesh(shaded(plane([R, 0, AHEAD - 0.22], [L, 0, AHEAD - 0.22], [L, 1, AHEAD - 0.22], [R, 1, AHEAD - 0.22]), [1, 0, 0.3]), null, 'front').userData.trim = true;
   mesh(plane([-60, H, BACK], [60, H, BACK], [60, H, NEAR], [-60, H, NEAR]), null, 'top');
   const floor = mesh(new THREE.PlaneGeometry(120, D / 2 + NEAR).rotateX(-Math.PI / 2).translate(0, 0, (NEAR + BACK) / 2), null, 'floor');
   // skirting
   for (const [g, side] of [[box(W, 1.0, 0.22, 0.04).translate(0, 0.5, BACK + 0.11), 'back'], [box(0.22, 1.0, D / 2 + NEAR, 0.04).translate(L + 0.11, 0.5, (NEAR + BACK) / 2), 'left'], [box(0.22, 1.0, D / 2 + NEAR, 0.04).translate(R - 0.11, 0.5, (NEAR + BACK) / 2), 'right']]) mesh(shaded(g, [1, side === 'back' ? 0 : 2, 0.3]), null, side).userData.trim = true;
   // Walls and floor are dressed when it's built, and whenever others are wanted. A new colour alone is only mixed anew.
   const put_ = (key, kind, build) => { if (worn[key] === kind) return false; worn[key] = kind; paint[key]?.dispose(); paint[key] = build(); return true; };
-  const dress = () => { for (const o of group.children) { const { part, trim } = o.userData; if (part) o.material = trim ? paint.trim : paint[part === 'left' || part === 'right' ? 'side' : part]; else if (o.userData.plain) o.material = paint.trim; } };
+  const dress = () => { for (const o of group.children) { const { part, trim } = o.userData; if (part) o.material = trim ? paint.trim : paint[['left', 'right', 'front'].includes(part) ? 'side' : part]; else if (o.userData.plain) o.material = paint.trim; } };
   function wear(finish) {
     const [wall, colour = wallColour ?? S.wall] = finish?.wall ?? ['plaster'], [kind, tone] = finish?.floor ?? [S.floor, S.tone], own = !finish?.wall, g = own ? { trim: S.trim, ceiling: S.ceiling } : suits(wall, colour, S);
     S.shine = kind === 'carpet' ? 0 : SHELLS[name].shine ?? 0;

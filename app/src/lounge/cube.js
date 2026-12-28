@@ -38,7 +38,7 @@ export class Cube {
     // It is cut through plaster: the colour of the wall, a good deal lighter, but always to be told from the page
     this.ink.value.copy(w).lerp(new THREE.Color(1, 1, 1), dark ? 0.12 : 0.42); if (dark && light(this.ink.value) < light(p) + 0.16) this.ink.value.lerp(new THREE.Color(1, 1, 1), 0.18);
     this.dusk.value = dark ? 0.62 : 0.34;
-    this.long = shell.group.children.filter((o) => { o.geometry.boundingBox ?? o.geometry.computeBoundingBox(); return o.geometry.boundingBox.max.z > END + 1; }); this.at = null;
+    this.long = shell.group.children.filter((o) => { o.geometry.boundingBox ?? o.geometry.computeBoundingBox(); return o.userData.part !== 'front' && o.geometry.boundingBox.max.z > END + 1; }); this.at = null;
   }
   // `z`: where the room ends, `side`: 1 if it is seen from the right, -1 from the left, `lift`: how far it is off the page
   cut(z, side, lift = 0) {

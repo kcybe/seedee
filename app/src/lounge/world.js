@@ -11,10 +11,11 @@ import { readLook } from '../lib/looks.ts';
 import { FLAT, letTilesGo, paintInto, paintTiles, target } from './tiles.js';
 import { ROOM, clock, flicker, under, whenScanned } from './stuff.js';
 import { PIECES, build, letShapesGo } from './pieces.js';
+import { BOARD } from './pieces/things.js';
 import { L, R, BACK, SHELLS, buildShell, sideShade, sided, wallShade } from './shells.js';
 import { WINDOWS, windowsOf } from './windows.js';
 import { inRoom, wallFrom, within } from './openings.js';
-import { SIZES, SPOT, beneath, boardAt, onWall, shelfBox, shelfOf, sizeOf, standing } from './places.js';
+import { SIZES, SPOT, beneath, boardAt, onWall, riders, shelfBox, shelfOf, sizeOf, standing } from './places.js';
 import { PLACES, STEP } from './grid.js';
 import { AWAY, Cube, END } from './cube.js';
 import { HOLDS, LEDGE, Row, buildLedge, buildRack, clearMaterials, letKitGo } from './discs.js';
@@ -60,7 +61,7 @@ export class World {
     paintTiles(r); whenScanned(() => this.stir(true));
     const s = this.scene = new THREE.Scene(); s.matrixWorldAutoUpdate = true;
     this.camera = new THREE.PerspectiveCamera(24, 1, 1, 160); this.camera.layers.enable(1);
-    this.view = { x: 0, y: 7.2, z: -3, az: 0, el: 9, h: 20 }; this.look = { az: 0, el: 0, x: 0, near: 0, deco: 0, sway: 0, rise: 0, up: 0 }; this.clear = { top: 0, bottom: 0 }; this.aim = { ...this.look }; this.close = 0;
+    this.view = { x: 0, y: 7.2, z: -3, az: 0, el: 9, h: 20 }; this.look = { az: 0, el: 0, x: 0, near: 0, deco: 0, sway: 0, rise: 0, up: 0, along: 0, into: 0, zoom: 0 }; this.clear = { top: 0, bottom: 0 }; this.aim = { ...this.look }; this.close = 0;
     this.lights(); this.occlusion(); this.cube = new Cube(); s.add(this.cube.group);
     this.furniture = new Map(); this.stuffed = new THREE.Group(); s.add(this.stuffed);
     this.board = new THREE.Group(); s.add(this.board); this.top = new THREE.Group(); this.board.add(this.top);
@@ -227,7 +228,16 @@ export class World {
     }
     for (const [t, o] of this.furniture) if (!seen.has(t)) this.drop(t, o);
     this.burns = [...this.furniture.values()].some((o) => PIECES[o.userData.is].burns);
+    // how far to both sides of the player one has to see for what stands near it, and if little of the light of the room gets there, there is more of the look's
+    this.beside = Math.max(0, ...riders(doc, doc.board).map((t) => { const [u] = this.onBoard(standing(doc, t)), r = Math.max(...sizeOf(t)) / 2; return Math.abs(u) - r < 2.6 ? Math.abs(u) + r + 0.15 : 0; }));
+    this.dim = this.lack(b);
     this.setLamps(); this.stir();
+  }
+  // How much less light the front of the sideboard gets from the window or the large lamp than at the worst of the four places it had before it could stand anywhere: from 0 to 1.
+  lack(b) {
+    const { from, to, angle } = this.shell.S.key, at = new THREE.Vector3(), k = new THREE.Vector3(...from), way = new THREE.Vector3(...to).sub(k).normalize();
+    const lit = ({ x, z, ry }) => { at.set(x, PIECES.sideboard.top + 0.6, z).sub(k).normalize(); return smooth(Math.cos(angle * 1.1), Math.cos(angle * 0.7), at.dot(way)) * clamp(-(at.x * Math.sin(ry) + at.z * Math.cos(ry)) * 0.8 - at.y * 0.6, 0, 1); };
+    return clamp(Math.min(...this.shell.S.places.map((p) => { const [, x, z, turn] = PLACES[p]; return lit({ x, z, ry: turn * Math.PI / 4 }); })) - lit(b), 0, 1);
   }
   // A rug on others: its top is over all of theirs, by enough for the waves in both, or one would see through it in places. No higher than that, for what stands on rugs stands on the floor. Its fringe has to come up more, it's thinner.
   lay(t, o) {
@@ -272,7 +282,7 @@ export class World {
     rt.texture.generateMipmaps = true; rt.texture.minFilter = THREE.LinearMipmapLinearFilter; refl.rotation.x = -Math.PI / 2; refl.position.y = 0.002; refl.updateMatrixWorld(); const back = refl.matrixWorld.clone().invert(), draw = refl.onBeforeRender.bind(refl), cam = refl.getReflectionCamera(this.camera); cam.layers.set(0);
     // only ever seen blurred, and stretched by the boards: this many pixels are enough
     return { map: { value: rt.texture }, matrix, rt, dispose() { refl.dispose(); refl.geometry.dispose(); refl.material.dispose(); }, draw: () => {
-      const r = this.renderer, hid = [this.shell.floor, this.player.group, this.ledge, this.rack, ...[...this.furniture.values()].filter((o) => PIECES[o.userData.thing.is].wall), ...[...this.furniture.values()].filter((o) => PIECES[o.userData.thing.is].lies)]; for (const o of hid) o.visible = false; r.autoClear = true; r.setClearColor(0x05070a, 1);
+      const r = this.renderer, hid = [this.shell.floor, this.player.group, this.ledge, this.rack, ...[...this.furniture.values()].filter((o) => PIECES[o.userData.thing.is].wall), ...[...this.furniture.values()].filter((o) => PIECES[o.userData.thing.is].lies)].filter((o) => o.visible); for (const o of hid) o.visible = false; r.autoClear = true; r.setClearColor(0x05070a, 1);
       draw(r, this.scene, this.camera); matrix.value.multiplyMatrices(refl.material.uniforms.textureMatrix.value, back); r.autoClear = false;
       const m = this.shell.pane.children[0]?.material; if (m) { r.setRenderTarget(rt); r.render(this.shell.pane, cam); r.setRenderTarget(null); } for (const o of hid) o.visible = true;
     } };
@@ -280,8 +290,8 @@ export class World {
 
   // A ring on the floor, or a frame on the wall, around what is chosen.
   mark() {
-    const m = this.ring = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, uniforms: { uSize: { value: new THREE.Vector3() }, uInk: { value: new THREE.Color() }, uBad: { value: 0 } }, vertexShader: 'varying vec2 p; uniform vec3 uSize; void main() { p = position.xy * (uSize.xy + 2.0); gl_Position = projectionMatrix * modelViewMatrix * vec4(p, position.z, 1.0); }',
-      fragmentShader: 'varying vec2 p; uniform vec3 uSize, uInk; uniform float uBad; void main() { vec2 h = uSize.xy * 0.5 + 0.25; float r = uSize.z > 0.5 ? min(h.x, h.y) : 0.7; vec2 q = abs(p) - h + r; float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r, w = fwidth(d); float line = smoothstep(0.07 + w, 0.07, abs(d)), in_ = smoothstep(w, -w, d); vec3 c = mix(uInk, vec3(0.93, 0.25, 0.20), uBad); float a = max(line * 0.95, in_ * (0.08 + 0.26 * uBad)); if (a < 0.01) discard; gl_FragColor = vec4(c, a); }' }));
+    const m = this.ring = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, uniforms: { uSize: { value: new THREE.Vector3() }, uInk: { value: new THREE.Color() }, uBad: { value: 0 }, uFine: { value: 1 } }, vertexShader: 'varying vec2 p; uniform vec3 uSize; void main() { p = position.xy * (uSize.xy + 2.0); gl_Position = projectionMatrix * modelViewMatrix * vec4(p, position.z, 1.0); }',
+      fragmentShader: 'varying vec2 p; uniform vec3 uSize, uInk; uniform float uBad, uFine; void main() { vec2 h = uSize.xy * 0.5 + 0.25 * uFine; float r = uSize.z > 0.5 ? min(h.x, h.y) : 0.7 * uFine; vec2 q = abs(p) - h + r; float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r, w = fwidth(d); float t = 0.07 * uFine, line = smoothstep(t + w, t, abs(d)), in_ = smoothstep(w, -w, d); vec3 c = mix(uInk, vec3(0.93, 0.25, 0.20), uBad); float a = max(line * 0.95, in_ * (0.08 + 0.26 * uBad)); if (a < 0.01) discard; gl_FragColor = vec4(c, a); }' }));
     m.visible = false; m.renderOrder = 9; this.scene.add(m);
   }
   choose(t, bad = false) {
@@ -317,7 +327,7 @@ export class World {
   }
   // Look round by so much of the picture, and come nearer.
   turn(dx, dy) {
-    const v = this.roomView(), wide = v.h * this.w / this.h, loose = clamp((32 - wide) / 2, 0, 9) + 7 * this.aim.near, far = this.deco ? Math.max(loose, v.aside) : loose, a = this.aim, k = loose > 1 ? 0.35 : 1;
+    if (this.close > 0.5) return this.slide(dx, dy); const v = this.roomView(), wide = v.h * this.w / this.h, loose = clamp((32 - wide) / 2, 0, 9) + 7 * this.aim.near, far = this.deco ? Math.max(loose, v.aside) : loose, a = this.aim, k = loose > 1 ? 0.35 : 1;
     a.az = clamp(a.az - dx * 34 * k, -13, 13); a.el = clamp(a.el + (this.deco ? this.#nod(dy, v) : dy) * 16, -5, 8); a.x = clamp(a.x - dx * wide * 0.9, -far, far); this.wake?.();
   }
   // While one decorates one can look up as far as the walls go, and down to the front of the floor. Something for a wall lets one do that at once; otherwise the eye goes higher or lower first, as ever.
@@ -342,7 +352,7 @@ export class World {
   // Turns the eye as little as it takes for a thing to be in sight, or as near the middle as it gets, and steps back if one had come too close for that. Gives how much of it can be seen then.
   // As long as so much of it is in sight as `enough` says, the eye stays.
   seek(t, middle = false, enough = 0.97) {
-    const o = t === this.doc.board ? this.board : t.is ? this.furniture.get(t) : this.ledge, b = this.#boxOf(t); if (!b) return 0; const { look, aim, clear } = this, was = { ...look }, from = { ...aim };
+    const o = t === this.doc.board ? this.board : t.is ? this.furniture.get(t) : this.ledge, b = this.#boxOf(t); if (!b) return 0; const { look, aim, clear, close } = this; this.close = 0; const was = { ...look }, from = { ...aim };
     const corners = this.#corners(b); let best = null;
     const part = (at, start, end) => { const a = (Math.min(...at) - start) / (end - start), b = (Math.max(...at) - start) / (end - start); return clamp((Math.min(b, 0.98) - Math.max(a, 0.02)) / Math.min(0.96, Math.max(0.001, b - a)), 0, 1); }; // how much of it is within the picture, and not under what lies over that
     const test = (to) => {
@@ -356,7 +366,7 @@ export class World {
       if (best.all < 0.97 && this.deco) for (const up of t.side ? [0, v.top / 2, v.top] : [0, -DOWN / 2, -DOWN]) for (const to of turns) test({ ...to, el: from.el, near, up });
       if (best.all >= 0.97) break;
     }
-    Object.assign(aim, best.to, { sway: 0, rise: 0 }); Object.assign(look, aim); this.see(false); const free = this.free(o, b); Object.assign(look, was); this.see(false); this.stir(); return best.all * free;
+    Object.assign(aim, best.to, { sway: 0, rise: 0 }); Object.assign(look, aim); this.see(false); const free = this.free(o, b); Object.assign(look, was); this.close = close; this.see(false); this.stir(); return best.all * free;
   }
   // How much of what fills the box `b` nothing stands in front of, going by the boxes of the others.
   free(o, b) {
@@ -365,10 +375,24 @@ export class World {
     for (const x of [0.15, 0.5, 0.85]) for (const y of [0.3, 0.6, 0.95]) { at.set(b.min.x + (b.max.x - b.min.x) * x, b.min.y + (b.max.y - b.min.y) * y, (b.min.z + b.max.z) / 2); const far = eye.distanceTo(at); ray.lookAt(at); if (!others.some((k) => ray.intersectBox(k, hit) && hit.distanceTo(eye) < far - 0.5)) n++; }
     return n / 9;
   }
-  nearer(by) { this.aim.near = clamp(this.aim.near + by, 0, 1); this.turn(0, 0); }
-  shelfView() {
-    const tall = this.w < this.h * 0.95, b = boardAt(this.doc), v = tall ? { y: 0.62, z: -0.9, el: 16, h: 4.3, w: 2.15 } : { y: 0.40, z: -0.9, el: 15.5, h: 3.3, w: 3.7 }, c = Math.cos(b.ry), s = Math.sin(b.ry), px = SPOT.player[0], pz = SPOT.player[1] + v.z;
-    return { x: b.x + px * c + pz * s, y: PIECES.sideboard.top + v.y, z: b.z - px * s + pz * c, az: b.ry / DEG + this.look.az * 0.12 + this.look.sway, el: v.el + this.look.el * 0.1 + this.look.rise * 0.6, h: Math.max(v.h, v.w / (this.w / this.h)), tan: TAN };
+  // Close by there is nothing to turn. Whoever furnishes goes along the sideboard and over it, and comes nearer or steps back until there is all of it.
+  slide(dx, dy) {
+    if (!this.deco) return; const a = this.aim, v = this.shelfView(a), { w, d } = BOARD, k = Math.sin(v.el * DEG); a.along = clamp(a.along - dx * v.h * this.w / this.h, -w / 2, w / 2); a.into = clamp(a.into - dy * v.h / Math.max(0.3, k), -d / 2, d / 2); this.wake?.();
+  }
+  // Goes along until something that stands on it is in the picture.
+  toward(t) {
+    const p = standing(this.doc, t), [u] = this.onBoard(p), v = this.shelfView({ ...this.aim, along: 0 }), half = v.h * this.w / this.h / 2 * 0.86 - sizeOf(t)[0] / 2, { aim } = this; aim.along = half <= 0 ? u : clamp(aim.along, u - half, u + half); this.wake?.();
+  }
+  // As seen from the middle of the sideboard, and turned as it is: along it, and to the front.
+  onBoard({ x, z }) { const b = boardAt(this.doc), c = Math.cos(b.ry), s = Math.sin(b.ry); return [(x - b.x) * c - (z - b.z) * s, (x - b.x) * s + (z - b.z) * c]; }
+  nearer(by) {
+    if (this.close > 0.5) { if (this.deco) { const a = this.aim, one = this.shelfView({ ...a, zoom: 0 }).h, all = (BOARD.w + 1) / (this.w / this.h); a.zoom = clamp(a.zoom + by * 1.6, Math.min(0, Math.max(-1.6, Math.log2(one / all))), 1); this.wake?.(); } return; }
+    this.aim.near = clamp(this.aim.near + by, 0, 1); this.turn(0, 0); }
+  shelfView(l = this.look) {
+    const tall = this.w < this.h * 0.95, b = boardAt(this.doc), v = tall ? { y: 0.62, z: -0.9, el: 16, h: 4.3, w: 2.15, most: 4.4 } : { y: 0.40, z: -0.9, el: 15.5, h: 3.3, w: 3.7, most: 7.2 }, c = Math.cos(b.ry), s = Math.sin(b.ry), px = SPOT.player[0] + l.along, pz = SPOT.player[1] + v.z + l.into, a = this.w / this.h;
+    // It takes in what somebody has put beside the player, but the names on the discs have to stay readable. While one furnishes one looks down on it a little more, to see what stands before what.
+    const beside = Math.max(v.w, Math.min(v.most, this.beside * 2)), wide = beside + (v.most - beside) * l.deco, h = Math.max(v.h, wide / a) * 2 ** -l.zoom;
+    return { x: b.x + px * c + pz * s, y: PIECES.sideboard.top + v.y - 0.2 * l.deco, z: b.z - px * s + pz * c, az: b.ry / DEG + l.az * 0.12 + l.sway, el: v.el + l.el * 0.1 + l.rise * 0.6 + 9 * l.deco, h, tan: TAN };
   }
   // How it is looked at as a box on the page. That it stands somewhere beside the middle of the window only moves the picture, so it looks the same wherever it is.
   boxView() {
@@ -408,9 +432,13 @@ export class World {
     const of = part ? this.rect : this.region; if (part || p < 1) c.setViewOffset(this.w, this.h, of.x - this.f.x - x, of.y - this.f.y - y, of.w, of.h); else if (c.view?.enabled) c.clearViewOffset(); else c.updateProjectionMatrix();
     c.updateMatrixWorld();
     this.cube.cut(END + (AWAY - END) * smooth(0.5, 1, p), this.side, this.lean.up * (1 - p)); this.cube.look(c.position);
+    // From close by one may be behind a wall, which is clear from there, but what hangs on it isn't, nor the frame of its window.
+    const past = { left: k > 0.25 && c.position.x < L, right: k > 0.25 && c.position.x > R, back: k > 0.25 && c.position.z < BACK };
+    for (const o of this.shell.group.children) { const { side, on, part, trim } = o.userData, at = side ?? on ?? (trim && part); if (at) o.visible = !past[at] && (o.visible || at === 'back' || !(part ?? on ?? at === this.shell.S.window?.side)); /* those at the sides cube.js has just seen to, all but the tubes of neon */ } this.ledge.visible = !past[shelfOf(this.doc).side];
+    this.ring.material.uniforms.uFine.value = 1 - 0.7 * k;
     // nothing may stand between the eye and the shelf
     const from = c.position, to = new THREE.Vector3(v.x, v.y, v.z), d = to.clone().sub(from), n = d.length(); d.normalize(); const q = new THREE.Vector3();
-    for (const [t, o] of this.furniture) { const def = PIECES[t.is]; if (def.wall && t.side !== 'back') o.visible = t.side === 'left' ? c.position.x > L : c.position.x < R; if (def.wall || def.lies) continue; q.copy(o.position).sub(from); const along = q.dot(d), off = Math.hypot(q.x - d.x * along, q.z - d.z * along), big = Math.max(...def.size) / 2; const hide = k > 0.25 && along < n - 1 && off < big + h * this.w / this.h / 2 * clamp(along / n, 0, 1) + 0.4 && standing(this.doc, t).of !== this.doc.board; if (o.visible === hide) { o.visible = !hide; this.touched.union(o.userData.box); } }
+    for (const [t, o] of this.furniture) { const def = PIECES[t.is]; if (def.wall) { const seen = !past[t.side]; if (o.visible !== seen) { o.visible = seen; this.touched.union(o.userData.box); } continue; } if (def.lies) continue; q.copy(o.position).sub(from); const along = q.dot(d), off = Math.hypot(q.x - d.x * along, q.z - d.z * along), big = Math.max(...def.size) / 2; const hide = k > 0.25 && along < n - 1 && off < big + h * this.w / this.h / 2 * clamp(along / n, 0, 1) + 0.4 && standing(this.doc, t).of !== this.doc.board; if (o.visible === hide) { o.visible = !hide; this.touched.union(o.userData.box); } }
   }
   far() { // little of the player can be seen from the other side of the room
     const all = this.close > 0.12, p = this.player; p.seam.visible = all && !!p.kit.seam; p.glow.visible = all && p.light > 0; if (this.fine === all) return; this.fine = all;
@@ -420,7 +448,7 @@ export class World {
   tick(now) {
     const dt = Math.min(0.2, (now - this.last) / 1000 || 0.016); this.last = now; let moved = false;
     this.before?.(); // whoever holds something in the room moves it now, once for a picture
-    for (const k of ['az', 'el', 'x', 'near', 'deco', 'sway', 'rise', 'up']) { const to = this.aim[k], v = this.look[k], n = this.calm ? to : Math.abs(to - v) < 0.002 ? to : v + (to - v) * (1 - 0.0009 ** dt); if (n !== v) { this.look[k] = n; moved = true; } }
+    for (const k of ['az', 'el', 'x', 'near', 'deco', 'sway', 'rise', 'up', 'along', 'into', 'zoom']) { const to = this.aim[k], v = this.look[k], n = this.calm ? to : Math.abs(to - v) < 0.002 ? to : v + (to - v) * (1 - 0.0009 ** dt); if (n !== v) { this.look[k] = n; moved = true; } }
     if (this.faces !== this.facesTo) { const to = this.facesTo, off = to - this.faces; this.faces = this.calm || Math.abs(off) < 0.01 ? to : this.faces + off * (1 - 0.0009 ** dt); moved = true; }
     if (this.row.busy && this.row.update(dt, this.calm)) { moved = true; this.shadeNear = true; }
     const news = this.shows ? this.twin.follow(this.shows(), now, this.calm, dt) : this.player.display.update(now, 0, []) ? 1 : 0;
@@ -450,8 +478,8 @@ export class World {
     const r = this.renderer, s = this.scene, t0 = performance.now(), { shell, close: c, sun: look } = this; this.due = this.owes = false; r.info.reset();
     if (clock.value > this.open && this.open < 1) { clock.value = this.open; this.flicker(); } // as a small box it is a still picture, and on the way there what burns comes to rest
     this.see(part); this.far();
-    this.near.intensity = look ? look.power * 0.85 * (shell.S.close ?? 1) * c * c : 0; this.key.intensity = this.keyPower * (1 - 0.55 * c);
-    if (look) { const b = this.board, at = new THREE.Vector3(SPOT.player[0], PIECES.sideboard.top, SPOT.player[1]); b.updateMatrixWorld(); this.near.target.position.copy(b.localToWorld(at.clone())); this.near.position.copy(b.localToWorld(at.add(new THREE.Vector3(...look.from)))); }
+    this.near.intensity = look ? look.power * 0.85 * (shell.S.close ?? 1) * (1 + 1.1 * this.dim) * c * c : 0; this.key.intensity = this.keyPower * (1 - 0.55 * c);
+    if (look) { const b = this.board, at = new THREE.Vector3(SPOT.player[0] + this.look.along, PIECES.sideboard.top, SPOT.player[1]); b.updateMatrixWorld(); if (this.lights_ !== this.look.along) { this.lights_ = this.look.along; this.nearDue = true; } this.near.target.position.copy(b.localToWorld(at.clone())); this.near.position.copy(b.localToWorld(at.add(new THREE.Vector3(...look.from)))); }
     s.updateMatrixWorld(); s.matrixWorldAutoUpdate = false; // once for all that is drawn of it now
     // While a piece is in the air its two shadows take turns, a picture each, and the last picture has them both.
     const all = this.shade, { owed } = this, due = all || !this.touched.isEmpty() || !owed.key.isEmpty() || !owed.main.isEmpty();
@@ -582,7 +610,7 @@ export class World {
       if (best && !out.some((k) => k.thing === best.thing && (k.part === 'ledge') === (best.part === 'ledge'))) out.push(best); if (out.length === 1 && near === Infinity) near = h.distance;
     }
     // small and thin things are hard to hit, so what is around them counts too
-    if (this.deco && (!out.length || PIECES[out[0].thing.is].lies)) { let best = null; for (const o of this.stuffed.children) { if (PIECES[o.userData.thing.is].lies) continue; box.setFromObject(o); if (c.ray.intersectBox(box, at) && at.distanceTo(c.ray.origin) < near) { near = at.distanceTo(c.ray.origin); best = { thing: o.userData.thing }; } } if (best) return [best, ...out.filter((k) => k.thing !== best.thing)]; }
+    if (this.deco && (!out.length || PIECES[out[0].thing.is].lies)) { let best = null; for (const o of this.stuffed.children) { if (!o.visible || PIECES[o.userData.thing.is].lies) continue; box.setFromObject(o); if (c.ray.intersectBox(box, at) && at.distanceTo(c.ray.origin) < near) { near = at.distanceTo(c.ray.origin); best = { thing: o.userData.thing }; } } if (best) return [best, ...out.filter((k) => k.thing !== best.thing)]; }
     return out;
   }
   pickCase(x, y) { const c = this.ray(x, y); let best = -1, near = Infinity; this.row.cases.forEach((k, i) => { if (!k.group?.parent) return; const [h] = c.intersectObject(k.hit, false); if (h && h.distance < near) { near = h.distance; best = i; } }); return best; }
