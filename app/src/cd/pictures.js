@@ -1,11 +1,11 @@
 // Pictures are decoded on threads of their own: a cover that turns up while the shelf moves would hold up the
-// frame otherwise. There are several, as the shelf wants twenty covers at once when it opens, and they are there while there are pictures to decode.
+// frame otherwise. There are two, as the shelf wants twenty covers at once when it opens and more of them bring nothing, and they are there while there are pictures to decode.
 import { at, keptFile, link, nameOf } from '../lib/server.ts';
 import { decode } from './decode.js';
 
 // What a picture takes counts by its size: as much as four of the half covers the shelf asks for, for a whole one. So many are decoded at once as take what one whole one does,
 // and there are never more than AHEAD, decoded or on the way to it, before the first is `taken`: how fast they are put on the card is another matter (turns.js).
-const HALF = 600, WHOLE = 4, AHEAD = 4 * WHOLE, IDLE = 3000, THREADS = Math.max(1, Math.min(WHOLE, (navigator.hardwareConcurrency || 2) - 1));
+const HALF = 600, WHOLE = 4, AHEAD = 4 * WHOLE, IDLE = 3000, THREADS = navigator.hardwareConcurrency > 2 ? 2 : 1;
 const line = [], idle = [];
 let working = 0, out = 0, threads = 0, timer = 0, apart = true, halves = true; // `halves`: as far as we know the server has them. One from before that sends whole ones
 const weigh = ({ width, height }) => (Math.min(width, height) > HALF * 1.1 ? WHOLE : 1);
