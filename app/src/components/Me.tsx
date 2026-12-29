@@ -2,7 +2,7 @@
 import { Link, useNavigate, useRouter } from '@tanstack/react-router';
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { signOut } from '~/lib/api';
-import { useDiscsHere } from '~/lib/keeping';
+import { discsForSure, useDiscsHere } from '~/lib/keeping';
 import { settle } from '~/lib/listening';
 import { save } from '~/lib/lounge';
 import { usePopup } from '~/lib/popup';
@@ -28,7 +28,7 @@ export function Me() {
   if (!user) return null;
 
   const { handle, name, picture } = user, gone = () => setOpen(false);
-  const out = () => { if (here && !asked) return setAsked(true); setBusy(true); goodbye().catch((e: Error) => { setBusy(false); shut(); say(e.message); }); };
+  const out = async () => { setBusy(true); if (!asked && await discsForSure()) { setBusy(false); return setAsked(true); } goodbye().catch((e: Error) => { setBusy(false); shut(); say(e.message); }); };
   const keys = (e: KeyboardEvent) => {
     if (!open) { if (e.key === 'ArrowDown') { e.preventDefault(); e.stopPropagation(); setOpen(true); } return; }
     around.onKeyDown(e);

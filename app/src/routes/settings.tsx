@@ -7,11 +7,11 @@ import { Right } from '~/components/icons';
 import { Looks } from '~/components/Looks';
 import { useGoodbye } from '~/components/Me';
 import { Scrobblers } from '~/components/Scrobbling';
-import { Form, Part, Row, Rows, Switch } from '~/components/settings';
+import { Form, Part, Row, Rows, Switch, useOpen } from '~/components/settings';
 import { Version } from '~/components/Update';
 import { changePassword, deleteAccount, getScrobbling, letOthersIn, rename } from '~/lib/api';
 import { openFolder } from '~/lib/here';
-import { canKeep, useDiscsHere } from '~/lib/keeping';
+import { canKeep, discsForSure, useDiscsHere } from '~/lib/keeping';
 import { clearHistory, forgetWaiting, settle } from '~/lib/listening';
 import { prefer, usePreferences } from '~/lib/preferences';
 import { HERE, forgetServer, isApp, link, server } from '~/lib/server';
@@ -29,7 +29,7 @@ export const Route = createFileRoute('/settings')({
 
 // What belongs together stands together, who somebody is first and what Seedee is last. What can't be taken back is last in its part.
 function SettingsPage() {
-  const here = useDiscsHere(), user = useUser(), info = useServerInfo(), { sounds, even, history, skipAi } = usePreferences(), router = useRouter(), { leave, goodbye } = useGoodbye(), scrobbling = Route.useLoaderData();
+  const user = useUser(), info = useServerInfo(), { sounds, even, history, skipAi } = usePreferences(), router = useRouter(), { leave } = useGoodbye(), scrobbling = Route.useLoaderData();
   const scrobbles = !!(scrobbling?.listenbrainz || scrobbling?.lastfm);
   if (!user) return null; // on the way out
   const fresh = () => router.invalidate({ filter: (r) => r.routeId === '/store' }); // its mixes were made with what it was before
@@ -52,9 +52,7 @@ function SettingsPage() {
               <label>New password<input name="new" type="password" autoComplete="new-password" required minLength={8} maxLength={128} /><small>At least 8 characters</small></label>
             </Form>
           )}</Row>
-          {here
-            ? <Row title="Sign out" now={user.email}>{(close) => <div className="buttons"><Job className="cta" job={goodbye}>Sign out and remove {count(here, 'disc')}</Job><button className="cta quiet" type="button" onClick={close}>Stay</button></div>}</Row>
-            : <Job className="row" job={goodbye}>Sign out <span>{user.email}</span></Job>}
+          <SignOut email={user.email} />
           <Row title="Delete account">{(close) => (
             <Form action="Delete account and collection" done="Your account is deleted" close={close} job={async (f) => { await deleteAccount(String(f.get('now'))); forgetWaiting(); await leave(); }}>
               <p>Your account and your collection are gone for good.</p>
@@ -90,6 +88,13 @@ function SettingsPage() {
       </Rows>
     </>
   );
+}
+
+// Right after the app was opened it may not be known yet what is on this device, and nobody loses that without being asked.
+function SignOut({ email }: { email: string }) {
+  const here = useDiscsHere(), { goodbye } = useGoodbye(), open = useOpen();
+  if (!here) return <Job className="row" job={async () => { if (await discsForSure()) open('Sign out'); else await goodbye(); }}>Sign out <span>{email}</span></Job>;
+  return <Row title="Sign out" now={email}>{(close) => <div className="buttons"><Job className="cta" job={goodbye}>Sign out and remove {count(here, 'disc')}</Job><button className="cta quiet" type="button" onClick={close}>Stay</button></div>}</Row>;
 }
 
 // Where the collection lives. A page in the browser belongs to its server, and only the app can go to another one.

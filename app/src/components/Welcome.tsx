@@ -16,7 +16,7 @@ async function find(typed: string) {
   const text = typed.trim().replace(/\/+$/, ''), tries = /^https?:\/\//i.test(text) ? [text] : [`https://${text}`, `http://${text}`, ...(/:\d+$/.test(text) ? [] : [`http://${text}:5190`])];
   const at = tries.filter((t) => URL.canParse(t)).map((t) => new URL(t).origin);
   const met = await Promise.all(at.map((a) => greet(a))), there = at.find((_, i) => met[i]);
-  if (!there) for (const a of at) if (await opensAlone(a)) { setLink(false); return a; } // it is away, and there are discs on this device to go on with
+  if (!there) for (const a of at) if (await opensAlone(a, 3000)) { setLink(false); return a; } // it is away, and there are discs on this device to go on with
   return there ?? null;
 }
 // Plain http is fine inside a home or a private network. Out on the internet others could read along.
@@ -29,7 +29,7 @@ export function Welcome({ onReady }: { onReady(): void }) {
   async function open(place: string) {
     setStep({ is: 'wait', text: place === HERE ? 'Starting your server…' : 'Connecting…' });
     try {
-      const address = place === HERE ? await startHere() : place, alone = opensAlone(place); askAhead(place, address);
+      const address = place === HERE ? await startHere() : place, alone = opensAlone(place, 3000); askAhead(place, address);
       if (await met(address, async () => (await alone ? 3000 : 8000))) go(place, address);
       else if (await alone) { setLink(false); go(place, address); } // there are discs on this device to go on with
       else setStep({ is: 'down', place, silent: address, text: place && place !== HERE ? `Nothing answers at ${new URL(address).host}. Is that computer on, and are you on the same network?` : 'The server isn’t answering. Seedee goes on by itself once it does.' });
@@ -54,10 +54,11 @@ export function Welcome({ onReady }: { onReady(): void }) {
     if (place === null) setStep({ is: 'choose' }); else void (place === HERE ? install() : open(place));
   }, []);
 
-  // It may only be slow, as a server that has just started can be, so the card goes on asking and goes on by itself.
+  // It may only be slow, as a server that has just started can be, so the card goes on asking and goes on by itself. So can this device be with what is kept on it.
   useEffect(() => {
     if (step.is !== 'down' || step.silent === undefined) return;
     let over = false;
+    void opensAlone(step.place).then((yes) => { if (yes && !over) { setLink(false); go(step.place, step.silent!); } });
     void (async () => {
       while (!over) {
         if (await greet(step.silent!) && !over) return go(step.place, step.silent!);

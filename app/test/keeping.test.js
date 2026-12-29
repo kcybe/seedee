@@ -7,7 +7,36 @@ import { back, cable, collection, hear, line, me, own, press, row, signIn, store
 
 const src = (a) => a.page.evaluate(() => __cd.deck.el.src);
 
+// This device opens its database only after so long, as a slow one does, or one on which it never comes to that.
+const late = (ms) => `{ const { open } = IDBFactory.prototype; window.__late = ${ms}; IDBFactory.prototype.open = function (...a) { if (!window.__late) return open.apply(this, a); const f = {}; setTimeout(() => { const r = open.apply(this, a), pass = (on, get) => { r[on] = () => { f.result = get(); f[on]?.(); }; }; pass('onupgradeneeded', () => r.result); pass('onsuccess', () => r.result); }, window.__late); return f; }; }`;
+const quick = (a) => a.page.evaluate(() => { window.__late = 0; });
+const songs = async (a) => (await stored(a, 'files')).filter((n) => n.startsWith('/api/stream/')).length;
+const go = async (a, at) => { await a.page.evaluate((at) => { history.pushState({}, '', at); dispatchEvent(new PopStateEvent('popstate', { state: {} })); }, at); await there(a); };
+const keeps = async (s, on) => { const ada = await s.member('Ada'); await collection(s, ada, 'MPREb_okcomp'); const a = await on({ as: ada, at: '/album/MPREb_okcomp' }); await press(a, 'Keep on this device'); await line(a, 'On this device'); await a.page.waitForTimeout(1200); return { a, ada }; }; // by then the shelf is written down
+
 suite('discs on this device', (it) => [
+  it('until it is known what is here a disc says nothing about it, and somebody is asked before they lose one', async ({ s, on }) => {
+    const { a, ada } = await keeps(s, on), had = await songs(a); await a.page.close();
+    const b = await on({ as: ada, context: a.context, at: '/album/MPREb_okcomp', first: late(2500) }), buttons = () => b.page.locator('.saved button').allTextContents();
+    assert.deepEqual(await buttons(), ['Remove from collection']); await go(b, '/settings'); await row(b, 'Sign out'); await b.page.getByRole('button', { name: 'Sign out and remove 1 disc' }).waitFor(); await b.page.getByRole('button', { name: 'Stay' }).click();
+    await go(b, '/album/MPREb_okcomp'); await line(b, 'On this device'); assert.deepEqual(await buttons(), ['Remove from this device', 'Remove from collection']); await quick(b); assert.equal(await songs(b), had);
+  }),
+  it('what somebody switches on before it is known what is here is on, also the next time', async ({ s, on }) => {
+    const ada = await s.member('Ada'), a = await on({ as: ada, at: '/settings', first: late(1200) }), all = (o) => o.page.getByRole('switch', { name: 'Keep my collection on this device' });
+    await all(a).click(); await a.page.waitForFunction(() => document.querySelector('#keep-all').checked); assert.equal(await a.page.textContent('#store-note'), ''); await a.page.waitForTimeout(1000); await a.page.close();
+    const b = await on({ as: ada, context: a.context, at: '/settings' }); await b.page.waitForFunction(() => document.querySelector('#keep-all').checked);
+  }),
+  it('opens by itself with what is here when this device is slow to say so and there is no server', async ({ s, on }) => {
+    const { a } = await keeps(s, on); s.process.kill(); await s.gone; await a.page.addInitScript(late(4500)); await a.page.goto(home);
+    await a.page.getByRole('heading', { name: 'No answer' }).waitFor(); await there(a); assert.deepEqual(await a.shelf(), ['OK Computer', 'Kid A']);
+  }),
+  it('a device that never says what is on it keeps nobody waiting, and what is left there goes the next time', async ({ s, on }) => {
+    const { a, ada } = await keeps(s, on); await a.page.close();
+    const b = await on({ as: ada, context: a.context, at: '/album/MPREb_okcomp', first: late(1e8) }), button = b.page.locator('.album').getByRole('button', { name: 'Keep on this device', exact: true });
+    await button.click(); await b.page.getByText('This device doesn’t say what is kept on it.').waitFor(); assert.equal(await button.getAttribute('aria-busy'), null);
+    await go(b, '/settings'); await row(b, 'Sign out'); await b.closed(); await b.page.close();
+    const c = await on({ context: a.context }); for (const store of ['about', 'rows', 'files', 'parts']) await until(async () => !(await stored(c, store)).length);
+  }),
   it('a disc that is kept plays from beginning to end without the server, also after a restart', async ({ s, on }) => {
     const ada = await s.member('Ada');
     await collection(s, ada, 'MPREb_okcomp');
@@ -269,12 +298,12 @@ suite('discs on this device', (it) => [
   it('what somebody chooses while the shelf is being written down stays chosen, and the shelf is written', async ({ s, on }) => {
     const { page } = await on({ as: await s.member('Ada') }); await page.waitForTimeout(1200); // by then its own is written
     const lost = await page.evaluate(async () => {
-      const { keepHome, saveSettings, settings } = await import('/src/lib/kept.ts'), out = [];
+      const { meet, saveSettings, settings } = await import('/src/lib/kept.ts'), out = [];
       const about = () => new Promise((ok) => { const r = indexedDB.open('seedee', 1); r.onsuccess = () => { const q = r.result.transaction('about').objectStore('about').getAll(); q.onsuccess = () => { ok(q.result[0]); r.result.close(); }; }; });
       const { owner, key } = await about(), [place, id, since] = owner.split('|');
       for (let n = 1; n < 25; n++) {
-        const written = keepHome(place, { id, since }, key, `{"n":${n}}`); for (let i = 0; i < n % 6; i++) await new Promise((ok) => setTimeout(ok));
-        await Promise.all([written, saveSettings(place, { limit: n })]); const now = await about(); if (now.limit !== n || now.home !== `{"n":${n}}` || settings().limit !== n) out.push([n, now.limit, now.home, settings().limit]);
+        const written = meet(place, { id, since }, key, `{"n":${n}}`); for (let i = 0; i < n % 6; i++) await new Promise((ok) => setTimeout(ok));
+        await Promise.all([written, saveSettings({ limit: n })]); const now = await about(); if (now.limit !== n || now.home !== `{"n":${n}}` || settings().limit !== n) out.push([n, now.limit, now.home, settings().limit]);
       }
       return out;
     });

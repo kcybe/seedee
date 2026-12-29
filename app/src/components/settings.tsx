@@ -18,6 +18,9 @@ export function Switch({ on, change, note, id: own, children }: { id?: string; o
 const Open = createContext<[string, (title: string) => void]>(['', () => {}]);
 export function Rows({ children }: { children: ReactNode }) { return <div className="settings"><Open value={useState('')}>{children}</Open></div>; }
 
+/** Opens the row of this name. */
+export const useOpen = () => useContext(Open)[1];
+
 export const Part = ({ title, children }: { title: string; children: ReactNode }) => <section><h2>{title}</h2><div className="rows">{children}</div></section>;
 
 /** `now` is how it is, next to the name of the row. The keyboard goes in when it opens and back to the row when it closes. */

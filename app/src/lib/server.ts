@@ -1,6 +1,6 @@
 // The server this app is talking to: where it is, who we are to it, and whether it answers. What it said and
 // what is kept on this device (kept.ts) stand in for it while it doesn't.
-import { fileOf, homeKept, isKept, keepHome, meet, removeAccount, somethingHere, songHere } from './kept.ts';
+import { fileOf, homeKept, isKept, meet, removeAccount, somethingHere, songHere, soon } from './kept.ts';
 import { Live } from './live.ts';
 import { forgetStill } from './still.ts';
 import type { Album, Home, Preferences, Room, ServerInfo, Track } from './types.ts';
@@ -8,9 +8,9 @@ import type { Album, Home, Preferences, Room, ServerInfo, Track } from './types.
 // `place` is what the choice is remembered by: "here" for the server the app runs itself (its address
 // can change), an address for one somewhere else, and "" for the server this page came from.
 interface Pass { token: string; key: string } // what signing in gives: one for asking, one for songs and pictures
-interface Kept { place: string | null; passes: Record<string, Pass> }
+interface Kept { place: string | null; passes: Record<string, Pass>; leaving: string[] } // `leaving`: where somebody signed out whose things may still be on this device
 const NAME = 'seedee.server';
-const read = (): Kept => { try { return { place: null, passes: {}, ...JSON.parse(localStorage.getItem(NAME) ?? '{}') }; } catch { return { place: null, passes: {} }; } };
+const read = (): Kept => { try { return { place: null, passes: {}, leaving: [], ...JSON.parse(localStorage.getItem(NAME) ?? '{}') }; } catch { return { place: null, passes: {}, leaving: [] }; } };
 const write = (change: Partial<Kept>) => localStorage.setItem(NAME, JSON.stringify({ ...read(), ...change }));
 
 export const HERE = 'here';
@@ -18,19 +18,23 @@ export const server = { place: '', address: '' };
 export const isApp = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 export const chosen = () => read().place;
 
-export function connectTo(place: string, address: string) { Object.assign(server, { place, address }); write({ place }); pass = read().passes[place] ?? null; }
+export function connectTo(place: string, address: string) { Object.assign(server, { place, address }); write({ place }); pass = read().passes[place] ?? null; clearLeft(); }
 export const forgetServer = () => write({ place: null });
 
 let pass: Pass | null = null; // of whoever this page shows. Another tab can have signed them out since, and somebody in.
-export function setPass(now: Pass) { write({ passes: { ...read().passes, [server.place]: now } }); pass = now; }
+export function setPass(now: Pass) { clearLeft(); write({ passes: { ...read().passes, [server.place]: now } }); pass = now; }
+// The window can be closed before all of somebody's things are gone from this device, or its database not open at all. Then the next one goes on with it.
+let clears = 0;
+const clear = async (place: string) => { const n = ++clears; await removeAccount(place, () => read().passes[place]?.key); if (n === clears) write({ leaving: read().leaving.filter((p) => p !== place) }); }; // or somebody else has left since
+function clearLeft() { const { place } = server; if (read().leaving.includes(place)) clear(place).catch(() => {}); }
 /** They are signed out. What was kept on this device goes too, unless another tab signed somebody in since: then this one goes on with that. */
 export async function letGo() {
   const { [server.place]: kept, ...others } = read().passes, was = pass;
   pass = kept && kept.token !== was?.token ? kept : null;
   last = null;
   if (pass || !was) return;
-  write({ passes: others }); forgetStill();
-  await removeAccount(server.place).catch(() => {});
+  write({ passes: others, leaving: [...new Set([...read().leaving, server.place])] }); forgetStill();
+  await soon(clear(server.place)).catch(() => {});
 }
 
 // ---------- whether it answers ----------
@@ -187,21 +191,22 @@ async function askedAhead(): Promise<Home | null> {
 let last: { place: string; key?: string; home: Home } | null = null;
 const homeHere = async () => {
   if (last?.place === server.place && last.key === pass?.key) return last.home;
-  const text = pass && await homeKept(server.place, pass.key).catch(() => null);
+  const text = pass && await soon(homeKept(server.place, pass.key)).catch(() => null);
   return text ? open(text) as Home : null;
 };
+const hello = (user: NonNullable<Home['user']>, home?: string) => { const { place } = server, mine = pass!; return meet(place, user, mine.key, home, () => read().passes[place]?.token === mine.token).catch(() => {}); }; // a browser may have nowhere to keep it
 async function keepAsHome(home: Home) {
   clearTimeout(writes); last = { place: server.place, key: pass?.key, home };
-  if (pass && home.user) await keepHome(server.place, home.user, pass.key, JSON.stringify(home, (_, v) => (typeof v === 'string' ? nameOf(v) : v))).catch(() => {}); // a browser may have nowhere to keep it
+  if (pass && home.user) await hello(home.user, JSON.stringify(home, (_, v) => (typeof v === 'string' ? nameOf(v) : v)));
 }
 // To write all of it down takes a moment, and when the app opens the shelf would wait for that: so it comes after, that one time. What changes meanwhile is written at once, and this then isn't any more.
 let writes: ReturnType<typeof setTimeout> | undefined, opened = false;
-async function keepSoon(home: Home) {
-  if (opened) return keepAsHome(home);
+function keepSoon(home: Home) {
+  if (opened) return void keepAsHome(home);
   opened = true; last = { place: server.place, key: pass?.key, home };
   if (!pass || !home.user) return;
-  await meet(server.place, home.user, pass.key).catch(() => {});
-  if (last?.home === home) writes = setTimeout(() => { if (last?.home === home) void keepAsHome(home); }, 700);
+  void hello(home.user);
+  writes = setTimeout(() => { if (last?.home === home) void keepAsHome(home); }, 700);
 }
 /** What is on the shelf now, when discs or hearts came or went since the server was asked. */
 export async function shelfChanged(discs: Album[], favourites: string[]) {
@@ -221,7 +226,7 @@ export async function getHome(): Promise<Home> {
   try {
     const now = await askedAhead() ?? await ask<Home>('/api/home');
     if (!now.user) { await letGo(); if (pass) return getHome(); } // signed out from another device or tab
-    await keepSoon(now);
+    keepSoon(now); // nobody waits for what is kept here: it can be slow, and what depends on it waits by itself
     return now;
   } catch (e) {
     const home = (e as Refused).status === 0 && await known();
@@ -229,8 +234,9 @@ export async function getHome(): Promise<Home> {
     throw e;
   }
 }
-/** Whether the app can open at this place without its server, because something is kept here to play. */
-export async function opensAlone(place: string) {
-  const known = read().passes[place];
-  return !!known && await Promise.race([homeKept(place, known.key).then((h) => !!h && somethingHere(), () => false), new Promise<false>((ok) => { setTimeout(ok, 3000, false); })]); // some browsers never say anything about what they keep
+/** Whether the app can open at this place without its server, because something is kept here to play. Some browsers are slow to say so, or never do: `ms` is how long to wait for that. */
+export async function opensAlone(place: string, ms?: number) {
+  const known = read().passes[place]; if (!known) return false;
+  const here = homeKept(place, known.key).then((h) => !!h && somethingHere(), () => false);
+  return ms === undefined ? here : Promise.race([here, new Promise<false>((ok) => { setTimeout(ok, ms, false); })]);
 }

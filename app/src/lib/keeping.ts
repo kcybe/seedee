@@ -8,7 +8,7 @@ import { findUploads } from '~/cd/song.js';
 import { lyricsAt } from './api';
 import { faceOf, idOf, leadOf, type Collection, type Edit } from './collection';
 import { followServer, refreshDownloads, serverDone } from './downloads';
-import { NotKept, bytesHere, bytesOf, dropRow, dropStrays, isKept, keepFile, kept, known, partOf, putRow, rows, saveSettings, settings, songHere, songKey, stir, type Row } from './kept.ts';
+import { NotKept, bytesHere, bytesOf, coming, dropRow, dropStrays, isKept, keepFile, kept, partOf, putRow, rows, saveSettings, settings, songHere, songKey, stir, sure, turn, unsure, type Row } from './kept.ts';
 import { useLive } from './live.ts';
 import { extrasOf } from './lyrics';
 import { learnSong } from './loudness.ts';
@@ -42,6 +42,7 @@ let ceiling = Infinity;                    // what turned out to fit on it, if t
 let misses = 0, rest = 0;                  // songs in a row that nothing gave us, and until when that is left alone
 const lost = new Map<string, number>();    // the songs that nothing gave us, and when
 const later = new Map<string, number>();   // records that wait for something, and until when
+let sent = 0;                              // goes up with every record that somebody sends away
 let singing = false, bad = 0, hush = 0;    // the same for lyrics: whether some are on their way, how many were not to be had, and until when they are left alone
 const silent = new Map<string, number>();  // records some of whose lyrics were not to be had, and until when
 
@@ -86,7 +87,7 @@ function next(): Album | undefined {
 
 // ---------- fetching ----------
 const pause = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
-const change = (a: Album, now: Partial<Row>) => putRow(idOf(a), { want: 'auto', since: Date.now(), names: [], songs: {}, ...rowOf(a), ...now });
+const change = (a: Album, now: Partial<Row>) => putRow(idOf(a), now);
 const pieceOf = (name: string, still: () => boolean) => async (from: number, to: number) => {
   if (!still()) throw new Error('Something else goes first');
   const r = await send(name, { headers: { range: `bytes=${from}-${to}` }, priority: 'low' });
@@ -100,7 +101,7 @@ async function keep(a: Album, address: string) {
   const name = nameOf(address), names = rowOf(a)?.names ?? [];
   if (!names.includes(name)) await change(a, { names: [...names, name] });
   await fetchFile(name, () => next() === a);
-  if (next() !== a) throw new Error('Sent away meanwhile');
+  if (next() !== a || !rowOf(a)?.names.includes(name)) throw new Error('Sent away meanwhile');
 }
 async function keepSong(a: Album, t: Track) {
   if (songHere(a, t) || tired(a) || Date.now() - (lost.get(songKey(t)) ?? 0) < DAY) return;
@@ -113,19 +114,20 @@ async function keepSong(a: Album, t: Track) {
 }
 
 async function bring(a: Album) {
+  const then = sent, goesOn = () => next() === a && then === sent; // sent away and asked for again it begins anew, as what came so far is gone
   // What became of its songs.
   const note = (now: Partial<Row>) => change(a, { ...now, trouble: isWhole(a) ? undefined : tired(a) ? rowOf(a)!.trouble : Date.now() });
   await refreshDownloads(); // a disc that was just added is on its way to the server first
-  if (next() !== a) return;
+  if (!goesOn()) return;
   try {
     for await (const thing of thingsOf(a)) for (let tries = 1; ; tries++) {
-      if (next() !== a) return;
+      if (!goesOn()) return;
       try {
         if (typeof thing === 'string') await keep(a, thing);
         else { await keepSong(a, thing); await learnSong(a, thing); } // and how loud it is, for when the server is away
         break;
       } catch (e) {
-        if (e instanceof NotKept || next() !== a) throw e;
+        if (e instanceof NotKept || !goesOn()) throw e;
         if (!(e instanceof Refused && e.status)) { // the connection broke
           if (!await look()) return;
           if (tries < 3) { await pause(1000 * tries); continue; }
@@ -140,7 +142,7 @@ async function bring(a: Album) {
     }
   } catch (e) {
     if (e instanceof NotKept) throw e;
-    if (next() !== a) return;
+    if (!goesOn()) return;
     if (!(e instanceof Refused && e.status)) { later.set(idOf(a), Date.now() + SOON); setTimeout(work, SOON + 500); return void await note({}); }
   }
   await note({ done: true });
@@ -202,8 +204,9 @@ async function sing() {
 // What has no place here any more goes: discs that left the shelf, and those that came by themselves and have to make room.
 async function sweep() {
   if (!shelf) return;
-  const on = new Map(shelf.discs.map((a) => [idOf(a), a])), stay = new Set(wanted().map(idOf));
+  const on = new Map(shelf.discs.map((a) => [idOf(a), a])), stay = new Set(wanted().map(idOf)), since = turn();
   for (const [id, row] of [...rows]) if (id !== COVERS) {
+    if (since !== turn()) return; // somebody else is here, who can have the same discs
     const a = on.get(id);
     if (!a) await dropRow(id);
     else if (row.want === 'auto' && row.names.length && !stay.has(id) && (settings().auto || !isWhole(a))) await dropRow(id, { size: spaceOf(a) });
@@ -211,6 +214,7 @@ async function sweep() {
   await dropStrays();
 }
 async function work() {
+  for (let c; (c = coming()); ) await c; // or it would look as if there were nothing here
   if (busy) return void (more = true);
   if (!shelf || !link.now.up) return;
   busy = true; more = false;
@@ -235,7 +239,8 @@ async function work() {
 
 // A burned disc was written again: what came off it makes room, and what came on it is still to be fetched, lyrics and all.
 async function rewritten(e: Event) {
-  const { album: a, before } = (e as CustomEvent<Edit>).detail, row = rowOf(a);
+  const { album: a, before } = (e as CustomEvent<Edit>).detail; await coming();
+  const row = rowOf(a);
   if (!row) return;
   const stays = new Set(a.tracks.map(songKey)), songs = { ...row.songs }, off = new Set<string>();
   for (const key of before.map(songKey)) if (!stays.has(key) && songs[key]) { off.add(nameOf(`/api/stream/${songs[key]}`)); delete songs[key]; }
@@ -251,12 +256,13 @@ export function followKept(collection: Collection) {
   const stops = [link.follow(() => { if (link.now.up) { void refreshDownloads(); void work(); } }), followServer(() => void work())];
   shelf = collection; afresh(); stir();
   collection.addEventListener('change', changed); collection.addEventListener('heart', keep); collection.addEventListener('edit', rewritten);
-  void known().then(work);
+  void work();
   return () => { shelf = null; stops.forEach((f) => f()); collection.removeEventListener('change', changed); collection.removeEventListener('heart', keep); collection.removeEventListener('edit', rewritten); };
 }
 
 /** A disc was played on this device, as the history counts it. What that is longest ago for makes room first. A disc that is only visiting has no part in that. */
-export function playedHere(a: Album, at: number) {
+export async function playedHere(a: Album, at: number) {
+  await coming();
   if (shelf?.discs.includes(a) && (rowOf(a) || settings().auto) && rowOf(a)?.played !== at) change(a, { played: at }).then(work, () => {});
 }
 
@@ -268,15 +274,16 @@ function again() {
 }
 export async function keepHere(a: Album) { await change(a, { want: 'hand', since: Date.now(), trouble: undefined }); again(); }
 /** It doesn't come back by itself. */
-export async function letGo(a: Album) { await dropRow(idOf(a), settings().auto ? { want: 'no' } : undefined); again(); }
+export async function letGo(a: Album) { sent++; await dropRow(idOf(a), settings().auto ? { want: 'no', since: Date.now() } : undefined); again(); }
 export async function keepAll(auto: boolean) {
-  await saveSettings(server.place, { auto });
-  if (auto) for (const [id, row] of [...rows]) if (row.want === 'no') await dropRow(id);
+  const pressed = Date.now();
+  await saveSettings({ auto });
+  if (auto) for (const [id, row] of [...rows]) if (row.want === 'no' && row.since < pressed) await dropRow(id); // what was taken off since then stays off
   again();
 }
-export async function allow(limit: number) { await saveSettings(server.place, { limit }); again(); }
+export async function allow(limit: number) { await saveSettings({ limit }); again(); }
 export async function removeAll() {
-  await saveSettings(server.place, { auto: false });
+  await saveSettings({ auto: false });
   for (const id of [...rows.keys()].filter((id) => id !== COVERS)) await dropRow(id);
   await dropRow(COVERS); // last, because they are fetched for as long as there is a disc
   void work(); // which clears away what was still on its way
@@ -288,7 +295,7 @@ export const canPlay = (a: Album) => link.now.up || a.tracks.some((t) => songHer
 export const whyNot = (a: Album) => `${a.title} isn’t on this device, and the server can’t be reached.`;
 
 // `n` of its songs are here, and `part` of all it takes, from 0 to 1. `waits` for the server to be back, to have it, or for its turn.
-export interface Here { is: 'no' | 'waiting' | 'coming' | 'partly' | 'whole'; n: number; part: number; waits?: 'away' | 'server' | 'full' | 'refused' | 'turn' }
+export interface Here { is: 'no' | 'waiting' | 'coming' | 'partly' | 'whole'; n: number; part: number; waits?: 'away' | 'server' | 'turn' | NotKept['why'] }
 export function hereIs(a: Album): Here {
   const n = a.tracks.filter((t) => songHere(a, t)).length, part = n / a.tracks.length;
   if (isWhole(a)) return { is: 'whole', n, part: 1 };
@@ -302,8 +309,11 @@ export function hereIs(a: Album): Here {
   }
   return { is: 'waiting', n, part, waits: serverDone(a, Math.max(0, missing(a))) ? 'turn' : 'server' };
 }
-export function useHere(a?: Album | null): Here | null { useLive(kept); useLive(link); return a && canKeep() ? hereIs(a) : null; }
+/** Nothing where nothing can be kept, and also while it isn't known yet what is. */
+export function useHere(a?: Album | null): Here | null { useLive(kept); useLive(link); return a && canKeep() && !unsure() ? hereIs(a) : null; }
 const discsHere = () => (shelf?.discs ?? []).filter((a) => a.tracks.some((t) => songHere(a, t))).length;
+/** How many that is for sure, for who is about to lose them. */
+export const discsForSure = async () => { await sure(); return discsHere(); };
 /** How many discs there is something of here. */
 export const useDiscsHere = () => useSyncExternalStore(kept.follow, discsHere, discsHere);
 /** How much is here, for the account. */
