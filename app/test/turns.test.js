@@ -56,7 +56,7 @@ const first = () => {
   window.made = []; const real = Object.getOwnPropertyDescriptor(Worker.prototype, 'onmessage');
   Object.defineProperty(Worker.prototype, 'onmessage', { ...real, set(f) { real.set.call(this, (e) => { if (e.data.image) made.push(e.data.image.data); if (window.held) held.push(() => f(e)); else f(e); }); } });
 };
-// Of these discs the server has covers half as large, and up to four of those are decoded at once.
+// Of these discs the server has covers half as large, which are decoded two at a time.
 const halves = async ({ page }) => {
   await page.evaluate(async () => {
     const from = await createImageBitmap(await (await fetch('/art/kid-a.jpg')).blob()), c = Object.assign(document.createElement('canvas'), { width: 600, height: 600 }); c.getContext('2d').drawImage(from, 0, 0, 600, 600);
