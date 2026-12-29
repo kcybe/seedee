@@ -6,11 +6,11 @@
   .list:has(.queue) time { display: none; }
   .songs li:has(.queue) { flex-wrap: wrap; justify-content: flex-end; row-gap: 0; padding-bottom: 8px; } .songs li:has(.queue) > a { flex-basis: 100%; }
 }
-.queued { position: relative; min-height: 0; margin: 0 -12px; padding: 10px 12px 26px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; outline: 0; -webkit-mask: linear-gradient(transparent, #000 10px, #000 calc(100% - 26px), transparent); mask: linear-gradient(transparent, #000 10px, #000 calc(100% - 26px), transparent); }
-.queued::-webkit-scrollbar { display: none; }
+.queued { position: relative; flex: 1; min-height: 0; overflow-anchor: none; /* Line.tsx sees to that */ margin: 0 -12px; padding: 10px 12px 26px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; outline: 0; -webkit-mask: linear-gradient(transparent, #000 10px, #000 calc(100% - 26px), transparent); mask: linear-gradient(transparent, #000 10px, #000 calc(100% - 26px), transparent); }
+.queued::-webkit-scrollbar { display: none; } .queued > div { min-height: 100%; } /* so that however little comes, it can stand at the top */
 .queued ol { list-style: none; padding: 0; } .queued li { scroll-margin-block: 26px; } .queued :is(li span, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.queued header { display: flex; align-items: center; justify-content: space-between; min-height: 40px; scroll-margin-top: 12px; } .queued h3 { font-size: 15px; font-weight: 600; } .queued p:not(.sr) { padding: 6px 0; font-size: 15px; color: var(--soft); text-wrap: pretty; } .queued * + header { margin-top: 10px; } @media (max-aspect-ratio: 1/1) { .queued * + header { margin-top: 0; } }
-.queued .text-btn { min-height: 40px; font-size: 15px; } .queued :is(p, .text-btn, summary):focus-visible { outline-offset: -2px; }
+.queued header { display: flex; align-items: center; justify-content: space-between; min-height: 40px; scroll-margin-top: 10px; } .queued h3 { font-size: 15px; font-weight: 600; } .queued p:not(.sr) { padding: 6px 0; font-size: 15px; color: var(--soft); text-wrap: pretty; } .queued * + header { margin-top: 10px; } @media (max-aspect-ratio: 1/1) { .queued * + header { margin-top: 0; } }
+.queued .text-btn { min-height: 40px; font-size: 15px; } .queued :is(h3, .text-btn, summary):focus-visible { outline-offset: -2px; }
 .queued [data-away] { opacity: .5; }
 
 /* a song that can be pressed */
@@ -20,7 +20,7 @@
 .queued small { display: block; font-size: 14px; color: var(--soft); }
 
 /* what was heard before, folded away */
-.queued summary { display: flex; align-items: center; gap: 6px; width: fit-content; min-height: 40px; font-size: 15px; font-weight: 600; color: var(--soft); cursor: pointer; list-style: none; } .queued summary:hover { color: var(--ink); } .queued summary::-webkit-details-marker { display: none; }
+.queued summary { display: flex; align-items: center; gap: 6px; width: fit-content; min-height: 40px; margin-left: -6px; padding: 0 8px 0 6px; border-radius: 8px; scroll-margin-top: 10px; font-size: 15px; font-weight: 600; color: var(--soft); cursor: pointer; list-style: none; } .queued summary:hover { color: var(--ink); } .queued summary::-webkit-details-marker { display: none; }
 .queued summary svg { width: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; rotate: -90deg; transition: rotate .2s var(--ease); } .queued [open] > summary svg { rotate: 0deg; }
 
 /* in line: a row is taken by its grip, and with a mouse anywhere (lib/sortable.ts) */

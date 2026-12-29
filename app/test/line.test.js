@@ -244,6 +244,31 @@ suite('what comes next', (it) => [
     await page.getByRole('list', { name: 'On this disc' }).getByRole('button', { name: drawn[6] }).click(); await hears(a, drawn[6]);
     assert.deepEqual(await coming(a), drawn.slice(2).filter((t) => t !== drawn[6]), 'one that was chosen has had its turn');
   }),
+  it('shuffled and on repeat at once, what is told of the next round is what comes too', async ({ s, on }) => {
+    s.yt.lasting(600); const a = await on({ as: await s.member('Ada') }), { page } = a;
+    await page.evaluate(() => { const [kid] = __cd.collection.discs; kid.tracks = kid.tracks.slice(0, 5); });
+    await page.click('#load'); await a.view('playing'); await a.playing(); await tab(a).click(); await page.click('#shuffle'); await page.click('#repeat');
+    const told = await until(async () => { const now = await coming(a); return now.length === 9 && now; }), heard = [];
+    for (let n = 0; n < 7; n++) { await page.click('#next'); await hears(a, told[n]); heard.push(await a.title()); if (n < 4) assert.deepEqual((await coming(a)).slice(0, 8 - n), told.slice(n + 1)); }
+    assert.deepEqual(heard, told.slice(0, 7), 'over the change of a round');
+  }),
+  it('it opens with what comes at its top, what was heard is above that, and nobody is moved when the song changes', async ({ s, on }) => {
+    s.yt.lasting(600); const ada = await s.member('Ada');
+    for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 640 }]) { // low enough on the desk that there is something to scroll
+      const a = await on({ as: ada, viewport }), { page } = a, next = async (n = 1) => { for (; n; n--) { const was = await a.title(); await page.click('#next'); await until(async () => await a.title() !== was); await a.playing(); } await page.waitForTimeout(150); };
+      const top = (q) => page.evaluate((q) => Math.round(document.querySelector(q).getBoundingClientRect().top - document.querySelector('#queued').getBoundingClientRect().top), q), high = () => page.evaluate(() => document.querySelector('#queued').clientHeight);
+      await page.click('#load'); await a.view('playing'); await a.playing(); const all = await titles(a); await tab(a).click(); assert.equal(await top('header:has(#on-disc)'), 10);
+      await next(2); assert.equal(await top('header:has(#on-disc)'), 10, 'what was heard came above it'); assert.ok(await top('#heard') < 0); assert.ok(await top('[aria-labelledby=on-disc] li:nth-child(3)') + 30 < await high(), 'three songs at least are to be seen');
+      await page.locator('.panes').getByRole('button', { name: 'Songs' }).click(); await tab(a).click(); assert.equal(await top('header:has(#on-disc)'), 10, 'opened anew');
+      // by the keyboard it is the first thing there
+      await tab(a).focus(); await page.keyboard.press('Tab'); assert.equal(await page.evaluate(() => document.activeElement.tagName), 'SUMMARY'); assert.ok(await top('#heard') >= 0); const up = await top('#heard'); await next(); assert.equal(await top('#heard'), up);
+      await page.keyboard.press('Tab'); await page.evaluate(() => document.activeElement.blur());
+      // whoever has scrolled to a song still sees it there
+      const mark = `[title="${all[8]}"]`, by = viewport.width > 500 ? 60 : 150; await page.evaluate((by) => { document.querySelector('#queued').scrollTop = 40 + by; }, by); await page.waitForTimeout(100); const at = await top(`#queued ${mark}`); await next(); assert.equal(await top(`#queued ${mark}`), at, `${viewport.width}: as it was`);
+      // and at the end of the disc, with nothing left to fill the list
+      await page.evaluate(() => { const q = document.querySelector('#queued'); q.scrollTop = document.querySelector('#queued > div').offsetTop - 10; }); await next(all.length - 5); assert.deepEqual(await coming(a), []); assert.equal(await top('header:has(#on-disc)'), 10);
+    }
+  }),
   it('a second press of a double click doesn’t land on the song after it', async ({ s, on }) => {
     s.yt.lasting(600); const a = await on({ as: await s.member('Ada') }), { page } = a;
     await page.click('#load'); await a.view('playing'); await a.playing(); await tab(a).click(); const all = await titles(a);
@@ -271,6 +296,8 @@ suite('what comes next', (it) => [
     await take('Side 2', -5); await mouse.up(); assert.deepEqual(await listed(a), ['Side 2', 'Part 3', 'Side 1', 'Part 2'], 'no further than the first place');
     await take('Side 2', 1); await page.keyboard.press('Escape'); await page.locator('[data-held]').waitFor({ state: 'detached' }); await mouse.up();
     assert.deepEqual(await listed(a), ['Side 2', 'Part 3', 'Side 1', 'Part 2']); assert.equal(await page.evaluate(() => document.body.dataset.view), 'playing', 'and Escape did no more than that');
+    // let go where the page wasn't told of it
+    await take('Side 2', 1); await page.evaluate(() => dispatchEvent(new PointerEvent('pointermove', { pointerId: 1, pointerType: 'mouse', buttons: 0, clientX: 5, clientY: 5 }))); assert.equal(await page.locator('[data-held]').count(), 0); await mouse.up(); assert.deepEqual(await listed(a), ['Side 2', 'Part 3', 'Side 1', 'Part 2']);
     await take('Part 3', 2); await page.evaluate(() => __cd.press('next')); await hears(a, 'Side 2'); await page.locator('[data-held]').waitFor({ state: 'detached' }); await mouse.up();
     assert.deepEqual(await listed(a), ['Part 3', 'Side 1', 'Part 2']); assert.deepEqual(await page.locator('.changing li').evaluateAll((all) => all.map((r) => r.style.translate)), ['', '', '']);
   }),
@@ -290,7 +317,7 @@ suite('what comes next', (it) => [
     await wait4(a, ['Unbroken', 1], ['Unbroken', 2], ['Elsewhere', 0]); await tab(a).click();
     await page.getByRole('button', { name: 'Take Part 3 out of the line' }).click(); await page.locator('#room-note[data-on]', { hasText: 'Part 3 is out of the line' }).waitFor(); assert.deepEqual(await listed(a), ['Part 2', 'Side 1']);
     await undo(a).click(); assert.deepEqual(await listed(a), all); await until(async () => await focused(a) === 'Take Part 3 out of the line');
-    await page.getByRole('button', { name: 'Clear all' }).click(); assert.deepEqual(await listed(a), []); await until(() => page.evaluate(() => document.activeElement.id === 'line-empty'));
+    await page.getByRole('button', { name: 'Clear all' }).click(); assert.deepEqual(await listed(a), []); await until(() => page.evaluate(() => document.activeElement.id === 'on-disc'));
     await page.keyboard.press('Control+z'); assert.deepEqual(await listed(a), all, 'by the keyboard, without going to the message'); await page.keyboard.press('Control+z'); assert.deepEqual(await listed(a), all, 'once');
     // the line goes on meanwhile: what was put in stays, and what has played doesn't come back
     await page.getByRole('button', { name: 'Take Side 1 out of the line' }).click(); await page.click('#next'); await hears(a, 'Part 2'); await wait4(a, ['Elsewhere', 1]);

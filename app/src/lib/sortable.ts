@@ -31,6 +31,7 @@ export function sortable(list: HTMLElement, scroller: HTMLElement, drop: (from: 
     };
     const mine = (f: (e: PointerEvent) => void) => (now: PointerEvent) => { if (now.pointerId === e.pointerId) f(now); };
     addEventListener('pointermove', mine((now) => {
+      if (now.pointerType === 'mouse' && !now.buttons) return end(); // it was let go where nobody told us: over a menu, or outside the window
       y = now.clientY;
       if (!frame && Math.abs(y - e.clientY) >= START) { row.setPointerCapture(e.pointerId); /* also out of the window */ list.dataset.moving = row.dataset.held = ''; goOn(); }
     }), { signal });

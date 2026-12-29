@@ -43,6 +43,7 @@ export function Queuer() {
 }
 
 const named = (w: Waiting) => w.song?.title ?? w.album.title;
+const OVER = 10; // what is above the first row at the top of the list (line.css)
 const MORE = 30; // songs of a disc at a time: loved songs and a radio have hundreds
 interface Row { key: string; n?: number; title: string; by?: string; away: boolean; go(): void }
 
@@ -57,6 +58,19 @@ export function Line() {
   const all = useLine(), heard = useHeard(), { sleeve: disc, song } = useLive(cd), { up } = useLive(link), [told, setTold] = useState(''), [most, setMost] = useState(MORE);
   useLive(kept); useEffect(() => setMost(MORE), [disc]);
   const box = useRef<HTMLDivElement>(null), line = useRef<HTMLOListElement>(null), held = useRef<{ row: Element; list: Element | null } | null>(null), undo = useRef<(() => void) | null>(null);
+  // It opens with what comes next at its top. What was heard is above that, for whoever scrolls up or goes there by the keyboard. Later nothing here moves by itself:
+  // songs come and go above what somebody looks at, and that stays where it is. Not every browser does that by itself.
+  const next = useRef<HTMLDivElement>(null), shown = useRef<Disc | null>(null), seen = useRef<{ el: HTMLElement; at: number }[]>([]);
+  const look = () => {
+    const { scrollTop } = box.current!, all = [next.current!, ...box.current!.querySelectorAll<HTMLElement>('summary, :is([open], div) > ol > li')].map((el) => ({ el, at: el.offsetTop - scrollTop }));
+    seen.current = Math.abs(all[0].at - OVER) < 2 ? [all[0]] : all.slice(1).filter(({ el, at }) => at + el.offsetHeight > OVER).slice(0, 20);
+  };
+  const own = () => { seen.current = seen.current.filter(({ el }) => el === next.current); }; // what somebody does to the list themselves they want to see
+  useLayoutEffect(() => {
+    const b = box.current!, was = shown.current === disc ? seen.current.find(({ el }) => el.isConnected) : { el: next.current!, at: OVER }, to = was ? was.el.offsetTop - was.at : b.scrollTop;
+    if (Math.abs(to - b.scrollTop) >= 1) b.scrollTop = to;
+    shown.current = disc; look();
+  });
   const focus = (id: string) => requestAnimationFrame(() => document.getElementById(id)?.focus());
   const away = (w: Pick<Waiting, 'album' | 'song'>) => !up && !(w.song ? songHere(w.album, w.song) : canPlay(w.album));
 
@@ -70,43 +84,45 @@ export function Line() {
   // ---------- in line ----------
   const step = (key: string, by: number) => {
     const w = inLine().find((x) => x.key === key)!;
-    move(key, by);
+    own(); move(key, by);
     setTold(`${named(w)} is ${inLine().findIndex((x) => x.key === key) + 1} of ${inLine().length} in line`);
   };
   useLayoutEffect(() => (line.current ? sortable(line.current, box.current!, (from, by) => step(all[from].key, by)) : undefined), [all]);
   // What is taken out can be put back for as long as the message is there, and here with Ctrl or ⌘ and Z until something else is.
-  const out = (text: string, next: string, key?: string) => {
-    let back = takeOut(key); const job = () => {
+  const out = (text: string, to: string, key?: string) => {
+    own(); let back = takeOut(key); const job = () => {
+      own();
       if (undo.current === job) undo.current = null;
       back(); back = () => {}; toast.set({ on: false }); setTold(key ? 'It is back in line' : 'All of it is back in line'); focus(`off-${key ?? inLine()[0]?.key}`);
     };
-    held.current = null; undo.current = job; say(text, { name: 'Undo', job }); focus(next);
+    held.current = null; undo.current = job; say(text, { name: 'Undo', job }); focus(to);
   };
-  const off = (w: Waiting, n: number) => { const next = all[n + 1] ?? all[n - 1]; out(`${named(w)} is out of the line`, next ? `off-${next.key}` : 'line-empty', w.key); };
+  const off = (w: Waiting, n: number) => { const after = all[n + 1] ?? all[n - 1]; out(`${named(w)} is out of the line`, after ? `off-${after.key}` : 'on-disc', w.key); };
 
   // ---------- on this disc, and heard before ----------
-  const coming = tell((e) => e.toCome(most)), seen = new Set<number>(), next = all.find((w) => !w.song);
+  const coming = tell((e) => e.toCome(most)), had = new Set<number>(), changer = all.find((w) => !w.song);
   const rows = disc && coming ? coming.first.flatMap((n): Row[] => {
-    const t = disc.tracks[n], key = seen.has(n) ? `${n} again` : `${n}`; seen.add(n);
-    return t ? [{ key, n: n + 1, title: t.title, by: disc.kind === 'Mix' ? t.by : undefined, away: away({ album: disc, song: t }), go: () => { tell((e) => (cd.now.track === n && !cd.now.over ? e.seek(0) : e.playTrack(n))); requestAnimationFrame(() => document.getElementById('on-disc')?.scrollIntoView({ block: 'nearest' })); } }] : [];
+    const t = disc.tracks[n], key = had.has(n) ? `${n} again` : `${n}`; had.add(n);
+    return t ? [{ key, n: n + 1, title: t.title, by: disc.kind === 'Mix' ? t.by : undefined, away: away({ album: disc, song: t }), go: () => { own(); tell((e) => (cd.now.track === n && !cd.now.over ? e.seek(0) : e.playTrack(n))); requestAnimationFrame(() => document.getElementById('on-disc')?.scrollIntoView({ block: 'nearest' })); } }] : [];
   }) : [];
   // One of those plays once more, as a song out of the line does, and the disc goes on where it was.
   const replay = (w: Waiting) => {
     if (away(w)) return say(`${named(w)} isn’t on this device, and the server can’t be reached.`);
     const once = waiting(w.album, w.song);
-    putBack(once); if (inLine()[0]?.key === once.key) tell((e) => e.press('next')); // with the disc at its end it has begun by itself
+    own(); putBack(once); if (inLine()[0]?.key === once.key) tell((e) => e.press('next')); // with the disc at its end it has begun by itself
   };
   const before = heard.filter((w) => w.song !== song);
 
   return (
     <div
       className="queued" id="queued" ref={box} tabIndex={-1}
-      onFocus={(e) => { held.current = { row: e.target, list: e.target.closest('ol') }; }} onBlur={() => { held.current = null; }}
+      onScroll={look} onFocus={(e) => { held.current = { row: e.target, list: e.target.closest('ol') }; }} onBlur={() => { held.current = null; }}
       onKeyDown={(e) => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && undo.current) { e.preventDefault(); undo.current(); } }}
     >
-      {before.length > 0 && <details><summary id="heard"><Down />Heard before</summary><Rows by="heard" all={before.map((w) => ({ key: w.key, title: named(w), by: w.song!.by ?? w.album.artist, away: away(w), go: () => replay(w) }))} /></details>}
-      {all.length ? <>
-        <header><h3 id="in-line">In line</h3><button type="button" className="text-btn" onClick={() => out('The line is empty', 'line-empty')}>Clear all</button></header>
+      {before.length > 0 && <details onToggle={look}><summary id="heard"><Down />Heard before</summary><Rows by="heard" all={before.map((w) => ({ key: w.key, title: named(w), by: w.song!.by ?? w.album.artist, away: away(w), go: () => replay(w) }))} /></details>}
+      <div ref={next}>
+      {all.length > 0 && <>
+        <header><h3 id="in-line">In line</h3><button type="button" className="text-btn" onClick={() => out('The line is empty', 'on-disc')}>Clear all</button></header>
         <ol className="changing" aria-labelledby="in-line" ref={line}>
           {all.map((w, n) => (
             <li key={w.key} data-away={away(w) || undefined}>
@@ -117,14 +133,15 @@ export function Line() {
             </li>
           ))}
         </ol>
-      </> : <p id="line-empty" tabIndex={-1}>Nothing is waiting. The disc goes on as it is.</p>}
+      </>}
       {coming && <>
-        <header><h3 id="on-disc">On this disc</h3></header>
+        <header><h3 id="on-disc" tabIndex={-1}>On this disc</h3></header>
         {coming.again && <p>{coming.again} plays again until you turn repeat off. {rows.length > 0 && 'Or go on with:'}</p>}
         <Rows by="on-disc" all={rows} />
         {coming.all > most ? <button type="button" className="text-btn" onClick={() => { setMost(most + MORE); requestAnimationFrame(() => box.current?.querySelectorAll<HTMLElement>('[aria-labelledby=on-disc] button')[most]?.focus({ preventScroll: true })); }}>Show {Math.min(MORE, coming.all - most)} more of {coming.all}</button>
-          : !coming.again && <p>{disc?.radio ? 'More comes as it plays.' : next ? `Then ${named(next)} goes in.` : !coming.all ? 'This is the last song.' : null}</p>}
+          : !coming.again && <p>{disc?.radio ? 'More comes as it plays.' : changer ? `Then ${named(changer)} goes in.` : !coming.all ? 'This is the last song.' : null}</p>}
       </>}
+      </div>
       <p className="sr" role="status">{told}</p>
     </div>
   );

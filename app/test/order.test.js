@@ -33,6 +33,20 @@ test('a new round has every song again, and doesn’t begin with the one that ju
   }
 });
 
+test('what is told of the next round is what comes, whatever happens before it begins', () => {
+  for (let seed = 1; seed < 200; seed++) {
+    const o = new Order(disc(6), 's0', [], die(seed)), told = [...o.upcoming(true)];
+    assert.equal(told.length, 11); assert.notEqual(told[4], told[5], 'no song twice in a row');
+    assert.deepEqual(Array.from({ length: 11 }, () => { o.upcoming(true); return hear(o, 1, true)[0]; }), told, `seed ${seed}`);
+  }
+  // a song that is chosen, one that is heard out of turn and a step back leave the round after this one as it was, but for what this one ends with
+  const o = new Order(disc(8), 's0', [], die(5)), next = o.upcoming(true).slice(7);
+  o.go(o.ahead[2]); o.took(o.ahead[1]); hear(o, 1, true); o.back(); assert.deepEqual(o.upcoming(true).slice(-8), next);
+  o.go(o.ahead.at(-1)); const now = [...o.upcoming(true)]; assert.deepEqual(sorted(now.slice(-8)), disc(8)); assert.notEqual(now.at(-9), now.at(-8)); assert.deepEqual(hear(o, now.length, true), now);
+  // also one that is chosen out of the next round
+  const p = new Order(disc(5), 's0', [], die(8)); hear(p, 4, true); const round = [...p.upcoming(true)]; p.go(round[2]); assert.deepEqual(p.ahead, round.filter((k) => k !== round[2]));
+});
+
 test('a disc with one song is followed by it, round and round, and ends without', () => {
   const o = new Order(['a'], 'a');
   assert.equal(o.next(false), null);

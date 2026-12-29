@@ -38,6 +38,15 @@ suite('from the names beside the player to their pages', (it) => [
       await goes(a, { ...rest, ...(by && { 't-note': by }) }); await page.click('#eject'); await a.view('browse');
     }
   }),
+  it('of a song out of the line to all of its record, also while the server takes its time', async ({ s, on }) => {
+    s.yt.lasting(600); const a = await on({ as: await s.member('Ada'), at: '/album/MPREb_okcomp' }), { page } = a, songs = page.locator('.album .list li'); await songs.first().waitFor(); const all = await songs.count(); assert.ok(all > 1);
+    await page.evaluate(async () => { const { join, waiting } = await import('/src/lib/line.ts'), { getAlbum } = await import('/src/lib/api.ts'), d = await getAlbum('MPREb_okcomp'); join(waiting(d, d.tracks[1]), true); });
+    await page.goto(new URL('/', page.url()).href); await page.waitForFunction(() => window.__cd && document.body.dataset.view === 'browse'); await plainly(a, 'Kid A'); await plays(a); await page.click('#next'); await a.noted('From OK Computer');
+    let answer; const wait = new Promise((ok) => { answer = ok; }); await page.route('**/api/store/album/**', async (r) => { await wait; await r.fallback(); });
+    await page.locator('#t-title a').click(); await page.locator('.album h1', { hasText: 'OK Computer' }).waitFor(); assert.equal(await songs.count(), 0); assert.equal(await page.locator('.album .buttons').isVisible(), false, 'nothing to press before it is known what is on it');
+    answer(); await until(async () => await songs.count() === all); await press(a, 'Play disc'); await a.closed(); await page.waitForFunction(() => document.querySelector('#s-title').textContent === 'OK Computer'); await plays(a); assert.equal(await page.locator('#tracks li').count(), all);
+    await page.locator('#s-title a').click(); await until(async () => await songs.count() === all);
+  }),
   it('of a mix: to its page, to the record a song is from and to who that is by', async ({ s, on }) => {
     const a = await on({ as: await s.member('Ada'), at: '/store' }), { page } = a; await page.locator('.mixes li', { hasText: 'Daily Mix 1' }).getByRole('button').click(); await plays(a);
     const now = await ways(a); assert.match(now['s-title'], /^\/album\/mix:/); assert.equal(now['s-artist'], '', 'nobody made it'); assert.match(now['t-title'], /^\/album\/(kid-a|MPREb)/); assert.match(now['t-note'], /^\/artist\//);

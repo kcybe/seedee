@@ -1128,6 +1128,7 @@ export async function start(canvas, collection, ask) {
     press,
     playTrack: (n) => { if (!S.busy && S.loaded !== null && (n !== cd.now.track || song.over)) playTrack(n); },
     seek: seekTo,
+    seekBy: (by) => seekTo(deck.place + by),
     toCome,
     volume: setVolume,
     hush() { const on = deck.on; if (on) deck.pause(0.5); return () => { if (on && S.loaded !== null && !S.busy && !deck.on) song.resume(); }; },

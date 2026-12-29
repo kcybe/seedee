@@ -26,7 +26,7 @@ export function Scrub(ids: { id?: string; now?: string; end?: string }) {
     const key = (e: KeyboardEvent) => {
       const by = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key];
       if (!by || e.metaKey || e.ctrlKey || e.altKey) return;
-      e.preventDefault(); tell((p) => p.seek(clock.now.now + by * (e.shiftKey ? 10 : 5)));
+      e.preventDefault(); tell((p) => p.seekBy(by * (e.shiftKey ? 10 : 5)));
     };
     const hears = { input: hold, change: release, pointerup: release, pointercancel: leave, keydown: key as (e: Event) => void }, all = Object.entries(hears);
     for (const [what, job] of all) el.addEventListener(what, job);
