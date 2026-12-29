@@ -170,7 +170,7 @@ async function reach<T>(path: string, { method = 'GET', body, file, signal, keep
 // ---------- who is looking and what they own ----------
 // What is on the shelf is asked for before anything else, by public/look.js on the web page, where that is before the app itself has come. It counts once, for whom it was asked for.
 interface Ahead { address: string; token: string; answer: Promise<Response | null> }
-const early = window as unknown as { ahead?: Ahead };
+const early = globalThis as unknown as { ahead?: Ahead };
 const aheadOf = (address: string) => (early.ahead?.address === address ? early.ahead.answer : undefined);
 export function askAhead(place: string, address: string) {
   const token = read().passes[place]?.token; if (!token || early.ahead) return;
