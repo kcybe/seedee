@@ -45,7 +45,7 @@ p.mixes { display: flex; align-items: center; gap: 0 10px; min-height: 254px; co
 .along { height: 3px; margin: 18px 0 20px; border-radius: 2px; background: var(--hair); overflow: hidden; } .along i { display: block; height: 100%; background: var(--ink); transform-origin: 0; }
 .page .feed h1 { font-size: clamp(24px, 3.8vh, 32px); letter-spacing: -.03em; line-height: 1.1; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; padding-bottom: .1em; }
 .feed .by { margin-top: 6px; font-size: 17px; } .feed .facts { margin-top: 2px; font-size: 15px; } .feed .facts a { text-decoration: none; } .feed .facts a:hover { text-decoration: underline; text-underline-offset: 3px; }
-.feed :is(.by, .facts) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.feed :is(.by, .facts) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .feed :is(.by, .facts) a:focus-visible { outline-offset: -2px; } /* further out it would be cut off with the line */
 .feed .buttons { justify-content: center; margin: clamp(14px, 3vh, 28px) 0 0; } .feed .cta.quiet[aria-pressed=true] { color: var(--soft); }
 .feed article .text-btn { min-height: 44px; margin-top: 6px; font-size: 14px; font-weight: 500; color: var(--soft); text-decoration: underline; text-underline-offset: 3px; } .feed article .text-btn:hover { color: var(--ink); } .feed .check { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .turns { position: absolute; right: 0; top: 50%; translate: 0 -50%; display: grid; gap: 8px; } .turns .round:hover { background: var(--fill); }

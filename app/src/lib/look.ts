@@ -57,8 +57,9 @@ function heart(room: string, ink: string) { return ['#e0243b', '#ff6b7d', '#a300
 
 // Everything a look says to the page. The look Seedee comes with says next to nothing: its colours are in styles.css.
 function styles(look: Look, record: string | null): Styles {
-  const { room, ink } = tones(look, record), out: Styles = { '--room': room, '--ink': ink, '--waiting': waiting(room, ink), '--softly': softly(room, ink) }, red = heart(room, ink);
+  const { room, ink } = tones(look, record), out: Styles = { '--room': room, '--ink': ink, '--waiting': waiting(room, ink) }, red = heart(room, ink), soft = softly(room, ink);
   if (red !== '#e0243b') out['--heart'] = red;
+  if (soft !== '86%') out['--softly'] = soft;
   if (lum(ink) > 0.4) Object.assign(out, { '--lift': '#000000', '--on-ink': room }); // by what the room wears now, as a dark record makes a light one dark
   if (!look.marks && contrast(room, ink) < 6) out['--marked'] = lum(ink) > 0.4 ? '#000000' : '#ffffff'; // marked with the ink itself, what is chosen would come too close to its letters
   if (look.code === 'studio') return out;
