@@ -244,6 +244,28 @@ suite('discs on this device', (it) => [
     await a.page.waitForTimeout(1500);
     assert.deepEqual(c.asked.filter((p) => p.startsWith('/api/stream/')), []);
   }, { SEEDEE_DOWNLOADS: '1' }),
+  it('whoever signs out right after the app was opened for the first time leaves nothing behind', async ({ s, on }) => {
+    const ada = await s.member('Ada'); await collection(s, ada, 'MPREb_okcomp');
+    const a = await on({ as: ada, at: '/album/MPREb_okcomp', first: '{ const { setTimeout: f } = window; window.setTimeout = (job, ms, ...a) => f(job, ms === 700 ? 60000 : ms, ...a); }' }); // the shelf isn't written down yet
+    await press(a, 'Keep on this device'); await line(a, 'On this device'); assert.ok((await stored(a, 'files')).length > 1);
+    await a.page.evaluate(() => { history.pushState({}, '', '/settings'); dispatchEvent(new PopStateEvent('popstate', { state: {} })); }); await there(a);
+    await row(a, 'Sign out'); await a.page.getByRole('button', { name: 'Sign out and remove 1 disc' }).click(); await a.closed();
+    for (const store of ['about', 'rows', 'files', 'parts']) await until(async () => !(await stored(a, store)).length);
+  }),
+  it('what is here is read once when the app opens, and nothing that happens meanwhile is undone', async ({ s, on }) => {
+    const { page } = await on({ as: await s.member('Ada') }); await page.waitForTimeout(1200); // by then the shelf is written
+    const lost = await page.evaluate(async () => {
+      const { key, owner } = await new Promise((ok) => { const r = indexedDB.open('seedee', 1); r.onsuccess = () => { const q = r.result.transaction('about').objectStore('about').getAll(); q.onsuccess = () => { ok(q.result[0]); r.result.close(); }; }; });
+      const [place, id, since] = owner.split('|'), out = [];
+      for (let n = 0; n < 24; n++) {
+        const { homeKept, meet, putRow, rows } = await import(`/src/lib/kept.ts?${n}`), row = `row ${n}`; // the app opens once more
+        const one = homeKept(place, key); for (let i = 0; i < n % 8; i++) await new Promise((ok) => setTimeout(ok)); const two = meet(place, { id, since }, key);
+        await Promise.race([one, two]); await putRow(row, { want: 'hand', since: 1, names: [], songs: {} }); await Promise.all([one, two]); await new Promise((ok) => setTimeout(ok, 30)); if (!rows.has(row)) out.push(n);
+      }
+      return out;
+    });
+    assert.deepEqual(lost, []); assert.ok((await stored({ page }, 'rows')).includes('row 0'));
+  }),
   it('what somebody chooses while the shelf is being written down stays chosen, and the shelf is written', async ({ s, on }) => {
     const { page } = await on({ as: await s.member('Ada') }); await page.waitForTimeout(1200); // by then its own is written
     const lost = await page.evaluate(async () => {

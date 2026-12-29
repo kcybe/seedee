@@ -76,10 +76,18 @@ export const somethingHere = () => [...rows.values()].some((r) => Object.values(
 // ---------- whose it is ----------
 /** Whose something on this device is. The number of an account won't do: a server that is set up anew at the same address begins at 1 again. */
 export const whose = (place: string, user: Pick<User, 'id' | 'since'>) => `${place}|${user.id}|${user.since}`;
-function forgetAll() { owner = ''; about = null; files.clear(); rows.clear(); stir(); }
-async function take(a: About) {
+let taking: { owner: string; done: Promise<void> } | null = null, forgot = 0;
+function forgetAll() { forgot++; taking = null; owner = ''; about = null; files.clear(); rows.clear(); stir(); }
+// Two may want it at once when the app opens. The second one waits for the first: read twice, it would undo what happened in between.
+function take(a: About) {
+  if (taking?.owner === a.owner) return taking.done;
+  const mine = taking = { owner: a.owner, done: read(a, forgot).finally(() => { if (taking === mine) taking = null; }) };
+  return mine.done;
+}
+async function read(a: About, since: number) {
   const mine = allOf(a.owner), all = <T>(ask: (s: Stores) => IDBRequest<T>) => inside('readonly', ask);
   const [fileKeys, fileList, rowKeys, rowList] = await Promise.all([all((s) => s.files.getAllKeys(mine)), all<File[]>((s) => s.files.getAll(mine)), all((s) => s.rows.getAllKeys(mine)), all<Row[]>((s) => s.rows.getAll(mine))]);
+  if (since !== forgot) return; // they signed out meanwhile
   files.clear(); rows.clear();
   fileKeys.forEach((k, i) => files.set((k as string[])[1]!, fileList[i]!));
   rowKeys.forEach((k, i) => rows.set((k as string[])[1]!, rowList[i]!));
@@ -87,14 +95,20 @@ async function take(a: About) {
   stir();
 }
 /** What is here of somebody is known from now on. Anybody else's things from this server go. There is only something to wait for if it is known whose that is: until then nothing is taken for kept. */
+let meeting: Promise<void> | null = null;
+/** Until it is known what is here, which the app doesn’t wait for when it opens. Before that it looks as if there were nothing. */
+export const known = () => meeting?.catch(() => {}) ?? Promise.resolve();
 export async function meet(place: string, user: User, key: string) {
   const mine = whose(place, user); if (owner === mine) return; // mostly, as `homeKept` was asked when the app opened
-  const met = meets(place, user, key, mine); if (owner) await met; else met.catch(() => {});
+  const met = meeting = meets(place, user, key, mine); if (owner) await met; else met.catch(() => {});
 }
 async function meets(place: string, user: User, key: string, mine: string) {
-  const was = await inside<About | undefined>('readonly', (s) => s.about.get(place));
-  if (was && was.owner !== mine) await removeAccount(place); else if (owner === mine) return;
-  await take({ auto: false, limit: 5e9, home: '', ...(was?.owner === mine && was), owner: mine, key });
+  let since = forgot; const was = await inside<About | undefined>('readonly', (s) => s.about.get(place));
+  if (since !== forgot) return; // they signed out meanwhile
+  if (was && was.owner !== mine) { const gone = removeAccount(place); since = forgot; await gone; if (since !== forgot) return; } else if (owner === mine) return;
+  const now = { auto: false, limit: 5e9, home: '', ...(was?.owner === mine && was), owner: mine, key };
+  if (was?.owner !== mine) await inside('readwrite', (s) => { s.about.put(now, place); }); // whose it is comes before anything of theirs, as signing out finds that by this
+  await take(now);
 }
 /** Who somebody is and what is on their shelf, to go by while the server is away. */
 export async function keepHome(place: string, user: User, key: string, home: string) {
@@ -103,7 +117,7 @@ export async function keepHome(place: string, user: User, key: string, home: str
   const now = (a?: About): About => ({ auto: false, limit: 5e9, ...(a?.owner === mine && a), owner: mine, key, home });
   if (owner === mine) about = now(about!); // before it is written, as somebody may choose something meanwhile, and that is written after it
   if (was?.owner !== mine || was.key !== key || was.home !== home) await inside('readwrite', (s) => { const r = s.about.get(place); r.onsuccess = () => { s.about.put(now(r.result), place); }; }); // mostly it is what it was the last time
-  if (owner !== mine) await take(now(was));
+  if (owner !== mine) { await take(now(was)); if (owner === mine) about = now(about!); }
 }
 /** The same, read back. Only for the pass it was kept with. */
 export async function homeKept(place: string, key: string) {
@@ -127,6 +141,7 @@ export async function removeAccount(place: string) {
 
 // ---------- records ----------
 export async function putRow(id: string, row: Row) {
+  if (!owner) await known(); // nobody's yet: it is about to be known whose this is
   const mine = owner, was = rows.get(id);
   rows.set(id, row); stir();
   try { await inside('readwrite', (s) => { if (owner === mine) s.rows.put(row, [mine, id]); }); } catch (e) {

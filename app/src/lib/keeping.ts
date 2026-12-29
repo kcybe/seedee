@@ -8,7 +8,7 @@ import { findUploads } from '~/cd/song.js';
 import { lyricsAt } from './api';
 import { faceOf, idOf, leadOf, type Collection, type Edit } from './collection';
 import { followServer, refreshDownloads, serverDone } from './downloads';
-import { NotKept, bytesHere, bytesOf, dropRow, dropStrays, isKept, keepFile, kept, partOf, putRow, rows, saveSettings, settings, songHere, songKey, stir, type Row } from './kept.ts';
+import { NotKept, bytesHere, bytesOf, dropRow, dropStrays, isKept, keepFile, kept, known, partOf, putRow, rows, saveSettings, settings, songHere, songKey, stir, type Row } from './kept.ts';
 import { useLive } from './live.ts';
 import { extrasOf } from './lyrics';
 import { learnSong } from './loudness.ts';
@@ -251,7 +251,7 @@ export function followKept(collection: Collection) {
   const stops = [link.follow(() => { if (link.now.up) { void refreshDownloads(); void work(); } }), followServer(() => void work())];
   shelf = collection; afresh(); stir();
   collection.addEventListener('change', changed); collection.addEventListener('heart', keep); collection.addEventListener('edit', rewritten);
-  void work();
+  void known().then(work);
   return () => { shelf = null; stops.forEach((f) => f()); collection.removeEventListener('change', changed); collection.removeEventListener('heart', keep); collection.removeEventListener('edit', rewritten); };
 }
 
