@@ -100,6 +100,8 @@ suite('a room to start in', (it) => [
       const all = await player(); assert.deepEqual([all.in, all.over], [true, 'floor']); await page.click('#load'); await a.view('playing'); await a.playing(); await rests(a); const by = await player(); assert.deepEqual([by.in, by.over], [true, 'floor']); assert.ok(by.h < all.h * 0.8, `${by.h} of ${all.h}`);
       await page.locator('.floor').hover({ position: { x: 100, y: 120 } }); await page.mouse.wheel(0, 200); await until(async () => (await player()).h > by.h * 1.25); await page.mouse.wheel(0, -200); await until(async () => (await player()).h === by.h); // a step back from it, and to it again
       await page.click('#eject'); await a.view('browse'); await button(a, 'Back to the room').click(); await rests(a); assert.equal((await player()).h, all.h);
+      // on a phone there isn't room for all of it, and a window somebody has put in is something to see as well
+      if (viewport.width < 500) { const x = await page.evaluate(async () => { const { fit } = await import('/src/lounge/rest.js'), w = window.__visit.world, was = w.doc.windows, { cover } = w.start, x = (windows) => { w.doc.windows = windows; return fit(w, false, cover).x; }, out = [x(null), x([{ is: 'sash', side: 'back', at: [24, 13.5], size: [7.4, 12] }])]; w.doc.windows = was; return out; }); assert.ok(x[1] > x[0] + 1, `${x}`); }
     }
   }),
   it('has the keys for what plays, also for who comes back from the shelf or a page', async ({ s, on }) => {

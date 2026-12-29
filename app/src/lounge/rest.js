@@ -2,9 +2,11 @@
 // with what stands beside it. Which way shows most, and cuts nothing in two, is found by trying, as everybody's room is another one.
 import * as THREE from 'three';
 import { AWAY } from './cube.js';
+import { inRoom } from './openings.js';
 import { PIECES } from './pieces.js';
 import { SPOT, boardAt, standing } from './places.js';
 import { ROOM } from './stuff.js';
+import { isWindow } from './windows.js';
 
 const TOP = 50; // so far down reach the buttons at the top
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), DEG = Math.PI / 180;
@@ -25,7 +27,7 @@ export function fit(world, by, { right, below }) {
   const see = (to) => world.look_(world.rested({ ...own, ...to }, true)), test = (to, cost) => { see(to); const c = cost(); if (!best || c < best.c) best = { c, to }; }, high = (x, y, z) => world.screen(at.set(x, y, z))[1];
   const things = [...world.furniture].map(([t, o]) => ({ t, def: PIECES[t.is], box: o.userData.box })).filter((o) => o.box), board = new THREE.Box3().setFromObject(world.body), player = new THREE.Box3().setFromObject(world.player.group); // `side`: how far its middle is from the nearer side
   if (!by) {
-    const stand = things.filter((o) => !o.def.lies);
+    const panes = world.doc.own ? [] : (world.doc.windows ?? []).filter(isWindow).map(({ side, at: [x, y], size: [p, q] }) => ({ box: new THREE.Box3().setFromPoints([-1, 1].map((i) => new THREE.Vector3(...inRoom(side, x + i * p / 2, y + i * q / 2)))) })), stand = [...things.filter((o) => !o.def.lies), ...panes]; // a window somebody has put in is something to see, as a picture is
     if (a > 1.3) best = { to: { x: world.facesTo, y: 8.3, h: Math.max(21.2, 30 / a) * all } }; // there is room for all of it
     else for (const wide of range(20, 30, 6)) for (const x of range(-8, 8, 17)) test({ x, y: 8.4, h: Math.max(21.2, wide / a) * all }, () => {
       const p = seen(world, player, w, h), b = seen(world, board, w, h), spans = [b.on]; let c = Math.max(0, 0.12 - p.side) * 90 + (1 - b.x) * 4 + (wide - 20) * 0.13;
