@@ -40,7 +40,7 @@ export const SHELLS = {
     key: { from: [16, 27, -40], to: [1, 0, 1], angle: 0.42, power: 3000, colour: '#a9c4e8', blur: 9, pane: true }, fill: { at: [-5, 14, 11], power: 760, colour: '#ffe6cf' }, close: 2.2,
     view: { az: 4, el: 8 }, places: ['left', 'west', 'east'], ink: '#edf2f6', room: '#0b1118', dark: true,
     outside: { kind: 'city', usual: 287, box: true, light: { side: [44, 27, 16], behind: [16, 27, -40], corner: [38, 27, -32] } },
-    bare: { key: { from: [17, 30, 26], to: [-1, 2, -3], angle: 0.52, power: 2400, colour: '#ffeeda', blur: 9 } },
+    bare: { key: { from: [17, 30, 26], to: [-1, 2, -3], angle: 0.52, power: 2400, colour: '#ffeeda', blur: 9 }, env: { walls: ['#0a0a0c', '#23262d'], boxes: [[1, 7, [-12, 3, -3], 3, '#ffb27c'], [10, 1.4, [0, 9, 10], 1.4, '#f3e6d6'], [4, 4, [11, 6, 6], 2.0, '#ffdcb4']], power: 1.5 } },
   },
   studio: {
     name: 'Studio', look: 'studio', wall: '#dcdad6', trim: '#e8e6e2', floor: 'concrete', ceiling: '#e6e6e7', lit: 0.6,
@@ -56,7 +56,7 @@ export const SHELLS = {
     key: { from: [-62, 20.5, 21], to: [3, 5.6, -11], angle: 0.19, power: 31000, colour: '#ff9c56', blur: 10, sun: true }, fill: { at: [-8, 14, 6], power: 210, colour: '#e3b6c0' },
     view: { az: 9, el: 9 }, places: ['right', 'left', 'east'], ink: '#fff3e2', room: '#7a4a38', dark: true,
     outside: { kind: 'dusk', usual: 228, sky: true, box: true, light: { side: [62, 20.5, 21], behind: [56, 20.5, -34] } },
-    bare: { key: { from: [-20, 32, 24], to: [0, 1, -4], angle: 0.5, power: 3100, colour: '#ffd9b0', blur: 10 }, fill: { at: [6, 15, 8], power: 230, colour: '#ffd3b0' } },
+    bare: { key: { from: [-20, 32, 24], to: [0, 1, -4], angle: 0.5, power: 3100, colour: '#ffd9b0', blur: 10 }, fill: { at: [6, 15, 8], power: 230, colour: '#ffd3b0' }, env: { walls: ['#4a3540', '#c79a86'], boxes: [[14, 6, [2, 12, 0], 1.1, '#ffd3b0'], [16, 3, [0, 5, 13], 0.9, '#e8c0b0']], power: 0.62 } },
   },
   neon: {
     name: 'Neon', look: 'studio', wall: '#57506a', trim: '#1b1923', floor: 'concrete', tone: '#4d4a58', ceiling: '#17151e', lit: 0.45, night: true, neon: true,
