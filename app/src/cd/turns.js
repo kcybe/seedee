@@ -5,6 +5,9 @@
 // It goes by a clock and not by the pictures of the room, which don't come while nobody sees it.
 const STEP = 16, LONG = 50, EACH = 150, WHOLE = 4; // milliseconds, and what a whole cover counts (pictures.js)
 
+// Lets the page have its turn: what was pressed meanwhile, and a picture if one is due.
+export const gap = () => new Promise((ok) => { const { port1, port2 } = new MessageChannel(); port1.onmessage = () => { port1.close(); ok(); }; port2.postMessage(0); });
+
 export class Turns {
   #still = true; // until the room is drawn there is nothing to hold up, and it waits for its first covers
   #gl; #far; #line = []; #timer = 0; #sync = null; #since = null; #first = null;

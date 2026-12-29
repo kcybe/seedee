@@ -193,10 +193,11 @@ async function keepAsHome(home: Home) {
   clearTimeout(writes); last = { place: server.place, key: pass?.key, home };
   if (pass && home.user) await keepHome(server.place, home.user, pass.key, JSON.stringify(home, (_, v) => (typeof v === 'string' ? nameOf(v) : v))).catch(() => {}); // a browser may have nowhere to keep it
 }
-// To write all of it down takes a moment, and the page is about to open: so that comes after. What changes meanwhile is written at once, and this then isn't any more.
-let writes: ReturnType<typeof setTimeout> | undefined;
+// To write all of it down takes a moment, and when the app opens the shelf would wait for that: so it comes after, that one time. What changes meanwhile is written at once, and this then isn't any more.
+let writes: ReturnType<typeof setTimeout> | undefined, opened = false;
 async function keepSoon(home: Home) {
-  clearTimeout(writes); last = { place: server.place, key: pass?.key, home };
+  if (opened) return keepAsHome(home);
+  opened = true; last = { place: server.place, key: pass?.key, home };
   if (!pass || !home.user) return;
   await meet(server.place, home.user, pass.key).catch(() => {});
   if (last?.home === home) writes = setTimeout(() => { if (last?.home === home) void keepAsHome(home); }, 700);

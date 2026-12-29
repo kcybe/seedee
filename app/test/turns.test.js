@@ -56,13 +56,21 @@ const first = () => {
   window.made = []; const real = Object.getOwnPropertyDescriptor(Worker.prototype, 'onmessage');
   Object.defineProperty(Worker.prototype, 'onmessage', { ...real, set(f) { real.set.call(this, (e) => { if (e.data.image) made.push(e.data.image.data); if (window.held) held.push(() => f(e)); else f(e); }); } });
 };
+// Of these discs the server has covers half as large, and up to four of those are decoded at once.
+const halves = async ({ page }) => {
+  await page.evaluate(async () => {
+    const from = await createImageBitmap(await (await fetch('/art/kid-a.jpg')).blob()), c = Object.assign(document.createElement('canvas'), { width: 600, height: 600 }); c.getContext('2d').drawImage(from, 0, 0, 600, 600);
+    const half = await new Promise((ok) => c.toBlob(ok, 'image/jpeg')), real = window.fetch; window.fetch = (at, ...more) => (String(at).includes('&half') ? Promise.resolve(new Response(half)) : real(at, ...more));
+    __cd.collection.discs.forEach((a, i) => { if (!a.slug) a.art = `/api/img?u=cover${i}=w1200-h1200`; });
+  });
+};
 suite('covers on their way to the card', (it) => [
-  it('those that arrive together don’t go up together, and all are there soon after, also behind the store', async ({ s, on }) => {
+  ...[false, true].map((small) => it(`${small ? 'half ones' : 'those'} that arrive together don’t go up together, and all are there soon after, also behind the store`, async ({ s, on }) => {
     const a = await on({ as: await s.member('Ada'), calm: false, first }), { page } = a;
-    await fillUp(a, 120); await until(() => page.evaluate(`!(${BARE})(__cd)`));
+    await fillUp(a, 120); if (small) await halves(a); await until(() => page.evaluate(`!(${BARE})(__cd)`));
     const most = await page.evaluate(async () => {
       const p = WebGL2RenderingContext.prototype, f = p.texSubImage2D, wait = (ms) => new Promise((ok) => setTimeout(ok, ms)), counts = []; let n = 0, on = true;
-      p.texSubImage2D = function (...a) { if (a[4] >= 600) n++; return f.apply(this, a); };
+      p.texSubImage2D = function (...a) { if (a[4] >= 600) n += (a[4] * a[5]) / 1200 ** 2; return f.apply(this, a); };
       window.held = []; __cd.focus(60);
       for (let was = -1; !held.length || was !== held.length; await wait(700)) was = held.length; // until no more come
       (function next() { counts.push(n); n = 0; if (on) requestAnimationFrame(next); })();
@@ -75,17 +83,17 @@ suite('covers on their way to the card', (it) => [
     await page.getByRole('link', { name: 'Store' }).click(); await page.waitForFunction(() => document.querySelector('#store').open);
     await page.evaluate(() => __cd.focus(100)); assert.ok(await page.evaluate(`(${BARE})(__cd)`) > 9);
     await until(() => page.evaluate(`!(${BARE})(__cd)`), 5000);
-  }),
+  })),
   it('the memory of one that nobody wants any more is free at once, as that of the others is', async ({ s, on }) => {
     const a = await on({ as: await s.member('Ada'), calm: false, first }), { page } = a, free = () => until(() => page.evaluate('made.every((d) => !d.buffer.byteLength)'), 5000);
     await fillUp(a, 120); await until(() => page.evaluate(`!(${BARE})(__cd)`)); await free();
     const line = await page.evaluate(async () => {
       const { S, focus } = __cd, wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
-      window.held = []; S.cursor = S.aim = 60; focus(60);
-      for (let was = -1; !held.length || was !== held.length; await wait(700)) was = held.length; // until no more come
-      const all = held; window.held = null; all.forEach((f) => f()); await null; await null;
+      const p = WebGL2RenderingContext.prototype, f = p.getSyncParameter; p.getSyncParameter = () => p.UNSIGNALED; // a card that takes its time, so that some have to wait for it
+      const held = () => made.filter((d) => d.buffer.byteLength).length; S.cursor = S.aim = 60; focus(60);
+      for (let n = 0; held() < 2 && n < 500; n++) await wait(10);
       S.cursor = S.aim = 100; focus(100); // away from all that are in line
-      return made.filter((d) => d.buffer.byteLength).length;
+      const line = held(); p.getSyncParameter = f; return line;
     });
     assert.ok(line > 1, `${line} in line`);
     await free();

@@ -10,7 +10,7 @@ import { Song } from './song.js';
 import { keysOf, Order } from './order.js';
 import { fetchScans } from './scans.js';
 import { fetchAhead, loadPicture, loadSoon, noneSoon, taken } from './pictures.js';
-import { Turns } from './turns.js';
+import { Turns, gap } from './turns.js';
 import { scansOf } from './rooms.js';
 import { letGo, surface } from './surfaces.js';
 import { HINTED, LONG, Pace, byProcessor, maybeProcessor } from './pace.js';
@@ -35,8 +35,6 @@ import { AFTER, keepModes } from '../lib/modes.ts';
 import { covered as sheetOpen, isIn as home } from '../lib/home.ts';
 import { followLine, inLine, leave, played, putBack } from '../lib/line.ts';
 import { soundOf } from '../lib/system.ts';
-
-const gap = () => new Promise((ok) => { const { port1, port2 } = new MessageChannel(); port1.onmessage = () => { port1.close(); ok(); }; port2.postMessage(0); });
 
 // Builds the scene on the canvas and keeps it going. `collection` is the shelf; `ask` opens the search. Returns what the page may tell the player (Engine in lib/player.ts).
 export async function start(canvas, collection, ask) {

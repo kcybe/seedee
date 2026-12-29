@@ -19,12 +19,12 @@ const asks = (how) => `{
 }`;
 const shelf = async (s) => { const ada = await s.member('Ada'); for (const id of RECORDS) await collection(s, ada, id); return ada; };
 const covered = ({ page }) => page.waitForFunction(() => __cd.cases.length > 2 && __cd.cases.every((c) => c.prints.cover));
-const wide = ({ page }) => page.evaluate(() => __cd.cases.filter((c) => c.album.art.startsWith('/api/')).map((c) => c.prints.cover.image.width));
+const wide = ({ page }) => page.evaluate(() => __cd.cases.filter((c) => c.album.art?.startsWith('/api/')).map((c) => c.prints.cover.image.width));
 
 suite('covers', (it) => [
   it('the shelf has half ones, and the disc in front a whole one by the time it is taken', async ({ s, on }) => {
     const a = await on({ as: await shelf(s), first: asks() }), { page } = a, pictures = () => page.evaluate(() => asked.filter((u) => u.includes('/api/img') && u.includes('w1200')));
-    await covered(a); const [at] = await page.evaluate(() => __cd.cases.flatMap((c, i) => (c.album.art.startsWith('/api/') ? i : [])));
+    await covered(a); const [at] = await page.evaluate(() => __cd.cases.flatMap((c, i) => (c.album.art?.startsWith('/api/') ? i : [])));
     assert.ok((await pictures()).length >= 1 && (await pictures()).every((u) => u.includes('&half')), String(await pictures()));
     assert.ok((await wide(a)).every((w) => w === 600), String(await wide(a)));
     await page.evaluate((at) => __cd.focus(at), at);

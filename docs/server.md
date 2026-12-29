@@ -43,7 +43,7 @@ The server has to reach `ws.audioscrobbler.com` and `api.listenbrainz.org` for t
 
 ## Backup
 
-Back up `SEEDEE_HOME` and the music folder and you have everything. Profiles, with their pictures and rooms, are in the database. Its `Pictures` folder can be left out, or deleted at any time: covers from the store and of your own records are kept there, the latter at about 250 KB each, and are fetched or made again when somebody looks at them. The same goes for `fetched.sqlite`, what was fetched from elsewhere and what the files in the music folder say. If that one is ever damaged, the server says so in its log, begins a new one and keeps the last damaged one as `fetched.sqlite.damaged`, which can be deleted.
+Back up `SEEDEE_HOME` and the music folder and you have everything. Profiles, with their pictures and rooms, are in the database. Its `Pictures` folder can be left out, or deleted at any time: covers from the store and of your own records are kept there, at about 250 KB each and 130 KB more for the one half that size which the shelf shows, and are fetched or made again when somebody looks at them. The same goes for `fetched.sqlite`, what was fetched from elsewhere and what the files in the music folder say. If that one is ever damaged, the server says so in its log, begins a new one and keeps the last damaged one as `fetched.sqlite.damaged`, which can be deleted.
 
 ## Going back
 

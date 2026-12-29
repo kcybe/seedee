@@ -51,6 +51,7 @@ const bare = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); 
 
 const box = (x, y, z) => new THREE.Box3(new THREE.Vector3(-x, -y, -z), new THREE.Vector3(x, y, z));
 let kit;
+export const shapes = () => void parts(); // made beforehand, as that takes a while
 function parts() {
   if (kit) return kit;
   const wall = 0.014;

@@ -2,8 +2,10 @@
 // shelf by the renderer of the shelf, which lends both while a page covers it (cd/engine.js, lend). The pages only hear of it through lib/lounge.ts, which fetches this
 // file when somebody opens a profile.
 import { burnedCover } from '../cd/burned.js';
+import { shapes } from '../cd/case.js';
 import { loadPicture, taken } from '../cd/pictures.js';
 import { byProcessor, maybeProcessor } from '../cd/pace.js';
+import { gap } from '../cd/turns.js';
 import { LEDGE, known, readRoom, writeRoom } from './doc.js';
 import { shapeOf, shaped } from './pieces.js';
 import { SIZES } from './places.js';
@@ -62,19 +64,19 @@ export class Visit {
   #begin(key = JSON.stringify([this.doc, this.ids])) {
     Object.assign(this, { key, ready: false, away: false }); return this.made = this.#make(key).catch((e) => { console.error(e); if (this.key === key) { this.key = null; this.tell({ trouble: true }); } return false; });
   }
-  async #make(key) {
-    const { room, ids } = this, other = () => this.key !== key, stage = this.stage = this.engine.lend(this.frame, this.dpr), first = !this.world || this.world.gone;
+  async #make(key) { // where the page is nothing but this room, whoever is there waits for it, and there is nothing to hold up but what they press
+    const { room, ids } = this, other = () => this.key !== key, rest = this.el ? idle : gap, stage = this.stage = this.engine.lend(this.frame, this.dpr), first = !this.world || this.world.gone;
     if (this.homely && !blind() && byProcessor(stage.renderer.getContext()) && this.tell({ slow: true })) { this.slow = true; return false; } // that is known beforehand, and there is the shelf. Who wants the room all the same gets it, drawn more simply (#judge)
     if (first) { const el = stage.renderer.domElement; el.addEventListener('webglcontextlost', this.gone); el.addEventListener('webglcontextrestored', this.lost); }
-    for (const [is, size] of [['sideboard'], ...room.things.map((t) => [t.is, t.size])]) { const by = SIZES[size ?? 'm']; if (!shaped(is, by)) { await idle(); if (other()) return false; shapeOf(is, by); } }
-    await idle(); if (other()) return false;
-    const w = this.world = first ? new World(stage.renderer, { calm: calm.matches }) : this.world; this.stood = null; w.shows = () => this.engine.seen(); w.start = this.#begins(); if (first) { await idle(); if (other()) return false; }
+    for (const [is, size] of [['sideboard'], ...room.things.map((t) => [t.is, t.size])]) { const by = SIZES[size ?? 'm']; if (!shaped(is, by)) { await rest(); if (other()) return false; shapeOf(is, by); } }
+    await rest(); if (other()) return false; shapes(); await rest(); if (other()) return false;
+    const w = this.world = first ? new World(stage.renderer, { calm: calm.matches }) : this.world; this.stood = null; w.shows = () => this.engine.seen(); w.start = this.#begins(); if (first) { await rest(); if (other()) return false; }
     w.open = this.open; w.dpr = stage.lent; this.#measure(); w.show(room, ids); if (first && this.homely && this.open === 1) { this.#settle(); this.#said(); } /* the graphics card was lost, and the eye goes back to where it rests */ this.tell({ front: null });
     if (blind()) { this.ready = true; this.tell({ ready: true, trouble: false }); return true; }
-    await idle(); if (other()) return false;
+    await rest(); if (other()) return false;
     await w.ready(); if (other()) return false;
     if (!this.#cube()) w.rect = { x: 0, y: 0, w: 300, h: 300 }; const gl = stage.renderer.getContext();
-    if (!byProcessor(gl) && !maybeProcessor(gl) && !await w.warm(async () => { await idle(); return !other(); })) return false; // without a graphics card that would only be more to do
+    if (!byProcessor(gl) && !maybeProcessor(gl) && !await w.warm(async () => { await rest(); return !other(); })) return false; // without a graphics card that would only be more to do
     w.draw(true); await Promise.race([Promise.all(this.between), wait(2500)]); this.between = []; if (other()) return false; // that asked for the covers
     this.#printed(); this.#judge(); if (this.homely && this.slow && this.tell({ slow: true })) return false; this.ready = true;
     this.still(); this.tell({ ready: true, trouble: false }); return true;
