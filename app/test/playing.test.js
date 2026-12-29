@@ -61,4 +61,32 @@ suite('what plays, over the shelf', (it) => [
     await dock.locator('.dock-now').click(); await a.closed(); assert.equal(await page.evaluate(() => document.body.dataset.view), 'playing');
     await page.click('#back'); await a.view('browse'); await page.waitForFunction(() => !__cd.S.busy); await go('/collection'); await dock.locator('.dock-now').click(); await a.closed(); await a.view('playing'); // also from the shelf
   }),
+  it('the bar on the pages has a heart for the song, and the song can be moved along in it, also where there is little room', async ({ s, on }) => {
+    s.yt.lasting(200); const ada = await s.member('Ada');
+    const a = await on({ as: ada }), { page } = a, dock = page.locator('.dock'), bar = dock.getByRole('slider', { name: 'Position in track' }), at = () => page.evaluate(() => __cd.deck.el.currentTime);
+    const near = (t, off = 4) => until(async () => Math.abs((await at()) - t) < off);
+    await page.click('#load'); await a.view('playing'); await a.playing(); await page.evaluate(() => { history.pushState({}, '', '/collection'); dispatchEvent(new PopStateEvent('popstate')); }); await dock.waitFor();
+    const heart = dock.locator('.love'); assert.equal(await heart.getAttribute('aria-pressed'), 'false'); await heart.click();
+    await until(async () => (await s.call.as(ada)('/api/loved')).data.songs?.length === 1 || (await heart.getAttribute('aria-pressed')) === 'true'); assert.equal(await page.evaluate(() => document.querySelector('#t-heart').getAttribute('aria-pressed')), 'true', 'as beside the player');
+    // with a mouse, along the upper edge
+    await until(() => page.evaluate(() => __cd.deck.el.duration > 190)); let box = await bar.boundingBox(); assert.ok(box.height >= 24, `${box.height} px to take it by`);
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2); await near(100); assert.match(await bar.getAttribute('aria-valuetext'), /^1:4\d of 3:20$/); assert.equal(await page.evaluate(() => new URL(location).pathname), '/collection', 'and it stays on the page');
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await page.mouse.down(); await page.mouse.move(box.x + box.width / 4, box.y); await page.waitForTimeout(100); assert.ok(await at() > 90, 'it goes there once it is let go'); await page.mouse.up(); await near(50);
+    // let go where it was taken up it goes along with the song again
+    await page.mouse.move(box.x + box.width * 0.8, box.y + box.height / 2); await page.mouse.down(); await page.mouse.move(box.x + box.width * 0.6, box.y + 4); await page.mouse.up(); await near(120); const was = await bar.inputValue();
+    await page.mouse.move(box.x + (box.width - 14) * (+was / 1000) + 7, box.y + box.height / 2); await page.mouse.down(); await page.mouse.up(); await until(async () => +(await bar.inputValue()) > +was + 3);
+    // by keys in steps of five seconds, or of ten
+    await page.click('.dock [aria-label=Pause]'); await page.waitForFunction(() => !__cd.deck.playing); let now = await at(); await bar.focus();
+    await page.keyboard.press('ArrowRight'); await near(now + 5, 0.5); await page.keyboard.press('Shift+ArrowLeft'); await near(now - 5, 0.5);
+    for (const [width, height] of [[380, 700], [320, 600]]) {
+      await page.setViewportSize({ width, height });
+      const over = await dock.evaluate((d) => { const all = [...d.querySelectorAll('button')].map((b) => [b, b.getBoundingClientRect()]).filter(([, r]) => r.width); return { inside: all.every(([, r]) => r.left >= 0 && r.right <= innerWidth), apart: all.every(([, r], n) => !n || r.left >= all[n - 1][1].right - 0.5), names: all.map(([b]) => b.ariaLabel ?? b.title), title: d.querySelector('strong').getBoundingClientRect().width }; });
+      assert.ok(over.inside && over.apart && over.title > 60, `${width}: ${JSON.stringify(over)}`); assert.equal(over.names.length, 4, `${over.names}`);
+    }
+    // a finger takes it along as well
+    await page.setViewportSize({ width: 390, height: 844 }); const client = await a.context.newCDPSession(page); await client.send('Emulation.setTouchEmulationEnabled', { enabled: true }); box = await bar.boundingBox();
+    const y = box.y + box.height / 2, touch = (type, ...x) => client.send('Input.dispatchTouchEvent', { type, touchPoints: x.map((x) => ({ x, y })) });
+    await touch('touchStart', box.x + box.width * 0.5); for (const part of [0.6, 0.7, 0.8, 0.9]) await touch('touchMove', box.x + box.width * part); await touch('touchEnd'); await near(180);
+    await dock.locator('.dock-now').click(); await a.closed(); assert.equal(await page.evaluate(() => document.body.dataset.view), 'playing', 'the rest of it still leads to the player');
+  }),
 ]);

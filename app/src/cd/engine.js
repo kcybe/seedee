@@ -510,7 +510,7 @@ export async function start(canvas, collection, ask) {
   // how many are still to come on the disc, with the one where it is
   const left = () => (shuffled() ? shuffled().ahead.length + 1 : inside().tracks.length - S.track);
   // The songs of that disc still to come, by their numbers in the order they are played in: the first `most`, and how many there are. `again`: the one it stays with. Null while there is no disc.
-  function coming(most) {
+  function toCome(most) {
     if (S.loaded === null || !S.playing) return null;
     const { tracks } = inside(), { repeat } = cd.now, drawn = shuffled(), round = repeat === 'disc' && !inLine().some((w) => !w.song && canPlay(w.album)); // as following() has it: a disc that waits goes in rather than this one going round
     const again = repeat === 'one' && onDisc() ? discSong().title : '';
@@ -1128,7 +1128,7 @@ export async function start(canvas, collection, ask) {
     press,
     playTrack: (n) => { if (!S.busy && S.loaded !== null && (n !== cd.now.track || song.over)) playTrack(n); },
     seek: seekTo,
-    coming,
+    toCome,
     volume: setVolume,
     hush() { const on = deck.on; if (on) deck.pause(0.5); return () => { if (on && S.loaded !== null && !S.busy && !deck.on) song.resume(); }; },
     play: insert,

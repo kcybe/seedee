@@ -9,8 +9,8 @@
 .queued { position: relative; min-height: 0; margin: 0 -12px; padding: 10px 12px 26px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; outline: 0; -webkit-mask: linear-gradient(transparent, #000 10px, #000 calc(100% - 26px), transparent); mask: linear-gradient(transparent, #000 10px, #000 calc(100% - 26px), transparent); }
 .queued::-webkit-scrollbar { display: none; }
 .queued ol { list-style: none; padding: 0; } .queued li { scroll-margin-block: 26px; } .queued :is(li span, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.queued header { display: flex; align-items: center; justify-content: space-between; min-height: 40px; scroll-margin-top: 12px; } .queued h3 { font-size: 15px; font-weight: 600; } .queued p:not(.sr) { padding: 6px 0; font-size: 15px; color: var(--soft); text-wrap: pretty; } .queued * + header { margin-top: 10px; }
-.queued .text-btn { min-height: 40px; font-size: 15px; } .queued :is(p, .text-btn):focus-visible { outline-offset: -2px; }
+.queued header { display: flex; align-items: center; justify-content: space-between; min-height: 40px; scroll-margin-top: 12px; } .queued h3 { font-size: 15px; font-weight: 600; } .queued p:not(.sr) { padding: 6px 0; font-size: 15px; color: var(--soft); text-wrap: pretty; } .queued * + header { margin-top: 10px; } @media (max-aspect-ratio: 1/1) { .queued * + header { margin-top: 0; } }
+.queued .text-btn { min-height: 40px; font-size: 15px; } .queued :is(p, .text-btn, summary):focus-visible { outline-offset: -2px; }
 .queued [data-away] { opacity: .5; }
 
 /* a song that can be pressed */

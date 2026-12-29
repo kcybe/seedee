@@ -38,6 +38,10 @@ const nearly = (a, left) => a.page.evaluate((left) => { __cd.deck.el.currentTime
 const watch = (a) => a.page.evaluate(() => { window.went = []; let was = __cd.deck.el; __cd.deck.addEventListener('playing', () => { if (__cd.deck.el !== was) went.push([document.querySelector('#t-title').textContent, __cd.deck.el.lag > 0.3]); was = __cd.deck.el; }); });
 const list = (a) => a.page.locator('#queued li > span').evaluateAll((all) => all.map((e) => e.firstChild.textContent));
 const tab = (a) => a.page.locator('.panes').getByRole('button', { name: 'Next' });
+const under = (a, name) => a.page.getByRole('list', { name, exact: true }).locator('li > button > span').evaluateAll((all) => all.map((e) => e.firstChild.textContent)), coming = (a) => under(a, 'On this disc');
+const undo = (a) => a.page.locator('.note[data-on]').getByRole('button', { name: 'Undo' }), titles = (a, how) => a.page.evaluate((how) => { const { tracks } = __cd.collection.discs.find((d) => d.slug === 'kid-a'); return how === 'n' ? tracks.length : tracks.map((t) => t.title); }, how);
+// Puts these in line without going to their pages.
+const wait4 = (a, ...all) => a.page.evaluate(async (all) => { const { join, waiting } = await import('/src/lib/line.ts'); for (const [disc, n] of all) { const d = __cd.collection.discs.find((d) => d.title === disc); join(waiting(d, d.tracks[n]), false); } }, all);
 
 const menu = (a) => a.page.getByRole('menu', { name: /in line$/ }), focused = (a) => a.page.evaluate(() => document.activeElement.ariaLabel ?? document.activeElement.textContent);
 
@@ -114,7 +118,7 @@ suite('what comes next', (it) => [
   }),
   it('the list is put in order and thinned out by keyboard, is kept, and is each person’s own', async ({ s, on }) => {
     const ada = await shelf(s, 30), a = await start(on, ada), { page } = a;
-    assert.equal(await tab(a).count(), 0, 'nothing waits, so there is nothing to show');
+    assert.equal(await tab(a).count(), 1, 'also while nothing waits: it says what comes on the disc');
     await queue(a, 'Part 3', 'Play later', '.sleeve');
     await visit(a, 'Elsewhere');
     await queue(a, 'Side 1', 'Play later');
@@ -216,5 +220,101 @@ suite('what comes next', (it) => [
     await a.noted('This track won’t play here. Skipping…');
     await hears(a, titles[1]);
     assert.deepEqual(await listed(a), []);
+  }),
+  it('what is still to come on the disc is told in its true order, shuffled and on repeat too, and can be pressed', async ({ s, on }) => {
+    s.yt.lasting(600); const a = await on({ as: await s.member('Ada') }), { page } = a;
+    await page.click('#load'); await a.view('playing'); await a.playing(); await tab(a).click();
+    const all = await titles(a);
+    assert.deepEqual(await coming(a), all.slice(1));
+    await page.getByRole('list', { name: 'On this disc' }).getByRole('button', { name: all[3] }).press('Enter'); await hears(a, all[3]);
+    await until(async () => (await coming(a)).join() === all.slice(4).join());
+    assert.ok((await focused(a)).endsWith(all[4]), 'the keyboard is with the one after it');
+    await page.click('#repeat'); await until(async () => (await coming(a)).join() === [...all.slice(4), ...all.slice(0, 4)].join());
+    // a disc that waits goes in rather than this one going round
+    await page.evaluate(async () => { const { join, waiting } = await import('/src/lib/line.ts'); join(waiting({ ...__cd.collection.discs[0], id: 'other', slug: undefined, title: 'Another' }), false); });
+    await until(async () => (await coming(a)).join() === all.slice(4).join()); await page.getByText('Then Another goes in.').waitFor();
+    await page.getByRole('button', { name: 'Clear all' }).click();
+    await page.click('#repeat'); await page.getByText(`${all[3]} plays again until you turn repeat off.`).waitFor(); await page.click('#repeat');
+    // shuffled, each is what really comes
+    await page.click('#shuffle'); const drawn = await until(async () => { const now = await coming(a); return now.length === all.length - 1 && now; });
+    assert.deepEqual([...drawn, all[3]].sort(), [...all].sort());
+    for (const title of drawn.slice(0, 3)) { await page.click('#next'); await hears(a, title); }
+    assert.deepEqual(await coming(a), drawn.slice(3));
+    await page.click('#prev'); await hears(a, drawn[1]); assert.deepEqual(await coming(a), drawn.slice(2));
+    await page.getByRole('list', { name: 'On this disc' }).getByRole('button', { name: drawn[6] }).click(); await hears(a, drawn[6]);
+    assert.deepEqual(await coming(a), drawn.slice(2).filter((t) => t !== drawn[6]), 'one that was chosen has had its turn');
+  }),
+  it('a second press of a double click doesn’t land on the song after it', async ({ s, on }) => {
+    s.yt.lasting(600); const a = await on({ as: await s.member('Ada') }), { page } = a;
+    await page.click('#load'); await a.view('playing'); await a.playing(); await tab(a).click(); const all = await titles(a);
+    await page.getByRole('list', { name: 'On this disc' }).getByRole('button').nth(2).dblclick(); await hears(a, all[3]); assert.equal(await a.title(), all[3]);
+  }),
+  it('a disc of hundreds shows some of its songs, and more when they are asked for', async ({ s, on }) => {
+    s.yt.lasting(600); const a = await on({ as: await s.member('Ada') }), { page } = a;
+    await page.evaluate(() => { const [kid] = __cd.collection.discs; kid.tracks = Array.from({ length: 400 }, (_, n) => ({ ...kid.tracks[0], title: `Song ${n + 1}`, yt: [n ? `song${String(n).padStart(7, '0')}` : kid.tracks[0].yt[0]] })); });
+    await page.click('#load'); await a.view('playing'); await a.playing(); await tab(a).click();
+    assert.equal((await coming(a)).length, 30);
+    await page.getByRole('button', { name: 'Show 30 more of 399' }).press('Enter'); await until(async () => (await coming(a)).length === 60);
+    await until(async () => (await focused(a)).endsWith('Song 32')); // the first of the new ones
+    // a radio gets songs while it plays
+    await page.evaluate(async () => { const { cd } = await import('/src/lib/player.ts'), { loaded } = cd.now; loaded.tracks.push({ ...loaded.tracks[0], title: 'New', yt: ['new00000000'] }); cd.set({ songs: loaded.tracks.length }); });
+    await page.getByRole('button', { name: 'Show 30 more of 400' }).waitFor();
+  }),
+  it('a song in line is dragged to another place, and Escape or a song that begins puts it back', async ({ s, on }) => {
+    const ada = await shelf(s, 30), a = await start(on, ada), { page } = a, { mouse } = page;
+    await wait4(a, ['Unbroken', 1], ['Unbroken', 2], ['Elsewhere', 0], ['Elsewhere', 1]); await tab(a).click();
+    const place = async (title) => { const b = await page.locator('.changing li', { hasText: title }).boundingBox(); return [b.x + 60, b.y + b.height / 2, b.height]; };
+    const take = async (title, by) => { const [x, y, high] = await place(title); await mouse.move(x, y); await mouse.down(); await mouse.move(x, y + by * high * 0.5, { steps: 4 }); await mouse.move(x, y + by * high, { steps: 4 }); await page.locator('[data-held]').waitFor(); };
+    await take('Part 2', 2); assert.deepEqual(await listed(a), ['Part 2', 'Part 3', 'Side 1', 'Side 2'], 'nothing is changed while it is held'); await mouse.up();
+    assert.deepEqual(await listed(a), ['Part 3', 'Side 1', 'Part 2', 'Side 2']); assert.deepEqual(await list(a), await listed(a));
+    assert.equal(await page.textContent('#queued .sr'), 'Part 2 is 3 of 4 in line');
+    await take('Side 2', -5); await mouse.up(); assert.deepEqual(await listed(a), ['Side 2', 'Part 3', 'Side 1', 'Part 2'], 'no further than the first place');
+    await take('Side 2', 1); await page.keyboard.press('Escape'); await page.locator('[data-held]').waitFor({ state: 'detached' }); await mouse.up();
+    assert.deepEqual(await listed(a), ['Side 2', 'Part 3', 'Side 1', 'Part 2']); assert.equal(await page.evaluate(() => document.body.dataset.view), 'playing', 'and Escape did no more than that');
+    await take('Part 3', 2); await page.evaluate(() => __cd.press('next')); await hears(a, 'Side 2'); await page.locator('[data-held]').waitFor({ state: 'detached' }); await mouse.up();
+    assert.deepEqual(await listed(a), ['Part 3', 'Side 1', 'Part 2']); assert.deepEqual(await page.locator('.changing li').evaluateAll((all) => all.map((r) => r.style.translate)), ['', '', '']);
+  }),
+  it('a finger takes a song by its grip, and scrolls the list anywhere else', async ({ s, on }) => {
+    const ada = await shelf(s, 30), a = await start(on, ada, { viewport: { width: 390, height: 844 } }), { page } = a, client = await a.context.newCDPSession(page); await client.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+    await wait4(a, ...Array.from({ length: 8 }, (_, n) => (n % 2 ? ['Elsewhere', n % 4 >> 1] : ['Unbroken', n % 3]))); await tab(a).click();
+    const was = await listed(a), first = page.locator('.changing li').first(), touch = (type, ...at) => client.send('Input.dispatchTouchEvent', { type, touchPoints: at.map(([x, y]) => ({ x, y })) });
+    const swipe = async (x, y, by) => { await touch('touchStart', [x, y]); for (let n = 1; n <= 8; n++) await touch('touchMove', [x, y + (by * n) / 8]); await page.waitForTimeout(60); await touch('touchEnd'); };
+    const row = await first.boundingBox(), grip = await first.locator('.grip').boundingBox(), y = row.y + row.height / 2;
+    assert.ok(grip.width >= 24 && grip.height >= 44, `${grip.width} × ${grip.height}`);
+    await swipe(row.x + 120, y + 60, -60); assert.deepEqual(await listed(a), was); await until(() => page.evaluate(() => document.querySelector('#queued').scrollTop > 20));
+    await until(() => page.evaluate(async () => { const q = document.querySelector('#queued'); q.scrollTop = 0; await new Promise((ok) => setTimeout(ok, 150)); return q.scrollTop === 0; })); // it rolls on for a while
+    await swipe(grip.x + 10, y, row.height); assert.deepEqual(await listed(a), [was[1], was[0], ...was.slice(2)]); assert.equal(await page.evaluate(() => document.querySelector('#queued').scrollTop), 0);
+  }),
+  it('what was taken out of the line comes back where it was, one or all of it', async ({ s, on }) => {
+    const ada = await shelf(s, 30), a = await start(on, ada), { page } = a, all = ['Part 2', 'Part 3', 'Side 1'];
+    await wait4(a, ['Unbroken', 1], ['Unbroken', 2], ['Elsewhere', 0]); await tab(a).click();
+    await page.getByRole('button', { name: 'Take Part 3 out of the line' }).click(); await page.locator('#room-note[data-on]', { hasText: 'Part 3 is out of the line' }).waitFor(); assert.deepEqual(await listed(a), ['Part 2', 'Side 1']);
+    await undo(a).click(); assert.deepEqual(await listed(a), all); await until(async () => await focused(a) === 'Take Part 3 out of the line');
+    await page.getByRole('button', { name: 'Clear all' }).click(); assert.deepEqual(await listed(a), []); await until(() => page.evaluate(() => document.activeElement.id === 'line-empty'));
+    await page.keyboard.press('Control+z'); assert.deepEqual(await listed(a), all, 'by the keyboard, without going to the message'); await page.keyboard.press('Control+z'); assert.deepEqual(await listed(a), all, 'once');
+    // the line goes on meanwhile: what was put in stays, and what has played doesn't come back
+    await page.getByRole('button', { name: 'Take Side 1 out of the line' }).click(); await page.click('#next'); await hears(a, 'Part 2'); await wait4(a, ['Elsewhere', 1]);
+    await undo(a).click(); assert.deepEqual(await listed(a), ['Part 3', 'Side 1', 'Side 2']);
+    // also from another tab
+    await page.getByRole('button', { name: 'Clear all' }).click(); await page.locator('.panes').getByRole('button', { name: 'Lyrics' }).click(); await undo(a).click(); assert.deepEqual(await listed(a), ['Part 3', 'Side 1', 'Side 2']);
+  }),
+  it('what one person took out doesn’t come back into another’s line', async ({ s, on }) => {
+    const ada = await shelf(s, 30), a = await start(on, ada), { page } = a;
+    await wait4(a, ['Unbroken', 1]); const kept = await page.evaluate(async () => { const line = await import('/src/lib/line.ts'), whose = Object.keys(JSON.parse(localStorage.getItem('seedee.line')))[0], back = line.takeOut(); line.lineFor('somebody else'); back(); const now = [line.inLine().length, localStorage.getItem('seedee.line')]; line.lineFor(whose); return now; });
+    assert.deepEqual(kept, [0, '{}']);
+  }),
+  it('what was heard before is folded away, plays once more, and the disc goes on where it was', async ({ s, on }) => {
+    const ada = await shelf(s, 30), a = await start(on, ada), { page } = a, before = () => under(a, 'Heard before');
+    await tab(a).click(); assert.equal(await page.locator('#queued details').count(), 0, 'nothing yet');
+    await wait4(a, ['Elsewhere', 1]); await page.click('#next'); await hears(a, 'Side 2'); await page.click('#next'); await hears(a, 'Part 2');
+    const fold = page.locator('#queued summary'); await fold.waitFor(); assert.equal(await page.getByRole('list', { name: 'Heard before' }).count(), 0); await fold.press('Enter');
+    assert.deepEqual(await before(), ['Side 2', 'Part 1'], 'the last first, and not the one that plays');
+    await page.getByRole('list', { name: 'Heard before' }).getByRole('button', { name: 'Part 1' }).click(); await hears(a, 'Part 1');
+    assert.deepEqual([await before(), await coming(a), await listed(a)], [['Part 2', 'Side 2'], ['Part 3'], []], 'each is there once');
+    await page.click('#next'); await hears(a, 'Part 3');
+    // also once the disc is over
+    await nearly(a, 0.3); await a.noted('End of disc'); await page.getByRole('list', { name: 'Heard before' }).getByRole('button', { name: 'Side 2' }).click(); await hears(a, 'Side 2'); await until(async () => !(await listed(a)).length, 5000);
+    await page.click('#eject'); await a.view('browse'); await change(a, await somebody(s, 'Bea')); await page.evaluate(async () => { const { play } = await import('/src/lib/player.ts'); await play(__cd.collection.discs[0]); });
+    await page.waitForFunction(() => __cd.deck.playing && document.querySelector('#queued')); assert.equal(await page.locator('#queued details').count(), 0, 'it is nobody else’s');
   }),
 ]);

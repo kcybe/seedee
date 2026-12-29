@@ -16,11 +16,12 @@ const read = (): Record<string, Waiting[]> => { try { return JSON.parse(localSto
 const fits = (w: Waiting) => !!w?.key && !!w.album?.title && Array.isArray(w.album.tracks) && w.album.tracks.length > 0 && (!w.song || Array.isArray(w.song.yt));
 // Whose a disc is that somebody else burned isn't kept: this stays here after a sign-out, and after they no longer want to be found.
 function write(all: Waiting[]) {
-  box.set({ all });
-  if (who === null) return;
-  const kept = read();
-  if (all.length) kept[who] = all; else delete kept[who];
-  try { localStorage.setItem(NAME, JSON.stringify(kept, (k, v) => (k === 'of' ? undefined : v))); } catch { /* there is no room, and the music matters more */ }
+  if (who !== null) {
+    const kept = read();
+    if (all.length) kept[who] = all; else delete kept[who];
+    try { localStorage.setItem(NAME, JSON.stringify(kept, (k, v) => (k === 'of' ? undefined : v))); } catch { /* there is no room, and the music matters more */ }
+  }
+  box.set({ all }); // after that: with the disc at its end this begins the song, which takes it out of the line again
 }
 
 /** Whose line it is from now on. */

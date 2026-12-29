@@ -46,7 +46,7 @@ export interface Engine {
   press(key: Key): void;
   playTrack(n: number): void;
   seek(seconds: number): void;
-  coming(most: number): { all: number; first: number[]; again: string } | null; // what is still to come on the disc in the player, by the numbers of the songs
+  toCome(most: number): { all: number; first: number[]; again: string } | null; // what is still to come on the disc in the player, by the numbers of the songs
   volume(v: number): void;
   play(album: Album, track?: number): void; // that song, or without one the disc as a whole, which goes on where it was
   show(album: Album): void;              // to the front of the shelf

@@ -85,7 +85,7 @@ export function Line() {
   const off = (w: Waiting, n: number) => { const next = all[n + 1] ?? all[n - 1]; out(`${named(w)} is out of the line`, next ? `off-${next.key}` : 'line-empty', w.key); };
 
   // ---------- on this disc, and heard before ----------
-  const coming = tell((e) => e.coming(most)), seen = new Set<number>(), next = all.find((w) => !w.song);
+  const coming = tell((e) => e.toCome(most)), seen = new Set<number>(), next = all.find((w) => !w.song);
   const rows = disc && coming ? coming.first.flatMap((n): Row[] => {
     const t = disc.tracks[n], key = seen.has(n) ? `${n} again` : `${n}`; seen.add(n);
     return t ? [{ key, n: n + 1, title: t.title, by: disc.kind === 'Mix' ? t.by : undefined, away: away({ album: disc, song: t }), go: () => { tell((e) => (cd.now.track === n && !cd.now.over ? e.seek(0) : e.playTrack(n))); requestAnimationFrame(() => document.getElementById('on-disc')?.scrollIntoView({ block: 'nearest' })); } }] : [];
