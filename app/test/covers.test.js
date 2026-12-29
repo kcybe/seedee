@@ -41,6 +41,12 @@ suite('covers', (it) => [
     await page.waitForFunction(() => __cd.S.part === 0); await covered(a);
     assert.deepEqual(await page.evaluate(() => bare), []);
   })),
+  it('nor for somebody who takes a disc before the shelf is there', async ({ s, on }) => {
+    const { page } = await on({ as: await shelf(s), calm: false, first: asks({ slow: 1500 }) });
+    assert.equal(await page.evaluate(() => { const { S, load } = __cd, waits = S.part === 1; load(S.focus); return waits; }), true);
+    await page.waitForFunction(() => __cd.S.hero !== null); assert.equal(await page.evaluate(() => stood), true); assert.deepEqual(await page.evaluate(() => bare), []);
+    await page.waitForFunction(() => document.body.dataset.view === 'playing' && !__cd.S.busy);
+  }),
   it('they come where nothing can be decoded beside the page', async ({ s, on }) => {
     const first = `${asks()} window.Worker = class { constructor() { setTimeout(() => this.onerror?.(new Event('error')), 30); } postMessage() {} terminate() {} };`;
     await covered(await on({ as: await shelf(s), first }));

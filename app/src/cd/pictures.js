@@ -56,7 +56,7 @@ async function pictureOf(url, square, px) {
 const sooner = new Map();
 export function loadSoon(url, square, px) {
   if (apart && threads < THREADS) idle.push(hire()); // it takes as long as a cover until there is one
-  const p = pictureOf(url, square, px); p.catch(() => {}); sooner.set(`${px} ${url}`, p);
+  const p = pictureOf(url, square, px); p.catch(go); sooner.set(`${px} ${url}`, p);
 }
 export function noneSoon() { for (const p of sooner.values()) p.then(taken, () => {}); sooner.clear(); }
 // It is wanted soon: the browser has it by then.

@@ -390,7 +390,7 @@ export async function start(canvas, collection, ask) {
     wantScans(c);
     turns.hurry(c); await prepare(c, FULL); turns.hurry(null);
     if (cases.includes(c)) { c.unpack(); await stage.ready(c.group); } // or the sequence would stop for it halfway
-    if (S.hero === null && S.part) await hasten();
+    if (S.hero === null && S.part) { if (awaited && !covered()) await clothed(); awaited = 0; await hasten(); }
     while (far()) await new Promise((ok) => waiting.push(ok)); // or on its way from far
     if (!cases.includes(c)) { S.busy = false; if (S.loaded === null) idleText(); else nameTrack(); setView(shot); return goOn(); } // taken off the shelf meanwhile, so all is as it was
     overtake();
@@ -894,12 +894,14 @@ export async function start(canvas, collection, ask) {
     if (inside() === album) renumber(before);
   });
   function seeOff(a) { if (cases[S.hero]?.album === a) S.hero = null; leaving = true; collection.leave(a); leaving = false; }
-  // The shelf comes for the first time. Somebody may leaf meanwhile, or take a disc, and then it comes when that is ejected.
-  async function rise(sight, since) {
+  // The shelf comes for the first time, as soon as all has its cover that can be seen of it: so many discs to each side. Somebody may leaf meanwhile.
+  let awaited = 0;
+  async function clothed() { if (!asleep()) dress(); for (let at = null; at !== S.focus;) { at = S.focus; await Promise.all(cases.slice(Math.max(0, at - awaited), at + awaited + 1).map((c) => c.covered)); } }
+  async function rise(since) {
     const from = since + (calm ? 0 : 500), late = () => (from - performance.now()) / 1000;
-    for (let at = null; at !== S.focus;) { at = S.focus; await Promise.all(cases.slice(Math.max(0, at - sight), at + sight + 1).map((c) => c.covered)); }
-    if (S.part !== 1 || S.busy || S.loaded !== null) return;
-    openAt(S.focus);
+    await clothed();
+    if (S.part !== 1 || S.busy || S.loaded !== null) return; // somebody took a disc, and then it comes with that, or when that is ejected
+    awaited = 0; openAt(S.focus);
     if (calm) { S.part = 0; halt(); } else gsap.to(S, { part: 0, duration: 2.2, delay: Math.max(0, late()), ease: 'power3.out' });
   }
   // The shelf again, at once, with nothing in the player.
@@ -1114,7 +1116,7 @@ export async function start(canvas, collection, ask) {
   if (!home()) { S.part = 1; halt(); } // in a room nobody sees it
   resize(null); idleText(); showShelf(); stage.frame();
   // What follows comes in pieces, so that nothing waits long for it. The covers are asked for first, and are on their way while the card gets ready for the player.
-  const sight = inSight(), open = !covered(), px = shelfPx(), near = (d) => [cases[S.focus - d], d ? cases[S.focus + d] : null];
+  awaited = inSight(); const open = !covered(), px = shelfPx(), near = (d) => [cases[S.focus - d], d ? cases[S.focus + d] : null];
   if (open) {
     for (let d = 0; d <= NEAR; d++) for (const c of near(d)) if (c && c.album.kind !== 'Mix') loadSoon(coverOf(c.album), true, px);
     await gap(); await Promise.race([stage.ready(player.group).catch(() => {}), new Promise((ok) => setTimeout(ok, 300))]);
@@ -1125,7 +1127,7 @@ export async function start(canvas, collection, ask) {
   setView(home() ? 'browse' : 'intro'); settled = true;
   setTimeout(() => { if (document.body.dataset.view === 'intro') setView('browse'); }, calm ? 0 : 1500); // a disc may have been started from the store by now
 
-  const began = performance.now(), clothe = () => { if (!asleep()) dress(); noneSoon(); void rise(sight, began); };
+  const began = performance.now(), clothe = () => { void rise(began); noneSoon(); };
   await gap();
   // Behind a page nobody sees it, and what that shows goes first.
   if (open) clothe(); else (function later() { if (!covered() || performance.now() - began > LATER) clothe(); else setTimeout(later, 50); })();
