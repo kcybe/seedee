@@ -135,9 +135,17 @@ Neither key changes how one song follows another. That is without a gap, also wh
 
 ## What comes next
 
-The button with three lines and a triangle, beside a song or a disc, asks for it without stopping what plays: *Play next* puts a song at the front of the line and a disc behind the songs that are to come first, *Play later* puts either at the end. With nothing in the player it just plays. Once something waits, the list is under *Next* beside the player, where it can be put in another order and thinned out.
+The button with three lines and a triangle, beside a song or a disc, asks for it without stopping what plays: *Play next* puts a song at the front of the line and a disc behind the songs that are to come first, *Play later* puts either at the end. With nothing in the player it just plays.
+
+*Next* beside the player shows what comes: first what waits in line, then the songs still to come on the disc, in the order they really come in, also shuffled or on repeat. Press one of those and the disc goes on from there. A long disc shows thirty at first and more when you ask. Above it, folded away under *Heard before*, are the last twenty songs you heard since you opened Seedee. Press one and it plays once more, as a song from the line does. That list is written down nowhere.
+
+What waits can be put in another order: with a mouse take a row anywhere, with a finger by the dots at its left, or use the two arrows in the row. Escape puts back what is still in your hand. The cross takes one out, and *Clear all* all of them. Neither asks first. A message says so and has *Undo*, which puts back what was taken out where it was, and so does Ctrl or ⌘ Z in the list. If the line has moved on since, what has played in the meantime stays out of it.
 
 A song in line is heard after the one that plays, without a gap, and its disc doesn’t go into the player for it: the display shows `--` if it isn’t on the disc that is there, and after the last one that disc goes on where it was. It counts as played for itself and its own record. A disc in line waits for the one in the player to be over and then goes in, the way a changer does it, also when the disc there is on repeat. With REPEAT 1 that doesn’t happen, as that disc is never over. The back key, early in a song from the line, goes to what was before it and keeps the song in line.
+
+The names beside the player lead to their pages: the title to the record, the artist to theirs, and the *From …* under a song from the line to the record it is from. A name is plain text where no page would open, as for a mix, or for an artist while the server can’t be reached.
+
+On the other pages a bar along the bottom has the song, its heart, the keys and, along its upper edge, where in the song it is: drag there, or use the arrow keys for five seconds and with Shift for ten. Pressing the song leads back to the player.
 
 The line is kept on the device, for each account by itself. Without the server, what isn’t on the device waits for it.
 

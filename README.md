@@ -85,7 +85,7 @@ The room the shelf is in comes in nine: Studio, Walnut, Jelly, Concrete, Rain, D
 - The volume stays as you left it, and a disc that was in the player when you closed Seedee goes on where it was
 - Records whose songs run into each other play like that here too
 - SHUFFLE and REPEAT keys, as a CD player had them
-- *Play next* or *Play later* for any song or disc, without stopping what plays
+- *Play next* or *Play later* for any song or disc, without stopping what plays, and a list of what comes next to drag into order
 - Songs from different records play about as loud, and a record keeps its own loud and quiet songs
 - An equalizer with five bands, for thin laptop speakers and headphones that boom
 - Lyrics in the sleeve, word by word when somebody has timed them, with a translation if you want one

@@ -77,11 +77,11 @@ suite('what plays, over the shelf', (it) => [
     await page.mouse.move(box.x + (box.width - 14) * (+was / 1000) + 7, box.y + box.height / 2); await page.mouse.down(); await page.mouse.up(); await until(async () => +(await bar.inputValue()) > +was + 3);
     // by keys in steps of five seconds, or of ten
     await page.click('.dock [aria-label=Pause]'); await page.waitForFunction(() => !__cd.deck.playing); let now = await at(); await bar.focus();
-    await page.keyboard.press('ArrowRight'); await near(now + 5, 0.5); await page.keyboard.press('Shift+ArrowLeft'); await near(now - 5, 0.5);
-    for (const [width, height] of [[380, 700], [320, 600]]) {
+    await page.keyboard.press('ArrowRight'); await near(now + 5, 0.5); await until(async () => Math.abs((await bar.inputValue()) / 5 - now - 5) < 0.5); await page.keyboard.press('Shift+ArrowLeft'); await near(now - 5, 0.5);
+    for (const [width, height] of [[1280, 820], [380, 700], [320, 600]]) {
       await page.setViewportSize({ width, height });
-      const over = await dock.evaluate((d) => { const all = [...d.querySelectorAll('button')].map((b) => [b, b.getBoundingClientRect()]).filter(([, r]) => r.width); return { inside: all.every(([, r]) => r.left >= 0 && r.right <= innerWidth), apart: all.every(([, r], n) => !n || r.left >= all[n - 1][1].right - 0.5), names: all.map(([b]) => b.ariaLabel ?? b.title), title: d.querySelector('strong').getBoundingClientRect().width }; });
-      assert.ok(over.inside && over.apart && over.title > 60, `${width}: ${JSON.stringify(over)}`); assert.equal(over.names.length, 4, `${over.names}`);
+      const over = await dock.evaluate((d) => { const all = [...d.querySelectorAll('button')].map((b) => [b, b.getBoundingClientRect()]).filter(([, r]) => r.width); return { inside: all.every(([, r]) => r.left >= 0 && r.right <= innerWidth), apart: all.every(([, r], n) => !n || r.left >= all[n - 1][1].right - 0.5), names: all.map(([b]) => b.ariaLabel ?? b.title), title: d.querySelector('strong').getBoundingClientRect().width, edge: ((b, i) => Math.abs((i.top + i.bottom) / 2 - b.top) < 2 && i.width === innerWidth)(d.getBoundingClientRect(), d.querySelector('.scrub input').getBoundingClientRect()) }; });
+      assert.ok(over.inside && over.apart && over.edge && over.title > 60, `${width}: ${JSON.stringify(over)}`); assert.equal(over.names.length, width > 760 ? 5 : 4, `${over.names}`);
     }
     // a finger takes it along as well
     await page.setViewportSize({ width: 390, height: 844 }); const client = await a.context.newCDPSession(page); await client.send('Emulation.setTouchEmulationEnabled', { enabled: true }); box = await bar.boundingBox();
