@@ -8,12 +8,12 @@ import { findUploads } from '~/cd/song.js';
 import { lyricsAt } from './api';
 import { faceOf, idOf, leadOf, type Collection, type Edit } from './collection';
 import { followServer, refreshDownloads, serverDone } from './downloads';
-import { NotKept, bytesHere, bytesOf, coming, dropRow, dropStrays, isKept, keepFile, kept, partOf, putRow, rows, saveSettings, settings, songHere, songKey, stir, sure, turn, unsure, type Row } from './kept.ts';
+import { NotKept, bytesHere, bytesOf, coming, dropRow, dropStrays, isKept, isOf, keepFile, kept, partOf, putRow, rows, saveSettings, settings, songHere, songKey, stir, sure, turn, unsure, type Row } from './kept.ts';
 import { useLive } from './live.ts';
 import { extrasOf } from './lyrics';
 import { learnSong } from './loudness.ts';
 import { preferences } from './preferences';
-import { HERE, Refused, ask, askAgain, keptFile, link, look, nameOf, send, server, shelfChanged, shelfWritten } from './server.ts';
+import { HERE, Refused, ask, askAgain, keptFile, link, look, nameOf, send, server, shelfChanged, shelfWritten, written } from './server.ts';
 import type { Album, Lyrics, Track } from './types';
 
 // Everything a record needs to be whole without the server, in the order it is fetched. What else belongs to a
@@ -48,6 +48,9 @@ const silent = new Map<string, number>();  // records some of whose lyrics were 
 
 /** On the computer the server runs on there is nothing to gain. */
 export const canKeep = () => server.place !== HERE && typeof indexedDB !== 'undefined';
+const ours = () => !!shelf && isOf(shelf.owner); // or the page still shows whoever was here before
+// What is pressed on a page is for whoever it shows, and for nobody after them.
+function pressed() { if (shelf && !ours()) throw new NotKept(null, 'left'); }
 const rowOf = (a: Album) => rows.get(idOf(a));
 const missing = (a: Album) => a.tracks.findIndex((t) => !songHere(a, t));
 const isWhole = (a: Album) => !!rowOf(a) && missing(a) < 0;
@@ -203,7 +206,7 @@ async function sing() {
 
 // What has no place here any more goes: discs that left the shelf, and those that came by themselves and have to make room.
 async function sweep() {
-  if (!shelf) return;
+  if (!shelf || !ours()) return;
   const on = new Map(shelf.discs.map((a) => [idOf(a), a])), stay = new Set(wanted().map(idOf)), since = turn();
   for (const [id, row] of [...rows]) if (id !== COVERS) {
     if (since !== turn()) return; // somebody else is here, who can have the same discs
@@ -215,18 +218,20 @@ async function sweep() {
 }
 async function work() {
   for (let c; (c = coming()); ) await c; // or it would look as if there were nothing here
+  await written();
   if (busy) return void (more = true);
-  if (!shelf || !link.now.up) return;
+  if (!ours() || !link.now.up) return;
   busy = true; more = false;
   try {
     await sweep();
-    while (!trouble && link.now.up && shelf) {
+    while (!trouble && link.now.up && ours()) {
+      await written();
       const a = next();
       if (!a) { if (await covers()) break; continue; }
       await shelfWritten(); // first, or the app could be closed with a disc here and no shelf
       void sing();
       try { await bring(a); } catch (e) {
-        if (!(e instanceof NotKept)) throw e;
+        if (!(e instanceof NotKept) || e.why === 'left') throw e;
         // No room, though it was allowed: what came by itself makes some, if there is anything.
         const before = ceiling = bytesHere();
         await sweep();
@@ -235,14 +240,14 @@ async function work() {
       fetching = '';
       await sweep();
     }
-  } catch (e) { if (e instanceof NotKept) trouble = e.why; } finally { busy = false; fetching = ''; stir(); void sing(); if (more) void work(); }
+  } catch (e) { if (e instanceof NotKept && e.why !== 'left') trouble = e.why; } finally { busy = false; fetching = ''; stir(); void sing(); if (more) void work(); }
 }
 
 // A burned disc was written again: what came off it makes room, and what came on it is still to be fetched, lyrics and all.
 async function rewritten(e: Event) {
   const { album: a, before } = (e as CustomEvent<Edit>).detail; await coming();
   const row = rowOf(a);
-  if (!row) return;
+  if (!row || !ours()) return;
   const stays = new Set(a.tracks.map(songKey)), songs = { ...row.songs }, off = new Set<string>();
   for (const key of before.map(songKey)) if (!stays.has(key) && songs[key]) { off.add(nameOf(`/api/stream/${songs[key]}`)); delete songs[key]; }
   await change(a, { songs, names: row.names.filter((n) => !off.has(n)), lyrics: false, done: false, trouble: undefined });
@@ -264,7 +269,7 @@ export function followKept(collection: Collection) {
 /** A disc was played on this device, as the history counts it. What that is longest ago for makes room first. A disc that is only visiting has no part in that. */
 export async function playedHere(a: Album, at: number) {
   await coming();
-  if (shelf?.discs.includes(a) && (rowOf(a) || settings().auto) && rowOf(a)?.played !== at) change(a, { played: at }).then(work, () => {});
+  if (ours() && shelf!.discs.includes(a) && (rowOf(a) || settings().auto) && rowOf(a)?.played !== at) change(a, { played: at }).then(work, () => {});
 }
 
 // ---------- what somebody can do ----------
@@ -273,17 +278,18 @@ function again() {
   void navigator.storage?.persist?.(); // or the browser may clear it when it wants the room
   void work();
 }
-export async function keepHere(a: Album) { await change(a, { want: 'hand', since: Date.now(), trouble: undefined }); again(); }
+export async function keepHere(a: Album) { pressed(); await change(a, { want: 'hand', since: Date.now(), trouble: undefined }); again(); }
 /** It doesn't come back by itself. */
-export async function letGo(a: Album) { sent++; await dropRow(idOf(a), settings().auto ? { want: 'no', since: Date.now() } : undefined); again(); }
+export async function letGo(a: Album) { pressed(); sent++; await dropRow(idOf(a), settings().auto ? { want: 'no', since: Date.now() } : undefined); again(); }
 export async function keepAll(auto: boolean) {
-  const pressed = Date.now();
+  pressed(); const now = Date.now();
   await saveSettings({ auto });
-  if (auto) for (const [id, row] of [...rows]) if (row.want === 'no' && row.since < pressed) await dropRow(id); // what was taken off since then stays off
+  if (auto) for (const [id, row] of [...rows]) if (row.want === 'no' && row.since < now) await dropRow(id); // what was taken off since then stays off
   again();
 }
-export async function allow(limit: number) { await saveSettings({ limit }); again(); }
+export async function allow(limit: number) { pressed(); await saveSettings({ limit }); again(); }
 export async function removeAll() {
+  pressed();
   await saveSettings({ auto: false });
   for (const id of [...rows.keys()].filter((id) => id !== COVERS)) await dropRow(id);
   await dropRow(COVERS); // last, because they are fetched for as long as there is a disc
@@ -320,5 +326,5 @@ export const useDiscsHere = () => useSyncExternalStore(kept.follow, discsHere, d
 /** How much is here, for the account. */
 export function useDevice() {
   useLive(kept);
-  return { ...settings(), trouble, bytes: bytesHere(), discs: discsHere() };
+  return { ...settings(), known: !unsure(), trouble, bytes: bytesHere(), discs: discsHere() };
 }

@@ -3,12 +3,12 @@ import { createContext, useContext, useEffect, useId, useRef, useState, type Rea
 import { say } from '~/lib/use';
 import { Right } from './icons';
 
-// Something that is on or off, and changes at once. `note` is for what its name leaves open, in a few words.
-export function Switch({ on, change, note, id: own, children }: { id?: string; on: boolean; change(on: boolean): Promise<unknown>; note?: ReactNode; children: ReactNode }) {
+// Something that is on or off, and changes at once. `note` is for what its name leaves open, in a few words. As long as it isn’t `known` which of them it is, it shows neither and can’t be pressed.
+export function Switch({ on, known = true, change, note, id: own, children }: { id?: string; on: boolean; known?: boolean; change(on: boolean): Promise<unknown>; note?: ReactNode; children: ReactNode }) {
   const id = useId();
   return (
     <div className="switch">
-      <label><span>{children}</span><input id={own} type="checkbox" role="switch" checked={on} aria-describedby={note ? id : undefined} onChange={(e) => { change(e.target.checked).catch((x: Error) => say(x.message)); }} /></label>
+      <label><span>{children}</span><input id={own} type="checkbox" role="switch" checked={on} disabled={!known} aria-describedby={note ? id : undefined} onChange={(e) => { change(e.target.checked).catch((x: Error) => say(x.message)); }} /></label>
       {note && <p id={id}>{note}</p>}
     </div>
   );

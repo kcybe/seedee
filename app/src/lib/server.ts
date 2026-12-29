@@ -173,31 +173,43 @@ async function reach<T>(path: string, { method = 'GET', body, file, signal, keep
 
 // ---------- who is looking and what they own ----------
 // What is on the shelf is asked for before anything else, by public/look.js on the web page, where that is before the app itself has come. It counts once, for whom it was asked for.
-interface Ahead { address: string; token: string; answer: Promise<Response | null> }
+interface Ahead { address: string; token: string; at: number; answer: Promise<Response | null> }
 const early = globalThis as unknown as { ahead?: Ahead };
 const aheadOf = (address: string) => (early.ahead?.address === address ? early.ahead.answer : undefined);
 export function askAhead(place: string, address: string) {
   const token = read().passes[place]?.token; if (!token || early.ahead) return;
-  early.ahead = { address, token, answer: fetch(`${address}/api/home`, { credentials: 'omit', headers: { authorization: `Bearer ${token}` } }).catch(() => null) };
+  early.ahead = { address, token, at: performance.now(), answer: fetch(`${address}/api/home`, { credentials: 'omit', headers: { authorization: `Bearer ${token}` } }).catch(() => null) };
 }
-async function askedAhead(): Promise<Home | null> {
-  const { ahead } = early; delete early.ahead; if (!ahead || ahead.address !== server.address || ahead.token !== pass?.token || !link.now.up) return null;
+async function askedAhead(ahead: Ahead): Promise<Home | null> {
   const slow = setTimeout(look, SLOW), gone = new Promise<null>((ok) => away.signal.addEventListener('abort', () => ok(null), { once: true }));
   const whole = ahead.answer.then((r) => (r?.ok ? r.text().then(open) as Promise<Home> : null)).catch(() => null); // it can also go silent in the middle
   const home = await Promise.race([whole, gone]); clearTimeout(slow);
   return ahead.token === pass?.token ? home : null; // or somebody else was signed in meanwhile
 }
+// A question can also get lost while the server answers all others. So one that has waited for too long is asked again, and the first answer counts.
+async function askHome(): Promise<Home> {
+  const { ahead } = early, again = () => ask<Home>('/api/home'); delete early.ahead;
+  if (!ahead || ahead.address !== server.address || ahead.token !== pass?.token || !link.now.up) return again();
+  const first = askedAhead(ahead), late = new Promise<null>((ok) => { setTimeout(ok, Math.max(0, SLOW - (performance.now() - ahead.at)), null); });
+  return await Promise.race([first, late]) ?? Promise.race([again(), first.then((home) => home ?? new Promise<never>(() => {}))]);
+}
 // If the connection drops, what we knew stays; it is also there the next time the app opens without a server.
 let last: { place: string; key?: string; home: Home } | null = null;
 const homeHere = async () => {
   if (last?.place === server.place && last.key === pass?.key) return last.home;
-  const text = pass && await soon(homeKept(server.place, pass.key)).catch(() => null);
+  const text = pass && await soon(homeKept(server.place, pass.key, about(server.place, pass))).catch(() => null);
   return text ? open(text) as Home : null;
 };
-const hello = (user: NonNullable<Home['user']>, home?: string) => { const { place } = server, mine = pass!; return meet(place, user, mine.key, home, () => read().passes[place]?.token === mine.token).catch(() => {}); }; // a browser may have nowhere to keep it
+const textOf = (home: Home) => JSON.stringify(home, (_, v) => (typeof v === 'string' ? nameOf(v) : v));
+// What kept.ts can’t know by itself of whoever has this pass.
+const about = (place: string, { token, key }: Pass) => ({ still: () => read().passes[place]?.token === token, home: () => (last?.place === place && last.key === key ? textOf(last.home) : '') });
+const hello = (user: NonNullable<Home['user']>, home?: string) => { const { place } = server, mine = pass!; return meet(place, user, mine.key, home, about(place, mine)).catch(() => {}); }; // a browser may have nowhere to keep it
+let writing = Promise.resolve();
+/** What is being written down by now. Until then it isn’t known either what was chosen in another window. */
+export const written = () => writing;
 async function keepAsHome(home: Home) {
   clearTimeout(writes); writes = undefined; last = { place: server.place, key: pass?.key, home };
-  if (pass && home.user) await hello(home.user, JSON.stringify(home, (_, v) => (typeof v === 'string' ? nameOf(v) : v)));
+  if (pass && home.user) await (writing = hello(home.user, textOf(home)));
 }
 // To write all of it down takes a moment, and when the app opens the shelf would wait for that: so it comes after, that one time. What changes meanwhile is written at once, and this then isn't any more.
 let writes: ReturnType<typeof setTimeout> | undefined, opened = false;
@@ -226,7 +238,7 @@ export async function getHome(): Promise<Home> {
   const home = !link.now.up && await known();
   if (home) { delete early.ahead; return home; } // that was asked for the way things are now, and by the next time they may not be
   try {
-    const now = await askedAhead() ?? await ask<Home>('/api/home');
+    const now = await askHome();
     if (!now.user) { await letGo(); if (pass) return getHome(); } // signed out from another device or tab
     keepSoon(now); // nobody waits for what is kept here: it can be slow, and what depends on it waits by itself
     return now;
@@ -239,6 +251,6 @@ export async function getHome(): Promise<Home> {
 /** Whether the app can open at this place without its server, because something is kept here to play. Some browsers are slow to say so, or never do: `ms` is how long to wait for that. */
 export async function opensAlone(place: string, ms?: number) {
   const known = read().passes[place]; if (!known) return false;
-  const here = homeKept(place, known.key).then((h) => !!h && somethingHere(), () => false);
+  const here = homeKept(place, known.key, about(place, known)).then((h) => !!h && somethingHere(), () => false);
   return ms === undefined ? here : Promise.race([here, new Promise<false>((ok) => { setTimeout(ok, ms, false); })]);
 }

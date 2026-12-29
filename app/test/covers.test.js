@@ -65,6 +65,10 @@ suite('covers', (it) => [
     const { page } = await on({ as: await shelf(s), first: `localStorage.setItem('seedee.order', 'added'); ${asks()}` }), front = await page.evaluate(() => __cd.cases[__cd.S.focus].album.art);
     assert.match(front, /w1200/); await page.waitForFunction((art) => asked.includes(new URL(art, location.href).href) || asked.includes(art), front);
   }),
+  it('a question that was sent ahead and got lost is asked again, while the server answers all others', async ({ s, on }) => {
+    const ada = await shelf(s), a = await on({ as: ada, first: `{ const real = window.fetch; window.homes = 0; window.fetch = (at, ...more) => (String(at?.url ?? at).endsWith('/api/home') && !homes++ ? new Promise(() => {}) : real(at, ...more)); }` });
+    await covered(a); assert.deepEqual(await a.page.evaluate(() => [homes, performance.now() < 40_000]), [2, true]);
+  }),
   it('they come where nothing can be decoded beside the page', async ({ s, on }) => {
     const first = `${asks()} window.Worker = class { constructor() { setTimeout(() => this.onerror?.(new Event('error')), 30); } postMessage() {} terminate() {} };`;
     await covered(await on({ as: await shelf(s), first }));

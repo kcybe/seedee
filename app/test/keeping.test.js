@@ -26,6 +26,25 @@ suite('discs on this device', (it) => [
     await all(a).click(); await a.page.waitForFunction(() => document.querySelector('#keep-all').checked); assert.equal(await a.page.textContent('#store-note'), ''); await a.page.waitForTimeout(1000); await a.page.close();
     const b = await on({ as: ada, context: a.context, at: '/settings' }); await b.page.waitForFunction(() => document.querySelector('#keep-all').checked);
   }),
+  it('the switch says nothing until it is known what is here, and what was taken off stays off', async ({ s, on }) => {
+    const { a, ada } = await keeps(s, on), all = (o) => o.page.locator('#keep-all'); await go(a, '/settings'); await all(a).click(); await a.page.waitForFunction(() => document.querySelector('#keep-all').checked);
+    await go(a, '/album/MPREb_okcomp'); await press(a, 'Remove from this device'); await a.page.locator('.album').getByRole('button', { name: 'Keep on this device' }).waitFor(); await a.page.waitForTimeout(1200); await a.page.close();
+    const b = await on({ as: ada, context: a.context, at: '/settings', first: late(2500) }); assert.deepEqual([await all(b).isDisabled(), await all(b).evaluate((e) => getComputedStyle(e, '::before').visibility)], [true, 'hidden']);
+    await b.page.waitForFunction(() => !document.querySelector('#keep-all').disabled); assert.equal(await all(b).isChecked(), true); await quick(b);
+    await go(b, '/album/MPREb_okcomp'); await b.page.locator('.album').getByRole('button', { name: 'Keep on this device' }).waitFor();
+  }),
+  it('what one window chose about keeping counts in the other when a disc is added there', async ({ s, on }) => {
+    const { a, ada } = await keeps(s, on); await go(a, '/settings'); await a.page.locator('#keep-all').click(); await a.page.waitForFunction(() => document.querySelector('#keep-all').checked); await a.page.waitForTimeout(500);
+    const b = await on({ as: ada, context: a.context, at: '/settings' }); await b.page.waitForFunction(() => document.querySelector('#keep-all').checked); await b.page.locator('#keep-all').click(); await b.page.waitForFunction(() => !document.querySelector('#keep-all').checked); await b.page.waitForTimeout(300);
+    const c = await cable(a); await go(a, '/album/MPREb_damnce'); await press(a, 'Add to collection'); await a.page.locator('.album').getByRole('button', { name: 'Remove from collection' }).waitFor(); await a.page.waitForTimeout(1500);
+    assert.deepEqual(c.asked.filter((u) => u.startsWith('/api/stream/')), []);
+  }),
+  it('a disc can be kept after the browser cleared its database with the app open', async ({ s, on }) => {
+    const ada = await s.member('Ada'); await collection(s, ada, 'MPREb_okcomp'); const a = await on({ as: ada, at: '/album/MPREb_okcomp' }); await a.page.waitForTimeout(1200);
+    await (await a.context.newCDPSession(a.page)).send('Storage.clearDataForOrigin', { origin: home, storageTypes: 'indexeddb' }); await a.page.waitForTimeout(300);
+    const c = await cable(a); await press(a, 'Keep on this device'); await line(a, 'On this device'); assert.ok(c.asked.length < 40, `${c.asked.length} questions`);
+    c.cut = true; await a.page.goto(`${home}/album/MPREb_okcomp`); await there(a); await line(a, 'On this device'); // with its shelf, too
+  }),
   it('a disc that is here can be opened without the server, however soon it is gone', async ({ s, on }) => {
     const ada = await s.member('Ada'); await collection(s, ada, 'MPREb_okcomp');
     // the shelf is written a moment after the app has opened, and here that moment doesn’t come

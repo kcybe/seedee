@@ -69,12 +69,12 @@ export const useAway = (disc: Disc) => useKept(disc, false, (a) => !canPlay(a));
 // ---------- the settings ----------
 const GB: Record<string, string> = { 1: '1 GB', 5: '5 GB', 20: '20 GB', 50: '50 GB' };
 export function KeepAll() {
-  const { auto, trouble, bytes, discs } = useDevice(), all = useCollection().discs.length, { up } = useLive(link);
+  const { auto, known, trouble, bytes, discs } = useDevice(), all = useCollection().discs.length, { up } = useLive(link);
   if (!canKeep()) return null;
   const note = trouble ? <span className="trouble" role="alert">{NOT_KEPT[trouble]}</span>
     : discs ? `${auto && discs < all ? `${discs} of ${count(all, 'disc')}` : count(discs, 'disc')}, ${size(bytes)}`
     : auto && up && all > 0 && 'Coming to this device…';
-  return <Switch id="keep-all" on={auto} change={keepAll} note={note}>Keep my collection on this device</Switch>;
+  return <Switch id="keep-all" on={auto} known={known} change={keepAll} note={note}>Keep my collection on this device</Switch>;
 }
 /** How much of the device it may take, and giving that back. Only there once there is something to it. */
 export function Space() {
