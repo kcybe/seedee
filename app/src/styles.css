@@ -224,7 +224,7 @@ section + .finds { margin-top: clamp(32px, 4vw, 48px); padding-top: clamp(32px, 
 .kinds + section, .kinds + .finds { margin-top: 0; padding-top: 0; border-top: 0; } .page a.more { width: max-content; line-height: 44px; text-decoration: none; }
 .crowd .faces { flex-wrap: wrap; overflow: visible; }
 
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(178px, 1fr)); gap: 34px 26px; }
+.grid { --gap: 26px; display: grid; grid-template-columns: repeat(auto-fill, minmax(178px, 1fr)); gap: 34px var(--gap); }
 .grid li { position: relative; min-width: 0; }
 .tile { display: block; text-decoration: none; border-radius: 4px; }
 .tile strong, .tile > span:last-child { display: block; padding-right: 44px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -238,10 +238,11 @@ section + .finds { margin-top: clamp(32px, 4vw, 48px); padding-top: clamp(32px, 
 .grid .dot { position: absolute; right: 0; bottom: 2px; }
 /* The button that puts a disc into the collection turns into a tick as soon as it is pressed, and pulses until the server has it. */
 .keep .minus, .keep[aria-busy] .plus { opacity: 0; scale: .5; } .keep[aria-busy] .check { opacity: 1; scale: 1; }
+/* Nothing about a tile is said with `:has()`: Chromium would work out the style of all of them anew each time one comes or goes. */
 /* A mouse finds *Play* and *Add* on the cover it points at, so that a page full of discs isn't one full of buttons too. For a finger they stay beside the name, also on a laptop that has a mouse as well: it would press what it can't see. */
 @media (hover: hover) and (not (any-pointer: coarse)) {
   .grid .dot:is(.play, .keep) { right: 10px; bottom: calc(23px + 1.35 * (1rem + 14px)); width: 40px; height: 40px; background: #fff; color: #1d1d1f; box-shadow: 0 6px 18px -4px rgb(0 0 0 / .5); transition: opacity .15s, translate .25s var(--ease), scale .25s var(--ease); } .grid .dot:is(.play, .keep):hover { scale: 1.06; } .grid .dot:is(.play, .keep):active { scale: .94; } .grid .dot:is(.play, .keep):focus-visible { outline-offset: -5px; } /* on the white, as any colour may be around it */
-  .grid li:not(:hover, :has(:focus-visible)) > .dot:is(.play, .keep):not([aria-busy]) { opacity: 0; translate: 0 6px; } .grid li:has(> :is(.play, .keep)) > .tile > :is(strong, span:last-child) { padding-right: 0; }
+  .grid li:not(:hover) > .tile:not(:focus-visible) ~ .dot:is(.play, .keep):not([aria-busy], :focus-visible) { opacity: 0; translate: 0 6px; } .grid:not(.aside) .tile > :is(strong, span:last-child) { padding-right: 0; }
   /* one that is there can be taken out again */
   .keep[aria-pressed=true]:not([data-fresh]) .check { opacity: 0; scale: .5; } .keep[aria-pressed=true]:not([data-fresh]) .minus { opacity: 1; scale: 1; }
 }
@@ -250,11 +251,9 @@ section + .finds { margin-top: clamp(32px, 4vw, 48px); padding-top: clamp(32px, 
 :is(.dot, .cta)[aria-busy] { animation: wait .6s ease-in-out infinite alternate; pointer-events: none; }
 @keyframes wait { to { opacity: .4; } }
 
-/* One that is far from the window is its name in as much room as any other takes. The browser leaves out what is in it until it is near, but finds it. */
-.far { white-space: pre; overflow: hidden; text-overflow: ellipsis; }
-.tile.far { content-visibility: auto; height: calc(2px + 1.35 * (1rem + 14px)); padding-top: calc(100% * 125 / 142 + 13px); box-sizing: content-box; color: var(--soft); font-size: 14px; background: linear-gradient(90deg, #2b2c30, #17181a 1.5% 9%, #34363b 10%, #1b1c1f 11% 12%, var(--blank) 12% 98.6%, #1b1c1f 0) 0 0 / 100% calc(100% - 15px - 1.35 * (1rem + 14px)) no-repeat; }
-.tile.far::first-line { color: var(--ink); font-size: 1rem; font-weight: 600; letter-spacing: -.012em; }
-.face.far { white-space: normal; } .face.far::before { content: ''; display: block; aspect-ratio: 1; margin-bottom: 12px; border-radius: 50%; background: var(--blank); }
+/* A row of discs that is far from the window, and an artist who is: only the names, in as much room as they will take. Should such a row be seen for a moment, it is one of empty cases. */
+.grid .afar { grid-column: 1 / -1; height: var(--tall); overflow: clip; color: transparent; --one: calc((100% + var(--gap)) / var(--n)); background: linear-gradient(90deg, #17181a 9%, #34363b 10%, #1b1c1f 11% calc(100% - var(--gap)), transparent 0) 0 0 / var(--one) calc(100% - 15px - 1.35 * (1rem + 14px)) repeat-x; }
+.face.afar::before { content: ''; display: block; aspect-ratio: 1; margin-bottom: 12px; border-radius: 50%; background: var(--blank); }
 
 /* a jewel case, with the disc looking out when it is pointed at */
 .case { position: relative; display: block; aspect-ratio: 142 / 125; }
@@ -292,7 +291,7 @@ section + .finds { margin-top: clamp(32px, 4vw, 48px); padding-top: clamp(32px, 
 .album h1 { font-size: clamp(32px, 4vw, 52px); min-height: 1em; }
 .by { margin-top: 12px; font-size: 20px; } .by a { text-decoration: none; } .by a:hover { text-decoration: underline; text-underline-offset: 4px; }
 .facts { margin-top: 4px; color: var(--soft); min-height: 1.35em; }
-.tile > :is(strong, span:last-child):has(> i) { display: flex; align-items: center; gap: 6px; } .tile > :is(strong, span:last-child):has(> i) > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; } .tile > :is(strong, span:last-child) > i { flex: none; width: 15px; } .tile strong i svg { fill: var(--heart); }
+.tile > .with { display: flex; align-items: center; gap: 6px; } .tile > .with > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; } .tile > :is(strong, span:last-child) > i { flex: none; width: 15px; } .tile strong i svg { fill: var(--heart); }
 .tile > span:last-child > i { margin-left: -3px; } .tile > span:last-child > i svg { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .buttons .heart { margin-left: 6px; } .buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 24px 0 28px; } .cta.quiet { background: var(--fill); color: var(--ink); }
 .saved { display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; min-height: 44px; margin: -18px 0 10px; color: var(--soft); font-size: 14px; font-variant-numeric: tabular-nums; } .saved[data-late] { animation: late .4s 1s both; }
@@ -395,7 +394,7 @@ section + .finds { margin-top: clamp(32px, 4vw, 48px); padding-top: clamp(32px, 
 @media (max-width: 760px) {
   .bar { grid-template-columns: auto 1fr auto auto; gap: 10px; } .bar-lead { display: contents; } .bar .find { grid-column: 1 / -1; grid-row: 2; width: 100%; margin: 0; }
   .bar-name { justify-self: start; margin: 0 -4px 0 -10px; } .bar-name svg { width: 56px; } .bar .own { grid-column: 4; } .bar .tabs { grid-column: 3; }
-  .tabs a { padding: 7px 13px; } .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px 18px; }
+  .tabs a { padding: 7px 13px; } .grid { --gap: 18px; grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 26px; }
   .faces { gap: 16px; margin: 0 calc(var(--pad) * -1); padding: 6px var(--pad) !important; } .faces li { scroll-margin-left: var(--pad); } .face { width: 92px; font-size: 14px; }
   .artist { grid-template-columns: auto 1fr; } .artist > :is(.sorter, .cta) { grid-column: 1 / -1; justify-self: start; }
   .album { grid-template-columns: minmax(0, 1fr); } .album > .case { position: relative; top: 0; width: min(74%, 340px); margin: 0 auto; translate: -8% 0; } .album h1, .by, .facts { text-align: center; } .buttons { justify-content: center; } .saved { justify-content: center; text-align: center; }

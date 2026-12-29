@@ -44,48 +44,48 @@ export const Section = ({ title, children }: { title: string; children: ReactNod
 export const Empty = ({ title, text, children }: { title: string; text: string; children?: ReactNode }) => <div className="empty"><h1>{title}</h1><p>{text}</p>{children}</div>;
 export const Bones = ({ n }: { n: number }) => <ul className="grid waiting" aria-hidden="true">{Array.from({ length: n }, (_, i) => <li key={i}><span className="case"><span className="shell" /></span><i /><i /></li>)}</ul>;
 
-// One that is far from the window (lib/near.ts): a name in its place. Should it be seen, it looks like one whose picture hasn't come yet.
-const Far = memo(function Far({ like, to, text }: { like: string; to: string; text: string }) { return <li><a className={`${like} far`} href={to}>{text}</a></li>; });
-
-/** `id`: the name under which how far it was scrolled is remembered, for a page that asks for that. There can be hundreds in such a row. */
+/** `id`: the name under which how far it was scrolled is remembered, for a page that asks for that. There can be hundreds in such a row, and of those far from the window only the name is there (lib/near.ts). */
 export function Faces<P extends Lead | Person>({ people, sub, id }: { people: P[]; sub?(a: P): string; id?: string }) {
   const keys = useMemo(() => (id ? people.map((a) => a.id ?? a.name) : []), [people, id]), { list, near } = useNear(keys, true);
   return (
     <ul className="faces" data-scroll-restoration-id={id} {...list}>
-      {people.map((a, i) => near(i) ? <Face key={a.id ?? a.name} of={a} sub={sub?.(a)} /> : <Far key={a.id ?? a.name} like="face" to={a.id ? `/artist/${a.id}` : `/artist?name=${encodeURIComponent(a.name)}`} text={a.name} />)}
+      {people.map((a, i) => near(i) ? <Face key={a.id ?? a.name} of={a} sub={sub?.(a)} /> : <li key={a.id ?? a.name} className="face afar">{a.name}</li>)}
     </ul>
   );
 }
-const Face = memo(function Face({ of: a, sub }: { of: Lead | Person; sub?: string }) { return <li><Link className="face" {...artistLink(a)}><Picture className="portrait" name={a.name} src={('art' in a && a.art) || at(faceOf(a))} /><span>{a.name}</span>{sub && <small>{sub}</small>}</Link></li>; });
+const Face = memo(function Face({ of: a, sub }: { of: Lead | Person; sub?: string }) { return <li data-key={a.id ?? a.name}><Link className="face" {...artistLink(a)}><Picture className="portrait" name={a.name} src={('art' in a && a.art) || at(faceOf(a))} /><span>{a.name}</span>{sub && <small>{sub}</small>}</Link></li>; });
 
 type Sub = (d: Disc) => (string | number | null | undefined | false)[];
 export const artistAndYear: Sub = (d) => [d.artist, d.year];
 const line = (parts: ReturnType<Sub>) => parts.filter(Boolean).join(' · ');
 
 /** `own`: a small tick after its line says that one has it. */
-export const Tile = ({ disc, sub, own = false }: { disc: Disc; sub: Sub; own?: boolean }) => <Link className="tile" {...albumLink(disc)}><Jewel disc={disc} /><strong>{disc.title}</strong><span>{own ? <><span>{line(sub(disc))}</span><i role="img" aria-label="In your collection" title="In your collection"><Check /></i></> : line(sub(disc))}</span></Link>;
+export const Tile = ({ disc, sub, own = false }: { disc: Disc; sub: Sub; own?: boolean }) => <Link className="tile" {...albumLink(disc)}><Jewel disc={disc} /><strong>{disc.title}</strong><span className={own ? 'with' : undefined}>{own ? <><span>{line(sub(disc))}</span><i role="img" aria-label="In your collection" title="In your collection"><Check /></i></> : line(sub(disc))}</span></Link>;
 
 // `each`: a tile and its button that are something else than the way to its page and into the collection.
 interface Tiles { discs: Disc[]; sub: Sub; each?(d: Disc, i: number): ReactNode }
-export function Grid({ discs, sub, owned = false, each }: Tiles & { owned?: boolean }) {
-  const { list, near } = useNear(discs.map(idOf));
+/** `aside`: the button of each stands beside its name, and not over its cover. */
+export function Grid({ discs, sub, owned = false, aside = false, each }: Tiles & { owned?: boolean; aside?: boolean }) {
+  const { list, many, beside, tall, near } = useNear(discs.map(idOf));
   useEffect(() => { if (owned) void refreshDownloads(); }, [owned]);
-  return (
-    <ul className="grid" {...list}>
-      {discs.map((d, i) => !near(i) ? <Far key={idOf(d)} like="tile" to={`/album/${encodeURIComponent(idOf(d))}`} text={`${d.title}\n${line(sub(d))}`} /> : owned ? <Own key={idOf(d)} disc={d} sub={sub} /> : each ? <li key={idOf(d)}>{each(d, i)}</li> : <Found key={idOf(d)} disc={d} sub={sub} />)}
-    </ul>
-  );
+  const tile = (d: Disc, i: number) => { const Its = owned ? Own : Found, at = many ? { 'data-key': idOf(d), 'aria-posinset': i + 1, 'aria-setsize': discs.length } : {}; return each ? <li key={idOf(d)} {...at}>{each(d, i)}</li> : <Its key={idOf(d)} disc={d} sub={sub} {...at} />; };
+  // Of hundreds only those near the window are there (lib/near.ts), and each row of the others is one line with their names. Until it is known how many stand in a row, a few will do.
+  const rows = Array.from({ length: many && beside ? Math.ceil(discs.length / beside) : 0 }, (_, r) => {
+    const from = r * beside, some = discs.slice(from, from + beside);
+    return near(r) ? some.map((d, i) => tile(d, from + i)) : <li key={from} className="afar" role="presentation">{some.map((d) => `${d.title}, ${line(sub(d))}`).join('. ')}</li>;
+  }).flat();
+  return <ul className={aside ? 'grid aside' : 'grid'} style={{ '--n': beside, '--tall': `${tall}px` } as React.CSSProperties} {...list}>{rows.length ? rows : (many ? discs.slice(0, 14) : discs).map(tile)}</ul>;
 }
 // One that may not be in the collection. `fresh`: it was put there just now, and until the pointer or the focus comes to it anew its button says that this worked, and not yet that it can go again.
-function Found({ disc, sub }: { disc: Disc; sub: Sub }) {
+const Found = memo(function Found({ disc, sub, ...at }: { disc: Disc; sub: Sub }) {
   const own = useOwn((all) => !!all.find(disc)), [fresh, setFresh] = useState(false), anew = () => { if (own) setFresh(false); };
-  return <li onPointerEnter={anew} onFocus={anew}><Tile disc={disc} sub={sub} own={own} /><AddButton disc={disc} own={own} fresh={fresh} pressed={() => setFresh(!own)} /></li>;
-}
+  return <li {...at} onPointerEnter={anew} onFocus={anew}><Tile disc={disc} sub={sub} own={own} /><AddButton disc={disc} own={own} fresh={fresh} pressed={() => setFresh(!own)} /></li>;
+});
 // There can be hundreds, so each is drawn again only when something about it is another. What it says itself can be written over (`edits`).
-const Own = memo(function Own({ disc, sub }: { disc: Disc; sub: Sub }) { useOwn((own) => own.edits); return <li><OwnTile disc={disc} sub={sub} /><PlayButton disc={disc} /></li>; });
+const Own = memo(function Own({ disc, sub, ...at }: { disc: Disc; sub: Sub }) { useOwn((own) => own.edits); return <li {...at}><OwnTile disc={disc} sub={sub} /><PlayButton disc={disc} /></li>; });
 export function OwnTile({ disc, sub, to = albumLink(disc) }: { disc: Disc; sub: Sub; to?: LinkProps & Pick<React.ComponentProps<'a'>, 'onClick' | 'title'> }) {
   const note = useNote(disc), loved = useOwn((own) => own.isFavourite(disc));
-  return <Link className="tile" data-away={useAway(disc) || undefined} {...to}><Jewel disc={disc} /><strong>{loved ? <><span>{disc.title}</span><i role="img" aria-label="Favourite"><Shape /></i></> : disc.title}</strong><span><Mark disc={disc} />{note || line(sub(disc))}</span></Link>;
+  return <Link className="tile" data-away={useAway(disc) || undefined} {...to}><Jewel disc={disc} /><strong className={loved ? 'with' : undefined}>{loved ? <><span>{disc.title}</span><i role="img" aria-label="Favourite"><Shape /></i></> : disc.title}</strong><span><Mark disc={disc} />{note || line(sub(disc))}</span></Link>;
 }
 // How it is on the server takes the place of the artist while there is something to say about that.
 const NOTES: Record<Offline['is'], (o: Offline) => string> = {

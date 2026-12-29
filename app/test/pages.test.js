@@ -1,10 +1,14 @@
-// A collection with hundreds of discs: only what changed is drawn again, and that is.
+// A collection with hundreds of discs: only what is near the window is there, the others are their names in their places, and only what changed is drawn again.
 import assert from 'node:assert/strict';
 import { suite } from './device.js';
 import { fillUp, somebody } from './steps.js';
 
 const tile = (page, id) => page.locator(`.grid .tile[href="/album/${id}"]`);
-const many = async ({ s, on }, how) => { const ada = await somebody(s), a = await on({ as: ada.person, ...how }); await fillUp(a, 200); await a.page.locator('.top').getByRole('link', { name: 'Collection' }).click(); await a.page.waitForFunction(() => document.querySelectorAll('.grid .tile').length === 200); return a; };
+const many = async ({ s, on }, how) => { const ada = await somebody(s), a = await on({ as: ada.person, ...how }); await fillUp(a, 200); await a.page.locator('.top').getByRole('link', { name: 'Collection' }).click(); await a.page.locator('.grid .afar').first().waitFor({ state: 'attached' }); return a; };
+// What of the grid is there: the number of each tile, as a screen reader hears it, and how many discs all rows stand for.
+const there = () => { const li = [...document.querySelector('.grid').children], own = __cd.collection.shown; return { tiles: li.flatMap((l) => +l.ariaPosInSet || []), all: li.reduce((n, l) => n + (l.matches('.afar') ? own.filter((d) => ` ${l.textContent}`.includes(` ${d.title}, `)).length : 1), 0) }; };
+// Whether all that is seen of the grid is tiles, and no row of names.
+const drawn = () => [...document.querySelectorAll('.grid .afar')].every((l) => { const r = l.getBoundingClientRect(); return r.bottom < 0 || r.top > innerHeight; });
 
 suite('many discs', (it) => [
   it('a heart, another name and another place are on the page at once, and the other tiles stay as they are', async (t) => {
@@ -18,7 +22,7 @@ suite('many discs', (it) => [
     await page.evaluate(() => { const { collection } = __cd, d = collection.discs.find((d) => d.id === 'long9'); collection.put({ ...d, kind: 'Mix', title: 'Written over' }); });
     await tile(page, 'long9').getByText('Written over').waitFor(); assert.equal(await hearts.count(), 1);
     const was = await at('long0'); await page.evaluate(() => { __cd.collection.see({ order: 'title' }); }); await page.waitForFunction((was) => [...document.querySelectorAll('.grid .tile')][was].getAttribute('href') !== '/album/long0', was);
-    assert.deepEqual(await page.locator('.grid .tile strong').evaluateAll((all) => all.map((e) => e.textContent)), await page.evaluate(() => __cd.collection.shown.map((d) => d.title))); assert.equal(await at('long7'), await page.evaluate(() => __cd.collection.shown.findIndex((d) => d.id === 'long7')));
+    const [is, should] = await page.evaluate(() => { const li = [...document.querySelectorAll('.grid li[aria-posinset]')]; return [li.map((l) => l.querySelector('strong').textContent), li.map((l) => __cd.collection.shown[l.ariaPosInSet - 1].title)]; }); assert.deepEqual(is, should); assert.equal((await page.evaluate(there)).all, 200);
   }),
   it('a disc is known by its name, and of two with the same one it is the first, until that goes', async ({ on }) => {
     const { page } = await on();

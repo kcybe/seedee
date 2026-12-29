@@ -119,7 +119,7 @@ function OwnBurned({ of: p }: { of: Profile }) {
   return (
     <Section title="Burned discs">
       <p className="why">Others see only those with a tick.</p>
-      <Grid discs={discs} sub={(d) => [d.artist]} each={(d) => { const on = shown.includes(idOf(d)); return <><Tile disc={d} sub={() => [on ? 'On your profile' : 'Only you see it']} /><Job className="dot" aria-pressed={on} aria-label={`Show ${d.title} on your profile`} title={on ? 'On your profile' : 'Show on your profile'} job={() => put(d)}><Plus /><Check /></Job></>; }} />
+      <Grid discs={discs} sub={(d) => [d.artist]} aside each={(d) => { const on = shown.includes(idOf(d)); return <><Tile disc={d} sub={() => [on ? 'On your profile' : 'Only you see it']} /><Job className="dot" aria-pressed={on} aria-label={`Show ${d.title} on your profile`} title={on ? 'On your profile' : 'Show on your profile'} job={() => put(d)}><Plus /><Check /></Job></>; }} />
     </Section>
   );
 }
