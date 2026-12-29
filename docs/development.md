@@ -147,6 +147,12 @@ Where a thing may be is in `app/src/lounge/places.js`, and how it feels to move 
 
 A rug's `size` is the middle one of its four, and its `make` and `stuff` are told by how much it is to be larger or smaller. It is drawn anew for each, so that the knots stay as big as they are.
 
+## Long pages
+
+Of a list with more than 60 discs only the tiles near the window are there. `app/src/lib/near.ts` says which, and the grid in `app/src/components/discs.tsx` puts one line with the names of its discs in the place of every other row, so that the page is as long as it is and a search on it finds them all. So don't count on every tile being in the document: ask for a disc by the `data-key` of its `<li>`.
+
+Styles for something that depends on what else is on the page don't use `:has()` on the body, the sheet or a tile, because Chromium then works out nearly every style anew whenever a tile comes or goes. Whatever is there says so on the body instead, with `useThere` in `app/src/lib/use.ts`.
+
 ## Logo and icons
 
 They are drawn in code too. [The brand page](../brand/README.md) says how.
