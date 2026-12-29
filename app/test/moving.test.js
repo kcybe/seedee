@@ -181,8 +181,9 @@ test('windows are lined up with each other round the corner, with the usual sill
 
 test('an arrow goes on round the corner if it is pressed once more, and only there where the wall ends', () => {
   for (const make of [() => ({ is: 'sash', side: 'left', at: [14, 13], size: [8, 13] }), () => hung('frame', 'left', [14, 15])]) {
-    const room = empty({ windows: [] }), t = make(); if (GLASS[`window-${t.is}`]) room.windows.push(t); else into(room, t); let past = false; const seen = ['left'], step = (x) => { const s = nudge(room, t, [x, 0], { past }); carry(room, t, s); past = !s.went; if (seen.at(-1) !== t.side) seen.push(t.side); assert.equal(trouble(room, t), null); return s; };
+    const room = empty({ windows: [] }), t = make(); if (GLASS[`window-${t.is}`]) room.windows.push(t); else into(room, t); let past = false; const seen = ['left'], came = [], step = (x) => { const s = nudge(room, t, [x, 0], { past }); carry(room, t, s); past = !s.went; if (seen.at(-1) !== t.side) { seen.push(t.side); came.push(t.at[0]); } assert.equal(trouble(room, t), null); return s; };
     for (let i = 0; i < 300 && !(past && step(0.5) && past); i++) step(0.5); assert.deepEqual(seen, ['left', 'back', 'right']); for (let i = 0; i < 300 && !(past && step(-0.5) && past); i++) step(-0.5); assert.deepEqual(seen, ['left', 'back', 'right', 'back', 'left']);
+    const [a, b, c, d] = came; assert.ok(a < 6 && b < 6 && c > W - 6 && d > D - 6, `it comes out beside the corner it went round: ${came}`);
     t.at = [14, 13]; for (let i = 0; i < 60; i++) { const s = nudge(room, t, [0, -0.5], { past }); past = !s.went; carry(room, t, s); assert.equal(t.side, 'left', 'up is never round a corner'); }
   }
 });
