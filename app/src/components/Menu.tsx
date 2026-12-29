@@ -12,6 +12,7 @@ import { isLovedDisc, isWritten } from '../../../server/app/services/cd.js';
 import { wanted } from './Burn';
 import { albumLink } from './discs';
 import { songRadio } from './discovery';
+import { goingOn, useGoOn } from './GoOn';
 import { MoreOnTile, asked, listen, nameOf, type Thing } from './More';
 import { usePages } from './pages';
 import { Pop } from './Pop';
@@ -24,10 +25,10 @@ export function Menu() {
   return <><MoreOnTile />{what && <Entries key={n} of={what} />}</>;
 }
 
-type Entry = [name: string, job: (keys: boolean) => unknown] | false | null | undefined;
+type Entry = [name: string, job: (keys: boolean) => unknown, says?: { title: string; 'aria-label': string }] | false | null | undefined;
 function Entries({ of }: { of: Thing }) {
   const { disc, song, n } = of, router = useRouter(), collection = useCollection(), user = useUser(), { up } = useLive(link), pages = usePages(), discs = useDiscs(), name = nameOf(of);
-  const own = collection.find(disc), kept = useHere(song ? null : own) /* nothing until it is known what is here */, a = (own ?? disc) as Album, one = n !== undefined ? { at: n } : song && { id: song.yt[0]!, title: song.title }, mix = disc.kind === 'Mix';
+  const own = collection.find(disc), kept = useHere(song ? null : own) /* nothing until it is known what is here */, a = (own ?? disc) as Album, one = n !== undefined ? { at: n } : song && { id: song.yt[0]!, title: song.title }, mix = disc.kind === 'Mix', left = useGoOn(song ? null : own ?? null);
   useEffect(() => { const { where } = asked.now; if (!(where instanceof Element && where.matches('.dots'))) return; where.setAttribute('aria-expanded', 'true'); return () => where.removeAttribute('aria-expanded'); }, []); // here and not with each of the dots, or all of them would listen
   // Not the page somebody is on.
   const other = (to: LinkProps | null | undefined | false) => { if (!to) return null; const { pathname, search } = router.buildLocation(to as never), now = router.state.location; return pathname === now.pathname && (search as { name?: string }).name === (now.search as { name?: string }).name ? null : to; };
@@ -47,10 +48,11 @@ function Entries({ of }: { of: Thing }) {
     requestAnimationFrame(() => { if (li && !li.isConnected && document.activeElement === document.body) beside.find((o) => o?.isConnected)?.focus({ preventScroll: true }); });
   };
   const is = kept?.is, here = async (yes: boolean) => { await (yes ? keepHere : letGo)(own!); say(yes ? `${name} comes to this device` : `${name} is off this device`); };
-  const playable = up || (!!a.tracks && canPlay(a)), play = of.play ?? (of.shelf ? () => { touch(); return playDisc(collection, a); } /* it goes in where it stands, whatever page Seedee starts with */ : () => discs.play(disc, one ?? null));
+  const playable = up || (!!a.tracks && canPlay(a)), play = (at?: number) => of.play ?? (of.shelf ? () => { touch(); return playDisc(collection, a, at); } /* it goes in where it stands, whatever page Seedee starts with */ : () => discs.play(disc, at !== undefined ? { at } : one ?? null));
 
   const all: Entry[] = [
-    playable && ['Play', play],
+    playable && (left ? ['Go on', play(), goingOn(left)] : ['Play', play()]),
+    playable && left && ['Play from the start', play(0)],
     playable && ['Play next', () => discs.queue(disc, one, true)],
     playable && ['Play later', () => discs.queue(disc, one, false)],
     song && user && up && ['Put on a disc…', (keys) => { const { at, where } = asked.now; wanted.set({ what: { disc: idOf(disc), song: song.yt[0]!, title: song.title }, at, where, n: wanted.now.n + 1, keys }); }],
@@ -65,7 +67,7 @@ function Entries({ of }: { of: Thing }) {
     <Pop asked={asked} menu className="things" aria-label={`More for ${name}`}>
       {(shut) => <div>
         <p aria-hidden="true">{name}</p>
-        {all.map((entry) => entry && <button key={entry[0]} type="button" role="menuitem" tabIndex={-1} onClick={async (e) => { const keys = !e.detail; try { const what = entry[1]; led(router); shut(); await what(keys); } catch (e) { say((e as Error).message); } }}>{entry[0]}</button>)}
+        {all.map((entry) => entry && <button key={entry[0]} type="button" role="menuitem" tabIndex={-1} {...entry[2]} onClick={async (e) => { const keys = !e.detail; try { const what = entry[1]; led(router); shut(); await what(keys); } catch (e) { say((e as Error).message); } }}>{entry[0]}</button>)}
       </div>}
     </Pop>
   );

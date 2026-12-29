@@ -1,7 +1,7 @@
 // Finding one's way: the last searches, the keys through what was found, and a few letters in the collection.
 import assert from 'node:assert/strict';
 import { suite } from './device.js';
-import { change, collection, fillUp, middle, phone, somebody, until } from './steps.js';
+import { change, collection, fillUp, hear, middle, phone, somebody, until, wind } from './steps.js';
 
 const recent = (a) => a.page.locator('.recent li a').allTextContents(), kept = (a) => a.page.evaluate(() => Object.values(JSON.parse(localStorage.getItem('seedee.searches') ?? '{}')));
 const type = async (a, q) => { await a.page.keyboard.press('/'); await a.page.fill('#find', q); await a.at(`/search?q=${encodeURIComponent(q).replaceAll('%20', '+')}`); };
@@ -96,6 +96,15 @@ suite('finding', (it) => [
     const song = await page.evaluate(() => { const [d] = __cd.collection.discs; __cd.collection.put({ ...__cd.collection.discs[150], kind: 'Mix', tracks: [{ title: 'Quixotic', by: 'Nobody', ms: 1, yt: ['x'] }] }); return d && 'Quixotic'; }); await field.fill('quixot'); await page.locator('.grid .tile', { hasText: song }).waitFor(); assert.equal((await titles()).length, 1);
     // gone with the page, and the way back leads to the disc among all of them
     const id = await page.locator('.grid li').getAttribute('data-key'); await field.press('Enter'); await keyboard.press('Enter'); await page.locator('.album').waitFor(); await page.goBack(); await page.waitForFunction((id) => document.activeElement.closest('.grid li')?.dataset.key === id, id); await inSight(a); assert.equal(await field.inputValue(), ''); assert.ok(await page.locator('.grid .afar').count());
+  }),
+  it('sorted by what was played last, nothing changes places while somebody filters', async ({ s, on: open }) => {
+    const ada = await somebody(s); for (const id of ['MPREb_okcomp', 'MPREb_damnce']) await collection(s, ada.person, id); const then = (disc, title, days) => ({ at: Date.now() - days * 864e5, song: 'song0000000', title, artist: 'Somebody', album: title, disc, ms: 60_000, heard: 60_000 });
+    await ada.send(then('MPREb_okcomp', 'OK Computer', 3), then('MPREb_damnce', 'DAMN.', 1)); const a = await open({ as: ada.person }), { page } = a, field = page.getByRole('searchbox', { name: 'Filter your discs' }), titles = () => page.locator('.grid .tile strong').allTextContents(), go = (to) => page.evaluate((to) => { history.pushState({}, '', to); dispatchEvent(new PopStateEvent('popstate')); }, to);
+    await wind(s, a); await page.evaluate(() => { __cd.collection.see({ order: 'last' }); }); await page.waitForFunction(() => __cd.collection.view.order === 'last' && !__cd.sweeping()); await page.evaluate(() => __cd.focus(__cd.catalog.findIndex((d) => d.title === 'Kid A'))); await a.front('Kid A'); await page.click('#load'); await a.view('playing');
+    await go('/collection'); await field.fill('radiohead'); await until(async () => (await titles()).join() === 'OK Computer,Kid A');
+    await hear(a, 40); await until(() => page.evaluate(() => (__cd.collection.lately['kid-a'] ?? 0) > 0)); await page.waitForTimeout(300); assert.deepEqual(await titles(), ['OK Computer', 'Kid A']);
+    await field.fill(''); await until(async () => (await titles()).length === 3); const all = await titles(); assert.deepEqual(all.slice(1), ['OK Computer', 'Kid A'], 'nor when all are there again');
+    await go('/store'); await page.locator('#page h1', { hasText: 'Store' }).waitFor(); await go('/collection'); await until(async () => (await titles())[0] === 'Kid A');
   }),
   it('letters typed in the collection lead to the disc they begin, however far away it is', async (t) => {
     const a = await many(t), { page } = a, { keyboard } = page, at = () => page.evaluate(() => { const k = document.activeElement.closest('.grid li')?.dataset.key; return __cd.collection.shown.findIndex((d) => d.id === k); });

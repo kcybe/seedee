@@ -36,6 +36,8 @@ suite('the menu', (it) => [
     await keyboard.press('Shift+F10'); await menu(a).waitFor(); assert.equal(await focused(a), 'Play'); await keyboard.press('End'); assert.equal(await focused(a), 'Remove from collection'); await keyboard.press('Enter');
     await until(async () => (await page.locator('.grid .tile').count()) === 2); await until(async () => (await focused(a)) === third);
     await keyboard.press('ContextMenu'); await menu(a).waitFor(); await keyboard.press('Escape'); await gone(a); assert.equal(await focused(a), third);
+    // it can be put back, as from its page
+    await keyboard.press('Control+z'); await until(async () => (await page.locator('.grid .tile').count()) === 3);
   }),
   it('on the shelf: the disc that is pointed at, and with the keys the one in front', async ({ s, on }) => {
     const ada = await s.member('Ada'); for (const id of ['MPREb_okcomp', 'MPREb_damnce']) await collection(s, ada, id); const a = await on({ as: ada, viewport: { width: 1280, height: 820 } }), { page } = a, { keyboard, mouse } = page;
@@ -77,6 +79,16 @@ suite('the menu', (it) => [
     await finger.hold(at); await menu(a).waitFor(); assert.equal(await menu(a).locator('p').textContent(), front); await page.waitForTimeout(400); assert.equal(await page.evaluate(() => __cd.S.loaded), null, 'letting go puts nothing in'); await finger.tap([200, 5]); await gone(a);
     const dir = await page.evaluate(() => (__cd.S.focus ? 1 : -1)); await finger.down(at); for (let i = 1; i <= 8; i++) await finger.move([at[0] + dir * i * 10, at[1]]); await page.waitForTimeout(700); assert.equal(await menu(a).count(), 0); await finger.up(); await still(); assert.notEqual(await page.textContent('#b-title'), front, 'it was pulled along');
     await finger.tap(await middle(page.getByRole('button', { name: /^More for/ }))); await menu(a).waitFor(); await finger.tap(await middle(menu(a).getByRole('menuitem', { name: 'Go to the record' }))); await page.locator('.album').waitFor();
+  }),
+  it('a disc that was left in the middle goes on from there, or from the start', async ({ s, on }) => {
+    s.yt.lasting(320); const ada = await s.member('Ada'); await collection(s, ada, 'MPREb_okcomp'); const a = await on({ as: ada }), { page } = a, tile = page.locator('.grid .tile', { hasText: 'Kid A' }), at = () => page.evaluate(() => ({ n: __cd.S.track, at: __cd.deck.el.currentTime }));
+    const leave = async () => { await page.evaluate(() => __cd.playTrack(2)); await page.waitForFunction(() => __cd.S.track === 2 && __cd.deck.playing && __cd.deck.el.currentTime > 0.1); await page.evaluate(() => { __cd.deck.el.currentTime = 60; }); await page.waitForFunction(() => __cd.deck.playing && __cd.deck.el.currentTime > 60); await page.goto(new URL('/collection', page.url()).href); await page.waitForFunction(() => window.__cd && document.body.dataset.view === 'browse'); await tile.waitFor(); };
+    await page.evaluate(() => __cd.focus(__cd.catalog.findIndex((d) => d.title === 'Kid A'))); await a.front('Kid A'); await page.click('#load'); await a.view('playing'); await a.playing(); await leave();
+    await tile.click({ button: 'right' }); await menu(a).waitFor(); assert.deepEqual((await entries(a)).slice(0, 3), ['Go on', 'Play from the start', 'Play next']); await menu(a).getByRole('menuitem', { name: /^Go on with song 3, .+, at 1:0\d$/ }).click(); await a.view('playing'); await a.playing(); let is = await at(); assert.ok(is.n === 2 && is.at >= 55, JSON.stringify(is));
+    await leave(); await tile.click({ button: 'right' }); await pick(a, 'Play from the start'); await a.view('playing'); await a.playing(); is = await at(); assert.ok(is.n === 0 && is.at < 30, JSON.stringify(is));
+    // the same on the shelf, and the others have been left nowhere
+    await leave(); await page.click('#store-home'); await a.closed(); await a.front('Kid A'); await page.getByRole('button', { name: /^More for/ }).click(); await menu(a).waitFor(); assert.deepEqual((await entries(a)).slice(0, 2), ['Go on', 'Play from the start']); await pick(a, 'Play from the start'); await a.view('playing'); await a.playing(); is = await at(); assert.ok(is.n === 0 && is.at < 30, JSON.stringify(is));
+    await page.evaluate(() => { history.pushState({}, '', '/collection'); dispatchEvent(new PopStateEvent('popstate')); }); await page.locator('.grid .tile', { hasText: 'OK Computer' }).click({ button: 'right' }); await menu(a).waitFor(); assert.equal((await entries(a))[0], 'Play');
   }),
   it('fields and links that lead out of Seedee keep the menu of the browser, and so does whoever holds Shift', async ({ s, on }) => {
     const ada = await s.member('Ada'), a = await on({ as: ada, at: '/collection' }), { page } = a;
