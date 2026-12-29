@@ -96,11 +96,12 @@ export class Visit {
   // What came meanwhile is put on, but not while the room flies: that would take longer than a picture may.
   #printed() { if (!this.fresh.size || this.flying) return; for (const id of this.fresh) this.world.printed(id); this.fresh.clear(); }
   // How long a picture takes here, all the way to the last pixel. With too many of them it gets fewer, and where even that is too slow nothing flies.
+  // A graphics chip that had little to do is slow at first and gets faster with each picture, so the first size has one more: whoever drew less before, as the shelf does by now, isn't to get a coarser room for it.
   #judge() {
     const { world: w, stage } = this, gl = stage.renderer.getContext(), px = new Uint8Array(4), end = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px), cost = (job, n) => { let best = Infinity; for (let i = 0; i < n; i++) { end(); const t = performance.now(); job(); end(); best = Math.min(best, performance.now() - t); if (best > 500) break; } return best; };
     if (this.slow || (this.slow = byProcessor(gl) || cost(() => w.draw(true), 2) > 70)) { w.calm = w.slow = true; w.blunt(); return; }
     const at = w.open; w.open = 1;
-    for (let n = 0; n < 3; n++) { const ms = cost(() => w.draw(), 3), now = stage.lent; if (ms <= MOST || now <= 0.75) { this.slow = ms > 45; break; } this.dpr = Math.max(0.75, Math.floor(now * Math.max(0.6, Math.sqrt(MOST / ms)) * 20) / 20); this.engine.lend(this.frame, this.dpr); w.dpr = stage.lent; }
+    for (let n = 0; n < 3; n++) { const ms = cost(() => w.draw(), n ? 3 : 4), now = stage.lent; if (ms <= MOST || now <= 0.75) { this.slow = ms > 45; break; } this.dpr = Math.max(0.75, Math.floor(now * Math.max(0.6, Math.sqrt(MOST / ms)) * 20) / 20); this.engine.lend(this.frame, this.dpr); w.dpr = stage.lent; }
     w.calm = calm.matches || this.slow; w.slow = this.slow; if (this.slow) w.blunt(); if (w.shell.alive === 'pane' && !w.calm) w.drawPane(); w.drawPlayer(); w.drawPlayer(); w.due = true; // so that nothing has to be made for these later
     w.open = at;
   }
