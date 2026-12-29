@@ -192,11 +192,12 @@ export class World {
     if (this.wall) { const c = this.wall; air.value.copy(c); lampTint.value.copy(this.lamp); roomTint.value.copy(c).multiplyScalar(0.92 / Math.max(c.r, c.g, c.b, 0.35)).lerp(new THREE.Color(1, 1, 1), 0.12); }
     sm.needsUpdate = false; info.autoReset = false; r.autoClear = false;
     // three.js puts walls and floor into the shadow maps too, and the blur mixes one wall with the next, which drew a dotted line down every corner. In the maps they are a little further out.
-    const { render } = sm, shell = this.shell?.group.children ?? [], put = (by) => { for (const o of shell) o.matrixWorld.premultiply(by); };
+    // The wall in front, which nobody sees from there, isn't in them: what comes in at the back would end before it, in a hard line across the floor.
+    const { render } = sm, shell = this.shell?.group.children ?? [], front = shell.filter((o) => o.userData.part === 'front'), put = (by) => { for (const o of shell) o.matrixWorld.premultiply(by); };
     sm.render = (lights, scene, camera) => {
       if (!sm.needsUpdate) return; put(OUT);
       for (const l of lights) if (l.shadow.needsUpdate) { // a lamp somewhere over us may be beyond a wall, but no window is in its way
-        const hid = l === this.key && !this.shell.S.through ? this.shell.frames.filter((o) => o.visible) : []; for (const o of hid) o.visible = false; const { at } = l.userData, m = l.shadow.matrix; sm.needsUpdate = true; this.among(at && ((b) => { const { min, max } = local.copy(b).applyMatrix4(m); return min.x <= at[2] && max.x >= at[0] && min.y <= at[3] && max.y >= at[1]; }), () => deep(r, l.shadow, () => render.call(sm, [l], scene, camera))); for (const o of hid) o.visible = true;
+        const hid = [...(l === this.key && l.position.z < 0 ? front : []), ...(l === this.key && !this.shell.S.through ? this.shell.frames : [])].filter((o) => o.visible); for (const o of hid) o.visible = false; const { at } = l.userData, m = l.shadow.matrix; sm.needsUpdate = true; this.among(at && ((b) => { const { min, max } = local.copy(b).applyMatrix4(m); return min.x <= at[2] && max.x >= at[0] && min.y <= at[3] && max.y >= at[1]; }), () => deep(r, l.shadow, () => render.call(sm, [l], scene, camera))); for (const o of hid) o.visible = true;
       }
       sm.needsUpdate = false; put(IN);
     };
