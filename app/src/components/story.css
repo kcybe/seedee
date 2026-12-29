@@ -9,7 +9,7 @@
 .story header i { display: block; height: 100%; background: var(--ink); scale: 0 1; transform-origin: left; } .story header [data-is] i { scale: 1; }
 .story header li[data-is=now]:not(:last-child) i { animation: fill 7s linear both; } @keyframes fill { from { scale: 0 1; } to { scale: 1; } }
 .story[data-still] header i { animation-play-state: paused !important; }
-.story header .round { width: 44px; height: 44px; }
+.story header .round { width: 44px; height: 44px; } .story:has(.sight.disc) header .round { background: color-mix(in srgb, var(--room) 84%, transparent); } /* that disc goes on behind them, and silver is as light as they are */
 .turn { position: absolute; inset: 0 0 0 32%; touch-action: manipulation; -webkit-tap-highlight-color: transparent; } .turn.before { inset: 0 68% 0 0; } .turn:disabled { cursor: default; }
 .turn:focus-visible { outline-offset: -8px; border-radius: 20px; }
 
