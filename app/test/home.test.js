@@ -107,6 +107,7 @@ suite('a room to start in', (it) => [
   it('has the keys for what plays, also for who comes back from the shelf or a page', async ({ s, on }) => {
     const a = await on({ as: await starts(s) }), { page } = a; await inRoom(a); await page.click('#load'); await a.view('playing'); await a.playing();
     await page.locator('.home').getByRole('link', { name: 'Shelf' }).click(); await onShelf(a); await a.view('browse'); await page.keyboard.press('Escape'); await a.at('/'); await inRoom(a); await a.view('playing'); await page.locator('.home #play').waitFor();
+    await page.evaluate(() => { __cd.room('#c8591c', 0); }); assert.deepEqual(await page.evaluate(() => [document.documentElement, document.querySelector('.home .transport')].map((e) => getComputedStyle(e).getPropertyValue('--marked'))), ['#000000', ''], 'the glass is dark in any room, and marks as it always did');
     await button(a, 'Discs').click(); await a.view('browse'); await page.getByRole('link', { name: 'Collection', exact: true }).last().click(); await a.at('/collection'); await page.click('#store-home'); await inRoom(a); await a.view('playing');
   }),
   it('lets a click hurry the disc, and one beside an open menu only shut that', async ({ s, on }) => {
@@ -139,7 +140,9 @@ suite('a room to start in', (it) => [
   it('can be left by a phone’s own Back, and has a search there', async ({ s, on }) => {
     const ada = await starts(s), a = await on({ as: ada, viewport: { width: 390, height: 844 } }), { page } = a, modal = () => page.locator('#store:modal').count(), field = page.locator('#find'), seen = () => page.evaluate(() => { const b = document.querySelector('.find').getBoundingClientRect(); return getComputedStyle(document.querySelector('.find')).opacity === '1' && b.left >= 0 && b.right <= innerWidth && document.querySelector('.find').contains(document.elementFromPoint(b.left + 60, b.top + 20)); });
     await inRoom(a); assert.equal(await modal(), 0, 'the browser has nothing to shut'); await field.focus(); assert.ok(await seen(), 'over the bar as long as one types'); await field.blur(); await button(a, 'Search').click(); await a.at('/store'); assert.equal(await modal(), 1); await page.waitForFunction(() => document.activeElement.id === 'find'); assert.ok(await seen());
-    await page.click('#store-home'); await inRoom(a); assert.equal(await modal(), 0); await page.evaluate(() => { history.pushState({}, '', '/people/ada/room'); dispatchEvent(new PopStateEvent('popstate')); }); await page.waitForFunction(() => document.body.dataset.lounge === 'room'); assert.equal(await modal(), 1); await button(a, 'Search').click(); await a.at('/store');
+    await page.click('#store-home'); await inRoom(a); assert.equal(await modal(), 0); await page.evaluate(() => { history.pushState({}, '', '/people/ada/room'); dispatchEvent(new PopStateEvent('popstate')); }); await page.waitForFunction(() => document.body.dataset.lounge === 'room'); assert.equal(await modal(), 1);
+    for (const width of [320, 351, 360, 375, 390]) { await page.setViewportSize({ width, height: 780 }); const [sideways, left] = await page.evaluate(() => { const s = document.querySelector('#store'); return [s.scrollWidth - s.clientWidth, innerWidth - document.querySelector('.bar .own').getBoundingClientRect().right]; }); assert.ok(sideways <= 0 && left >= 11, `at ${width} the bar is ${sideways} too long, and ends ${left} before the edge`); }
+    await button(a, 'Search').click(); await a.at('/store');
   }),
   it('can be furnished from by the discs, and each step back is one', async ({ s, on }) => {
     const ada = await starts(s), a = await on({ as: ada }), { page } = a, tiles = page.locator('.deco-tiles button'); await inRoom(a); await button(a, 'Discs').click(); await near(a);

@@ -1,4 +1,4 @@
-// Every page brings its styles, and what was loaded once stays for all the others. So a name that two parts of the app give a look of its own ends up with both.
+// Every page brings its styles, and what was loaded once stays for all the others. So a name that two parts of the app give a look of its own ends up with both. What styles.css has for everybody is not among them: the parts add to it on purpose.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
