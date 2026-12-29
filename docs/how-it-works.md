@@ -54,7 +54,7 @@ The best place for them is beside the player, where they are seen from close by.
 
 Rugs come in four sizes, and up to three can lie on each other.
 
-Windows are pieces too: six kinds, in three sizes and any colour, up to six in a room. Put one on the back wall or at a side, and drag it round the corner if you like. The hole goes along with it, and as soon as it rests the light comes in from there. Pictures and the records on the wall make way for it. The window your room came with can be moved, changed or taken away like any other, and a room without one is fine as well.
+Windows are pieces too: six kinds, in three sizes and any colour, up to six in a room. Put one on the back wall or at a side, and drag it round the corner if you like. The hole goes along with it, and as soon as it rests the light comes in from there. Pictures and the records on the wall make way for it, and come back when it goes on. The window your room came with can be moved, changed or taken away like any other, and a room without one is fine as well.
 
 ### Starting in your room
 

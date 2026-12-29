@@ -13,7 +13,7 @@ export interface Desk {
   /** `windows` are always all there are; with `own` it is still the one that belongs to the light, which nobody has touched. */
   doc: { board: Thing; things: Thing[]; shelf: Thing | null; windows: Thing[]; own?: boolean }; sel: Thing | null; readonly text: string;
   /** One is close to the sideboard, and only moves what stands on it. */ near: boolean;
-  world: { eye: Eye; readonly sight: string; w: number; h: number; calm?: boolean; drift(dx: number, dy: number): void; seek(t: unknown, middle?: boolean, enough?: number): number; place(but?: { thing: unknown; lift: number } | null): void; choose(t: unknown, bad?: boolean): void; picks(x: number, y: number): { thing: Thing; part?: string }[]; windowAt(x: number, y: number): Thing | null; slide(t: unknown, bad?: boolean): void; glaze(): void; wake?: () => void };
+  world: { eye: Eye; readonly sight: string; w: number; h: number; calm?: boolean; drift(dx: number, dy: number): void; seek(t: unknown, middle?: boolean, enough?: number): number; place(but?: { thing: unknown; lift: number } | null): void; choose(t: unknown, bad?: boolean): void; picks(x: number, y: number): { thing: Thing; part?: string }[]; windowAt(x: number, y: number, behind?: boolean): Thing | null; slide(t: unknown, bad?: boolean): void; glaze(): void; wake?: () => void };
   state(): Map<Thing, Thing>; put(m: Map<Thing, Thing>): void; out(t: Thing): void; commit(before: string, same?: boolean): void; choose(t: Thing | null): void; again(): void; tell(s: string, seen?: boolean): void;
 }
 
@@ -29,6 +29,9 @@ const SIZES = WINDOWS as unknown as Record<string, [string, Record<string, Cell>
 /** Which of its sizes a window has, if it is one of those. */
 export const sizeIn = (t: Thing) => (isWindow(t) ? Object.entries(SIZES[t.is][1]).find(([, s]) => same(s, t.size as Cell))?.[0] : (t.size as string | undefined) ?? 'm');
 
+/** This size of a window, which is no change, and then every smaller one there is of it. */
+export const sizesUnder = (t: Thing): (Cell | null)[] => [null, ...Object.values(SIZES[t.is][1]).filter((s) => s[0] * s[1] < (t.size as Cell)[0] * (t.size as Cell)[1]).reverse().map((s) => [...s] as Cell)];
+
 /** At which edge of the picture the pointer is: how deep in it on the way in, whether it was away from all of them since, since when it is there, when the view last went along. */
 type Edge = { first: Cell; free: boolean; since: number; then: number };
 const ENOUGH = 0.75; // so much of what was moved has to be in sight, or the view goes there
@@ -37,6 +40,7 @@ export class Moves {
   held: Was & { t: Thing; from: Cell; finger: boolean; isNew: boolean; hold?: Held; to?: [number, number, boolean]; got?: Place; why?: string | null; up?: boolean; last?: [number, number, boolean]; sight?: string; edge?: Edge; good?: To; way?: Thing[] } | null = null;
   spin: Was & { t: Thing; at: Cell; off: number; to?: [number, number, boolean]; last?: Cell; why?: string | null; up?: boolean } | null = null;
   private spun: { t: Thing; at: Cell; to: Cell; high?: number } | null = null; // where it stood before it was pushed aside by turning it or by growing, so that it comes back there
+  private aside: { t: Thing; was: Was; way: Thing[]; text: string } | null = null; // the room before a window went on its way by keys, and what makes way for it now
   private stuck: { t: Thing; way: string } | null = null; private quiet = 0; private dim = 0; private tapped: Cell | null = null; private deep = false;
   constructor(private w: Desk) {}
 
@@ -56,6 +60,12 @@ export class Moves {
     const { doc } = this.w; if (!isWindow(t)) { this.set(t, to, on); return []; } doc.own = false; for (const [o, v] of was.state) if (v.side && !isWindow(o)) Object.assign(o, v); this.rehang(was.shelf); this.set(t, to);
     const all = makeWay(doc, t) as [Thing, To][] | null; for (const [o, at] of all ?? []) this.set(o, at); return all && all.map(([o]) => o);
   }
+  /** The same by a key or a button. As long as only this window goes on, or gets larger and smaller, what made way for it comes back to where it was before the first of those steps, though each is one for Undo. Gives what is
+   *  to be said of it, or false if there is no place left, and then all is as it was. */
+  private push(t: Thing, to: To, on = false): string | null | false {
+    const now = this.was(), a = this.aside, first = a?.t === t && a.text === now.before ? a : null, was = first?.was ?? now, all = this.hang(t, to, was); if (!all) { this.undo(now); return false; }
+    this.w.commit(now.before, on); if (isWindow(t)) this.aside = { t, was, way: all, text: this.w.text }; return all.every((o) => first?.way.some((v) => v === o || !v.is && !o.is)) ? null : this.made(all);
+  }
   private made(all: Thing[]) { return all.length > 1 ? `${all.length} things made way` : all.length ? (all[0].is ? `The ${low(this.name(all[0]))} made way` : 'Your records made way') : null; }
   private origin(t: Thing): Cell { const s = this.spun; return s?.t === t && same(s.to, t.at) ? s.at : [...t.at]; }
   // `on`: more is to come at once, so the light waits until it's over.
@@ -70,7 +80,7 @@ export class Moves {
   // ---------- held by a pointer ----------
   /** All that a pointer may mean, first what it means. */
   under(x: number, y: number, finger: boolean): Thing[] {
-    const { doc, world } = this.w, { board, things } = doc, only = this.only && this.on(board), all = world.picks(x, y).map((k) => (k.part === 'ledge' ? this.records : k.thing)).filter((t) => !only || only.includes(t)), first = all[0], q = only ? null : world.windowAt(x, y); if (q) all.push(q); if (!finger || first && defOf(first).tops) return all;
+    const { doc, world } = this.w, { board, things } = doc, only = this.only && this.on(board), all = world.picks(x, y).map((k) => (k.part === 'ledge' ? this.records : k.thing)).filter((t) => !only || only.includes(t)), first = all[0], q = only ? null : world.windowAt(x, y, true); if (q) all.push(q); if (!finger || first && defOf(first).tops) return all;
     // a small thing before what it stands on, if a finger is near the middle of it
     const small = (only ?? things).filter((t) => defOf(t).tops).map((t) => { const { y: h, of } = standing(doc, t) as { y: number; of?: Thing }, [a, b] = world.eye.spot([t.at[0], h + 1, t.at[1]]); return { t, off: Math.hypot(a - x, b - y), of: of ?? null }; });
     const best = small.filter((s) => s.off < NEAR && (!first || s.of === first || only || defOf(first).lies && first !== board)).sort((a, b) => a.off - b.off)[0]; return best ? [best.t, ...all] : all;
@@ -140,8 +150,8 @@ export class Moves {
     if (this.held?.up || this.spin) return; const { w, only } = this, t = w.sel, k = only ? (far ? FEEL.more : FEEL.small) : far ? FEEL.stride : FEEL.step, way = `${dx} ${dz}`; if (!t) return; const a = only ? radians(only.deg!) : 0, c = Math.cos(a), s = Math.sin(a), by = [(dx * c + dz * s) * k, (dz * c - dx * s) * k]; // as one sees it
     const past = !on && this.stuck?.t === t && this.stuck.way === way, room = this.roomFor(t), got = nudge(room, t, by, { past, only }) as { at: Cell; side?: string; why: string | null; went: boolean }; this.stuck = null;
     if (got.went) {
-      const was = this.was(), all = this.hang(t, { at: got.at, side: got.side ?? t.side }, was); if (!all) { this.undo(was); w.tell('There’s no room left for what hangs there'); return; }
-      w.commit(was.before, on); this.show(on); const say = this.made(all); if (say) w.tell(say); this.speak(t); return;
+      const say = this.push(t, { at: got.at, side: got.side ?? t.side }, on); if (say === false) { w.tell('There’s no room left for what hangs there'); return; }
+      this.show(on); if (say) w.tell(say); this.speak(t); return;
     }
     if (on) return; const more = past ? null : nudge(room, t, by, { past: true, only }) as { side?: string; went: boolean }; if (more?.went) this.stuck = { t, way }; w.tell(more?.went ? (more.side ? 'That’s the corner. Once more goes round it.' : `${got.why}. Once more goes past it.`) : got.why ?? 'That’s as far as it goes');
   }
@@ -164,8 +174,8 @@ export class Moves {
   // A window grows from its sill, but a round one from its middle.
   private pane(t: Thing, size: Cell) {
     const { w } = this, from = this.origin(t), high = (this.spun?.t === t && same(this.spun.to, t.at) ? this.spun.high : undefined) ?? (t.size as Cell)[1], to: To = { at: [from[0], t.is === 'round' ? from[1] : from[1] + (size[1] - high) / 2], side: t.side, size }, room = this.roomFor(t), at = nearest(room, t, to, FEEL.slip) as Cell | null;
-    const was = this.was(), all = at && this.hang(t, { ...to, at }, was); if (!all) { this.undo(was); w.world.choose(t); w.tell((!at && trouble(room, t, to)) || 'There’s no room for that size'); return; }
-    this.spun = { t, at: from, to: [...t.at], high }; w.commit(was.before); this.show(); const say = this.made(all); if (say) w.tell(say);
+    const say = at ? this.push(t, { ...to, at }) : false; if (say === false) { w.world.choose(t); w.tell((!at && trouble(room, t, to)) || 'There’s no room for that size'); return; }
+    this.spun = { t, at: from, to: [...t.at], high }; this.show(); if (say) w.tell(say);
   }
   /** Whether another rug lies on this one. */
   covered(t: Thing) { const { doc } = this.w, rugs = doc.things.filter((o) => defOf(o).lies); return rugs.slice(rugs.indexOf(t) + 1).some((o) => (standing({ ...doc, things: [t, o] }, o) as { under: number }).under > 0); }

@@ -18,8 +18,8 @@ export interface Def { name: string; also?: string[]; kind: string; part?: strin
 type Group<T> = { kind?: string; name: string; list: T[] };
 /** What is done with a piece. */
 export interface Hand {
-  /** `tint`: in this colour, or any of its own as #rrggbb. */
-  add(is: string, tint?: string): void;
+  /** `tint`: in this colour, or any of its own as #rrggbb. `like`: another one of this window, as large and of the same colour, also if that is the one of the skirting. */
+  add(is: string, tint?: string, like?: Thing): void;
   /** A pointer went down on it. Out of the row it is pulled upwards, out of the grid sideways, or anywhere once it was held a moment. True of `pulled` if that was no press then. */
   pull(e: Pointer<HTMLButtonElement>, is: string, from: 'row' | 'grid', tint?: string): void; pulled(): boolean;
   /** Chooses a thing that is in the room, and turns the eye to it. */
@@ -74,12 +74,12 @@ const Piece = ({ is, from, hand, tint }: { is: string; from: 'row' | 'grid'; han
   <button type="button" className="deco-tile" title={defs[is].name} aria-label={tint && `${defs[is].name}, ${inColour(is, tint)}`} onPointerDown={(e) => hand.pull(e, is, from, tint)} onClick={() => { if (!hand.pulled()) hand.add(is, tint); }}><Small of={is} /><span>{defs[is].name}</span>{tint && <Colour is={is} tint={tint} />}</button>
 );
 // A thing that is in the room, in its own colour, and another one like it. `no`: which it is of several that are the same.
-function Here({ t, on, no, hand }: { t: Thing; on: boolean; no: string; hand: Hand }) {
-  const is = idOf(t), d = defs[is], colour = inColour(is, t.tint);
+function Here({ t, on, no, hand, plain }: { t: Thing; on: boolean; no: string; hand: Hand; plain(is: string): string }) {
+  const is = idOf(t), d = defs[is], colour = inColour(is, t.tint), looks = t.tint ?? (d.glass && plain(d.glass));
   return (
     <div className="deco-here">
-      <button type="button" className="deco-tile" title={d.name} aria-label={`${d.name}, ${colour}${no}`} aria-pressed={on} onClick={() => hand.go(t)}><Small of={is} /><span>{d.name}</span>{t.tint && <Colour is={is} tint={t.tint} />}</button>
-      {!d.fixed && <button type="button" className="deco-more" aria-label={`Another ${low(d.name)}, ${colour}${no}`} title="Another one" onClick={() => hand.add(is, t.tint)}><Plus /></button>}
+      <button type="button" className="deco-tile" title={d.name} aria-label={`${d.name}, ${colour}${no}`} aria-pressed={on} onClick={() => hand.go(t)}><Small of={is} /><span>{d.name}</span>{looks && <Colour is={is} tint={looks} />}</button>
+      {!d.fixed && <button type="button" className="deco-more" aria-label={`Another ${low(d.name)}, ${colour}${no}`} title="Another one" onClick={() => hand.add(is, t.tint, d.glass ? t : undefined)}><Plus /></button>}
     </div>
   );
 }
@@ -99,12 +99,14 @@ interface Props {
   /** There is something else to choose from in the place of the row. */
   aside: boolean;
   things: Thing[]; chosen: Thing | null; hand: Hand;
+  /** The colour of a window that nobody has painted. */
+  plain(is: string): string;
   /** Only what can stand on the sideboard. */
   near?: boolean;
   /** Whether the grid is open, and where it is laid. */
   open: boolean; setOpen(open: boolean): void; over: { current: HTMLElement | null };
 }
-export function Pieces({ show, about, aside, things, chosen, hand, near = false, open, setOpen, over }: Props) {
+export function Pieces({ show, about, aside, things, plain, chosen, hand, near = false, open, setOpen, over }: Props) {
   const [kind, setKind] = useState(''), [style, setStyle] = useState(''), [words, setWords] = useState(''), small = usePhone(), row = useRef<HTMLDivElement>(null), here = show === 'here';
   const { none, groups, tints, there, walls } = useMemo(() => { const all = find(words, style) as Found; if (!near || all.none) return all; const groups = all.groups.map((g) => ({ ...g, list: g.list.filter((is) => defs[is].tops) })).filter((g) => g.list.length).sort((a, b) => +(b.kind === 'toy') - +(a.kind === 'toy')); return { ...all, groups, none: groups.length ? undefined : 'That’s too large for the sideboard.' }; }, [words, style, near]), typed = !!words.trim(), styles = useMemo(() => [...new Set((pieces() as string[]).map((is) => styleOf(defs[is]) as string))].sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b)), []);
   const mine = useMemo(() => byKind(things, defOf) as Group<Thing>[], [things, things.length, show, open, chosen]);
@@ -133,12 +135,12 @@ export function Pieces({ show, about, aside, things, chosen, hand, near = false,
         {small ? <button type="button" className="find" onClick={() => unfold(true)}><Glass />Find a piece</button> : <>{taste}{search(() => row.current)}</>}{all}
       </div>)}
     {rest && !aside && <div ref={row}><Strip label={here ? 'In this room' : 'Pieces to add'} className="deco-tiles">
-      {here ? mine.flatMap((g) => g.list).map((t) => <Here key={keyOf(t)} t={t} no={no(t)} on={t === chosen} hand={hand} />) : <>
+      {here ? mine.flatMap((g) => g.list).map((t) => <Here key={keyOf(t)} t={t} no={no(t)} on={t === chosen} hand={hand} plain={plain} />) : <>
         {note}{groups.filter((g) => typed || !only || g.kind === only).flatMap((g) => g.list).map((is) => <Piece key={is} is={is} tint={tints[is]} from="row" hand={hand} />)}
       </>}
     </Strip></div>}
     {late && show && over.current && createPortal(<Grid key={show} going={!open} small={small} label={here ? 'In this room' : 'All pieces'} words={typed ? words : ''} note={here ? undefined : note} byWords={byWords.current} from={only} shut={() => setOpen(false)}
-      groups={here ? mine : groups} lately={!here && !typed && !style} item={(x) => (typeof x === 'string' ? <Piece key={x} is={x} tint={tints[x]} from="grid" hand={hand} /> : <Here key={keyOf(x)} t={x} no={no(x)} on={x === chosen} hand={hand} />)}
+      groups={here ? mine : groups} lately={!here && !typed && !style} item={(x) => (typeof x === 'string' ? <Piece key={x} is={x} tint={tints[x]} from="grid" hand={hand} /> : <Here key={keyOf(x)} t={x} no={no(x)} on={x === chosen} hand={hand} plain={plain} />)}
       head={here ? <h2>In this room</h2> : (into) => <>{search(into)}{taste}</>} />, over.current)}
   </>;
 }

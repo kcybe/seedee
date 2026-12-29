@@ -42,9 +42,10 @@ const STEEP = { leather: 0.028, folds: 0.05, weave: 0.022, wool: 0.05, clouds: 0
 const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)), alone = new THREE.Scene(), still = new THREE.Camera();
 quad.frustumCulled = false; alone.add(quad);
 export const FLAT = 'varying vec2 u; void main() { u = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
-export function paintInto(renderer, rt, material) {
+// With `over` what is there stays under it.
+export function paintInto(renderer, rt, material, over = false) {
   const was = renderer.getRenderTarget(), tone = renderer.toneMapping, clear = renderer.autoClear;
-  renderer.toneMapping = THREE.NoToneMapping; renderer.autoClear = true;
+  renderer.toneMapping = THREE.NoToneMapping; renderer.autoClear = !over;
   quad.material = material; renderer.setRenderTarget(rt); renderer.render(alone, still); renderer.setRenderTarget(was);
   renderer.toneMapping = tone; renderer.autoClear = clear;
 }
