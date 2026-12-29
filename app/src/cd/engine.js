@@ -1183,7 +1183,7 @@ export async function start(canvas, collection, ask) {
     space: () => { if (S.busy) hurry(); else press('play'); },
     mute: () => toVolume(muted(cd.now.volume)),
     nudge: (by) => toVolume(nudged(cd.now.volume, by)),
-    jump,
+    jump, says: tellOf,
     playTrack: (n) => { if (!S.busy && S.loaded !== null && (n !== cd.now.track || song.over)) { sleep.wake(); playTrack(n); } },
     seek: seekTo,
     seekBy: (by) => seekTo(deck.place + by),

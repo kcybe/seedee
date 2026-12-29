@@ -32,6 +32,15 @@ suite('finding', (it) => [
     // nothing of it goes to the server
     await page.getByRole('button', { name: 'Clear all' }).click(); await page.locator('.recent').waitFor({ state: 'detached' }); assert.equal(await on(a), 'find'); assert.deepEqual(await kept(a), []);
   }),
+  it('a search that was emptied shows the last ones, wherever it was begun', async ({ s, on: open }) => {
+    const a = await open({ as: await s.member('Ada') }), { page } = a; await page.evaluate(async () => { (await import('/src/lib/recent.ts')).remember('humble'); });
+    for (const from of ['/store', '/collection', '/']) {
+      await page.goto(new URL(from, page.url()).href); await page.waitForFunction(() => window.__cd && document.body.dataset.view === 'browse'); if (from === '/store') await page.locator('#page h1').waitFor(); assert.equal(await page.locator('.recent').count(), 0);
+      await page.keyboard.press('/'); await page.fill('#find', 'kid'); await page.waitForURL(/search\?q=kid/); await page.fill('#find', ''); await page.waitForURL('**/store'); await page.locator('.recent').waitFor(); assert.deepEqual(await recent(a), ['humble'], from); await page.keyboard.press('ArrowDown'); assert.equal(await on(a), 'humble');
+    }
+    // nobody who only comes by is shown them
+    await page.goto(new URL('/collection', page.url()).href); await page.locator('.tabs').getByRole('link', { name: 'Store' }).click(); await a.at('/store'); await page.locator('#page h1').waitFor(); assert.equal(await page.locator('.recent').count(), 0);
+  }),
   it('nobody finds what somebody else searched for, and signing out takes them away, also at once', async ({ s, on: open }) => {
     const ada = await somebody(s), bea = await somebody(s, 'Bea'), a = await open({ as: ada.person }), { page } = a, note = () => page.evaluate(async () => { (await import('/src/lib/recent.ts')).remember('a secret'); });
     await note(); assert.deepEqual(await kept(a), [['a secret']]); await change(a, bea, async () => { assert.deepEqual(await kept(a), []); assert.equal(await page.evaluate(() => localStorage.getItem('seedee.searches')), null); });
@@ -124,8 +133,8 @@ suite('finding', (it) => [
     await keyboard.press('m'); await until(async () => await loud() === 0); assert.equal(await at(), undefined); await keyboard.press('m'); await until(async () => await loud() === was); assert.equal(await at(), undefined);
     // the others lead to a disc, and after them these are a part of the name
     await keyboard.press('z'); assert.match(await at(), /^(The )?Z/); await pause(); await keyboard.type('gslrm'); assert.equal(await at(), 'Gslrm'); await page.waitForTimeout(150); assert.equal(await loud(), was, 'it goes on as loud');
-    // one that makes no name of it is the player's again
-    await pause(); await keyboard.type('zm'); await until(async () => await loud() === 0); assert.match(await at(), /^(The )?Z/); await keyboard.press('m'); await until(async () => await loud() === was);
+    // also where no disc goes by it: whoever types a name does nothing else with it, and a moment later they are the player's again
+    await pause(); const modes = () => page.evaluate(async () => { const { cd } = await import('/src/lib/player.ts'); return [cd.now.shuffle, cd.now.repeat, document.querySelector('.dock .love').ariaPressed]; }), set = await modes(); await keyboard.type('zmlsr'); await page.waitForTimeout(400); assert.equal(await loud(), was); assert.deepEqual(await modes(), set); assert.match(await at(), /^(The )?Z/); await pause(); await keyboard.press('m'); await until(async () => await loud() === 0); await keyboard.press('m'); await until(async () => await loud() === was);
     // and for whoever has no use for keys of one letter, none of it happens
     await page.evaluate(async () => (await import('/src/lib/keys.ts')).setLetters(false)); await pause(); const here = await at(); for (const k of ['c', 'm']) await keyboard.press(k); await page.waitForTimeout(150); assert.equal(await at(), here); assert.equal(await loud(), was);
   }),
@@ -146,5 +155,28 @@ suite('finding', (it) => [
     for (const q of ['record 7', 'record 8']) { await keyboard.press('Tab'); await keyboard.press('Control+k'); /* in a field that is the field's */ await until(async () => await on(a) === 'find'); await keyboard.type(q); await a.at(`/search?q=${q.replace(' ', '+')}`); await keyboard.press('ArrowDown'); await until(async () => /record/.test(await on(a))); await keyboard.press('Enter'); await until(async () => (await kept(a))[0]?.[0] === q); await page.evaluate(() => { if (document.querySelector('#store').open) return; history.pushState({}, '', '/collection'); dispatchEvent(new PopStateEvent('popstate')); }); }
     await page.evaluate(() => { history.pushState({}, '', '/'); dispatchEvent(new PopStateEvent('popstate')); }); await a.closed(); await keyboard.press('/'); await page.locator('.recent').waitFor(); await keyboard.press('ArrowDown'); assert.equal(await on(a), 'record 8');
     await keyboard.press('Tab'); assert.equal(await on(a), 'Forget record 8'); await keyboard.press('Enter'); await until(async () => await on(a) === 'Forget record 7'); await keyboard.press('Shift+Tab'); await keyboard.press('Shift+Tab'); assert.equal(await on(a), 'Clear all'); await keyboard.press('Enter'); await page.locator('.recent').waitFor({ state: 'detached' }); assert.equal(await on(a), 'find');
+  }),
+  it('the name of a found song has the room of the buttons that wait, until they come', async ({ s, on: open }) => {
+    const title = 'A song with a name that is a good deal longer than the row it stands in, whatever the window', first = async (page) => { await page.route('**/api/store/search?*', (r) => r.fulfill({ json: { artists: [], discs: [{ id: 'MPREb_okcomp', title: 'OK Computer', artist: 'Radiohead', year: 1997, pick: { id: 'airbag00000', title } }] } })); };
+    const ada = await s.member('Ada'), a = await open({ as: ada }), { page } = a, li = page.locator('.songs li').first(); await first(page); await type(a, 'longer'); await li.waitFor(); await page.mouse.move(1, 1);
+    const seen = (at = li) => at.evaluate((li) => { const r = (e) => e.getBoundingClientRect(), n = r(li.querySelector('strong')), b = [...li.querySelectorAll('button')].filter((e) => e.checkVisibility()); return { to: Math.round(n.right), high: li.offsetHeight, name: n.top, first: Math.round(r(b[0]).left), play: Math.round(r(li.querySelector('[title=Play]') ?? b.at(-1)).left), all: b.map((e) => r(e).left).join() }; });
+    const wide = async () => { await until(async () => { const r = await seen(); return r.to === r.play - 12; }); return seen(); }, narrow = async () => { await until(async () => { const r = await seen(); return r.to <= r.first; }); return seen(); }, still = ({ high, name, all }) => ({ high, name, all });
+    const rest = await wide(); assert.ok(rest.to - rest.first > 100);
+    // the mouse, and then the keys: nothing but the end of the name moves
+    await li.hover(); assert.deepEqual(still(await narrow()), still(rest)); await page.mouse.move(1, 1); assert.deepEqual(await wide(), rest);
+    await page.keyboard.press('ArrowDown'); await until(async () => (await on(a)) === title); await page.keyboard.press('Tab'); assert.equal(await on(a), `Love ${title}`); assert.deepEqual(still(await narrow()), still(rest)); await page.locator('#find').focus(); await wide();
+    // a menu that is open, and a heart that is on
+    await li.locator('.queue').click(); await page.locator('.pop').waitFor(); await page.mouse.move(1, 1); assert.deepEqual(still(await narrow()), still(rest)); await page.keyboard.press('Escape'); await page.locator('#find').focus(); await wide();
+    await li.locator('.love').click(); await li.getByRole('button', { name: `Love ${title}`, pressed: true }).waitFor(); await page.mouse.move(1, 1); await page.locator('#find').focus(); await page.waitForTimeout(300); assert.deepEqual(still(await narrow()), still(rest));
+    // where a finger may press, nothing lies over the name
+    const b = await open({ as: await s.member('Bea') }), row = b.page.locator('.songs li').first(); await phone(b, 900, 700); await first(b.page); await b.page.goto(new URL('/search?q=longer', b.page.url()).href); await row.waitFor(); const r = await seen(row); assert.ok(r.to <= r.first, JSON.stringify(r));
+  }),
+  it('the cross in the field empties it, with the mouse and with a finger', async (t) => {
+    const a = await many(t, 12), { page } = a, field = page.getByLabel('Filter your discs'), cross = async () => { const b = await field.boundingBox(); return [b.x + b.width - 18, b.y + b.height / 2]; };
+    await field.fill('zzz'); await page.locator('.grid .tile').first().waitFor({ state: 'detached' }); await page.mouse.click(...await cross()); await page.locator('.grid .tile').first().waitFor(); assert.equal(await field.inputValue(), ''); assert.equal(await on(a), 'Filter your discs');
+    await page.keyboard.type('zzz'); await page.locator('.grid .tile').first().waitFor({ state: 'detached' }); const [x, y] = await cross(), cdp = await a.context.newCDPSession(page); for (const type of ['touchStart', 'touchEnd']) await cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchStart' ? [{ x, y }] : [] });
+    await page.locator('.grid .tile').first().waitFor(); assert.equal(await field.inputValue(), '');
+    // it is there in high contrast too
+    await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' }); const [cx, cy] = await cross(), look = () => page.screenshot({ clip: { x: cx - 8, y: cy - 8, width: 16, height: 16 } }), none = await look(); await field.fill('zzz'); assert.notDeepEqual(await look(), none);
   }),
 ]);

@@ -5,7 +5,7 @@ import type { From } from '~/lib/api';
 import { faceOf, idOf, type Sung } from '~/lib/collection';
 import { followServer, offlineOf, refreshDownloads, type Offline } from '~/lib/downloads';
 import { at, isHere, link } from '~/lib/server';
-import { useNear } from '~/lib/near';
+import { useNear, type Way } from '~/lib/near';
 import type { Album, Disc, Lead, Person } from '~/lib/types';
 import { say, useDiscs, useOwn, useSource, useUser } from '~/lib/use';
 import { isLovedDisc } from '../../../server/app/services/cd.js';
@@ -67,7 +67,7 @@ export const Tile = ({ disc, sub, own = false }: { disc: Disc; sub: Sub; own?: b
 // `each`: a tile and its button that are something else than the way to its page and into the collection. `of`: what its menu is about, if not the disc.
 interface Tiles { discs: Disc[]; sub: Sub; each?(d: Disc, i: number): ReactNode; of?(d: Disc, i: number): Thing }
 /** `aside`: the button of each stands beside its name, and not over its cover. `go`: gets what leads to the one with that id. */
-export function Grid({ discs, sub, owned = false, aside = false, each, of = (disc) => ({ disc, paged: true }), go: way }: Tiles & { owned?: boolean; aside?: boolean; go?: Ref<(id: string) => void> }) {
+export function Grid({ discs, sub, owned = false, aside = false, each, of = (disc) => ({ disc, paged: true }), go: way }: Tiles & { owned?: boolean; aside?: boolean; go?: Ref<Way> }) {
   const { go, list, many, beside, tall, near } = useNear(useMemo(() => discs.map(idOf), [discs]));
   useImperativeHandle(way, () => go, [go]); useEffect(() => { if (owned) void refreshDownloads(); }, [owned]);
   const tile = (d: Disc, i: number) => { const Its = owned ? Own : Found, at = { 'data-key': idOf(d), ...(many && { 'aria-posinset': i + 1, 'aria-setsize': discs.length }) }; return each ? <li key={idOf(d)} ref={menuOf(of(d, i))} {...at}>{each(d, i)}</li> : <Its key={idOf(d)} disc={d} sub={sub} {...at} />; };

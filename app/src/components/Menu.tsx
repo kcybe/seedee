@@ -45,7 +45,7 @@ function Entries({ of }: { of: Thing }) {
   const toggle = async () => {
     const li = asked.now.at?.closest('li'), beside = [li?.nextElementSibling, li?.previousElementSibling].map((o) => o?.querySelector<HTMLElement>('.tile'));
     await discs.toggle(disc);
-    requestAnimationFrame(() => { if (li && !li.isConnected && document.activeElement === document.body) beside.find((o) => o?.isConnected)?.focus({ preventScroll: true }); });
+    requestAnimationFrame(() => { if (li && !li.isConnected && document.activeElement === document.body) (beside.find((o) => o?.isConnected) ?? document.getElementById('page'))?.focus({ preventScroll: true }); });
   };
   const is = kept?.is, here = async (yes: boolean) => { await (yes ? keepHere : letGo)(own!); say(yes ? `${name} comes to this device` : `${name} is off this device`); };
   const playable = up || (!!a.tracks && canPlay(a)), play = (at?: number) => of.play ?? (of.shelf ? () => { touch(); return playDisc(collection, a, at); } /* it goes in where it stands, whatever page Seedee starts with */ : () => discs.play(disc, at !== undefined ? { at } : one ?? null));
@@ -60,7 +60,7 @@ function Entries({ of }: { of: Thing }) {
     user && up && (song || !mix) && ['Start radio', () => discs.radio(song ? songRadio(song, disc.artist) : { disc: idOf(disc) })],
     record && ['Go to the record', go(record)],
     artist && ['Go to the artist', go(artist)],
-    is && [is === 'no' ? 'Keep on this device' : 'Remove from this device', () => here(is === 'no')],
+    is && [is === 'no' ? 'Keep on this device' : is === 'whole' || is === 'partly' ? 'Remove from this device' : 'Stop', () => here(is === 'no')],
     !song && up && !isWritten(disc) && [own ? 'Remove from collection' : 'Add to collection', toggle],
   ];
   return (

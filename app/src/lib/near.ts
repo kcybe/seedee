@@ -9,6 +9,9 @@ const MANY = 60; // fewer are all there
 // Without the router's name for that page nothing is remembered, or it would be given to one that is opened anew.
 const left = new Map<string, string>(); export const here = () => (history.state as { __TSR_key?: string } | null)?.__TSR_key;
 
+/** Leads to the one with that id, and `keys` says that a key did. */
+export type Way = (id: string, keys?: boolean) => void;
+
 /** For a list of `keys`, each in an `<li>` as large as the others: a grid on the sheet, or `across` it one row that is scrolled by itself. `beside`: how many
  * stand side by side, or 0 as long as that isn't known; `tall`: how tall they are. `near` is asked for each such line. */
 export function useNear(keys: string[], across = false) {
@@ -56,10 +59,10 @@ export function useNear(keys: string[], across = false) {
     return () => cancelAnimationFrame(soon);
   }, []);
   const touch = (e: SyntheticEvent) => { const { key } = (e.target as Element).closest('li')?.dataset ?? {}; if (!key) return; const page = here(); if (page) left.set(page, key); if (many) hold(key); };
-  /** Goes to one of them, wherever it is: it is there at once, in the middle of the window, and has the focus. */
-  const go = useCallback((key: string) => {
+  /** Goes to one of them, wherever it is: it is there at once, in the middle of the window, and has the focus. WebKit doesn't show which that is if the last thing was a click, so for keys it is told to. */
+  const go: Way = useCallback((key, keys) => {
     if (many) flushSync(() => hold(key));
-    const at = box.current?.querySelector<HTMLElement>(`[data-key="${CSS.escape(key)}"] a`); at?.scrollIntoView({ block: 'center', inline: 'nearest' }); at?.focus({ preventScroll: true });
+    const at = box.current?.querySelector<HTMLElement>(`[data-key="${CSS.escape(key)}"] a`); at?.scrollIntoView({ block: 'center', inline: 'nearest' }); at?.focus({ preventScroll: true, ...(keys && { focusVisible: true }) });
   }, [many]);
   const line = held ? Math.floor(keys.indexOf(held) / beside) : -1, last = Math.ceil(n / beside) - 1;
   return { list: { ref: box, onFocus: touch, onClickCapture: touch }, go, many, beside, tall, near: (l: number) => !many || l === 0 || l === last || (line >= 0 && Math.abs(l - line) <= 1) || (l >= from && l < to) };

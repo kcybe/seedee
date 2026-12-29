@@ -209,6 +209,9 @@ dialog[open] { display: flex; }
 .find:focus-within { outline: 2px solid var(--ink); }
 .find input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none; color: var(--ink); font: 500 16px/1 'Instrument Sans Variable', system-ui, sans-serif; user-select: text; -webkit-user-select: text; -webkit-appearance: none; appearance: none; }
 :is(.find, .to-disc) input::placeholder { color: var(--soft); opacity: 1; }
+/* What empties a field that searches is the browser's button, and comes when it does, but looks like the crosses of the app and is in the colour of the letters. */
+input[type=search]::-webkit-search-cancel-button { --cross: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M7 7l10 10M17 7L7 17'/%3E%3C/svg%3E"); -webkit-appearance: none; appearance: none; flex: none; width: 24px; height: 24px; margin: auto -6px auto 2px; background: currentColor; -webkit-mask: var(--cross) center / 18px no-repeat; mask: var(--cross) center / 18px no-repeat; }
+input[type=search]:not(:placeholder-shown):is(:hover, :focus)::-webkit-search-cancel-button { opacity: 1; } /* WebKit's is a faint one */
 .page { outline: 0; padding-top: clamp(20px, 4vw, 48px); padding-bottom: calc(96px + var(--b)); }
 .page h1 { font-size: clamp(36px, 5vw, 60px); font-weight: 600; letter-spacing: -.04em; line-height: 1.02; text-wrap: balance; overflow-wrap: anywhere; }
 .page h2 { font-size: clamp(22px, 2.2vw, 28px); margin-bottom: 20px; }
@@ -287,6 +290,11 @@ section + .finds { margin-top: clamp(32px, 4vw, 48px); padding-top: clamp(32px, 
 .songs a { flex: 1; min-width: 0; display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: center; gap: 14px; padding: 10px 0; text-decoration: none; border-radius: 6px; }
 .songs .cover { width: 52px; height: 52px; border-radius: 4px; font-size: 20px; } .songs a > span:last-child > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .songs strong { font-weight: 600; } .songs a > span:last-child > span { color: var(--soft); font-size: 14px; margin-top: 2px; }
+/* The buttons that wait to be pointed at keep their places, but until then the name runs on over them, as far as the one that is always there (36 px, with the gaps and the cover 114): at once when they come, and once they have gone. Not where a finger may press, as it would meet them unseen. */
+@media (min-width: 501px) and (hover: hover) and (not (any-pointer: coarse)) {
+  .songs li { container-type: inline-size; } .songs a > span:last-child { width: 100%; }
+  .songs li:not(:hover, :focus-within, :has(> [aria-pressed=true], > [aria-expanded=true], > .tune[aria-busy])) > a > span:last-child { width: calc(100cqi - 114px); transition: width 0s .15s; }
+}
 
 .album { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: clamp(28px, 7vw, 96px); align-items: start; }
 .album > .case { position: sticky; top: 100px; margin-right: 14%; } .album > .case .cd { translate: 26% 0; rotate: 40deg; } .album > .case .cover { font-size: 90px; }
@@ -410,6 +418,7 @@ section + .finds { margin-top: clamp(32px, 4vw, 48px); padding-top: clamp(32px, 
   :is(input[type=range], .slide, .bars, .switch input, .languages input, progress, .story header ol) { forced-color-adjust: none; --ink: CanvasText; --soft: CanvasText; --on-ink: Canvas; --room: Canvas; --raised: Canvas; --panel: Canvas; --hair: color-mix(in srgb, CanvasText 45%, Canvas); --fill: var(--hair); /* the grey of the system can be as dark as its text, or a bright green */ }
   /* how far it is goes by how thick the line is: that can be told whatever the colours are, and over the room too */
   input[type=range] { --track: linear-gradient(CanvasText 0 0) 0 / var(--f) 100% no-repeat, linear-gradient(CanvasText 0 0) 0 / 100% 1px no-repeat; }
+  input[type=search]::-webkit-search-cancel-button { forced-color-adjust: none; background: CanvasText; }
   :root .slide::before { height: 1px; margin-top: 0; background: CanvasText; } :root .slide::after { opacity: 1; }
   :is(button, a, li, [role=menuitemradio]):is([aria-pressed=true], [aria-current]:not([aria-current=false], .bar-name), [aria-checked=true]) { forced-color-adjust: none; --ink: HighlightText; --soft: HighlightText; --heart: HighlightText; background: Highlight !important; color: HighlightText !important; }
   :is(button, a, [role=menuitemradio]):is([aria-pressed=true], [aria-current], [aria-checked=true]):focus-visible { outline: 2px solid CanvasText !important; outline-offset: 2px !important; box-shadow: inset 0 0 0 2px HighlightText !important; } /* the inner one for where the outer is cut off */

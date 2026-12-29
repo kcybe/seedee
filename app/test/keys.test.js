@@ -62,6 +62,8 @@ suite('the keys of the player', (it) => [
     await nothing(a, (k) => keyboard.press(`Shift+${k.toUpperCase()}`), ['m', 'l', 's', 'r']);
     // with AltGr, whatever comes of that on this keyboard
     for (const init of [{ key: 'm', code: 'KeyM' }, { key: 'µ', code: 'KeyM' }, { key: 'ß', code: 'KeyS' }, { key: 's', code: 'KeyS' }, { key: 'r', code: 'KeyR', ctrlKey: true, altKey: true }]) await nothing(a, () => send(a, { ...init, modifierAltGraph: true }), ['']);
+    // Q began a name in the collection, which goes on for a moment
+    await page.waitForTimeout(950);
     // a Mac tells nothing of a key that is let go of while ⌘ is down, and the next one counts all the same
     await keyboard.down('Meta'); await keyboard.down('q'); await keyboard.up('Meta'); await keyboard.press('m'); await is(a, { volume: 0 }); await keyboard.up('q'); await keyboard.press('m'); await is(a, { volume: 0.8 });
     // Space with Shift scrolls the page back

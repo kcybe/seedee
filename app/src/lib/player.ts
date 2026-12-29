@@ -49,6 +49,7 @@ export interface Engine {
   mute(): void;                          // and back; this and the next two are told as well, as what a key does
   nudge(by: 1 | -1): void;               // the volume, by a step
   jump(seconds: number): void;           // within the song
+  says(what: string): void;              // tells what another key did, in the place of what was still to be told
   playTrack(n: number): void;
   seek(seconds: number): void;
   seekBy(seconds: number): void;         // from where it is by now, which the clock only tells with the next frame

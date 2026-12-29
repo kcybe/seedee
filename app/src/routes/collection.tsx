@@ -10,7 +10,7 @@ import { useDiscsHere } from '~/lib/keeping';
 import { letters, wishOf } from '~/lib/keys';
 import { findTyped } from '~/lib/letters';
 import { useLive } from '~/lib/live';
-import { here as page } from '~/lib/near';
+import { here as page, type Way } from '~/lib/near';
 import { link } from '~/lib/server';
 import type { Album, Disc } from '~/lib/types';
 import { useCollection } from '~/lib/use';
@@ -20,7 +20,7 @@ export const Route = createFileRoute('/collection')({ component: CollectionPage 
 let left: { page?: string; id: string } | null = null; // the disc that was opened out of a few, which on the way back stands among all of them again
 
 function CollectionPage() {
-  const router = useRouter(), own = useCollection(), { shown, artists } = own, here = useDiscsHere(), { up } = useLive(link), [q, sift] = useState(''), go = useRef<(id: string) => void>(null), field = useRef<HTMLInputElement>(null);
+  const router = useRouter(), own = useCollection(), { shown, artists } = own, here = useDiscsHere(), { up } = useLive(link), [q, sift] = useState(''), go = useRef<Way>(null), field = useRef<HTMLInputElement>(null);
   useLayoutEffect(() => own.renew(), [own]); // before it is seen, and not again while it is
   const discs = useMemo(() => [...shown], [own.version]); // the collection's own array stays the same whatever is in it
   const faces = useMemo(() => <Faces id="faces" people={artists} />, [artists]);
@@ -38,14 +38,14 @@ function CollectionPage() {
     const off = router.subscribe('onRendered', () => { off(); left = null; setTimeout(() => go.current?.(was.id)); }); return off;
   }, []);
   if (!own.discs.length) return <><title>Collection · Seedee</title><Empty title="Your collection is empty" text="Discs you add in the store are kept here and on your shelf."><Link className="cta" to="/store">Open the store</Link><AddMusic /></Empty></>;
-  const first = (e: KeyboardEvent) => { if ((e.key !== 'ArrowDown' && e.key !== 'Enter') || e.nativeEvent.isComposing) return; e.preventDefault(); if (some[0]) go.current?.(idOf(some[0])); };
+  const first = (e: KeyboardEvent) => { if ((e.key !== 'ArrowDown' && e.key !== 'Enter') || e.nativeEvent.isComposing) return; e.preventDefault(); if (some[0]) go.current?.(idOf(some[0]), true); };
   return (
     <>
       <title>Collection · Seedee</title>
       <header className="head">
         <div><h1>Collection</h1><p>{some.length < own.discs.length ? `${some.length} of ${count(own.discs.length, 'disc')}` : count(own.discs.length, 'disc')}{(here > 0 || !up) && `, ${here || 'none'} on this device`}</p></div>
         <div className="tools"><AddMusic />
-          {shown.length > 1 && <div className="sift"><Glass /><input type="search" ref={field} value={q} placeholder="Filter" aria-label="Filter your discs" autoComplete="off" autoCapitalize="off" spellCheck={false} maxLength={80} enterKeyHint="done" onChange={(e) => sift(e.target.value)} onKeyDown={first} /></div>}
+          {shown.length > (field.current ? 0 : 1) /* once it is there it stays, also with one disc left */ && <div className="sift"><Glass /><input type="search" ref={field} value={q} placeholder="Filter" aria-label="Filter your discs" autoComplete="off" autoCapitalize="off" spellCheck={false} maxLength={80} enterKeyHint="done" onChange={(e) => sift(e.target.value)} onKeyDown={first} /></div>}
           <View /></div>
         <p className="sr" role="status">{q.trim() && some.length > 0 && count(some.length, 'disc')}</p>
       </header>
@@ -57,8 +57,8 @@ function CollectionPage() {
 }
 
 // Letters that are typed on the page lead to the disc they begin, as they do on the shelf. With a disc in the player some are keys of that here (lib/keys.ts), and those only
-// count as a part of a name that was begun with another one.
-function useJumps(discs: Album[], order: string, go: React.RefObject<((id: string) => void) | null>) {
+// count as a part of a name that was begun with another one, but there always, whether or not a disc goes by it.
+function useJumps(discs: Album[], order: string, go: React.RefObject<Way | null>) {
   const now = useRef({ discs, order }); now.current = { discs, order };
   useEffect(() => {
     let typed = '', last = 0;
@@ -70,8 +70,8 @@ function useJumps(discs: Album[], order: string, go: React.RefObject<((id: strin
       if (e.key === ' ' && going) { typed += ' '; return own(); }
       if ([...e.key].length !== 1 || !/[\p{L}\p{N}]/u.test(e.key)) return;
       const { discs, order } = now.current, name = (going ? typed : '') + e.key, to = discs[findTyped(discs, order, name)];
-      if ((!going || !to) && wishOf(e)) { typed = ''; return; }
-      typed = name; own(); if (to) go.current?.(idOf(to));
+      if (!going && wishOf(e)) { typed = ''; return; }
+      typed = name; own(); if (to) go.current?.(idOf(to), true);
     };
     addEventListener('keydown', press, true); return () => removeEventListener('keydown', press, true);
   }, []);

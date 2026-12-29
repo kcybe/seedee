@@ -40,5 +40,5 @@ export function walk(e: KeyboardEvent<HTMLElement>) {
   else if (i < 0) { if (on.id !== 'page' || e.key === 'ArrowUp') return; to = all[0]; } // from a button above them the page is scrolled, as anywhere
   else if (i === 0 && e.key === 'ArrowUp') to = field(); else to = all[i + (e.key === 'ArrowDown' ? 1 : -1)];
   if (!to && i < 0) return;
-  e.preventDefault(); to?.focus();
+  e.preventDefault(); to?.focus({ focusVisible: true }); // or WebKit doesn't show it after a click
 }

@@ -38,6 +38,18 @@ suite('the menu', (it) => [
     await keyboard.press('ContextMenu'); await menu(a).waitFor(); await keyboard.press('Escape'); await gone(a); assert.equal(await focused(a), third);
     // it can be put back, as from its page
     await keyboard.press('Control+z'); await until(async () => (await page.locator('.grid .tile').count()) === 3);
+    // with none beside it the page has the keyboard, and the filter is still there with one disc left, and as long as somebody is in it
+    const field = page.getByLabel('Filter your discs'); for (const [q, left] of [['kid', 2], ['ok comp', 1]]) {
+      await field.fill(q); await page.waitForFunction(() => document.querySelectorAll('.grid .tile').length === 1); await keyboard.press('ArrowDown'); await keyboard.press('Shift+F10'); await menu(a).waitFor(); await keyboard.press('End'); await keyboard.press('Enter');
+      await page.getByText('No disc like that').waitFor(); assert.equal(await page.evaluate(() => __cd.collection.discs.length), left); await until(async () => (await focused(a)) === 'page'); assert.equal(await field.inputValue(), q);
+    }
+    await field.focus(); await field.fill(''); await page.locator('.grid .tile', { hasText: 'DAMN' }).waitFor(); assert.equal(await focused(a), 'Filter your discs');
+  }),
+  it('a disc that is on its way to this device can be stopped, by the same word as on its page', async ({ s, on }) => {
+    const ada = await s.member('Ada'); await collection(s, ada, 'MPREb_okcomp'); const a = await on({ as: ada, at: '/collection' }), { page } = a, tile = page.locator('.grid .tile', { hasText: 'OK Computer' }), last = async () => { await tile.click({ button: 'right' }); await menu(a).waitFor(); return (await entries(a)).at(-2); };
+    let come; const held = new Promise((ok) => { come = ok; }); await page.route('**/api/stream/**', async (r) => { await held; return r.fallback().catch(() => {}); });
+    assert.equal(await last(), 'Keep on this device'); await pick(a, 'Keep on this device'); await said(a, 'OK Computer comes to this device'); await gone(a); assert.equal(await last(), 'Stop'); await page.keyboard.press('Escape'); await gone(a);
+    await tile.click(); await page.locator('#where').getByRole('button', { name: 'Stop' }).waitFor(); await page.goBack(); await tile.waitFor(); assert.equal(await last(), 'Stop'); await pick(a, 'Stop'); await said(a, 'OK Computer is off this device'); await gone(a); assert.equal(await last(), 'Keep on this device'); come();
   }),
   it('on the shelf: the disc that is pointed at, and with the keys the one in front', async ({ s, on }) => {
     const ada = await s.member('Ada'); for (const id of ['MPREb_okcomp', 'MPREb_damnce']) await collection(s, ada, id); const a = await on({ as: ada, viewport: { width: 1280, height: 820 } }), { page } = a, { keyboard, mouse } = page;

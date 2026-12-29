@@ -21,7 +21,7 @@ export const hasKeys = keyboard;
 function love() {
   const heart = document.querySelector<HTMLElement>('.mini-player .love, .dock .love, #t-heart'); if (!heart) return;
   const was = heart.getAttribute('aria-pressed') === 'true';
-  heart.click(); cd.set({ said: '' }); setTimeout(() => cd.set({ said: was ? 'Heart taken away' : 'Loved' }));
+  heart.click(); tell((e) => e.says(was ? 'Heart taken away' : 'Loved')); // as what the other keys did, or that would come late and be heard instead
 }
 
 export function Keys() {

@@ -32,7 +32,7 @@ export function openSearch(router: AnyRouter) {
 export function Sheet({ children }: { children: ReactNode }) {
   const sheet = useRef<HTMLDialogElement>(null), page = useRef<HTMLElement>(null), router = useRouter(), navigate = useNavigate();
   const { path, was, find } = useRouterState({ select: (s) => ({ path: s.location.pathname, was: s.resolvedLocation?.pathname, find: !!s.location.state.find }), structuralSharing: true }), { empty } = useLive(seeking);
-  useEffect(() => { if (path !== '/store') seeking.set({ empty: false }); }, [path]);
+  useLayoutEffect(() => { seeking.set({ empty: path === '/store' && document.activeElement?.id === 'find' }); }, [path]); // also for who has emptied a search
   const room = useHome(), open = !isShelf(path, room), start = path === '/'; // `start`: on this sheet that is one's own room
   useThere('sheet', open);
 
@@ -109,7 +109,7 @@ function Find() {
         id="find" ref={field} type="search" enterKeyHint="search" placeholder={others ? 'Music and people' : 'Artists, albums, songs'} autoComplete="off" autoCapitalize="off" spellCheck={false} maxLength={80} aria-label={others ? 'Search artists, albums, songs and people' : 'Search artists, albums and songs'}
         value={text} onFocus={() => { if (router.state.location.pathname === '/store' && !text) seeking.set({ empty: true }); }} onBlur={() => seeking.set({ enter: '' })}
         onChange={(e) => { const v = e.target.value; setText(v); seeking.set({ enter: '' }); clearTimeout(timer.current); timer.current = setTimeout(() => go(v.trim()), 60); /* what is on the shelf is there at once, and the store waits for a pause (routes/search.tsx) */ }}
-        onKeyDown={(e) => { if (e.key === 'Escape' && !e.nativeEvent.isComposing) { clearTimeout(timer.current); setText(asked); e.currentTarget.blur(); /* the page that comes takes the keyboard */ } else if (e.key === 'ArrowDown') { e.preventDefault(); (firstFound() ?? document.querySelector<HTMLElement>('#page :is(a[href], button)'))?.focus(); } }}
+        onKeyDown={(e) => { if (e.key === 'Escape' && !e.nativeEvent.isComposing) { clearTimeout(timer.current); setText(asked); e.currentTarget.blur(); /* the page that comes takes the keyboard */ } else if (e.key === 'ArrowDown') { e.preventDefault(); (firstFound() ?? document.querySelector<HTMLElement>('#page :is(a[href], button)'))?.focus({ focusVisible: true }); } }}
       />
       {user && up && canListen() && <Link className="mic" to="/store/listen" aria-label="Find the song that is playing here" title="Which song is this?"><Mic /></Link>}
     </form>
