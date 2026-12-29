@@ -256,7 +256,7 @@ suite('what comes next', (it) => [
     s.yt.lasting(600); const ada = await s.member('Ada');
     for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 640 }]) { // low enough on the desk that there is something to scroll
       const a = await on({ as: ada, viewport }), { page } = a, next = async (n = 1) => { for (; n; n--) { const was = await a.title(); await page.click('#next'); await until(async () => await a.title() !== was); await a.playing(); } await page.waitForTimeout(150); };
-      const top = (q) => page.evaluate((q) => Math.round(document.querySelector(q).getBoundingClientRect().top - document.querySelector('#queued').getBoundingClientRect().top), q), high = () => page.evaluate(() => document.querySelector('#queued').clientHeight);
+      const exactly = (q) => page.evaluate((q) => document.querySelector(q).getBoundingClientRect().top - document.querySelector('#queued').getBoundingClientRect().top, q), top = async (q) => Math.round(await exactly(q)), high = () => page.evaluate(() => document.querySelector('#queued').clientHeight);
       await page.click('#load'); await a.view('playing'); await a.playing(); const all = await titles(a); await tab(a).click(); assert.equal(await top('header:has(#on-disc)'), 10);
       await next(2); assert.equal(await top('header:has(#on-disc)'), 10, 'what was heard came above it'); assert.ok(await top('#heard') < 0); assert.ok(await top('[aria-labelledby=on-disc] li:nth-child(3)') + 30 < await high(), 'three songs at least are to be seen');
       await page.locator('.panes').getByRole('button', { name: 'Songs' }).click(); await tab(a).click(); assert.equal(await top('header:has(#on-disc)'), 10, 'opened anew');
@@ -264,9 +264,9 @@ suite('what comes next', (it) => [
       await tab(a).focus(); await page.keyboard.press('Tab'); assert.equal(await page.evaluate(() => document.activeElement.tagName), 'SUMMARY'); assert.ok(await top('#heard') >= 0); const up = await top('#heard'); await next(); assert.equal(await top('#heard'), up);
       await page.keyboard.press('Tab'); await page.evaluate(() => document.activeElement.blur());
       // whoever has scrolled to a song still sees it there
-      const mark = `[title="${all[8]}"]`, by = viewport.width > 500 ? 60 : 150; await page.evaluate((by) => { document.querySelector('#queued').scrollTop = 40 + by; }, by); await page.waitForTimeout(100); const at = await top(`#queued ${mark}`); await next(); assert.equal(await top(`#queued ${mark}`), at, `${viewport.width}: as it was`);
+      const mark = `[title="${all[8]}"]`, by = viewport.width > 500 ? 60 : 100; await page.evaluate((by) => { document.querySelector('#queued').scrollTop = 40 + by; }, by); await page.waitForTimeout(100); const at = await exactly(`#queued ${mark}`); for (let n = 0; n < 2; n++) { await next(); const now = await exactly(`#queued ${mark}`); assert.ok(Math.abs(now - at) < 1, `${viewport.width}: it was at ${at} and is at ${now}`); }
       // and at the end of the disc, with nothing left to fill the list
-      await page.evaluate(() => { const q = document.querySelector('#queued'); q.scrollTop = document.querySelector('#queued > div').offsetTop - 10; }); await next(all.length - 5); assert.deepEqual(await coming(a), []); assert.equal(await top('header:has(#on-disc)'), 10);
+      await page.evaluate(() => { const q = document.querySelector('#queued'); q.scrollTop = document.querySelector('#queued > div').offsetTop - 10; }); await next(all.length - 6); assert.deepEqual(await coming(a), []); assert.equal(await top('header:has(#on-disc)'), 10);
     }
   }),
   it('a second press of a double click doesn’t land on the song after it', async ({ s, on }) => {

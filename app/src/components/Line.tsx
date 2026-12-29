@@ -61,14 +61,17 @@ export function Line() {
   // It opens with what comes next at its top. What was heard is above that, for whoever scrolls up or goes there by the keyboard. Later nothing here moves by itself:
   // songs come and go above what somebody looks at, and that stays where it is. Not every browser does that by itself.
   const next = useRef<HTMLDivElement>(null), shown = useRef<Disc | null>(null), seen = useRef<{ el: HTMLElement; at: number }[]>([]);
+  const place = (el: HTMLElement) => el.getBoundingClientRect().top - box.current!.getBoundingClientRect().top; // to a part of a pixel, or it would creep from song to song
   const look = () => {
-    const { scrollTop } = box.current!, all = [next.current!, ...box.current!.querySelectorAll<HTMLElement>('summary, :is([open], div) > ol > li')].map((el) => ({ el, at: el.offsetTop - scrollTop }));
-    seen.current = Math.abs(all[0].at - OVER) < 2 ? [all[0]] : all.slice(1).filter(({ el, at }) => at + el.offsetHeight > OVER).slice(0, 20);
+    const start = { el: next.current!, at: place(next.current!) };
+    // rows that make way for one in the hand are not where they belong
+    seen.current = Math.abs(start.at - OVER) < 2 ? [start] : line.current && 'moving' in line.current.dataset ? []
+      : [...box.current!.querySelectorAll<HTMLElement>('summary, :is([open], div) > ol > li')].map((el) => ({ el, at: place(el) })).filter(({ el, at }) => at + el.offsetHeight > OVER).slice(0, 20);
   };
   const own = () => { seen.current = seen.current.filter(({ el }) => el === next.current); }; // what somebody does to the list themselves they want to see
   useLayoutEffect(() => {
-    const b = box.current!, was = shown.current === disc ? seen.current.find(({ el }) => el.isConnected) : { el: next.current!, at: OVER }, to = was ? was.el.offsetTop - was.at : b.scrollTop;
-    if (Math.abs(to - b.scrollTop) >= 1) b.scrollTop = to;
+    const b = box.current!, was = shown.current === disc ? seen.current.find(({ el }) => el.isConnected) : { el: next.current!, at: OVER }, by = was ? place(was.el) - was.at : 0;
+    if (Math.abs(by) > 0.1) b.scrollTop += by;
     shown.current = disc; look();
   });
   const focus = (id: string) => requestAnimationFrame(() => document.getElementById(id)?.focus());
