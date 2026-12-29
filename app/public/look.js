@@ -16,3 +16,8 @@ try {
     box.append(image); document.body.prepend(box);
   }).observe(document.documentElement, { childList: true });
 } catch { /* it comes by itself */ }
+// Who is looking and what is on their shelf, asked for before the app itself has come. src/lib/server.ts takes it from here. The window of the app has yet to hear where its server is.
+try {
+  const { place, passes } = JSON.parse(localStorage.getItem('seedee.server')) ?? {}, app = '__TAURI_INTERNALS__' in window, address = app ? place : '', token = (app && !/^http/.test(place) ? null : passes?.[address])?.token;
+  if (token) window.ahead = { address, token, answer: fetch(`${address}/api/home`, { credentials: 'omit', headers: { authorization: `Bearer ${token}` } }).catch(() => null) };
+} catch { /* it is asked for later */ }

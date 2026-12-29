@@ -86,9 +86,14 @@ async function take(a: About) {
   owner = a.owner; about = a;
   stir();
 }
-/** Whether what is known here is theirs already. */
-export const isOwner = (place: string, user: User) => owner === whose(place, user);
-/** Who somebody is and what is on their shelf, to go by while the server is away. Anybody else's things from this server go. */
+/** What is here of somebody is known from now on. Anybody else's things from this server go. */
+export async function meet(place: string, user: User, key: string) {
+  const mine = whose(place, user); if (owner === mine) return; // mostly, as `homeKept` was asked when the app opened
+  const was = await inside<About | undefined>('readonly', (s) => s.about.get(place));
+  if (was && was.owner !== mine) await removeAccount(place);
+  await take({ auto: false, limit: 5e9, home: '', ...(was?.owner === mine && was), owner: mine, key });
+}
+/** Who somebody is and what is on their shelf, to go by while the server is away. */
 export async function keepHome(place: string, user: User, key: string, home: string) {
   const mine = whose(place, user), was = await inside<About | undefined>('readonly', (s) => s.about.get(place));
   if (was && was.owner !== mine) await removeAccount(place);

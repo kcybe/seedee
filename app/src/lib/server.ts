@@ -1,6 +1,6 @@
 // The server this app is talking to: where it is, who we are to it, and whether it answers. What it said and
 // what is kept on this device (kept.ts) stand in for it while it doesn't.
-import { fileOf, homeKept, isKept, keepHome, removeAccount, somethingHere, songHere } from './kept.ts';
+import { fileOf, homeKept, isKept, keepHome, meet, removeAccount, somethingHere, songHere } from './kept.ts';
 import { Live } from './live.ts';
 import { forgetStill } from './still.ts';
 import type { Album, Home, Preferences, Room, ServerInfo, Track } from './types.ts';
@@ -62,6 +62,8 @@ export async function greet(address: string, ms = 8000): Promise<ServerInfo | nu
   turnedAway = !d?.seedee && !time.aborted;
   return d?.seedee ? d : null;
 }
+/** The same for the server somebody has their collection on, which was asked for that as well (`ahead`): with that answer there, there is no need for this one. */
+export const met = (address: string, ms: () => Promise<number>) => Promise.race([ms().then((n) => greet(address, n)).then((d) => !!d), new Promise<boolean>((ok) => { void aheadOf(address)?.then((r) => { if (r?.ok) ok(true); }); })]);
 export function setLink(up: boolean) {
   clearTimeout(next);
   if (up) wait = 0;
@@ -166,6 +168,20 @@ async function reach<T>(path: string, { method = 'GET', body, file, signal, keep
 }
 
 // ---------- who is looking and what they own ----------
+// What is on the shelf is asked for before anything else, by public/look.js on the web page, where that is before the app itself has come. It counts once, for whom it was asked for.
+interface Ahead { address: string; token: string; answer: Promise<Response | null> }
+const early = window as unknown as { ahead?: Ahead };
+const aheadOf = (address: string) => (early.ahead?.address === address ? early.ahead.answer : undefined);
+export function askAhead(place: string, address: string) {
+  const token = read().passes[place]?.token; if (!token || early.ahead) return;
+  early.ahead = { address, token, answer: fetch(`${address}/api/home`, { credentials: 'omit', headers: { authorization: `Bearer ${token}` } }).catch(() => null) };
+}
+async function askedAhead(): Promise<Home | null> {
+  const { ahead } = early; delete early.ahead; if (!ahead || ahead.address !== server.address || ahead.token !== pass?.token || !link.now.up) return null;
+  const slow = setTimeout(look, SLOW), gone = new Promise<null>((ok) => away.signal.addEventListener('abort', () => ok(null), { once: true }));
+  const r = await Promise.race([ahead.answer, gone]); clearTimeout(slow); const home = r?.ok ? await r.text().then(open).catch(() => null) as Home | null : null;
+  return ahead.token === pass?.token ? home : null; // or somebody else was signed in meanwhile
+}
 // If the connection drops, what we knew stays; it is also there the next time the app opens without a server.
 let last: { place: string; key?: string; home: Home } | null = null;
 const homeHere = async () => {
@@ -174,8 +190,16 @@ const homeHere = async () => {
   return text ? open(text) as Home : null;
 };
 async function keepAsHome(home: Home) {
-  last = { place: server.place, key: pass?.key, home };
+  clearTimeout(writes); last = { place: server.place, key: pass?.key, home };
   if (pass && home.user) await keepHome(server.place, home.user, pass.key, JSON.stringify(home, (_, v) => (typeof v === 'string' ? nameOf(v) : v))).catch(() => {}); // a browser may have nowhere to keep it
+}
+// To write all of it down takes a moment, and the page is about to open: so that comes after. What changes meanwhile is written at once, and this then isn't any more.
+let writes: ReturnType<typeof setTimeout> | undefined;
+async function keepSoon(home: Home) {
+  clearTimeout(writes); last = { place: server.place, key: pass?.key, home };
+  if (!pass || !home.user) return;
+  await meet(server.place, home.user, pass.key).catch(() => {});
+  if (last?.home === home) writes = setTimeout(() => { if (last?.home === home) void keepAsHome(home); }, 700);
 }
 /** What is on the shelf now, when discs or hearts came or went since the server was asked. */
 export async function shelfChanged(discs: Album[], favourites: string[]) {
@@ -193,9 +217,9 @@ export async function getHome(): Promise<Home> {
   const home = !link.now.up && await known();
   if (home) return home;
   try {
-    const now = await ask<Home>('/api/home');
+    const now = await askedAhead() ?? await ask<Home>('/api/home');
     if (!now.user) { await letGo(); if (pass) return getHome(); } // signed out from another device or tab
-    await keepAsHome(now);
+    await keepSoon(now);
     return now;
   } catch (e) {
     const home = (e as Refused).status === 0 && await known();

@@ -2,7 +2,7 @@
 // should live; after that it goes straight there, and only shows itself when the server can't be reached.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { installHere, lookHere, startHere, type Here } from '~/lib/here';
-import { HERE, chosen, connectTo, forgetServer, greet, isApp, opensAlone, setLink } from '~/lib/server';
+import { HERE, askAhead, chosen, connectTo, forgetServer, greet, isApp, met, opensAlone, setLink } from '~/lib/server';
 import { useThere } from '~/lib/use';
 import { Left, Wordmark } from './icons';
 
@@ -29,9 +29,9 @@ export function Welcome({ onReady }: { onReady(): void }) {
   async function open(place: string) {
     setStep({ is: 'wait', text: place === HERE ? 'Starting your server…' : 'Connecting…' });
     try {
-      const address = place === HERE ? await startHere() : place, alone = await opensAlone(place);
-      if (await greet(address, alone ? 3000 : 8000)) go(place, address);
-      else if (alone) { setLink(false); go(place, address); } // there are discs on this device to go on with
+      const address = place === HERE ? await startHere() : place, alone = opensAlone(place); askAhead(place, address);
+      if (await met(address, async () => (await alone ? 3000 : 8000))) go(place, address);
+      else if (await alone) { setLink(false); go(place, address); } // there are discs on this device to go on with
       else setStep({ is: 'down', place, silent: address, text: place && place !== HERE ? `Nothing answers at ${new URL(address).host}. Is that computer on, and are you on the same network?` : 'The server isn’t answering. Seedee goes on by itself once it does.' });
     } catch (e) { setStep({ is: 'down', place, text: wordsOf(e) }); }
   }
