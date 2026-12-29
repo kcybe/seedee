@@ -12,6 +12,6 @@
 .dock-keys { display: flex; align-items: center; gap: 8px; } .dock-keys button { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; transition: background .2s, scale .2s var(--ease); } .dock-keys button:active { scale: .9; } .dock-keys svg { width: 24px; } .dock-keys [aria-label=Play] svg, .dock-keys [aria-label=Pause] svg { width: 30px; }
 .dock-loud { justify-self: end; display: flex; align-items: center; gap: 10px; } .dock-loud svg { flex: none; width: 20px; color: var(--soft); } .dock-loud input { width: 104px; }
 @media (hover: hover) { :is(.dock-now, .dock-keys button):hover { background: var(--fill); } }
-.store:has(.dock) .note { bottom: calc(84px + var(--b)); } .page:has(~ .dock) { padding-bottom: calc(128px + var(--b)); } .store:has(.dock) { scroll-padding-bottom: calc(80px + var(--b)); } /* what is scrolled to doesn't stop behind it */
+.store[data-dock] .note { bottom: calc(84px + var(--b)); } .page:has(~ .dock) { padding-bottom: calc(128px + var(--b)); } .store[data-dock] { scroll-padding-bottom: calc(80px + var(--b)); } /* what is scrolled to doesn't stop behind it */
 [data-lounge]:not([data-lounge=page]) .dock { opacity: 0; } /* a room on its way back into its cube flies over the page */
 @media (max-width: 760px) { .dock { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; } .dock :is(.dock-loud, .dock-prev) { display: none; } .dock-keys { gap: 0; margin-right: -10px; } }

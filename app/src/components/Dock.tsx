@@ -4,6 +4,7 @@ import { useNavigate, useRouterState } from '@tanstack/react-router';
 import { seenOn, sung } from '~/lib/collection';
 import { useLive } from '~/lib/live';
 import { cd, tell, type Key } from '~/lib/player';
+import { useMark } from '~/lib/use';
 import { SongHeart } from './discs';
 import { Art, artOf } from './Mini';
 import { Scrub } from './Scrub';
@@ -15,7 +16,8 @@ const NOT_ON = /^\/($|store\/(feed|listen)|rewind\/|look\/|sign-|people\/[^/]+\/
 
 export function Dock() {
   const now = useLive(cd), { sleeve, loaded, song, track, elsewhere, playing, note, volume } = now, navigate = useNavigate(), off = useRouterState({ select: (s) => NOT_ON.test(s.location.pathname) });
-  const of = loaded && sleeve && (elsewhere ?? sleeve); if (off || !of || !song) return null;
+  const of = loaded && sleeve && (elsewhere ?? sleeve), there = !off && !!of && !!song;
+  useMark('dock', there); if (!there) return null;
   const art = artOf(now), back = async () => { await navigate({ to: '/' }); if (document.body.dataset.view === 'browse') tell((e) => e.toPlayer()); };
   return (
     <section className="dock" aria-label="Playing now">

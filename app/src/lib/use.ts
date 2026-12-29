@@ -1,5 +1,5 @@
 import { useNavigate, useRouter, useRouterState, type AnyRouter } from '@tanstack/react-router';
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react';
 import { getAlbum, type From } from './api';
 import { idOf, starter, trackOf, type Collection, type Sung, type View } from './collection';
 import { startRadio, type RadioFrom } from './discovery';
@@ -45,6 +45,9 @@ export async function see(collection: Collection, change: Partial<View>) {
   }
   collection.see(change, played);
 }
+
+/** Says on the sheet that this is there (`data-dock`, `data-feed`), for the styles of what is around it. Not with `.store:has()`: in Chromium whatever comes or goes on the sheet then has nearly all of it styled anew. */
+export const useMark = (what: string, on = true) => useLayoutEffect(() => { if (!on) return; const { dataset } = document.getElementById('store')!; dataset[what] = ''; return () => { delete dataset[what]; }; }, [what, on]);
 
 // Where a picture comes from for as long as it is shown: this device if it is kept here, or else the server.
 export function useSource(address: string) {
