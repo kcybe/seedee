@@ -194,9 +194,9 @@ export async function fileOf(name: string): Promise<Blob | null> {
 /** Fetches a file piece by piece and keeps every piece as it comes, so what broke off goes on from there. `get`
  * asks the server for the bytes from `from` to `to`. */
 export const keepFile = (name: string, get: (from: number, to: number) => Promise<Response>) => asThem(async (mine) => {
-  const read = () => inside<File | undefined>('readonly', (s) => s.files.get([mine, name]));
+  const since = forgot, read = () => inside<File | undefined>('readonly', (s) => s.files.get([mine, name])), left = () => { if (owner !== mine || since !== forgot) throw new Error('Signed out'); }; // they may be back by now, but what comes was asked for as somebody else
   for (let f = await read(); ; f = await read()) {
-    if (owner !== mine) throw new Error('Signed out');
+    left();
     if (f) { files.set(name, f); stir(); }
     if (isWhole(f)) return;
     const from = f?.got ?? 0, r = await get(from, from + PART - 1), type = r.headers.get('content-type') ?? '';
@@ -204,6 +204,7 @@ export const keepFile = (name: string, get: (from: number, to: number) => Promis
     // The song can have been saved on the server since, as another file. Two halves of different files are no song.
     if (part && f && (type !== f.type || size !== f.size)) { await r.body?.cancel(); await dropFile(name, mine); continue; }
     const body = await r.blob();
+    left();
     if (!body.size || (part && !size)) throw new Error('That is no file');
     const n = part && f ? f.parts : 0, now: File = { type, size: size || body.size, got: (n ? from : 0) + body.size, parts: n + 1 };
     await write(mine, (s) => {

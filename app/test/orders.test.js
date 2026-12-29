@@ -52,7 +52,7 @@ class Database {
         if (!this.line.includes(t)) return; // the window is closed
         t.going = false;
         if (r) { r.result = r.job(); r.onsuccess?.(); if (t.asked.length) return t.step(); }
-        if (!r || !t.asked.length) { if (mode === 'readwrite') this.data = t.data; this.#out((o) => o === t); t.shown.oncomplete?.(); }
+        if (!r || !t.asked.length) { if (mode === 'readwrite') { this.data = t.data; this.written?.(); } this.#out((o) => o === t); t.shown.oncomplete?.(); }
       });
     };
     const ask = (job) => { const r = { job }; t.asked.push(r); return r; };
@@ -76,6 +76,7 @@ async function order(seed, late) {
   const even = r() < 0.5, net = pick([5, 30, 200, 1500]), db = new Database(clock, () => (even ? late : late * r() * 2)), local = new Map(); say(`the network takes ${net}, the database ${late}`);
   const people = ['Ada', 'Bea'].map((name, i) => ({ name, id: String(i + 1), since: `s${i}`, loved: [], tokens: new Set(), discs: new Map(), auto: undefined, last: new Map(), plays: new Map() })), sees = (p) => p.tokens.size > 0; // `discs`: what they were promised of each. `last`: which press on it was the last one, as only that counts
   const owner = (p) => `|${p.id}|${p.since}`, forget = (p) => { p.discs.clear(); p.last.clear(); p.plays.clear(); p.auto = p.all = undefined; p.times = (p.times ?? 0) + 1; }, pressed = new Set(), had = new Set();
+  db.written = () => { for (const [, a] of db.all('about')) if (!a.home && db.all('files').some(([[o, name], f]) => o === a.owner && name.startsWith('/api/stream/') && f.got === f.size)) wrong.add('a disc is here before its shelf'); }; // if the app is closed now, it can’t open with it
   let n = 0, win;
   const pass = (p) => { const token = `${p.name}-${++n}`; p.tokens.add(token); return { token, key: `key-${token}` }; };
   // Somebody has the first disc here, as another window left it. Whoever else was here has gone.
@@ -113,8 +114,8 @@ async function order(seed, late) {
     };
     w.reads = async () => { w.asks = (w.asks ?? 0) + 1; try { w.shows(await server.getHome()); w.there = true; } finally { w.asks--; } };
     w.does = (p, text, job, then = () => {}) => {
-      const what = `${p.name} ${text}`, { times } = p; say(what); pressed.add(what);
-      job().then(() => { pressed.delete(what); if (!w.closed && sees(p)) then(); }, (e) => { pressed.delete(what); say(`${what}: ${e.message}`); if (!w.closed && sees(p) && p.times === times && !text.startsWith('signs')) wrong.add(`refused: ${text.replace(/ [abc]$/, '')}`); });
+      const what = `${p.name} ${text}`, { times } = p, known = sees(p); say(what); pressed.add(what); // what is pressed on a page whose pass no longer counts is nobody’s
+      job().then(() => { pressed.delete(what); if (!w.closed && known && sees(p) && p.times === times) then(); }, (e) => { pressed.delete(what); say(`${what}: ${e.message}`); if (!w.closed && sees(p) && p.times === times && !text.startsWith('signs')) wrong.add(`refused: ${text.replace(/ [abc]$/, '')}`); });
     };
     server.link.follow(() => { if (w.tried && server.link.now.up) w.reads().catch(() => {}); });
     say('the app opens');
@@ -131,7 +132,7 @@ async function order(seed, late) {
   const close = () => { win.closed = true; db.closed(win); pressed.clear(); for (const p of people) { p.last.clear(); p.plays.clear(); } };
   let before; const one = () => { const { discs } = win.shelf; return before = (r() < 0.5 && discs.find((d) => d.id === before?.id)) || pick(discs); }; // often the same as just before
   const steps = {
-    keep(p) { const d = one(), { keeping } = win; if (keeping.hereIs(d).is !== 'no') return; if (sees(p) && !p.last.has(d.id)) for (const s of songs(p, d.id)) had.add(s); const press = ++n; p.last.set(d.id, press); p.discs.delete(d.id); win.does(p, `keeps ${d.id}`, () => keeping.keepHere(d), () => { if (p.last.get(d.id) === press) p.discs.set(d.id, true); }); },
+    keep(p) { const d = one(), { keeping } = win; if (keeping.hereIs(d).is !== 'no') return; if (sees(p) && !p.last.has(d.id) && !db.line.some((t) => t.mode === 'readwrite') /* which may be about to remove them */) for (const s of songs(p, d.id)) had.add(s); const press = ++n; p.last.set(d.id, press); p.discs.delete(d.id); win.does(p, `keeps ${d.id}`, () => keeping.keepHere(d), () => { if (p.last.get(d.id) === press) p.discs.set(d.id, true); }); },
     drop(p) { const d = one(), { keeping } = win; if (keeping.hereIs(d).is === 'no') return; had.clear(); p.discs.delete(d.id); p.plays.delete(d.id); const press = ++n; p.last.set(d.id, press); win.does(p, `takes off ${d.id}`, () => keeping.letGo(d), () => { if (p.last.get(d.id) === press && !(p.all > press)) p.discs.set(d.id, false); }); },
     all(p) { const { keeping, kept } = win, on = !kept.settings().auto; const press = p.all = ++n; p.auto = undefined; if (on) for (const [id, yes] of p.discs) if (!yes) p.discs.delete(id); /* they come again */ win.does(p, on ? 'keeps everything' : 'keeps no more', () => keeping.keepAll(on), () => { if (p.all === press) p.auto = on; }); },
     heart(p) { if (!win.server.link.now.up || !win.up || win.asks) return; /* an answer from before it would undo it, on the page as well */ const d = pick(['a', 'b', 'c']); say(`${p.name} puts a heart on ${d}, or takes it away`); p.loved = p.loved.includes(d) ? p.loved.filter((x) => x !== d) : [...p.loved, d]; win.shelf.loved = [...p.loved]; win.shelf.dispatchEvent(new Event('heart')); },
@@ -212,9 +213,9 @@ const moments = {
 };
 for (const [name, [job, there]] of Object.entries(moments)) test(name, () => device(job, there));
 
-const HOW_MANY = Number(process.env.ORDERS ?? 1000), FIRST = Number(process.env.FIRST ?? 0);
+const HOW_MANY = Number(process.env.ORDERS ?? 1000), FIRST = Number(process.env.FIRST ?? 0), RARE = [40870, 61413]; // two in which somebody is back before an answer from before they left, which hardly ever happens
 for (const late of [0, 5, 50, 800]) test(`whatever happens in whatever order, nobody loses what they kept or leaves something behind (the database takes ${late} ms a step)`, async () => {
   const bad = new Map();
-  for (let seed = FIRST; seed < FIRST + HOW_MANY; seed++) { const { wrong, told } = await order(seed, late); for (const w of wrong) { const b = bad.get(w) ?? { times: 0, told }; b.times++; if (told.length <= b.told.length) Object.assign(b, { told, seed }); bad.set(w, b); } }
+  for (const seed of [...Array(HOW_MANY).keys().map((n) => FIRST + n), ...RARE]) { const { wrong, told } = await order(seed, late); for (const w of wrong) { const b = bad.get(w) ?? { times: 0, told }; b.times++; if (told.length <= b.told.length) Object.assign(b, { told, seed }); bad.set(w, b); } }
   assert.equal(bad.size, 0, [...bad].map(([w, { times, seed, told }]) => `${w} (${times} of ${HOW_MANY}), such as in order ${seed}:\n  ${told.join('\n  ')}`).join('\n'));
 });

@@ -114,7 +114,7 @@ async function keepSong(a: Album, t: Track) {
 }
 
 async function bring(a: Album) {
-  const then = sent, goesOn = () => next() === a && then === sent; // sent away and asked for again it begins anew, as what came so far is gone
+  const then = sent, since = turn(), goesOn = () => next() === a && then === sent && since === turn(); // sent away and asked for again it begins anew, as what came so far is gone. And what somebody was refused is no matter of who came after them
   // What became of its songs.
   const note = (now: Partial<Row>) => change(a, { ...now, trouble: isWhole(a) ? undefined : tired(a) ? rowOf(a)!.trouble : Date.now() });
   await refreshDownloads(); // a disc that was just added is on its way to the server first
@@ -166,9 +166,9 @@ async function covers(): Promise<boolean> {
 // another day, and a record is no less whole without it.
 const lacksLyrics = (a: Album) => !rowOf(a)?.lyrics && Date.now() > (silent.get(idOf(a)) ?? 0) && (isWhole(a) || (tired(a) && a.tracks.some((t) => songHere(a, t))));
 async function bringLyrics(a: Album) {
-  let all = true;
+  const since = turn(); let all = true;
   const get = async (address: string) => {
-    const name = nameOf(address), began = Date.now(), still = () => link.now.up && !!shelf?.discs.includes(a) && !!rowOf(a)?.names.includes(name);
+    const name = nameOf(address), began = Date.now(), still = () => link.now.up && since === turn() && !!shelf?.discs.includes(a) && !!rowOf(a)?.names.includes(name);
     if (isKept(name)) return true;
     if (began - (lost.get(name) ?? 0) < DAY) return all = false;
     if (rowOf(a) && !rowOf(a)!.names.includes(name)) await change(a, { names: [...rowOf(a)!.names, name] });
@@ -197,7 +197,7 @@ async function sing() {
   if (singing) return;
   singing = true;
   // It was sent away, the server is gone, or this device takes no more.
-  for (let a; link.now.up && Date.now() > hush && (a = wanted().find(lacksLyrics)); ) await bringLyrics(a).catch((e) => { if (e instanceof NotKept) hush = Date.now() + REST; else if (link.now.up) silent.set(idOf(a!), Date.now() + REST); });
+  for (let a, since = turn(); link.now.up && Date.now() > hush && (a = wanted().find(lacksLyrics)); since = turn()) await bringLyrics(a).catch((e) => { if (e instanceof NotKept) hush = Date.now() + REST; else if (link.now.up && since === turn()) silent.set(idOf(a!), Date.now() + REST); });
   singing = false;
 }
 
