@@ -89,7 +89,7 @@ test('what is kept', { concurrency: 4 }, async (t) => {
       const s = await stack({ SEEDEE_HOME: home }), me = s.call.as(ada);
       try {
         await me('/api/home'); await me('/api/store/front'); // looks at the folder
-        await until(async () => isRed((await me('/api/home')).data.own.added[0].room), 'the red one');
+        assert.ok(isRed((await me('/api/home')).data.own.added[0].room), 'the red one, and at once');
       } finally { await s.close(); }
     }),
 

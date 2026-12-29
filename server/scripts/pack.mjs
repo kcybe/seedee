@@ -43,6 +43,9 @@ const bundle = await rolldown({
     transform(code, id) {
       // Never used, and gone with this. To make them takes 10 ms of every start.
       if (/@sindresorhus[\\/]is[\\/]/.test(id)) code = code.replaceAll('new Intl.ListFormat(', '/* @__PURE__ */ new Intl.ListFormat(');
+      // AdonisJS asks of every answer whether it is a Response of `fetch`, and to know what that is Node loads all of `fetch`, 15 ms
+      // before the first answer goes out. Such a thing says its name, so only then is it asked.
+      if (/@adonisjs[\\/]http-server[\\/]/.test(id)) code = code.replaceAll('(body instanceof Response)', "(body?.[Symbol.toStringTag] === 'Response' && body instanceof Response)");
       const asks = [...code.matchAll(/\(\/\* @__PURE__ \*\/ __require\(\)\)\("([^"]+)"\)/g)].filter(([, id]) => !known(id));
       return asks.reduce((all, [ask, id], i) => `import asked${i} from '${id}';\n${all.replace(ask, `asked${i}`)}`, code);
     },

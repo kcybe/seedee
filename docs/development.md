@@ -54,6 +54,11 @@ PACKED=../dist/server npm test     # after scripts/bundle-server.sh
 - A package that loads files of its own by their path, or has native code, doesn’t fit into one file. `pack.mjs` stops when something it needs isn’t there, but it can’t see everything, so run the tests like this after adding one.
 - What the server never needs, such as AdonisJS’s command line and drivers for other databases, is left out by name in `pack.mjs`.
 - The first start writes what V8 made of the code into `cache/` in the server’s folder, about 3 MB, and later ones begin with it. It can be deleted at any time. Node doesn’t use one that belongs to other code or is damaged.
+- The app waits for the first answer, so what isn’t needed for it is imported later: `server_controller.ts` knows nothing of songs, and `start_provider.ts` reads what is known of them a moment after the server listens. `pack.mjs` also changes three things in what it packs that would load much of Node for nothing at every start. Each of them is explained there.
+
+## Answers that are kept
+
+The shelf and Replay take long to find and are mostly the same as the last time, so the server keeps the last few in memory (`server/app/services/keeping.ts`). Each is kept with a mark of what it was made from: SQLite’s own count of what this server wrote and what another program did, and for the shelf also a count of what changed in the music folder. Another mark, and the answer is made anew, so nobody who writes something has to remember what depends on it. The number of the account is part of what an answer is known by. Something new that such an answer is made from, and that is in neither of the two, has to go into the mark.
 
 ## Releases
 
