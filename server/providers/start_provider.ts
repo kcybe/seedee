@@ -19,6 +19,10 @@ export default class StartProvider {
     }, () => db.manager.closeAll())
   }
 
+  async shutdown() {
+    if (this.app.getEnvironment() === 'web') (await import('#services/music')).keepRooms()
+  }
+
   async ready() {
     if (this.app.getEnvironment() !== 'web') return
     const { default: env } = await import('#start/env')

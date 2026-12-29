@@ -103,14 +103,17 @@ const asSong = (r: Row): Disc & Heard => ({ ...named(r), pick: { id: r.song, tit
 /** How long somebody listened to each disc on their shelf, ever, by what it is called there. What they heard of a record under
  * another id, such as their own files of it, counts for the disc with the same name. A disc they never played isn't in it. */
 export async function heardOn(userId: number, shelf: Album[]): Promise<Record<string, number>> {
-  const rows = await all<{ disc: string; title: string; artist: string; ms: number }>('select p.disc, p.album as title, p.artist, t.ms from (select max(id) as last, sum(heard) as ms from plays where user_id = ? and disc is not null group by disc) t join plays p on p.id = t.last', [userId])
-  const there = new Set(shelf.map(idOf)), heard: Record<string, number> = {}
-  let named: Map<string, string> | undefined // only when they played one that isn't there
-  for (const { ms, ...d } of rows) {
-    const id = there.has(d.disc) ? d.disc : namesOf(d).map((n) => (named ??= new Map(shelf.flatMap((a) => (isWritten(a) ? [] : namesOf(a).map((n) => [n, idOf(a)] as const))))).get(n)).find(Boolean)
-    if (id) heard[id] = (heard[id] ?? 0) + ms
+  const rows = await all<{ disc: string; ms: number }>('select disc, sum(heard) as ms from plays where user_id = ? and disc is not null group by disc', [userId])
+  const there = new Set(shelf.map(idOf)), others = rows.filter((r) => !there.has(r.disc)), heard = new Map(rows.filter((r) => there.has(r.disc)).map((r) => [r.disc, r.ms]))
+  if (others.length) {
+    const named = new Map(shelf.flatMap((a) => (isWritten(a) ? [] : namesOf(a).map((n) => [n, idOf(a)] as const)))), ms = new Map(others.map((r) => [r.disc, r.ms]))
+    // of the plays of each the last one says what it is called
+    for (const d of await all<{ disc: string; title: string; artist: string }>('select p.disc, p.album as title, p.artist from json_each(?) j join plays p on p.id = (select max(id) from plays where user_id = ? and disc = j.value)', [JSON.stringify([...ms.keys()]), userId])) {
+      const id = namesOf(d).map((n) => named.get(n)).find(Boolean)
+      if (id) heard.set(id, (heard.get(id) ?? 0) + ms.get(d.disc)!)
+    }
   }
-  return heard
+  return Object.fromEntries(heard)
 }
 
 // ---------- Replay ----------

@@ -20,7 +20,7 @@ export async function shelfOf(userId: number): Promise<Omit<NonNullable<Home['ow
   const rows: { disc: string; at: number; favorite_at: number | null; body: string | null }[] = await db.from('collection').leftJoin('records', 'records.id', 'collection.disc')
     .where('collection.user_id', userId).orderBy('collection.at').select('collection.disc', 'collection.at', 'collection.favorite_at', 'records.body')
   // a record from the music folder may have got more songs since
-  const added = await Promise.all(rows.filter((r) => r.body).map(async (r) => ({ ...(await ownRecord(r.disc) ?? JSON.parse(r.body!) as Album), at: r.at })))
+  const added = await Promise.all(rows.filter((r) => r.body).map(async (r) => ({ ...(await ownRecord(r.disc, () => (JSON.parse(r.body!) as Album).room) ?? JSON.parse(r.body!) as Album), at: r.at })))
   return { starters: rows.filter((r) => isStarter(r.disc)).map((r) => r.disc), added, favourites: rows.filter((r) => r.favorite_at !== null).map((r) => r.disc) }
 }
 /** The same discs in one list, the starter disc in full too. */

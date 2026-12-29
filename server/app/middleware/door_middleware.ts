@@ -1,5 +1,5 @@
 import { promisify } from 'node:util'
-import { gzip } from 'node:zlib'
+import { brotliCompress, constants, gzip, zstdCompress } from 'node:zlib'
 import type { HttpContext } from '@adonisjs/core/http'
 import type { NextFn } from '@adonisjs/core/types/http'
 import { mayAsk } from '#config/cors'
@@ -7,7 +7,14 @@ import env from '#start/env'
 import { fail } from '#services/errors'
 
 const THIS_COMPUTER = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/
-const packed = promisify(gzip), SMALL = 2000
+const SMALL = 2000
+// Higher levels take longer and save next to nothing. Browsers take the first two over https alone.
+const PACKED = {
+  zstd: (b: Buffer) => promisify(zstdCompress)(b, { params: { [constants.ZSTD_c_compressionLevel]: 1 } }),
+  br: (b: Buffer) => promisify(brotliCompress)(b, { params: { [constants.BROTLI_PARAM_QUALITY]: 1, [constants.BROTLI_PARAM_SIZE_HINT]: b.length } }),
+  gzip: (b: Buffer) => promisify(gzip)(b, { level: 1 }),
+}
+const WAYS = Object.keys(PACKED) as (keyof typeof PACKED)[]
 
 // CORS keeps other websites from reading an answer, not from asking. A page somebody happens to have
 // open has no business with the server on their computer, so it is turned away before anything runs.
@@ -35,11 +42,12 @@ export default class DoorMiddleware {
   // Songs and pictures are packed already, and are no JSON.
   async #pack({ request, response }: HttpContext) {
     const [body] = response.content ?? [], near = THIS_COMPUTER.test(request.header('host') ?? '') && !request.header('x-forwarded-for')
-    if (near || !body || Buffer.isBuffer(body) || !(typeof body === 'object' || String(response.getHeader('content-type')).includes('json'))) return
-    const text = typeof body === 'string' ? body : JSON.stringify(body)
-    if (text.length < SMALL) return
+    if (near || !body || !(String(response.getHeader('content-type')).includes('json') || (typeof body === 'object' && !Buffer.isBuffer(body)))) return
+    const whole = Buffer.isBuffer(body) ? body : Buffer.from(typeof body === 'string' ? body : JSON.stringify(body))
+    if (whole.length < SMALL) return
     response.vary('accept-encoding')
-    if (!request.encoding(['gzip'])) return
-    response.header('content-type', 'application/json; charset=utf-8').header('content-encoding', 'gzip').send(await packed(text, { level: 1 })) // higher levels take longer and save next to nothing
+    const way = WAYS.find((w) => request.encoding([w]))
+    if (!way) return
+    response.header('content-type', 'application/json; charset=utf-8').header('content-encoding', way).send(await PACKED[way](whole))
   }
 }

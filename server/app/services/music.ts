@@ -1,7 +1,7 @@
 // The music folder: songs people have as files. It is kept as Artist/Album (Year)/01 Song.mp3, and files
 // put there by hand are found too, wherever they are. A song that is here is played from here, also when
 // the disc on the shelf came from the store. Songs of mixes are in a folder of their own, by who sings them.
-import { createHash, randomUUID } from 'node:crypto'
+import { hash as digest, randomUUID } from 'node:crypto'
 import { createWriteStream } from 'node:fs'
 import fs from 'node:fs/promises'
 import path from 'node:path'
@@ -14,6 +14,7 @@ import env from '#start/env'
 import type { Album, Disc, Loudness, Track } from '../types.ts'
 import { fail } from './errors.ts'
 import { VIDEO_ID } from './ids.js'
+import { databaseNow, keeping } from './keeping.ts'
 import { bare, core, fold, keyFor, lead, words } from './names.js'
 import { NEUTRAL, roomColor } from './palette.js'
 import { keptPicture } from './pictures.ts'
@@ -34,7 +35,7 @@ interface Song { title: string; artist: string; by: string; album: string; year:
 interface File extends Song { id: string; path: string; stamp: string }
 interface Own { id: string; key: string; files: File[] }
 
-const hash = (s: string) => createHash('sha256').update(s).digest('hex').slice(0, 16)
+const hash = (s: string) => digest('sha256', s).slice(0, 16)
 const kind = (file: string) => path.extname(file).toLowerCase()
 /** The kind of file to keep a stream as, by the content type it has. */
 export const kindOf = (type: string | null) => { const t = type?.split(';')[0].trim().toLowerCase() ?? ''; return FILMS[t] ?? BEST.find((k) => TYPES[k] === t) }
@@ -53,7 +54,8 @@ const tidyName = (s: string) => {
 const held = remembered((s) => bare(tidyName(s)).slice(0, 60))
 const name = remembered((title) => held(core(title)))
 const orMark = (s: string) => (tidyName(s) === '_' ? '_' : s) // of a record called "?" only its year would be left
-const recordKey = (s: Song) => `${fold(s.artist)}|${fold(s.album)}` // what its id is made from
+const folded = remembered(fold) // every song of a record says the same two names
+const recordKey = (s: Song) => `${folded(s.artist)}|${folded(s.album)}` // what its id is made from
 const recordName = (artist: string, title: string) => `${held(artist)}|${held(title)}`
 const songName = (by: string, title: string) => `${held(lead(tidyName(by)))}|${name(tidyName(title))}` // cut like a file's first, or one that is cut within its "(feat. …)" would be another
 // A record by several artists goes by all of them, and by the first.
@@ -88,17 +90,27 @@ async function read(file: string, called: string): Promise<Song> {
 
 // ---------- what is there ----------
 const files = new Map<string, File>(), records = new Map<string, Own>()
-let byName = new Map<string, Own[]>(), byEdition = new Map<string, Own[]>() // the same records, to look them up
-let bySong = new Map<string, File[]>() // every song, by who plays it
 const byId = new Map<string, Own>(), byFile = new Map<string, File>()
+// The same records by their name, with and without its edition, and every song by who plays it. The shelf does without, so they are made when somebody first looks for one.
+let names: { records: Map<string, Own[]>; editions: Map<string, Own[]>; songs: Map<string, File[]> } | null = null
+const byName = () => (names ??= {
+  records: Map.groupBy(records.values(), ({ files: [f] }) => recordName(f.artist, f.album)),
+  editions: Map.groupBy(records.values(), ({ files: [f] }) => keyFor(f.artist, f.album)),
+  songs: Map.groupBy([...records.values()].flatMap((r) => r.files).concat([...files.values()].filter((f) => fromMix(f.path))), (f) => songName(f.by, f.title)),
+})
+let arranged = 0, colours = 0
+/** Is another one after anything has changed of what the shelf shows from here. */
+export const folderNow = () => `${arranged} ${colours}`
 const entry = (at: string, stamp: string, s: Song): File => ({ ...s, path: at, stamp, id: `f-${hash([recordKey(s), s.side, s.no, name(s.title)].join('|'))}` })
 for (const r of knownSongs()) files.set(r.path as string, entry(r.path as string, r.stamp as string, JSON.parse(r.body as string) as Song))
+const asBefore = new WeakSet(files.values()) // those that haven’t changed since the server started, as far as it knows
 arrange()
 
 function arrange() {
   for (const m of [records, byId, byFile]) m.clear()
-  const { mixes = [], own = [] } = Object.groupBy(files.values(), (f) => (fromMix(f.path) ? 'mixes' : 'own'))
-  for (const f of own.sort((a, b) => BEST.indexOf(kind(a.path)) - BEST.indexOf(kind(b.path)) || (a.path < b.path ? -1 : 1))) {
+  names = null; arranged++
+  const own = [...files.values()].filter((f) => !fromMix(f.path)), rank = new Map(own.map((f) => [f, BEST.indexOf(kind(f.path))]))
+  for (const f of own.sort((a, b) => rank.get(a)! - rank.get(b)! || (a.path < b.path ? -1 : 1))) {
     const key = recordKey(f), r = records.get(key) ?? { id: `own:${hash(key)}`, key, files: [] }
     if (!r.files.some((o) => o.id === f.id)) r.files.push(f)
     records.set(key, r)
@@ -108,9 +120,6 @@ function arrange() {
     byId.set(r.id, r)
     for (const f of r.files) byFile.set(f.id, f)
   }
-  byName = Map.groupBy(records.values(), ({ files: [f] }) => recordName(f.artist, f.album))
-  byEdition = Map.groupBy(records.values(), ({ files: [f] }) => keyFor(f.artist, f.album))
-  bySong = Map.groupBy([...records.values()].flatMap((r) => r.files).concat(mixes), (f) => songName(f.by, f.title))
 }
 type Said = [path: string, stamp: string, body: Song]
 const said = ({ id: _, path: at, stamp, ...song }: File): Said => [at, stamp, song]
@@ -136,7 +145,7 @@ async function look() {
   const there = await fs.readdir(DIR, { recursive: true, withFileTypes: true }).catch((e) => { if (e.code === 'ENOENT') return []; throw e })
   const now = new Set(there.filter((f) => f.isFile() && !f.name.startsWith('.') && kind(f.name) in TYPES).map((f) => path.relative(DIR, path.join(f.parentPath, f.name)))), todo = [...now]
   let changed = false
-  const fresh: File[] = []
+  const fresh: File[] = [], repaint: File[] = []
   for (const at of had) if (!now.has(at)) { files.delete(at); dropSong(at); changed = true }
   await Promise.all(Array.from({ length: 6 }, async () => {
     for (let at = todo.pop(); at; at = todo.pop()) try {
@@ -144,6 +153,7 @@ async function look() {
       if (had?.stamp !== stamp) {
         const f = entry(at, stamp, await read(path.join(DIR, at), at))
         files.set(at, f); changed = true
+        if (had?.room) repaint.push(f)
         if (fresh.push(f) >= 100) keepAll(fresh)
       }
       else if (had.loud === undefined) await askLoudness(had)
@@ -151,6 +161,7 @@ async function look() {
   }))
   if (fresh.length) keepAll(fresh)
   if (changed) arrange()
+  repaint.forEach(paintLater)
   looked = Date.now()
 }
 /** Look at the folder again, unless that was done in the last `age` milliseconds. */
@@ -160,9 +171,9 @@ export const refresh = async (age = 0) => { if (Date.now() - looked > age) await
 const disc = (r: Own): Disc => ({ id: r.id, title: r.files[0].album, artist: r.files[0].artist, lead: { name: r.files[0].artist }, year: r.files.find((f) => f.year)?.year ?? null, kind: 'Album', art: r.files.some((f) => f.cover) ? r.id : null })
 // The files that are from a record in the store: by its full name, or without "(Deluxe Edition)" if that leaves one record.
 function filesOf(d: Disc): File[] {
-  const same = new Set(namesOf(d).flatMap((n) => byName.get(n) ?? []))
+  const same = new Set(namesOf(d).flatMap((n) => byName().records.get(n) ?? []))
   if (same.size) return [...same].flatMap((r) => r.files)
-  const like = byEdition.get(keyFor(d.lead?.name ?? d.artist, d.title)) ?? []
+  const like = byName().editions.get(keyFor(d.lead?.name ?? d.artist, d.title)) ?? []
   return like.length === 1 ? like[0].files : []
 }
 export const ownDiscs = (): Disc[] => [...records.values()].map(disc)
@@ -183,31 +194,53 @@ export function filesFor(album: Album): (File | undefined)[] {
 
 // A song on a mix was saved for some mix, or is here with a record. Its length tells the recordings of it apart.
 const SPARE = 5000, off = (a: { ms: number }, b: { ms: number }) => Math.abs(a.ms - b.ms)
-const fileOf = (t: Track): File | undefined => bySong.get(songName(t.by ?? '', t.title))?.filter((f) => !t.ms || off(f, t) < SPARE).sort((a, b) => off(a, t) - off(b, t))[0]
+const fileOf = (t: Track): File | undefined => byName().songs.get(songName(t.by ?? '', t.title))?.filter((f) => !t.ms || off(f, t) < SPARE).sort((a, b) => off(a, t) - off(b, t))[0]
 
-export async function ownRecord(id: string): Promise<Album | null> {
+/** `told` gives the colour that was found for it when it went on a shelf. Where the colour of the cover was never written down with
+ * the file, as by an older version, that one will do until it is: the shelf doesn't wait for hundreds of covers to be read. */
+export async function ownRecord(id: string, told?: () => string | undefined): Promise<Album | null> {
   const r = byId.get(id)
   if (!r) return null
   const tracks = r.files.map((f): Track => ({ title: f.title, ms: f.ms, yt: [f.id], ...(f.by !== f.artist && fold(f.by) !== fold(f.artist) && { by: f.by }) }))
-  return { ...disc(r), link: '', tracks, room: await roomOf(r) }
+  return { ...disc(r), link: '', tracks, room: await roomOf(r, told) }
 }
 // The colour is kept with what else is known of the file, so it goes when the file changes. (Should palette.js ever give
 // others, it needs another name there.) A picture that can't be read is remembered as that until the next start.
-const rooms = new WeakMap<File, Promise<string>>(), painted: File[] = []
-async function roomOf(r: Own) {
+const painting = new WeakMap<File, Promise<string>>(), queued = new WeakSet<File>(), painted: File[] = []
+/** Writes down the colours that were found and aren't yet. They wait for each other a moment, which a server that stops doesn't. */
+export const keepRooms = () => { if (painted.length) keepAll(painted) }
+function paint(f: File) {
+  if (!painting.has(f)) painting.set(f, pictureIn(f, 24).then((b) => {
+    f.room = roomColor(new Uint8Array(b)); colours++
+    if (painted.push(f) === 1) setTimeout(keepRooms, 500).unref() // a whole shelf is asked for at once, and nobody should wait for the disk
+    return f.room
+  }).catch(() => NEUTRAL))
+  return painting.get(f)!
+}
+// One after the other, so that covers and songs that somebody waits for come first.
+let behind: Promise<unknown> = Promise.resolve()
+function paintLater(f: File) { if (!queued.has(f)) { queued.add(f); behind = behind.then(() => paint(f)) } }
+async function roomOf(r: Own, told?: () => string | undefined) {
   const f = r.files.find((x) => x.cover)
   if (!f) return NEUTRAL
   if (f.room) return f.room
-  if (!rooms.has(f)) rooms.set(f, pictureIn(f, 24).then((b) => {
-    f.room = roomColor(new Uint8Array(b))
-    if (painted.push(f) === 1) setTimeout(keepAll, 500, painted).unref() // a whole shelf is asked for at once, and nobody should wait for the disk
-    return f.room
-  }).catch(() => NEUTRAL))
-  return rooms.get(f)!
+  const was = asBefore.has(f) ? told?.() : undefined
+  if (!was) return paint(f)
+  paintLater(f)
+  return was
+}
+// Most covers are no larger than what we make of them. Such a one is given as it is, which is quicker, and better than a copy of a copy.
+// Not one that is turned, has colours of its own or carries anything else along, nor one that is heavy for its size.
+const HEAVY = 300_000
+async function fitsAsItIs(b: Uint8Array, px: number) {
+  if (b.length > HEAVY) return false
+  const m = await sharp(b).metadata()
+  return m.format === 'jpeg' && m.width <= px && m.height <= px && m.space === 'srgb' && !m.exif && !m.icc && !m.xmp && !m.iptc
 }
 async function pictureIn(f: File, px: number) {
   const picture = selectCover((await parseFile(path.join(DIR, f.path))).common.picture)
   if (!picture) throw fail(404, 'No picture')
+  if (px > 100 && await fitsAsItIs(picture.data, px)) return Buffer.from(picture.data)
   return sharp(picture.data).rotate().resize(px, px, { fit: 'inside', withoutEnlargement: px > 100 }).flatten({ background: '#fff' }).jpeg({ quality: 88 }).toBuffer()
 }
 /** The picture inside one of the files of a record. It is kept by when the file last changed in any way, so another one is made
@@ -238,14 +271,30 @@ async function songsFor(ids: string[]): Promise<Map<string, File>> {
   void refresh(60_000).catch(() => {})
   const found = new Map(ids.flatMap((id) => { const f = byFile.get(id); return f ? [[id, f] as const] : [] })), left = files.size ? ids.filter((id) => !found.has(id) && VIDEO_ID.test(id)) : []
   if (!left.length) return found
-  // The database finds one id in the records quickly, but for each of a whole disc it would go through all of them again.
-  const pattern = new RegExp(`"(?:${left.join('|')})"`), rows: { body: string }[] = await (left.length > 1 ? db.from('records').select('body') : db.from('records').select('body').whereRaw('instr(body, ?) > 0', [`"${left[0]}"`]))
-  const albums = [...starter, ...rows.filter((r) => pattern.test(r.body)).map((r) => JSON.parse(r.body) as Album)]
-  for (const id of left) for (const a of albums) {
-    const n = a.tracks.findIndex((t) => t.yt.includes(id)), f = n < 0 ? undefined : filesFor(a)[n]
-    if (f) { found.set(id, f); break }
-  }
+  const uploads = await byUpload()
+  for (const id of left) { const f = uploads.get(id); if (f) found.set(id, f) }
   return found
+}
+// The files that play for uploads on YouTube, which only the records that somebody has can tell. Going through all of them for each
+// song would take longer than the rest of the answer. Whatever changes one of them says when, so they are as they were if there
+// are as many and none is newer; what else is written, like every play, doesn't count.
+let uploads = { mark: '', known: '' }
+const kept = keeping<Map<string, File>>(1)
+async function byUpload(): Promise<Map<string, File>> {
+  const mark = `${await databaseNow()} ${arranged}`
+  if (uploads.mark !== mark) {
+    const [r] = await db.rawQuery(`select count(*) || ' ' || max(at) || ' ' || sum(at) || ' ' || sum(length(body)) as mark from records`) as { mark: string | null }[]
+    uploads = { mark, known: `${r.mark} ${arranged}` }
+  }
+  return kept('', uploads.known, async () => {
+    const rows: { body: string }[] = await db.from('records').select('body'), by = new Map<string, File>()
+    for (const a of [...starter, ...rows.map((r) => JSON.parse(r.body) as Album)]) {
+      if (a.kind !== 'Mix' && !filesOf(a).length) continue
+      const there = filesFor(a), seen = new Set<string>()
+      a.tracks.forEach((t, n) => { for (const id of t.yt) if (!seen.has(id)) { seen.add(id); if (there[n] && !by.has(id)) by.set(id, there[n]) } })
+    }
+    return by
+  })
 }
 
 // ---------- taking in a file ----------
