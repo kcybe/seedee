@@ -70,7 +70,7 @@ interface Tiles { discs: Disc[]; sub: Sub; each?(d: Disc, i: number): ReactNode;
 export function Grid({ discs, sub, owned = false, aside = false, each, of = (disc) => ({ disc, paged: true }), go: way }: Tiles & { owned?: boolean; aside?: boolean; go?: Ref<(id: string) => void> }) {
   const { go, list, many, beside, tall, near } = useNear(useMemo(() => discs.map(idOf), [discs]));
   useImperativeHandle(way, () => go, [go]); useEffect(() => { if (owned) void refreshDownloads(); }, [owned]);
-  const tile = (d: Disc, i: number) => { const Its = owned ? Own : Found, at = { 'data-key': idOf(d), ...(many && { 'aria-posinset': i + 1, 'aria-setsize': discs.length }) }; return each ? <li key={idOf(d)} ref={menuOf(of(d, i))} {...at}>{each(d, i)}{!aside && <More of={of(d, i)} mouse />}</li> : <Its key={idOf(d)} disc={d} sub={sub} {...at} />; };
+  const tile = (d: Disc, i: number) => { const Its = owned ? Own : Found, at = { 'data-key': idOf(d), ...(many && { 'aria-posinset': i + 1, 'aria-setsize': discs.length }) }; return each ? <li key={idOf(d)} ref={menuOf(of(d, i))} {...at}>{each(d, i)}</li> : <Its key={idOf(d)} disc={d} sub={sub} {...at} />; };
   // Of hundreds only those near the window are there (lib/near.ts), and each row of the others is one line with their names. Until it is known how many stand in a row, a few will do.
   const names = useMemo(() => Array.from({ length: many && beside ? Math.ceil(discs.length / beside) : 0 }, (_, r) => <li key={r} className="afar" role="presentation">{discs.slice(r * beside, (r + 1) * beside).map((d) => `${d.title}, ${line(sub(d))}`).join('. ')}</li>), [discs, sub, many, beside]);
   const rows = names.map((name, r) => near(r) ? discs.slice(r * beside, (r + 1) * beside).map((d, i) => tile(d, r * beside + i)) : name).flat();
@@ -79,10 +79,10 @@ export function Grid({ discs, sub, owned = false, aside = false, each, of = (dis
 // One that may not be in the collection. `fresh`: it was put there just now, and until the pointer or the focus comes to it anew its button says that this worked, and not yet that it can go again.
 const Found = memo(function Found({ disc, sub, ...at }: { disc: Disc; sub: Sub }) {
   const own = useOwn((all) => !!all.find(disc)), [fresh, setFresh] = useState(false), anew = () => { if (own) setFresh(false); };
-  return <li className="adds" ref={menuOf({ disc, paged: true })} {...at} onPointerEnter={anew} onFocus={anew}><Tile disc={disc} sub={sub} own={own} /><AddButton disc={disc} own={own} fresh={fresh} pressed={() => setFresh(!own)} /><More of={{ disc, paged: true }} mouse /></li>;
+  return <li className="adds" ref={menuOf({ disc, paged: true })} {...at} onPointerEnter={anew} onFocus={anew}><Tile disc={disc} sub={sub} own={own} /><AddButton disc={disc} own={own} fresh={fresh} pressed={() => setFresh(!own)} /></li>;
 });
 // There can be hundreds, so each is drawn again only when something about it is another. What it says itself can be written over (`edits`).
-const Own = memo(function Own({ disc, sub, ...at }: { disc: Disc; sub: Sub }) { useOwn((own) => own.edits); return <li ref={menuOf({ disc, paged: true })} {...at}><OwnTile disc={disc} sub={sub} /><PlayButton disc={disc} /><More of={{ disc, paged: true }} mouse /></li>; });
+const Own = memo(function Own({ disc, sub, ...at }: { disc: Disc; sub: Sub }) { useOwn((own) => own.edits); return <li ref={menuOf({ disc, paged: true })} {...at}><OwnTile disc={disc} sub={sub} /><PlayButton disc={disc} /></li>; });
 export function OwnTile({ disc, sub, to = albumLink(disc) }: { disc: Disc; sub: Sub; to?: LinkProps & Pick<React.ComponentProps<'a'>, 'onClick' | 'title'> }) {
   const note = useNote(disc), loved = useOwn((own) => own.isFavourite(disc));
   return <Link className="tile" data-away={useAway(disc) || undefined} {...to}><Jewel disc={disc} /><strong className={loved ? 'with' : undefined}>{loved ? <><span>{disc.title}</span><i role="img" aria-label="Favourite"><Shape /></i></> : disc.title}</strong><span><Mark disc={disc} />{note || line(sub(disc))}</span></Link>;

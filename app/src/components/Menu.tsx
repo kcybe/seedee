@@ -12,16 +12,16 @@ import { isLovedDisc, isWritten } from '../../../server/app/services/cd.js';
 import { wanted } from './Burn';
 import { albumLink } from './discs';
 import { songRadio } from './discovery';
-import { asked, listen, nameOf, type Thing } from './More';
+import { MoreOnTile, asked, listen, nameOf, type Thing } from './More';
+import { usePages } from './pages';
 import { Pop } from './Pop';
 import { led } from './Recent';
-import { usePages } from './Shelf';
 
 /** One for the whole app, made when it is asked for. */
 export function Menu() {
   const { what, n } = useLive(asked);
   useEffect(listen, []);
-  return what && <Entries key={n} of={what} />;
+  return <><MoreOnTile />{what && <Entries key={n} of={what} />}</>;
 }
 
 type Entry = [name: string, job: (keys: boolean) => unknown] | false | null | undefined;

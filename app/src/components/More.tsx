@@ -1,6 +1,8 @@
 // What the one menu of discs and songs is asked for with: a right click, a long press, Shift F10 or the Menu key, and the three dots. What is in it is in Menu.tsx. Nothing here belongs
 // to a tile or a row but the note of what it shows: the page is listened to as a whole, as there can be hundreds of them.
+import { createPortal } from 'react-dom';
 import { covered } from '~/lib/home';
+import { Live, useLive } from '~/lib/live';
 import { cd } from '~/lib/player';
 import type { Album, Disc, Track } from '~/lib/types';
 import { Dots } from './icons';
@@ -22,8 +24,14 @@ export const menuOf = (thing: Thing) => (el: Element | null) => { if (el) things
 export function menuOn(el: Element, find: Find) { grounds.set(el, find); return () => { grounds.delete(el); }; }
 
 const open = (what: Thing, at: HTMLElement, where: Spot | undefined, keys: boolean) => asked.set({ what, at, where, n: asked.now.n + 1, keys });
-/** The three dots. On a tile (`mouse`) only a mouse finds them, beside *Play*: a finger holds the tile, and what has the keyboard has the menu itself, so that there aren't twice as many buttons to go through. */
-export const More = ({ of, mouse = false }: { of: Thing; mouse?: boolean }) => <button type="button" className="dots" {...(mouse ? { tabIndex: -1, 'aria-hidden': true } : { 'aria-haspopup': 'menu', 'aria-label': `More for ${nameOf(of)}` })} title="More" onClick={(e) => { const b = e.currentTarget; open(of, mouse ? main(b.parentElement!)! : b, b, !e.detail); }}><Dots /></button>;
+const pointed = new Live({ li: null as HTMLElement | null }); // the tile a mouse is on, or was on last
+/** The three dots. */
+export const More = ({ of }: { of: Thing }) => <button type="button" className="dots" aria-haspopup="menu" aria-label={`More for ${nameOf(of)}`} title="More" onClick={(e) => { const b = e.currentTarget; open(of, b, b, !e.detail); }}><Dots /></button>;
+/** Those of the tiles, which are one button for all of them: it is put in the one that a mouse is on, as in each of hundreds it would only make the page slower. A finger holds the tile instead, and what has the keyboard has the menu itself. */
+export function MoreOnTile() {
+  const { li } = useLive(pointed);
+  return li && createPortal(<button type="button" className="dots" tabIndex={-1} aria-hidden title="More" onClick={(e) => { const of = things.get(li), at = main(li); if (of && at) open(of, at, e.currentTarget, false); }}><Dots /></button>, li);
+}
 
 const HOLD = 500, STILL = 8, FINGER = 22; // how long a finger rests on it, how far it may stray meanwhile, and how much of the page it covers
 const WRITTEN = 'input:not([type=range]), textarea, select, [contenteditable]';
@@ -60,6 +68,7 @@ export function listen() {
     const el = e.target as Element, hit = meant(el, e.clientX, e.clientY, FINGER); if (!hit) return;
     press = { x: e.clientX, y: e.clientY, el, hit }; timer = setTimeout(fire, HOLD);
   }, true);
+  on('pointerover', (e) => { if (e.pointerType !== 'mouse') return; const li = (e.target as Element).closest<HTMLElement>('.grid:not(.aside) li'); if (li && things.has(li)) pointed.set({ li }); }, true);
   on('pointermove', (e) => { if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > STILL) cancel(); }, true);
   on('pointerup', () => { cancel(); if (held) setTimeout(() => { held = false; }, 400); }, true);
   on('pointercancel', (e) => { if (e.isTrusted) cancel(); }, true);

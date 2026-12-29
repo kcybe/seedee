@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { suite } from './device.js';
 import { collection, fillUp, until } from './steps.js';
 
-const menu = (a) => a.page.locator('.things'), entries = (a) => menu(a).getByRole('menuitem').allTextContents(), gone = (a) => a.page.locator('.pop').waitFor({ state: 'detached' });
+const menu = (a) => a.page.locator('.things'), entries = (a) => menu(a).getByRole('menuitem').allTextContents(), gone = (a) => a.page.waitForFunction(() => !document.querySelector('.pop'));
 const pick = (a, name) => menu(a).getByRole('menuitem', { name, exact: true }).click(), focused = (a) => a.page.evaluate(() => { const e = document.activeElement; return e.id || e.getAttribute('aria-label') || e.querySelector('strong')?.textContent || e.textContent; });
 const middle = async (it) => { await it.evaluate((e) => e.scrollIntoView({ block: 'center' })); const { x, y, width, height } = await it.boundingBox(); return [x + width / 2, y + height / 2]; };
 /** A phone: nothing on it can be pointed at. Gives what a finger does. */
@@ -75,7 +75,7 @@ suite('the menu', (it) => [
     await finger.hold(await middle(song.locator('a'))); await menu(a).waitFor(); assert.ok((await entries(a)).includes('Put on a disc…')); assert.equal(new URL(page.url()).pathname, '/search');
     await finger.tap([5, 5]); await gone(a); assert.equal(new URL(page.url()).pathname, '/search', 'beside it a finger only shuts it');
     // the tile of a disc one has: its button is on the cover, and the name has all of the width
-    await page.goto(new URL('/collection', page.url()).href); await tile.waitFor(); const it = await page.locator('.grid li', { hasText: 'OK Computer' }).evaluate((li) => { const b = li.querySelector('.play').getBoundingClientRect(), c = li.querySelector('.case').getBoundingClientRect(), t = li.querySelector('strong'); return [b.bottom <= c.bottom && b.right <= c.right && b.left > c.left, getComputedStyle(li.querySelector('.play')).opacity, getComputedStyle(t).paddingRight, li.querySelector('.dots').checkVisibility()]; }); assert.deepEqual(it, [true, '1', '0px', false]);
+    await page.goto(new URL('/collection', page.url()).href); await tile.waitFor(); const it = await page.locator('.grid li', { hasText: 'OK Computer' }).evaluate((li) => { const b = li.querySelector('.play').getBoundingClientRect(), c = li.querySelector('.case').getBoundingClientRect(), t = li.querySelector('strong'); return [b.bottom <= c.bottom && b.right <= c.right && b.left > c.left, getComputedStyle(li.querySelector('.play')).opacity, getComputedStyle(t).paddingRight, !!li.querySelector('.dots')?.checkVisibility()]; }); assert.deepEqual(it, [true, '1', '0px', false]);
   }),
   it('a finger on the shelf: held on a disc, and not while it pulls the shelf along', async ({ s, on }) => {
     const ada = await s.member('Ada'); for (const id of ['MPREb_okcomp', 'MPREb_damnce']) await collection(s, ada, id); const a = await on({ as: ada }), { page } = a, finger = await phone(a);

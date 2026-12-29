@@ -46,8 +46,8 @@ function CollectionPage() {
         <div className="tools"><AddMusic />
           {shown.length > 1 && <div className="sift"><Glass /><input type="search" ref={field} value={q} placeholder="Filter" aria-label="Filter your discs" autoComplete="off" autoCapitalize="off" spellCheck={false} maxLength={80} enterKeyHint="done" onChange={(e) => sift(e.target.value)} onKeyDown={first} /></div>}
           <View /></div>
+        <p className="sr" role="status">{q.trim() && some.length > 0 && count(some.length, 'disc')}</p>
       </header>
-      <p className="sr" role="status">{q.trim() && some.length > 0 && count(some.length, 'disc')}</p>
       {!shown.length ? <Empty title="Press the heart on a disc you love" text="Your favourites are kept here."><button className="cta" onClick={() => own.see({ show: 'all' })}>Show all discs</button></Empty>
         : !some.length ? <div role="status"><Empty title="No disc like that" text={`Nothing here goes by “${q.trim()}”.`}><button className="cta" onClick={all}>Show all discs</button></Empty></div>
         : <>{!q.trim() && faces}<div onClickCapture={(e) => { const id = (e.target as Element).closest('.tile')?.closest('li')?.dataset.key; left = q.trim() && id ? { page: page(), id } : null; }}><Grid discs={some} sub={sub} owned go={go} /></div></>}

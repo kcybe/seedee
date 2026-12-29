@@ -67,7 +67,7 @@ suite('finding', (it) => [
   }),
   it('a few letters leave the discs of a collection they fit', async (t) => {
     const a = await many(t), { page } = a, { keyboard } = page, field = page.getByRole('searchbox', { name: 'Filter your discs' }), titles = () => page.locator('.grid .tile strong').allTextContents();
-    await field.fill('record 19'); await page.waitForFunction(() => document.querySelectorAll('.grid .tile').length < 20); const some = await titles(); assert.ok(some.length > 5 && some.every((t) => /record 19/.test(t)), `${some}`); assert.ok(await page.locator('.head p').textContent().then((t) => t.startsWith(`${some.length} of 200 discs`))); assert.equal(await page.locator('#page [role=status]').first().textContent(), `${some.length} discs`);
+    await field.fill('record 19'); await page.waitForFunction(() => document.querySelectorAll('.grid .tile').length < 20); const some = await titles(); assert.ok(some.length > 5 && some.every((t) => /record 19/.test(t)), `${some}`); assert.ok(await page.locator('.head p').first().textContent().then((t) => t.startsWith(`${some.length} of 200 discs`))); assert.equal(await page.locator('#page [role=status]').first().textContent(), `${some.length} discs`);
     const order = await page.evaluate(() => __cd.collection.shown.map((d) => d.title)); assert.deepEqual(some, order.filter((t) => some.includes(t)), 'they stand as they did'); assert.equal(await page.locator('.faces').count(), 0);
     await field.press('ArrowDown'); assert.equal(await on(a), some[0]);
     // out of it first, and then off the page

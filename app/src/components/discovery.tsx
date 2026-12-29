@@ -12,7 +12,7 @@ import type { Album, Disc, Track } from '~/lib/types';
 import { useCollection, useDiscs, useUser } from '~/lib/use';
 import { Job, Jewel, Picture, PlayButton, Section, albumLink } from './discs';
 import { Radio } from './icons';
-import { More, menuOf } from './More';
+import { menuOf } from './More';
 import './discovery.css';
 
 // The cover of a mix is drawn, the same way as on the shelf.
@@ -42,7 +42,7 @@ export function MadeForYou({ mixes }: { mixes: Mixes }) {
       {found instanceof Error
         ? <p className="mixes sorry">Your mixes didn’t load. <button className="text-btn" type="button" onClick={() => { setFound(null); ask(findMixes()); }}>Try again</button></p>
         : <ul className={found ? 'grid mixes' : 'grid mixes waiting'} aria-hidden={!found}>
-            {found?.map((m) => <li key={m.id} ref={menuOf({ disc: m, paged: true })}><Link className="tile" {...albumLink(brief(m))}><Jewel disc={m} /><strong>{m.title}</strong><span>{m.artist}</span></Link><PlayButton disc={m} /><More of={{ disc: m, paged: true }} mouse /></li>)
+            {found?.map((m) => <li key={m.id} ref={menuOf({ disc: m, paged: true })}><Link className="tile" {...albumLink(brief(m))}><Jewel disc={m} /><strong>{m.title}</strong><span>{m.artist}</span></Link><PlayButton disc={m} /></li>)
               ?? Array.from({ length: 5 }, (_, i) => <li key={i}><span className="case"><span className="shell" /></span><i /><i /></li>)}
           </ul>}
     </Section>
