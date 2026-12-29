@@ -1,6 +1,6 @@
 /* The question whether Seedee should start in this room (Start.tsx), in the corner across from what plays */
-.offer { grid-column: 3; justify-self: end; display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 18px; border-radius: 28px; background: rgb(24 24 27 / .66); -webkit-backdrop-filter: blur(18px) saturate(1.5); backdrop-filter: blur(18px) saturate(1.5); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .1); color: #fff; animation: swap .5s var(--ease); }
-.offer p { margin-right: 6px; font-weight: 600; } .offer .cta { height: 40px; padding: 0 20px; background: #fff; color: #1d1d1f; } .offer .chip { background: none !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; padding: 0 12px; }
-.lounge > footer > .offer { pointer-events: auto; }
-@media (max-width: 1060px) { .lounge > footer:has(.offer) { grid-template-columns: minmax(0, 1fr) auto; } .offer { grid-column: 2; } }
-@media (max-width: 760px) { .lounge > footer > .offer { grid-area: auto / 1; justify-self: center; } }
+.start-here { grid-column: 3; justify-self: end; display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 18px; border-radius: 28px; background: rgb(24 24 27 / .66); -webkit-backdrop-filter: blur(18px) saturate(1.5); backdrop-filter: blur(18px) saturate(1.5); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .1); color: #fff; animation: swap .5s var(--ease); }
+.start-here p { margin-right: 6px; font-weight: 600; } .start-here .cta { height: 40px; padding: 0 20px; background: #fff; color: #1d1d1f; } .start-here .chip { background: none !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; padding: 0 12px; }
+.lounge > footer > .start-here { pointer-events: auto; }
+@media (max-width: 1060px) { .lounge > footer:has(.start-here) { grid-template-columns: minmax(0, 1fr) auto; } .start-here { grid-column: 2; } }
+@media (max-width: 760px) { .lounge > footer > .start-here { grid-area: auto / 1; justify-self: center; } }

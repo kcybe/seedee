@@ -5,7 +5,7 @@
 .span .cta { margin-left: auto; }
 .total { margin-top: 10px; font-size: clamp(44px, 6.6vw, 84px); font-weight: 600; letter-spacing: -.045em; line-height: 1; }
 .than { margin-top: 12px; color: var(--soft); font-size: 17px; }
-.none { padding: 10vh 0; color: var(--soft); font-size: 20px; }
+.replay .none { padding: 10vh 0; color: var(--soft); font-size: 20px; }
 .face small { display: block; margin-top: 2px; font-weight: 500; font-size: 14px; color: var(--soft); }
 @media (min-width: 761px) { .replay .grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 

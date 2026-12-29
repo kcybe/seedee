@@ -35,7 +35,7 @@ export function Offer({ of }: { of: Profile }) {
   useEffect(() => { if (shown) try { localStorage.setItem(NAME, '1'); } catch { /* then it isn't shown at all */ } }, [shown]);
   if (!shown) return null;
   return (
-    <div className="offer" role="group" aria-label="Start in your room">
+    <div className="start-here" role="group" aria-label="Start in your room">
       <p>Start Seedee in this room?</p>
       <Job className="cta" job={async () => { if (await choose(router, true)) say('Seedee starts in your room now. The settings can change that.'); }}>Yes</Job><Job className="chip" job={() => prefer({ startInRoom: false })}>No thanks</Job>
     </div>
