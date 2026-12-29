@@ -209,6 +209,8 @@ test('what hangs where a window comes makes way for it, all of it, and nothing e
   }
   assert.ok(moved > 300 && other > 5 && none > 0, `${moved} made way, ${other} to another wall, ${none} times there was no place`);
   const room = empty({ windows: [], ledge: ids.slice(0, 9) }), q = { is: 'sash', side: 'back', at: [...shelfOf(room).at], size: [8, 14] }; q.at[1] = 13; room.windows.push(q); const [[shelf, to]] = makeWay(room, q); assert.equal(room.shelf, null); assert.ok(!shelf.is); carry(room, shelf, to); assert.deepEqual(room.shelf, shelfOf(room)); assert.equal(firstTrouble(room), null, 'the records too');
+  // Under the top of the sideboard is a place as well, and the nearest one if there is no more over the window.
+  const boho = readRoom(begin('boho', ids)), high = { is: 'plain', side: 'back', at: [5.8, 12.75], size: [10, 15.4] }; boho.windows = [high]; const all = makeWay(boho, high); assert.ok(all.some(([t]) => !t.is), 'the records are in its way'); for (const [t, { at }] of all) assert.ok(at[1] >= Math.min(t.at[1], PIECES.sideboard.top), `${t.is ?? 'the records'} at ${at}`);
 });
 test('a window, a thing on a wall and the records are asked and moved like anything else', () => {
   const room = empty({ windows: [{ is: 'round', side: 'left', at: [10, 12], size: [7, 7] }], ledge: ids.slice(0, 9) }), [glass] = room.windows; into(room, hung('poster', 'back', [24, 14])); const [poster] = room.things;
