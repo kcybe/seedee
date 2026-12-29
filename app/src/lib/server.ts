@@ -179,7 +179,8 @@ export function askAhead(place: string, address: string) {
 async function askedAhead(): Promise<Home | null> {
   const { ahead } = early; delete early.ahead; if (!ahead || ahead.address !== server.address || ahead.token !== pass?.token || !link.now.up) return null;
   const slow = setTimeout(look, SLOW), gone = new Promise<null>((ok) => away.signal.addEventListener('abort', () => ok(null), { once: true }));
-  const r = await Promise.race([ahead.answer, gone]); clearTimeout(slow); const home = r?.ok ? await r.text().then(open).catch(() => null) as Home | null : null;
+  const whole = ahead.answer.then((r) => (r?.ok ? r.text().then(open) as Promise<Home> : null)).catch(() => null); // it can also go silent in the middle
+  const home = await Promise.race([whole, gone]); clearTimeout(slow);
   return ahead.token === pass?.token ? home : null; // or somebody else was signed in meanwhile
 }
 // If the connection drops, what we knew stays; it is also there the next time the app opens without a server.
@@ -216,7 +217,7 @@ export async function roomChanged(room: Room) { if (last?.home.user && last.home
 export async function getHome(): Promise<Home> {
   const known = async () => { const home = await homeHere(); if (home) last = { place: server.place, key: pass?.key, home }; return home; };
   const home = !link.now.up && await known();
-  if (home) return home;
+  if (home) { delete early.ahead; return home; } // that was asked for the way things are now, and by the next time they may not be
   try {
     const now = await askedAhead() ?? await ask<Home>('/api/home');
     if (!now.user) { await letGo(); if (pass) return getHome(); } // signed out from another device or tab
@@ -231,5 +232,5 @@ export async function getHome(): Promise<Home> {
 /** Whether the app can open at this place without its server, because something is kept here to play. */
 export async function opensAlone(place: string) {
   const known = read().passes[place];
-  return !!known && await homeKept(place, known.key).then((h) => !!h && somethingHere(), () => false);
+  return !!known && await Promise.race([homeKept(place, known.key).then((h) => !!h && somethingHere(), () => false), new Promise<false>((ok) => { setTimeout(ok, 3000, false); })]); // some browsers never say anything about what they keep
 }

@@ -15,4 +15,7 @@ function App() {
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);
 if (isApp) { void attend(); void watchForUpdates(); }
 // The web page opens without its server as well. A browser offers this only over https, and on the computer itself. It fetches all of the app anew for that, so it comes once the room is there.
-if (import.meta.env.PROD && !isApp && 'serviceWorker' in navigator) setTimeout(() => void navigator.serviceWorker.register('/sw.js').catch(() => {}), 4000);
+if (import.meta.env.PROD && !isApp && 'serviceWorker' in navigator) {
+  const offline = () => void navigator.serviceWorker.register('/sw.js').catch(() => {});
+  setTimeout(offline, 4000); addEventListener('visibilitychange', offline, { once: true }); // or somebody leaves before that
+}

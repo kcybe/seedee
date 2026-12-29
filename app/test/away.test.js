@@ -33,6 +33,15 @@ const goesOn = (a) => a.page.waitForFunction(() => __cd.deck.playing && __cd.dec
 const play = async (s, a) => { await a.page.goto(`${home}/album/MPREb_okcomp`); await there(a); await wind(s, a); await press(a, 'Play disc'); await a.view('playing'); };
 
 suite('without the server', (it) => [
+  it('what was asked for ahead isn’t taken for how things are once the app has opened without it', async ({ s, on }) => {
+    const person = await s.member('Ada'), a = await keepOkComputer(s, { person }, on);
+    const b = await on({ as: person, context: a.context, first: `{ const real = window.fetch; window.homes = 0; window.fetch = async (at, ...more) => {
+      const url = String(at?.url ?? at), late = performance.now() > 2500;
+      if (url.endsWith('/api/home')) { if (!homes++) await new Promise((ok) => setTimeout(ok, 1500)); } else if (url.includes('/api/') && !late) throw new TypeError('gone');
+      return real(at, ...more);
+    }; }` });
+    await b.page.waitForFunction(() => homes > 1); await there(b);
+  }),
   it('a page that hangs doesn’t take its server for gone, and one whose timers are slow still gives up in time', async ({ s, on }) => {
     const a = await on({ as: (await somebody(s)).person });
     const answered = () => a.page.evaluate(async () => {
