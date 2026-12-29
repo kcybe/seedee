@@ -8,6 +8,7 @@ export const LEAFLET: Place[] = [
     { keys: ['Space'], does: 'Play or pause' },
     { keys: ['/', 'Ctrl/⌘ K'], does: 'Search' },
     { keys: ['?', 'Ctrl/⌘ /'], does: 'All the keys' },
+    { keys: ['Ctrl/⌘ Z'], does: 'Undo, while it’s offered' },
     { keys: ['Esc'], does: 'One step back' },
   ] },
   { where: 'At the player and on pages', note: 'Not in Discover.', facts: [

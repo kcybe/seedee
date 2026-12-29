@@ -6,6 +6,7 @@ import { startRadio, type RadioFrom } from './discovery';
 import { home } from './home';
 import { canPlay, hasLeft, leaving, whyNot } from './keeping';
 import { kept } from './kept.ts';
+import { keyOf } from './keys';
 import { join, waiting } from './line';
 import { settle } from './listening';
 import { Live } from './live';
@@ -87,30 +88,53 @@ export function say(text: string, act: { name: string; job(): void } | null = nu
 // next has of its own (components/Line.tsx), which lasts longer than its message. In a text the keys belong to that, and in a room that is being furnished to the furniture.
 if (typeof document !== 'undefined') addEventListener('keydown', (e) => {
   const { on, act } = toast.now;
-  if (!on || act?.name !== 'Undo' || e.key.toLowerCase() !== 'z' || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || document.querySelector('.deco') || (e.target as Element).closest?.('input:not([type=range]), textarea, select, [contenteditable]')) return;
+  if (!on || act?.name !== 'Undo' || keyOf(e).toLowerCase() !== 'z' || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || document.querySelector('.deco') || (e.target as Element).closest?.('input:not([type=range]), textarea, select, [contenteditable]')) return;
   e.preventDefault(); e.stopPropagation(); toast.set({ on: false }); act.job();
 }, true);
 
-/** Takes a disc off the shelf. It is off at once, on every device, and for as long as the message is there it can be put back as it was: the server knows what it had. */
-async function takeOff(collection: Collection, d: Album) {
-  const id = idOf(d), { owner } = collection;
-  leaving.add(id);
-  const gone = await collection.remove(d).catch((e) => { hasLeft(id); throw e; });
-  if (!gone) { hasLeft(id); return say(`Removed ${d.title}`); }
-  let busy = false;
+interface Taken { d: Album; gone: number }
+const names = (discs: Album[]) => new Intl.ListFormat('en-GB').format(discs.map((d) => d.title));
+// What one message can put back. A disc that is taken off while it is still there joins the others, and the time begins anew.
+function takenOff(collection: Collection, refresh: () => Promise<void>) {
+  const { owner } = collection, discs = new Map<string, Taken>(); let busy = false;
+  const mine = () => toast.now.on && toast.now.act === act, other = () => toast.now.on && toast.now.act?.name === 'Undo' && !mine();
+  const what = () => (discs.size === 1 ? `Removed ${[...discs.values()][0]!.d.title}` : `Removed ${discs.size} discs`), settled = (id: string) => { discs.delete(id); hasLeft(id); };
   const act = { name: 'Undo', job: async () => {
     if (busy || collection.owner !== owner) return; // whoever is here now has nothing to do with it
     busy = true;
-    try {
-      await collection.back(d, gone); say(`${d.title} is back on your shelf`);
+    const back: Album[] = [], not: Album[] = []; let why = '', lost = false;
+    await Promise.all([...discs].map(([id, { d, gone }]) => collection.back(d, gone).then(() => { back.push(d); settled(id); }, (e: Refused) => { why = e.message; if (e.status === 0) lost = true; else { not.push(d); settled(id); } })));
+    if (lost && collection.owner === owner) { // the answer can be what got lost, and then it is back
+      await refresh().catch(() => {});
+      for (const [id, { d }] of [...discs]) if (collection.discs.some((a) => idOf(a) === id)) { back.push(d); settled(id); }
+    }
+    if (discs.size || not.length) await new Promise<void>((ok) => { const look = () => { if (!other()) { stop(); ok(); } }, stop = toast.follow(look); look(); }); // what went wrong is said, but not in place of another way back
+    if (collection.owner === owner) {
+      if (not.length) say(not.length + back.length + discs.size === 1 ? why : `${names(not)} couldn’t be put back`, discs.size ? act : null);
+      else if (discs.size) say(why, act); // it can be tried again
+      else if (back.length && !other()) say(back.length === 1 ? `${back[0]!.title} is back on your shelf` : `${back.length} discs are back on your shelf`);
       requestAnimationFrame(() => { if (document.activeElement === document.body) (document.querySelector<HTMLElement>('#store[open] #page') ?? document.querySelector<HTMLElement>('#browse'))?.focus({ preventScroll: true }); }); // the button that was pressed is gone
-    } catch (e) { if (collection.owner === owner) say((e as Error).message, (e as Refused).status === 0 ? act : null); } // without an answer it can be tried again
+    }
     busy = false; over();
   } };
-  const over = () => { if (busy || (toast.now.on && toast.now.act === act)) return; stops.forEach((stop) => stop()); hasLeft(id); };
+  const over = () => { if (busy || mine()) return; stops.forEach((stop) => stop()); [...discs.keys()].forEach(settled); };
+  // One that is added again is there anew, so this has nothing more to do with it. What is here of it stays until that is done.
+  const added = (e: Event) => { const { id, asked } = (e as CustomEvent<{ id: string; asked: Promise<unknown> }>).detail; if (!discs.delete(id)) return; asked.catch(() => {}).then(() => hasLeft(id)); if (mine()) toast.set(discs.size ? { text: what() } : { on: false }); };
+  collection.addEventListener('add', added);
   // the message goes a moment before what its button does begins
-  const stops = [toast.follow(() => queueMicrotask(over)), collection.follow(() => { if (collection.owner !== owner && toast.now.act === act) toast.set({ on: false }); })];
-  say(`Removed ${d.title}`, act);
+  const stops = [toast.follow(() => queueMicrotask(over)), collection.follow(() => { if (collection.owner !== owner && mine()) toast.set({ on: false }); }), () => collection.removeEventListener('add', added)];
+  return { there: () => !busy && mine(), join(id: string, one: Taken) { discs.set(id, one); say(what(), act); } };
+}
+let taken: ReturnType<typeof takenOff> | null = null;
+/** Takes a disc off the shelf. It is off at once, on every device, and for as long as the message is there it can be put back as it was: the server knows what it had. */
+async function takeOff(collection: Collection, d: Album, refresh: () => Promise<void>) {
+  const id = idOf(d), { owner } = collection;
+  leaving.add(id);
+  const gone = await collection.remove(d).catch((e) => { hasLeft(id); throw e; });
+  if (collection.owner !== owner) return hasLeft(id);
+  if (!gone) { hasLeft(id); return say(`Removed ${d.title}`); }
+  if (!taken?.there()) taken = takenOff(collection, refresh);
+  taken.join(id, { d, gone });
 }
 
 // A disc in full, to be played. What is here already is not asked for: somebody's own, what visits them, and the starter disc.
@@ -128,12 +152,13 @@ export const playDisc = (collection: Collection, a: Album, track?: number) => pl
 // It looks at how things are when it is pressed, so a page full of them has nothing to follow.
 export function useDiscs() {
   const router = useRouter(), navigate = useNavigate(), collection = useShelf();
+  const refresh = async () => { await router.invalidate({ filter: (r) => r.routeId === '__root__', sync: true }); collection.fill(router.state.matches[0]!.loaderData as Home); };
   const signIn = (d: Disc, song?: number | string, love?: boolean) => navigate({ to: '/sign-in', search: { disc: idOf(d), title: d.title, artist: d.artist, play: song, love, next: router.state.location.href } });
   return {
     async toggle(d: Disc) {
       if (!userIn(router.state)) return void signIn(d);
       const own = collection.find(d);
-      if (own) return takeOff(collection, own);
+      if (own) return takeOff(collection, own, refresh);
       await collection.add(d);
       say(`${d.title} is on your shelf`);
     },

@@ -226,6 +226,13 @@ export async function shelfWritten() { if (writes !== undefined && last?.place =
 export async function shelfChanged(discs: Album[], favourites: string[]) {
   if (last?.home.user) await keepAsHome({ ...last.home, own: { ...last.home.own!, ...(last.home.own?.favourites && { favourites }), starters: discs.flatMap((a) => a.slug ?? []), added: discs.filter((a) => !a.slug) } }); // a server that is older than this app has no favourites
 }
+/** And when each was last heard. If their history was cleared, how long goes as well. */
+export async function heardChanged(user: string | undefined, now: Record<string, number>, cleared: boolean) {
+  const home = last?.home;
+  if (!user || home?.user?.id !== user || !home.own?.last) return; // an older server says nothing of it
+  const own = { ...home.own, last: now, ...(cleared && { played: {} }) };
+  if (writes !== undefined && !cleared) last!.home = { ...home, own }; else await keepAsHome({ ...home, own });
+}
 /** The same for what somebody chose. */
 export async function choiceChanged(change: Preferences) {
   const home = last?.home;

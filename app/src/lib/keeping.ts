@@ -13,8 +13,8 @@ import { useLive } from './live.ts';
 import { extrasOf } from './lyrics';
 import { learnSong } from './loudness.ts';
 import { preferences } from './preferences';
-import { HERE, Refused, ask, askAgain, keptFile, link, look, nameOf, send, server, shelfChanged, shelfWritten, written } from './server.ts';
-import type { Album, Lyrics, Track } from './types';
+import { HERE, Refused, ask, askAgain, keptFile, link, look, nameOf, send, server, heardChanged, shelfChanged, shelfWritten, written } from './server.ts';
+import type { Album, Home, Lyrics, Track } from './types';
 
 // Everything a record needs to be whole without the server, in the order it is fetched. What else belongs to a
 // record goes in here: give the address the app asks for it at, and ask() and source() find it on this device.
@@ -209,14 +209,24 @@ async function sing() {
 export const leaving = new Set<string>();
 /** They can't any more, or they are back. */
 export function hasLeft(id: string) { leaving.delete(id); void work(); }
+// A disc that isn't on the shelf here can be on the server's: it was put back, and the answer to that got lost. So the server is asked before anything goes, and without an answer nothing does.
+async function offShelf() {
+  const off = () => [...rows.keys()].filter((id) => id !== COVERS && !leaving.has(id) && !shelf!.discs.some((a) => idOf(a) === id));
+  if (!off().length) return [];
+  const since = turn(), home = await ask<Home>('/api/home').catch(() => null);
+  if (since !== turn() || !shelf || !home?.own || home.user?.id !== shelf.owner) return [];
+  const there = new Set([...home.own.starters, ...home.own.added.map(idOf)]);
+  return off().filter((id) => !there.has(id));
+}
 // What has no place here any more goes: discs that left the shelf, and those that came by themselves and have to make room.
 async function sweep() {
   if (!shelf || !ours()) return;
+  const off = await offShelf(); if (!shelf || !ours()) return;
   const on = new Map(shelf.discs.map((a) => [idOf(a), a])), stay = new Set(wanted().map(idOf)), since = turn();
   for (const [id, row] of [...rows]) if (id !== COVERS) {
     if (since !== turn()) return; // somebody else is here, who can have the same discs
     const a = on.get(id);
-    if (!a) { if (!leaving.has(id)) await dropRow(id); }
+    if (!a) { if (off.includes(id)) await dropRow(id); }
     else if (row.want === 'auto' && row.names.length && !stay.has(id) && (settings().auto || !isWhole(a))) await dropRow(id, { size: spaceOf(a) });
   }
   await dropStrays();
@@ -263,12 +273,12 @@ async function rewritten(e: Event) {
 function afresh() { trouble = ''; ceiling = Infinity; rest = misses = hush = bad = 0; for (const m of [later, lost, silent]) m.clear(); }
 export function followKept(collection: Collection) {
   if (!canKeep()) return () => {};
-  const keep = () => void shelfChanged(collection.discs, collection.loved), changed = () => { keep(); void work(); };
+  const keep = () => void shelfChanged(collection.discs, collection.loved), changed = () => { keep(); void work(); }, heard = (e: Event) => void heardChanged(collection.owner, collection.lately, (e as CustomEvent<{ cleared: boolean }>).detail.cleared);
   const stops = [link.follow(() => { if (link.now.up) { void refreshDownloads(); void work(); } }), followServer(() => void work())];
   shelf = collection; afresh(); stir();
-  collection.addEventListener('change', changed); collection.addEventListener('heart', keep); collection.addEventListener('edit', rewritten);
+  collection.addEventListener('change', changed); collection.addEventListener('heart', keep); collection.addEventListener('heard', heard); collection.addEventListener('edit', rewritten);
   void work();
-  return () => { shelf = null; stops.forEach((f) => f()); collection.removeEventListener('change', changed); collection.removeEventListener('heart', keep); collection.removeEventListener('edit', rewritten); };
+  return () => { shelf = null; stops.forEach((f) => f()); collection.removeEventListener('change', changed); collection.removeEventListener('heart', keep); collection.removeEventListener('heard', heard); collection.removeEventListener('edit', rewritten); };
 }
 
 /** A disc was played on this device, as the history counts it. What that is longest ago for makes room first. A disc that is only visiting has no part in that. */

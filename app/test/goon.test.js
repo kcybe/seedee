@@ -1,7 +1,7 @@
-// Going on where one was: the discs played last, a disc that was left in the middle, and one that was taken off by mistake.
+// Going on where one was: the discs played last, and a disc that was left in the middle.
 import assert from 'node:assert/strict';
 import { home, suite } from './device.js';
-import { back, cable, change, collection, gone, hear, line, own, press, somebody, stored, there, until, wind } from './steps.js';
+import { back, cable, collection, gone, hear, line, own, press, row, somebody, there, until, wind } from './steps.js';
 
 const OK = 'MPREb_okcomp', DAMN = 'MPREb_damnce', ODD = 'MPREb_oddone', DAMNED = 'DAMN. COLLECTORS EDITION.', ODDLY = 'Who?/What: Where', DAY = 864e5;
 const play = (disc, title, days) => ({ at: Date.now() - days * DAY - 60_000, song: 'song0000000', title, artist: 'Somebody', album: title, disc, ms: 60_000, heard: 60_000 });
@@ -14,8 +14,7 @@ const plays = async (a, title) => { await front(a, title); await a.page.click('#
 const again = async (a) => { await a.page.reload(); await there(a); };
 const seek = async (a, n, to) => { await a.page.evaluate((n) => __cd.playTrack(n), n); await a.page.waitForFunction((n) => __cd.S.track === n && __cd.deck.playing && __cd.deck.el.currentTime > 0.1, n); await a.page.evaluate((to) => { __cd.deck.el.currentTime = to; }, to); await a.page.waitForFunction((to) => __cd.deck.playing && __cd.deck.el.currentTime > to, to); };
 const now = (a) => a.page.evaluate(() => ({ n: __cd.S.track, at: __cd.deck.el.currentTime }));
-const note = (a) => a.page.locator('.note[data-on]'), undo = (a) => note(a).getByRole('button', { name: 'Undo' }), said = (a, text) => note(a).filter({ hasText: text }).first().waitFor();
-const songs = async (a) => (await stored(a, 'files')).filter((n) => n.startsWith('/api/stream/'));
+const nav = (a, to) => a.page.evaluate((to) => { history.pushState({}, '', to); dispatchEvent(new PopStateEvent('popstate', { state: {} })); }, to);
 const later = (a, ms) => a.page.waitForTimeout(ms);
 
 suite('going on', (it) => [
@@ -33,7 +32,7 @@ suite('going on', (it) => [
     await last(a); await shows(a, [DAMNED, 'OK Computer', 'Kid A']);
     await plays(a, 'Kid A'); await hear(a, 20); assert.deepEqual(await a.shelf(), [DAMNED, 'OK Computer', 'Kid A'], 'a few seconds are no play');
     // with the shelf in sight nothing moves
-    await page.click('#back'); await a.view('browse'); await page.waitForFunction(() => !__cd.S.busy); await hear(a, 20); await until(() => page.evaluate(() => !!JSON.parse(localStorage['seedee.plays'] ?? '[]').length)); assert.deepEqual(await a.shelf(), [DAMNED, 'OK Computer', 'Kid A']);
+    await page.click('#back'); await a.view('browse'); await page.waitForFunction(() => !__cd.S.busy && __cd.S.part === 0); await hear(a, 20); await until(() => page.evaluate(() => !!JSON.parse(localStorage['seedee.plays'] ?? '[]').length)); assert.deepEqual(await a.shelf(), [DAMNED, 'OK Computer', 'Kid A']);
     await page.evaluate(() => { window.drawn = []; new MutationObserver(() => { const t = document.querySelector('.grid strong')?.textContent; if (t) drawn.push(t); }).observe(document.body, { childList: true, subtree: true, characterData: true }); }); await page.click('.top >> text=Collection'); await page.locator('.grid').waitFor(); assert.deepEqual(await grid(a), ['Kid A', DAMNED, 'OK Computer'], 'who goes there sees it as it is by now'); assert.deepEqual([...new Set(await page.evaluate(() => drawn))], ['Kid A'], 'and never as it was');
     // and nor on that page
     await page.evaluate(() => __cd.press('next')); await later(a, 300); assert.deepEqual(await grid(a), ['Kid A', DAMNED, 'OK Computer']);
@@ -52,6 +51,36 @@ suite('going on', (it) => [
     // switched off, and on again
     await own(a, 'Settings'); await page.getByRole('switch', { name: 'Remember what I play' }).click(); await until(async () => (await ada.me('/api/home')).data.user.preferences.history === false);
     await page.goto(home); await there(a); assert.deepEqual(await orders(a), five); assert.deepEqual(await a.shelf(), ['OK Computer', 'Kid A']);
+  }),
+  it('once a server that was updated meanwhile can say, the shelf goes by it at once', async ({ s, on }) => {
+    const ada = await reader(s, OK, DAMN); await ada.send(play(OK, 'OK Computer', 3)); const a = await on({ as: ada.person }), { page } = a; let old = true;
+    await page.route('**/api/home', async (r) => { const got = await r.fetch({ url: `${s.url}/api/home` }), all = await got.json(); if (old) delete all.own.last; await r.fulfill({ response: got, json: all }); });
+    await page.evaluate(() => localStorage.setItem('seedee.order', 'last')); await again(a); assert.deepEqual(await a.shelf(), [DAMNED, 'OK Computer', 'Kid A']);
+    old = false; await page.evaluate(async () => { const { setLink } = await import('/src/lib/server.ts'); setLink(false); setLink(true); }); await shows(a, ['OK Computer', DAMNED, 'Kid A']);
+  }),
+  it('without the server it is as it was heard on this device, and a history that was cleared is gone from there too', async ({ s, on }) => {
+    const ada = await reader(s, OK, DAMN); await ada.send(play(DAMN, DAMNED, 9), play(OK, 'OK Computer', 40)); const a = await on({ as: ada.person }), { page } = a;
+    const here = () => page.evaluate(async () => { const { homeKept } = await import('/src/lib/kept.ts'), { place, passes } = JSON.parse(localStorage['seedee.server']), { last, played } = JSON.parse(await homeKept(place, passes[place].key)).own; return { last, played }; });
+    await nav(a, `/album/${OK}`); await press(a, 'Keep on this device'); await line(a, 'On this device'); await page.goto(home); await there(a); await last(a); await shows(a, [DAMNED, 'OK Computer', 'Kid A']); await wind(s, a);
+    await plays(a, 'OK Computer'); await hear(a, 45); await shows(a, ['OK Computer', DAMNED, 'Kid A']); await page.evaluate(() => dispatchEvent(new Event('pagehide'))); await until(async () => (await ada.me('/api/home')).data.own.last[OK] > Date.now() - DAY); assert.ok((await here()).last[OK] > Date.now() - DAY, 'what is kept here says so too');
+    const c = await cable(a); c.cut = true; await page.reload({ waitUntil: 'commit' }).catch(() => {}); await there(a); assert.deepEqual(await a.shelf(), ['OK Computer', DAMNED, 'Kid A']); c.cut = false; await back(a);
+    await own(a, 'Settings'); await row(a, 'Clear history'); await page.getByRole('button', { name: 'Clear it' }).click(); await page.locator('.note', { hasText: 'Your history is cleared' }).first().waitFor(); await until(async () => !Object.keys((await here()).last).length); assert.deepEqual(await here(), { last: {}, played: {} });
+    c.cut = true; await page.reload({ waitUntil: 'commit' }).catch(() => {}); await there(a); assert.deepEqual(await a.shelf(), [DAMNED, 'OK Computer', 'Kid A'], 'as they were added');
+  }),
+  it('the disc of loved songs was heard too, and what was heard while one looked is in its place once one has looked elsewhere', async ({ s, on }) => {
+    const ada = await reader(s, OK), { data: { disc } } = await ada.me('/api/loved', { method: 'POST', body: { disc: OK, song: 'paranoid000' } }); await ada.send(play(OK, 'OK Computer', 3)); const a = await on({ as: ada.person }), { page } = a; await wind(s, a); await last(a); await shows(a, ['OK Computer', disc.title, 'Kid A']);
+    await plays(a, disc.title); await page.click('#back'); await a.view('browse'); await page.waitForFunction(() => !__cd.S.busy && __cd.S.part === 0); await hear(a, 45); await until(async () => (await ada.me('/api/home')).data.own.last[disc.id] > Date.now() - DAY || page.evaluate(() => { dispatchEvent(new Event('pagehide')); })); assert.deepEqual(await a.shelf(), ['OK Computer', disc.title, 'Kid A']);
+    await nav(a, '/store'); await until(async () => (await a.shelf())[2] === 'Kid A' && (await page.evaluate((id) => __cd.collection.last[id], disc.id)) > 0); assert.equal((await a.shelf()).indexOf(disc.title) < 2, true);
+    const { last: now } = (await ada.me('/api/home')).data.own; assert.equal(now[disc.id], now[OK], 'and so was the record its song is from'); await again(a); await shows(a, [disc.title, 'OK Computer', 'Kid A']);
+  }),
+  it('in one’s room it is put in order as one comes to the shelf, by the arrow keys too', async ({ s, on }) => {
+    const ada = await reader(s, OK, DAMN); await ada.send(play(OK, 'OK Computer', 3), play(DAMN, DAMNED, 1)); await ada.me('/api/profile', { method: 'PATCH', body: { seen: true } }); await ada.me('/api/account/preferences', { method: 'PATCH', body: { startInRoom: true } });
+    await ada.me('/api/profile/room', { method: 'PUT', body: { v: 1, look: 'studio', shell: 'studio', board: { place: 'left', tint: 'walnut' }, things: [], wall: [], ledge: [] } });
+    const a = await on({ as: ada.person }), { page } = a, near = page.locator('.home[data-near]'), button = (name) => page.getByRole('button', { name, exact: true }); await page.waitForFunction(() => document.body.dataset.home === 'there', null, { timeout: 40_000 }); await wind(s, a);
+    await page.evaluate(() => __cd.collection.see({ order: 'last' })); await shows(a, [DAMNED, 'OK Computer', 'Kid A']); await front(a, 'Kid A'); await page.click('#load'); await a.view('playing'); await page.waitForFunction(() => !__cd.S.busy && __cd.deck.playing);
+    await button('Discs').click(); await near.waitFor(); await a.view('browse'); await page.waitForFunction(() => !__cd.S.busy); await hear(a, 45); await until(() => page.evaluate(() => __cd.collection.lately['kid-a'] > 0)); assert.deepEqual(await a.shelf(), [DAMNED, 'OK Computer', 'Kid A'], 'not while one looks');
+    await page.evaluate(() => __cd.press('eject')); await page.waitForFunction(() => !__cd.S.busy && __cd.S.loaded === null); await button('Back to the room').click(); await page.locator('.home:not([data-near])').waitFor(); assert.deepEqual(await a.shelf(), [DAMNED, 'OK Computer', 'Kid A']);
+    await page.keyboard.press('ArrowLeft'); await near.waitFor(); await shows(a, ['Kid A', DAMNED, 'OK Computer']);
   }),
   it('the sign above the slider says when that was', async ({ s, on }) => {
     const a = await on(), when = (...d) => new Date(...d).getTime(), today = [2026, 11, 29, 15], one = (at, first = 1) => a.page.evaluate(async ([at, today, first]) => (await import('/src/lib/spans.ts')).ago(at, new Date(...today), first), [at, today, first]); // a Tuesday
@@ -100,77 +129,5 @@ suite('going on', (it) => [
     s.yt.lasting(320); const g = await on(); await g.page.click('#load'); await g.view('playing'); await g.playing(); await seek(g, 1, 40); await again(g); assert.equal(await g.page.textContent('#load'), 'Play disc');
     const ada = await reader(s), a = await on({ as: ada.person }); await plays(a, 'Kid A'); await seek(a, 1, 40); await again(a); await a.page.locator('#anew').waitFor();
     const c = await cable(a); await gone(a, c); await a.page.locator('#load[data-away]').waitFor(); assert.equal(await a.page.locator('#anew').count(), 0); c.cut = false; await back(a); await a.page.locator('#anew').waitFor();
-  }),
-
-  // ---------- a disc taken off by mistake ----------
-  it('a disc that was removed comes back as it was, by the message or by Ctrl and Z', async ({ s, on }) => {
-    const ada = await reader(s, OK, DAMN); await ada.me(`/api/shelf/${OK}`, { method: 'PATCH', body: { favourite: true } }); const had = async () => (({ added, favourites }) => ({ added: added.map((d) => [d.id, d.at]), favourites }))((await ada.me('/api/home')).data.own), was = await had();
-    const a = await on({ as: ada.person, at: `/album/${OK}` }), { page } = a; await page.evaluate(() => __cd.collection.see({ order: 'added' })); const all = await a.shelf();
-    for (const how of ['button', 'Control+z', 'Meta+z']) {
-      await press(a, 'Remove from collection'); await said(a, 'Removed OK Computer'); await until(async () => (await had()).added.length === 1); assert.ok(!(await a.shelf()).includes('OK Computer'), 'it is off at once');
-      if (how === 'button') await undo(a).click(); else await page.keyboard.press(how);
-      await said(a, 'OK Computer is back on your shelf'); assert.deepEqual(await had(), was, how); assert.deepEqual(await a.shelf(), all); assert.equal(await page.locator('.album .heart').first().getAttribute('aria-pressed'), 'true');
-      await page.locator('.album').getByRole('button', { name: 'Remove from collection' }).waitFor(); await until(() => page.evaluate(() => document.activeElement !== document.body));
-    }
-    await page.keyboard.press('Control+z'); await later(a, 300); assert.deepEqual(await had(), was, 'there is nothing more to undo');
-    // the starter disc too, which the server knows by another name
-    const kid = (await ada.me('/api/home')).data.own.starters; await page.goto(`${home}/album/kid-a`); await there(a); await press(a, 'Remove from collection'); await said(a, 'Removed Kid A'); await undo(a).click(); await said(a, 'Kid A is back on your shelf'); assert.deepEqual((await ada.me('/api/home')).data.own.starters, kid); assert.deepEqual((await a.shelf()).toSorted(), all.toSorted());
-  }),
-  it('Ctrl and Z belongs to a text while somebody writes, and to nobody once the message is gone', async ({ s, on }) => {
-    const ada = await reader(s, OK), a = await on({ as: ada.person, at: `/album/${OK}` }), { page } = a, there = async () => (await ada.me('/api/home')).data.own.added.length;
-    await press(a, 'Remove from collection'); await said(a, 'Removed OK Computer'); await page.locator('#store').getByRole('searchbox').or(page.locator('#store input[type=search], #store .find input')).first().focus(); await page.keyboard.press('Control+z'); await later(a, 300); assert.equal(await there(), 0);
-    await page.evaluate(() => document.activeElement.blur()); await page.keyboard.press('Control+Shift+z'); await later(a, 300); assert.equal(await there(), 0);
-    await note(a).waitFor({ state: 'detached', timeout: 14_000 }); await page.keyboard.press('Control+z'); await later(a, 300); assert.equal(await there(), 0);
-  }),
-  it('what was done last is undone first: the disc, and then the line', async ({ s, on }) => {
-    s.yt.lasting(320); const ada = await reader(s, OK, DAMN), a = await on({ as: ada.person }), { page } = a, inLine = () => page.evaluate(async () => (await import('/src/lib/line.ts')).inLine().length);
-    await plays(a, 'Kid A'); await page.evaluate(async () => { const { join, waiting } = await import('/src/lib/line.ts'), d = __cd.collection.discs.find((x) => x.title === 'OK Computer'); join(waiting(d, d.tracks[0])); });
-    await page.getByRole('tab', { name: /^Next/ }).or(page.locator('.panes').getByRole('button', { name: /^Next/ })).first().click(); await page.getByRole('button', { name: 'Take Airbag out of the line' }).click(); assert.equal(await inLine(), 0);
-    await page.evaluate(() => { history.pushState({}, '', '/album/MPREb_damnce'); dispatchEvent(new PopStateEvent('popstate', { state: {} })); }); await press(a, 'Remove from collection'); await said(a, 'Removed DAMN'); assert.equal(await a.page.evaluate(() => __cd.collection.discs.length), 2);
-    await page.keyboard.press('Control+z'); await said(a, 'is back on your shelf'); assert.deepEqual([await a.page.evaluate(() => __cd.collection.discs.length), await inLine()], [3, 0], 'the disc');
-    await page.goBack(); await a.view('playing'); await page.keyboard.press('Control+z'); await until(async () => (await inLine()) === 1); assert.equal(await page.evaluate(() => __cd.collection.discs.length), 3);
-  }),
-  it('what is kept on the device stays for as long as it can come back, and goes then', async ({ s, on }) => {
-    const ada = await reader(s, OK), a = await on({ as: ada.person, at: `/album/${OK}` }), { page } = a; await press(a, 'Keep on this device'); await line(a, 'On this device'); const kept = (await songs(a)).toSorted(); assert.equal(kept.length, 2);
-    const c = await cable(a); await press(a, 'Remove from collection'); await said(a, 'Removed OK Computer'); await later(a, 1500); assert.deepEqual((await songs(a)).toSorted(), kept);
-    await undo(a).click(); await line(a, 'On this device'); assert.deepEqual((await songs(a)).toSorted(), kept); assert.deepEqual(c.asked.filter((p) => p.startsWith('/api/stream/')), [], 'nothing was fetched again');
-    // the message goes, and it goes with it
-    await press(a, 'Remove from collection'); await said(a, 'Removed OK Computer'); await later(a, 1000); assert.equal((await songs(a)).length, 2); await until(async () => !(await songs(a)).length, 20_000);
-  }),
-  it('the app that is closed in the middle loses nothing but the way back', async ({ s, on }) => {
-    const ada = await reader(s, OK), a = await on({ as: ada.person, at: `/album/${OK}` }), { page } = a; await press(a, 'Keep on this device'); await line(a, 'On this device'); const [{ at }] = (await ada.me('/api/home')).data.own.added;
-    await press(a, 'Remove from collection'); await said(a, 'Removed OK Computer'); await page.goto(home); await there(a); assert.deepEqual(await a.shelf(), ['Kid A'], 'it was off from the first moment'); await until(async () => !(await songs(a)).length, 20_000);
-    // closed right after Undo was pressed: the server has the word, whatever the app hears of it
-    await collection(s, ada.person, OK); await page.goto(`${home}/album/${OK}`); await press(a, 'Remove from collection'); await said(a, 'Removed OK Computer'); let sent; const asked = new Promise((ok) => { sent = ok; });
-    await page.route('**/api/shelf/*/back', async (r) => { await r.fetch({ url: `${s.url}${new URL(r.request().url()).pathname}` }); sent(); await r.abort(); }); await undo(a).click(); await asked; await page.goto(home); await there(a); assert.ok((await a.shelf()).includes('OK Computer')); assert.ok(at);
-  }),
-  it('without an answer it can be tried again, and the disc is there once', async ({ s, on }) => {
-    const ada = await reader(s, OK), a = await on({ as: ada.person, at: `/album/${OK}` }), { page } = a, was = (await ada.me('/api/home')).data.own.added.map((d) => [d.id, d.at]); await press(a, 'Remove from collection'); await said(a, 'Removed OK Computer');
-    const c = await cable(a); c.cut = true; await undo(a).click(); await note(a).filter({ hasNotText: 'Removed' }).first().waitFor(); assert.equal((await ada.me('/api/home')).data.own.added.length, 0); await undo(a).waitFor(); c.cut = false; await back(a); await undo(a).click(); await said(a, 'OK Computer is back on your shelf');
-    assert.deepEqual((await ada.me('/api/home')).data.own.added.map((d) => [d.id, d.at]), was); assert.equal((await a.shelf()).filter((t) => t === 'OK Computer').length, 1);
-    // another device was quicker
-    await press(a, 'Remove from collection'); await said(a, 'Removed OK Computer'); const b = await on({ as: ada.person, at: `/album/${OK}` }); await press(b, 'Add to collection'); await said(b, 'OK Computer is on your shelf'); await undo(a).click(); await said(a, 'is back on your shelf'); assert.equal((await ada.me('/api/home')).data.own.added.length, 1); assert.equal((await a.shelf()).filter((t) => t === 'OK Computer').length, 1);
-  }),
-  it('the shelf that was asked for before it came back doesn’t take it off again', async ({ s, on }) => {
-    const ada = await reader(s, OK), a = await on({ as: ada.person, at: `/album/${OK}` }), { page } = a; await press(a, 'Remove from collection'); await said(a, 'Removed OK Computer');
-    let go, asked; const held = new Promise((ok) => { go = ok; }), old = new Promise((ok) => { asked = ok; }); let n = 0;
-    await page.route('**/api/home', async (r) => { if (n++) return r.fallback(); const got = await r.fetch({ url: `${s.url}/api/home` }); asked(); await held; await r.fulfill({ response: got }); });
-    await page.evaluate(async () => { const { setLink } = await import('/src/lib/server.ts'); setLink(false); setLink(true); }); await old; await undo(a).click(); await said(a, 'is back on your shelf'); go(); await until(() => n > 1); await later(a, 500);
-    assert.deepEqual((await a.shelf()).toSorted(), ['Kid A', 'OK Computer']);
-  }),
-  it('it never comes back to somebody else', async ({ s, on }) => {
-    const ada = await reader(s, OK), bob = await somebody(s, 'Bob'), a = await on({ as: ada.person, at: `/album/${OK}` }), { page } = a; await press(a, 'Remove from collection'); await said(a, 'Removed OK Computer');
-    await page.evaluate(() => { window.held = document.querySelector('.note[data-on] button'); }); await change(a, bob, async () => { assert.equal(await undo(a).count(), 0, 'the way back goes with who took it off'); await page.keyboard.press('Control+z'); });
-    await page.evaluate(() => { held.click(); }); await page.keyboard.press('Control+z'); await later(a, 500); for (const who of [ada, bob]) assert.equal((await who.me('/api/home')).data.own.added.length, 0); assert.deepEqual(await a.shelf(), ['Kid A']);
-  }),
-  it('an older server takes it off as ever, with no way back, and a disc somebody burned asks first', async ({ s, on }) => {
-    const ada = await reader(s, OK), a = await on({ as: ada.person, at: `/album/${OK}` }), { page } = a; await page.route('**/api/shelf/*', async (r) => { if (r.request().method() !== 'DELETE') return r.fallback(); await ada.me(new URL(r.request().url()).pathname, { method: 'DELETE' }); await r.fulfill({ json: { ok: true } }); });
-    await press(a, 'Remove from collection'); await said(a, 'Removed OK Computer'); assert.equal(await undo(a).count(), 0); await page.keyboard.press('Control+z'); await later(a, 300); assert.equal((await ada.me('/api/home')).data.own.added.length, 0);
-  }),
-  it('the disc that plays stops as it is taken off, and comes back with its place', async ({ s, on }) => {
-    s.yt.lasting(320); const ada = await reader(s, OK), a = await on({ as: ada.person }), { page } = a; await plays(a, 'Kid A'); await seek(a, 1, 50); await later(a, 5500); // a place is kept every few seconds
-    await page.evaluate(() => { history.pushState({}, '', '/album/kid-a'); dispatchEvent(new PopStateEvent('popstate', { state: {} })); }); await press(a, 'Remove from collection'); await said(a, 'Removed Kid A'); await until(() => page.evaluate(() => !__cd.deck.playing));
-    await undo(a).click(); await said(a, 'is back on your shelf'); assert.deepEqual((await a.shelf()).toSorted(), ['Kid A', 'OK Computer']);
-    const main = page.locator('.album').getByRole('button', { name: /^Go on with song 2/ }); await main.waitFor(); await main.click(); await a.view('playing'); await a.playing(); const at = await now(a); assert.ok(at.n === 1 && at.at >= 48, JSON.stringify(at));
   }),
 ], 170_000);

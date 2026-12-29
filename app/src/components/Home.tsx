@@ -44,7 +44,7 @@ export function Home({ of }: { of: Profile }) {
   const was = useRef({ view, front });
   useEffect(() => {
     const b = was.current; was.current = { view, front };
-    if (plays && b.view !== 'playing') near(false); else if (view === 'loading' && b.view !== view) near(true); /* a disc is seen going in and coming out */ else if (chooses && (b.view === 'playing' || (b.view === 'browse' && b.front && front && b.front !== front))) near(true);
+    if (plays && b.view !== 'playing') near(false); else if (view === 'loading' && b.view !== view) near(true); /* a disc is seen going in and coming out */ else if (chooses && (b.view === 'playing' || (b.view === 'browse' && b.front && front && b.front !== front))) { if (!wish.current) own.renew(); /* as with the button */ near(true); }
   }, [view, front]);
   const discs = async () => { await tell((e) => e.settle()); if (!shelf) own.renew(); /* they are put in order as one goes there, and not while one looks at them */ if (cd.now.view === 'playing') tell((e) => e.toShelf()); else near(true); };
   const rest = () => { if (cd.now.loaded && cd.now.view === 'browse') tell((e) => e.toPlayer()); near(false); };
