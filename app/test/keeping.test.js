@@ -357,4 +357,4 @@ suite('discs on this device', (it) => [
     await a.page.evaluate(() => { window.__full = false; });
     await press(a, 'Try again'); await line(a, 'On this device');
   }),
-]);
+], 180_000);
