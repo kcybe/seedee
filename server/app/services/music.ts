@@ -152,6 +152,7 @@ async function look() {
       const stamp = await stampOf(at), had = files.get(at)
       if (had?.stamp !== stamp) {
         const f = entry(at, stamp, await read(path.join(DIR, at), at))
+        if (files.get(at) !== had) continue // it was taken in meanwhile, and with that more is known of it than it says itself
         files.set(at, f); changed = true
         if (had?.room) repaint.push(f)
         if (fresh.push(f) >= 100) keepAll(fresh)
