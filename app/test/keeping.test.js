@@ -26,6 +26,14 @@ suite('discs on this device', (it) => [
     await all(a).click(); await a.page.waitForFunction(() => document.querySelector('#keep-all').checked); assert.equal(await a.page.textContent('#store-note'), ''); await a.page.waitForTimeout(1000); await a.page.close();
     const b = await on({ as: ada, context: a.context, at: '/settings' }); await b.page.waitForFunction(() => document.querySelector('#keep-all').checked);
   }),
+  it('a disc that is here can be opened without the server, however soon it is gone', async ({ s, on }) => {
+    const ada = await s.member('Ada'); await collection(s, ada, 'MPREb_okcomp');
+    // the shelf is written a moment after the app has opened, and here that moment doesn’t come
+    const a = await on({ as: ada, at: '/album/MPREb_okcomp', first: '{ const later = setTimeout; window.__held = 0; window.setTimeout = (f, ms, ...a) => (ms === 700 ? (window.__held++, later(() => {}, ms)) : later(f, ms, ...a)); }' }), c = await cable(a);
+    assert.ok(await a.page.evaluate(() => __held) > 0);
+    await press(a, 'Keep on this device'); await line(a, 'On this device'); c.cut = true;
+    await a.page.goto(`${home}/album/MPREb_okcomp`); await there(a); await line(a, 'On this device');
+  }),
   it('opens by itself with what is here when this device is slow to say so and there is no server', async ({ s, on }) => {
     const { a } = await keeps(s, on); s.process.kill(); await s.gone; await a.page.addInitScript(late(4500)); await a.page.goto(home);
     await a.page.getByRole('heading', { name: 'No answer' }).waitFor(); await there(a); assert.deepEqual(await a.shelf(), ['OK Computer', 'Kid A']);

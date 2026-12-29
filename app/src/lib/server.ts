@@ -196,7 +196,7 @@ const homeHere = async () => {
 };
 const hello = (user: NonNullable<Home['user']>, home?: string) => { const { place } = server, mine = pass!; return meet(place, user, mine.key, home, () => read().passes[place]?.token === mine.token).catch(() => {}); }; // a browser may have nowhere to keep it
 async function keepAsHome(home: Home) {
-  clearTimeout(writes); last = { place: server.place, key: pass?.key, home };
+  clearTimeout(writes); writes = undefined; last = { place: server.place, key: pass?.key, home };
   if (pass && home.user) await hello(home.user, JSON.stringify(home, (_, v) => (typeof v === 'string' ? nameOf(v) : v)));
 }
 // To write all of it down takes a moment, and when the app opens the shelf would wait for that: so it comes after, that one time. What changes meanwhile is written at once, and this then isn't any more.
@@ -206,8 +206,10 @@ function keepSoon(home: Home) {
   opened = true; last = { place: server.place, key: pass?.key, home };
   if (!pass || !home.user) return;
   void hello(home.user);
-  writes = setTimeout(() => { if (last?.home === home) void keepAsHome(home); }, 700);
+  writes = setTimeout(shelfWritten, 700);
 }
+/** Writes it down now if that is still to come. A disc on this device is no use without it: the app would have no shelf to open with. */
+export async function shelfWritten() { if (writes !== undefined && last?.place === server.place && last.key === pass?.key) await keepAsHome(last.home); }
 /** What is on the shelf now, when discs or hearts came or went since the server was asked. */
 export async function shelfChanged(discs: Album[], favourites: string[]) {
   if (last?.home.user) await keepAsHome({ ...last.home, own: { ...last.home.own!, ...(last.home.own?.favourites && { favourites }), starters: discs.flatMap((a) => a.slug ?? []), added: discs.filter((a) => !a.slug) } }); // a server that is older than this app has no favourites

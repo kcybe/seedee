@@ -13,7 +13,7 @@ import { useLive } from './live.ts';
 import { extrasOf } from './lyrics';
 import { learnSong } from './loudness.ts';
 import { preferences } from './preferences';
-import { HERE, Refused, ask, askAgain, keptFile, link, look, nameOf, send, server, shelfChanged } from './server.ts';
+import { HERE, Refused, ask, askAgain, keptFile, link, look, nameOf, send, server, shelfChanged, shelfWritten } from './server.ts';
 import type { Album, Lyrics, Track } from './types';
 
 // Everything a record needs to be whole without the server, in the order it is fetched. What else belongs to a
@@ -223,6 +223,7 @@ async function work() {
     while (!trouble && link.now.up && shelf) {
       const a = next();
       if (!a) { if (await covers()) break; continue; }
+      await shelfWritten(); // first, or the app could be closed with a disc here and no shelf
       void sing();
       try { await bring(a); } catch (e) {
         if (!(e instanceof NotKept)) throw e;
