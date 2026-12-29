@@ -64,5 +64,5 @@ const Combination = ({ of }: { of: string }) => <span className="combination">{o
 /** In the settings. */
 export function LettersSwitch() {
   const { on } = useLive(letters);
-  return <Switch on={on} change={async (on) => setLetters(on)} note="M, L, S, R, / and ?, and letters on the shelf. Those with Ctrl or ⌘ always work">Keys of one letter</Switch>;
+  return <Switch on={on} change={async (on) => setLetters(on)} note="M, L, S, R, / and ?, and letters on the shelf and in the collection. Those with Ctrl or ⌘ always work">Keys of one letter</Switch>;
 }

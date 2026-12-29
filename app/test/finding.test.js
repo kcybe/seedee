@@ -87,4 +87,18 @@ suite('finding', (it) => [
     // Tab goes on from there, and a letter in a field is only that
     await keyboard.press('Tab'); await keyboard.press('Tab'); assert.equal(await at(), n + 1); await page.locator('#find').focus(); await keyboard.press('a'); assert.equal(await on(a), 'find');
   }),
+  it('with a disc in the player M, L, S and R are for that in the collection too, except within a name', async (t) => {
+    const a = await many(t), { page } = a, { keyboard } = page, at = () => page.evaluate(() => { const k = document.activeElement.closest('.grid li')?.dataset.key; return k && __cd.collection.shown.find((d) => d.id === k)?.artist; }), pause = () => page.waitForTimeout(950);
+    await page.evaluate(() => { const { collection } = __cd; collection.discs.find((d) => d.id === 'long60').artist = 'Gslrm'; collection.orderBy('title'); collection.orderBy('artist'); });
+    t.s.yt.lasting(300); await page.evaluate(() => __cd.load(__cd.S.focus)); await until(() => page.evaluate(() => __cd.deck.playing)); await page.evaluate(() => { history.pushState({}, '', '/collection'); dispatchEvent(new PopStateEvent('popstate')); }); await page.locator('.grid .tile').first().waitFor(); await page.evaluate(() => document.activeElement.blur());
+    const loud = () => page.evaluate(() => __cd.deck.volume), was = await loud();
+    // alone, each does what it does on every page, and leads nowhere
+    await keyboard.press('m'); await until(async () => await loud() === 0); assert.equal(await at(), undefined); await keyboard.press('m'); await until(async () => await loud() === was); assert.equal(await at(), undefined);
+    // the others lead to a disc, and after them these are a part of the name
+    await keyboard.press('z'); assert.match(await at(), /^(The )?Z/); await pause(); await keyboard.type('gslrm'); assert.equal(await at(), 'Gslrm'); await page.waitForTimeout(150); assert.equal(await loud(), was, 'it goes on as loud');
+    // one that makes no name of it is the player's again
+    await pause(); await keyboard.type('zm'); await until(async () => await loud() === 0); assert.match(await at(), /^(The )?Z/); await keyboard.press('m'); await until(async () => await loud() === was);
+    // and for whoever has no use for keys of one letter, none of it happens
+    await page.evaluate(async () => (await import('/src/lib/keys.ts')).setLetters(false)); await pause(); const here = await at(); for (const k of ['c', 'm']) await keyboard.press(k); await page.waitForTimeout(150); assert.equal(await at(), here); assert.equal(await loud(), was);
+  }),
 ]);

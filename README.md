@@ -126,19 +126,19 @@ Drag, scroll or click a case with a mouse or a finger, and use the buttons on sc
 
 | Where | Keys |
 |---|---|
-| Nearly everywhere | `Space` play or pause<br>`/` or `Ctrl/⌘ K` search<br>`?` or `Ctrl/⌘ /` all the keys<br>`Ctrl/⌘ Z` undo, while it’s offered<br>`Esc` one step back |
+| Nearly everywhere | `Space` play or pause<br>`/` or `Ctrl/⌘ K` search<br>`?` or `Ctrl/⌘ /` all the keys<br>`Ctrl/⌘ Z` undo, while it’s offered<br>`Shift F10` or `Menu` what can be done with a disc or a song<br>`Esc` one step back |
 | At the player and on pages | `Shift ← →` 10 seconds back or ahead<br>`M` mute<br>`L` heart the song<br>`S` shuffle<br>`R` repeat<br>*Not in Discover.* |
 | At the player | `← →` track before or after<br>`↑ ↓` volume<br>*The volume also on a page that doesn’t scroll.* |
 | On the shelf | `← →` disc by disc<br>`Enter` play the one in front<br>`A – Z` jump to a letter, or a name |
+| In the collection | `A – Z` jump to a disc<br>*With a disc in the player, M, L, S and R only within a name.* |
+| In the search | `↑ ↓` through what was found<br>`← →` along a row<br>`Home` or `End` the first or the last<br>`Enter` open it, or the first from the field |
 | In a room on a profile | `← → ↑ ↓` look around<br>`Enter` to the discs, and play one |
 | Furnishing a room | `← → ↑ ↓` 5 cm, with Shift 25 cm<br>`R` or `Shift R` an eighth of a turn<br>`, .` five degrees<br>`Delete` out of the room<br>`Ctrl/⌘ Z` undo |
 | In Discover | `↑ ↓` song before or after<br>`Space` play or pause |
 
 `?` shows the same on a card, which is in the menu behind your picture too. Keys of one letter or sign can be switched off, under *This device* in the settings.
 
-A right click on a disc or a song opens a menu with everything you can do with it. So does holding a finger on it, and Shift F10 or the Menu key for what has the focus. On the shelf the keys open the menu of the disc in front.
-
-In the search, ↓ and ↑ go through what was found, ← and → along a row, and Enter in the field opens the first result. Letters typed in the collection jump to a disc, as they do on the shelf.
+A right click on a disc or a song opens a menu with everything you can do with it. So does holding a finger on it. The keys open it for what has the focus, and on the shelf for the disc in front.
 
 On the pages, the arrow at the top and Esc both go back one step, and the name beside the arrow goes straight to where Seedee starts: the shelf, or your room. If it starts in your room, *Discs* leads to the shelf there, and Esc back from it.
 

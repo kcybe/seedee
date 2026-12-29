@@ -7,6 +7,7 @@ import { View } from '~/components/View';
 import { inside } from '~/lib/back';
 import { idOf } from '~/lib/collection';
 import { useDiscsHere } from '~/lib/keeping';
+import { letters, wishOf } from '~/lib/keys';
 import { findTyped } from '~/lib/letters';
 import { useLive } from '~/lib/live';
 import { here as page } from '~/lib/near';
@@ -55,20 +56,22 @@ function CollectionPage() {
   );
 }
 
-// Letters that are typed on the page lead to the disc they begin, as they do on the shelf.
+// Letters that are typed on the page lead to the disc they begin, as they do on the shelf. With a disc in the player some are keys of that here (lib/keys.ts), and those only
+// count as a part of a name that was begun with another one.
 function useJumps(discs: Album[], order: string, go: React.RefObject<((id: string) => void) | null>) {
   const now = useRef({ discs, order }); now.current = { discs, order };
   useEffect(() => {
     let typed = '', last = 0;
     const press = (e: globalThis.KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing || e.defaultPrevented) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing || e.defaultPrevented || !letters.now.on) return;
       const el = e.target instanceof Element ? e.target : null, going = typed && e.timeStamp - last < 900;
       if (el?.closest('input:not([type=range]), textarea, select, [contenteditable]') || document.querySelector('[role=menu]') || [...document.querySelectorAll('dialog:modal')].some((d) => d.id !== 'store')) return;
       const own = () => { last = e.timeStamp; e.preventDefault(); e.stopImmediatePropagation(); }; // a space in the middle of a name isn't meant for the button that has the focus
       if (e.key === ' ' && going) { typed += ' '; return own(); }
       if ([...e.key].length !== 1 || !/[\p{L}\p{N}]/u.test(e.key)) return;
-      typed = (going ? typed : '') + e.key; own();
-      const { discs, order } = now.current, to = discs[findTyped(discs, order, typed)]; if (to) go.current?.(idOf(to));
+      const { discs, order } = now.current, name = (going ? typed : '') + e.key, to = discs[findTyped(discs, order, name)];
+      if ((!going || !to) && wishOf(e)) { typed = ''; return; }
+      typed = name; own(); if (to) go.current?.(idOf(to));
     };
     addEventListener('keydown', press, true); return () => removeEventListener('keydown', press, true);
   }, []);

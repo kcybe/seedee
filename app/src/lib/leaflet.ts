@@ -9,6 +9,7 @@ export const LEAFLET: Place[] = [
     { keys: ['/', 'Ctrl/⌘ K'], does: 'Search' },
     { keys: ['?', 'Ctrl/⌘ /'], does: 'All the keys' },
     { keys: ['Ctrl/⌘ Z'], does: 'Undo, while it’s offered' },
+    { keys: ['Shift F10', 'Menu'], does: 'What can be done with a disc or a song' },
     { keys: ['Esc'], does: 'One step back' },
   ] },
   { where: 'At the player and on pages', note: 'Not in Discover.', facts: [
@@ -26,6 +27,15 @@ export const LEAFLET: Place[] = [
     { keys: ['← →'], does: 'Disc by disc' },
     { keys: ['Enter'], does: 'Play the one in front' },
     { keys: ['A – Z'], does: 'Jump to a letter, or a name' },
+  ] },
+  { where: 'In the collection', note: 'With a disc in the player, M, L, S and R only within a name.', facts: [
+    { keys: ['A – Z'], does: 'Jump to a disc' },
+  ] },
+  { where: 'In the search', facts: [
+    { keys: ['↑ ↓'], does: 'Through what was found' },
+    { keys: ['← →'], does: 'Along a row' },
+    { keys: ['Home', 'End'], does: 'The first or the last' },
+    { keys: ['Enter'], does: 'Open it, or the first from the field' },
   ] },
   { where: 'In a room on a profile', facts: [
     { keys: ['← → ↑ ↓'], does: 'Look around' },
