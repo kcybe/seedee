@@ -1,12 +1,12 @@
 // Between the 3D player (cd/engine.js) and the page around it: what it is doing, and what it can be told.
 import type { Collection } from './collection';
 import { Live } from './live';
-import { firstModes } from './modes';
+import { firstModes, type Sleep } from './modes';
 import type { Look } from './looks';
 import type { Album, Track } from './types';
 import { firstVolume } from './volume';
 
-export type Key = 'prev' | 'play' | 'next' | 'eject' | 'shuffle' | 'repeat';
+export type Key = 'prev' | 'play' | 'next' | 'eject' | 'shuffle' | 'repeat' | 'sleep';
 export type Scan = 'disc' | 'back' | 'tray' | 'booklet';
 
 export const cd = new Live({
@@ -32,6 +32,7 @@ export const cd = new Live({
   scans: {} as Partial<Record<Scan, string>>,
 });
 export const clock = new Live({ now: 0, end: 0 }); // seconds; changes with every frame
+export const sleep = new Live({ kind: 'off' as Sleep, left: '', nights: 0 }); // how the music is to end by itself (cd/sleep.js), what is left until then, and how often it has
 export const glass = new Live({ mini: false, away: false }); // what has become of the app’s window: made small, or closed away into the tray
 
 export interface Engine {
@@ -44,6 +45,10 @@ export interface Engine {
   toShelf(): void;
   toPlayer(): void;
   press(key: Key): void;
+  space(): void;                         // play or pause, or, while a disc is on its way, hurry it up
+  mute(): void;                          // and back; this and the next two are told as well, as what a key does
+  nudge(by: 1 | -1): void;               // the volume, by a step
+  jump(seconds: number): void;           // within the song
   playTrack(n: number): void;
   seek(seconds: number): void;
   seekBy(seconds: number): void;         // from where it is by now, which the clock only tells with the next frame
@@ -63,7 +68,7 @@ let engine: Engine | null = null, starting: Promise<Engine | null> | null = null
 export const started = new Promise<Engine | null>((ok) => { begun = ok; }); // also for a page that is there before the shelf
 const code = import('~/cd/engine.js'); // it is big, so it starts at once and doesn't wait for the page
 // What the player can't do itself.
-export interface Ask { search(): void; say(text: string): void; pixels(): void }
+export interface Ask { say(text: string): void; pixels(): void }
 export const startEngine = (canvas: HTMLCanvasElement, collection: Collection, ask: Ask) => {
   if (!starting) begun(starting = code.then(({ start }) => start(canvas, collection, ask)).then((e) => (engine = e)));
   return starting;

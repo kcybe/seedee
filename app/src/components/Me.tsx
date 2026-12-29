@@ -11,6 +11,7 @@ import { say, useUser } from '~/lib/use';
 import { NAMELESS } from '../../../server/app/services/ids.js';
 import { Avatar } from './Avatar';
 import { count } from './discs';
+import { hasKeys, openKeys } from './Keys';
 import './me.css';
 
 /** `leave`: whoever was here is gone, and the app begins anew. `goodbye`: they sign out before that. */
@@ -52,7 +53,7 @@ export function Me() {
           ) : <>
             {/* a server that is older than this app has no profiles */}
             {handle && <div role="group" aria-label="Your profile"><Link {...item} to="/people/$handle" params={{ handle }}>Profile</Link><Link {...item} to="/people/$handle/room" params={{ handle }}>Your room</Link></div>}
-            <div role="group" aria-label="Your account"><Link {...item} to="/replay">Replay</Link><Link {...item} to="/settings">Settings</Link><button type="button" {...item} onClick={out}>Sign out</button></div>
+            <div role="group" aria-label="Your account"><Link {...item} to="/replay">Replay</Link><Link {...item} to="/settings">Settings</Link>{hasKeys() && <button type="button" {...item} aria-haspopup="dialog" onClick={() => { shut(); openKeys(); }}>Keys</button>}<button type="button" {...item} onClick={out}>Sign out</button></div>
           </>}
         </div>
       )}

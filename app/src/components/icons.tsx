@@ -19,6 +19,7 @@ export const Grip = () => <Icon d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01
 export const Cross = () => <Icon d="M7 7l10 10M17 7L7 17" />;
 export const Shuffle = () => <Icon d="M3.5 7h3c5 0 6 10 11 10h3M3.5 17h3c5 0 6-10 11-10h3M17.5 4l3 3-3 3M17.5 14l3 3-3 3" />;
 export const Repeat = ({ one }: { one?: boolean }) => <Icon d={`M4 12v-1.5a4 4 0 014-4h11M16 3.5l3 3-3 3M20 12v1.5a4 4 0 01-4 4H5M8 14.5l-3 3 3 3${one ? 'M11 10.8l1.6-1.3v5' : ''}`} />;
+export const Moon = () => <Icon d="M19.5 14.2A8 8 0 019.8 4.5a8 8 0 109.7 9.7z" />;
 export const Mic = () => <Icon d="M12 14.5a3 3 0 003-3V7a3 3 0 00-6 0v4.5a3 3 0 003 3zM6 11.5a6 6 0 0012 0M12 17.5V21" />;
 export const Heart = () => <Icon d="M12 20.2C7.2 16.6 3.2 13.2 3.2 9.1 3.2 6.4 5.3 4.4 7.8 4.4c1.7 0 3.3.9 4.2 2.5.9-1.6 2.5-2.5 4.2-2.5 2.5 0 4.6 2 4.6 4.7 0 4.1-4 7.5-8.8 11.1z" />;
 export const Camera = () => <Icon d="M4 8.5a2 2 0 012-2h1.8l1.5-2h5.4l1.5 2H18a2 2 0 012 2V17a2 2 0 01-2 2H6a2 2 0 01-2-2zM12 15.8a3.2 3.2 0 100-6.4 3.2 3.2 0 000 6.4z" />;

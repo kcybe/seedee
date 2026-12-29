@@ -4,6 +4,7 @@ import { KeepAll, Space } from '~/components/Device';
 import { Equalizer } from '~/components/Equalizer';
 import { Job, count } from '~/components/discs';
 import { Right } from '~/components/icons';
+import { LettersSwitch } from '~/components/Keys';
 import { Looks } from '~/components/Looks';
 import { useGoodbye } from '~/components/Me';
 import { Scrobblers } from '~/components/Scrobbling';
@@ -77,7 +78,7 @@ function SettingsPage() {
             </>
           )}</Row>
         </Part>
-        {(isApp || canKeep()) && <Part title="This device"><KeepAll /><Space />{isApp && <AppSwitches />}</Part>}
+        <Part title="This device">{(isApp || canKeep()) && <><KeepAll /><Space /></>}<LettersSwitch />{isApp && <AppSwitches />}</Part>
         {(isApp || user.owner && info) && (
           <Part title="Server">
             {isApp && <Server />}

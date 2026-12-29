@@ -1,6 +1,7 @@
 // Going a long way along the shelf: the slider by the buttons, the letter over the discs, and typing one.
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import { covered } from '~/lib/home';
+import { letters } from '~/lib/keys';
 import { findTyped, signOf } from '~/lib/letters';
 import { Live, useLive } from '~/lib/live';
 import { cd, tell } from '~/lib/player';
@@ -66,7 +67,7 @@ export function Sign() {
     let typed = '', last = 0;
     // before the engine hears of it: a space in the middle of a name isn't meant for the music
     const press = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing || e.defaultPrevented) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing || e.defaultPrevented || !letters.now.on) return;
       const el = e.target instanceof Element ? e.target : null, going = typed && e.timeStamp - last < 900;
       if (document.body.dataset.view !== 'browse' || covered() || document.querySelector('[role=menu]') || el?.closest('input:not([type=range]), textarea, select, [contenteditable]')) return;
       if (e.key === ' ' && going) { typed += ' '; last = e.timeStamp; e.preventDefault(); e.stopImmediatePropagation(); return; }

@@ -3,7 +3,7 @@
 import { SILENCE } from '~/cd/audio.js';
 import { bestOf, getSamples } from './discovery';
 import { Live } from './live';
-import { cd, hush } from './player';
+import { cd, hush, sleep } from './player';
 import { at as address } from './server';
 import { soundOf } from './system';
 import type { Sample } from './types';
@@ -130,7 +130,8 @@ export function openFeed() {
     outside.tell({ state: d && (sound === 'playing' || sound === 'loading') ? 'playing' : 'paused', song: d ? { title: d.pick.title, artist: d.artist, album: d.title, artwork: d.art ? [{ src: new URL(d.art, location.href).href }] : [] } : null });
   };
   show();
-  const stops = [stop, feed.follow(show), outside.end, () => document.removeEventListener('visibilitychange', look)];
+  let { nights } = sleep.now; const quiet = sleep.follow(() => { if (sleep.now.nights !== nights) { nights = sleep.now.nights; pauseFeed(); } }); // the time is up, whatever it is that plays
+  const stops = [stop, quiet, feed.follow(show), outside.end, () => document.removeEventListener('visibilitychange', look)];
   stopFollowing = () => stops.forEach((f) => f());
   void play();
 }

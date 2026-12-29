@@ -1,0 +1,13 @@
+/* The card with the keys (components/Keys.tsx): the leaflet out of the box, one sheet of thin paper that was folded, printed in black. It is that in every look. */
+.leaflet { align-items: center; overflow-y: auto; background: rgb(0 0 0 / .45); --ink: #1c1c1a; --soft: #5b5a55; --hair: #cfccc3; --fill: #e9e6dd; --room: #faf8f2; color: var(--ink); color-scheme: only light; }
+.leaflet > div { width: min(100%, 920px); margin: auto; padding: 22px 26px 26px; border-radius: 3px; background: var(--room); box-shadow: 0 16px 40px -10px rgb(0 0 0 / .4); }
+.leaflet header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; border-bottom: 2px solid var(--ink); } .leaflet h2 { font-size: 24px; font-weight: 700; letter-spacing: -.02em; } .leaflet .shut:focus-visible { outline-offset: -2px; border-radius: 50%; }
+.leaves { columns: 3; column-gap: 48px; column-rule: 1px solid var(--hair); padding-top: 18px; }
+.leaves section { break-inside: avoid; padding-bottom: 20px; } .leaves section:last-child { padding-bottom: 0; }
+.leaves h3 { padding-bottom: 6px; font-size: 13px; font-weight: 700; letter-spacing: .01em; }
+.leaves dl { margin: 0; } .leaves dl > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 34px; padding: 4px 0; border-top: 1px solid var(--hair); font-size: 14px; line-height: 1.25; }
+.leaves dd { margin: 0; grid-area: 1 / 1; text-wrap: balance; } .leaves dt { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 10px; } .leaves section > p, .leaflet .off { margin-top: 6px; font-size: 13px; line-height: 1.35; color: var(--soft); }
+.combination { display: inline-flex; gap: 3px; } .leaflet kbd { position: relative; min-width: 24px; padding: 3px 6px; border: 1px solid var(--ink); border-radius: 4px; font: 600 12px/1.3 'Instrument Sans Variable', system-ui, sans-serif; text-align: center; white-space: nowrap; }
+.leaflet .off { padding-top: 14px; border-top: 1px solid var(--hair); }
+@media (max-width: 900px) { .leaves { columns: 2; column-gap: 36px; } }
+@media (max-width: 620px) { .leaflet { padding-inline: 12px; } .leaflet > div { padding: 18px 16px 20px; } .leaves { columns: 1; } }

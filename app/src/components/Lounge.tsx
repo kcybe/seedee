@@ -16,7 +16,7 @@ import type { World } from './Decorate';
 import { Job } from './discs';
 import { Check, Left, Right } from './icons';
 import './lounge.css';
-import { RepeatKey, ShuffleKey } from './Modes';
+import { RepeatKey, ShuffleKey, SleepKey } from './Modes';
 import { Scrub } from './Scrub';
 import { Shut } from './Shut';
 import { Offer } from './Start';
@@ -48,12 +48,10 @@ export function Lounge({ of }: { of: Profile }) {
     const keys = (e: KeyboardEvent) => {
       const { tryPlay, front, deco } = now.current, on = e.target as HTMLElement; if (deco || e.metaKey || e.ctrlKey || e.altKey || on.closest?.('.bar')) return; // what is over the room has keys of its own
       const own = () => { e.preventDefault(); e.stopPropagation(); }, way = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
-      if (way && on.closest?.('.on-disc')) return; // the slider's
+      if (way && (on.closest?.('.on-disc') || (e.shiftKey && way[0]))) return; // the slider's, or the song's
       if (way && lounge.now.at === 'room') { own(); visit((v) => (lounge.now.shelf ? way[0] && v.leaf(way[0]) : v.look(-way[0] * 0.09, way[1] * -0.09))); }
-      else if (!e.repeat && ['s', 'r'].includes(e.key.toLowerCase())) { own(); tell((p) => p.press(e.key.toLowerCase() === 's' ? 'shuffle' : 'repeat')); }
       else if (on.closest?.('button, a')) return;
       else if (e.key === 'Enter' && lounge.now.at === 'room') { own(); if (!lounge.now.shelf) visit((v) => v.reach(1)); else if (front) tryPlay(front); }
-      else if (e.key === ' ') { own(); tell((p) => p.press('play')); }
     };
     addEventListener('keydown', keys, true); return () => removeEventListener('keydown', keys, true);
   }, []);
@@ -144,7 +142,7 @@ function Songs({ of: a, shut, back }: { of: Album; shut(): void; back: RefObject
       <header><p><strong>{a.title}</strong><span>{[a.artist, a.year].filter(Boolean).join(' · ')}</span></p><Shut shut={shut} /></header>
       <ol ref={list}>{a.tracks.map((t, n) => <li key={n}><button type="button" title={t.title} aria-current={n === track || undefined} onClick={() => tell((e) => e.playTrack(n))}><i>{n + 1}</i><span>{t.title}{a.kind === 'Mix' && <small>{t.by}</small>}</span></button></li>)}</ol>
       <Scrub />
-      <div className="keys"><ShuffleKey again /><button type="button" className="eject" onClick={press('eject')}>Eject</button><RepeatKey again /></div>
+      <div className="keys"><ShuffleKey again /><button type="button" className="eject" onClick={press('eject')}>Eject</button><RepeatKey again /><SleepKey again /></div>
     </section>
   );
 }
@@ -163,7 +161,7 @@ export function Floor({ shelf, hint, press }: { shelf: boolean; hint: string; pr
   const start = (e: PointerEvent<HTMLDivElement>) => { if (e.button) return; e.currentTarget.setPointerCapture(e.pointerId); const [x, y] = at(e); down.current.set(e.pointerId, { x, y, x0: x, y0: y }); pulled.current = 0; if (down.current.size === 2) pinch.current = apart(); };
   const move = (e: PointerEvent<HTMLDivElement>) => {
     const [x, y] = at(e), d = down.current.get(e.pointerId), t = performance.now();
-    if (!d) { if (e.pointerType !== 'mouse') return; { const { width, height } = e.currentTarget.getBoundingClientRect(); visit((v) => v.glance((x / width) * 2 - 1, (y / height) * 2 - 1)); } if (t - looked.current > 70) { looked.current = t; const on = visit((v) => v.at(x, y)); e.currentTarget.toggleAttribute('data-over', !!on); e.currentTarget.title = on?.key ? NAMES[on.key]() : on?.shelf ? hint : ''; } return; }
+    if (!d) { if (e.pointerType !== 'mouse') return; { const { width, height } = e.currentTarget.getBoundingClientRect(); visit((v) => v.glance((x / width) * 2 - 1, (y / height) * 2 - 1)); } if (t - looked.current > 70) { looked.current = t; const on = visit((v) => v.at(x, y)); e.currentTarget.toggleAttribute('data-over', !!on); e.currentTarget.title = on?.key ? NAMES[on.key as keyof typeof NAMES]() : on?.shelf ? hint : ''; } return; }
     const dx = x - d.x, dy = y - d.y; d.x = x; d.y = y; d.far ||= Math.hypot(x - d.x0, y - d.y0) > (e.pointerType === 'mouse' ? 4 : 9); if (!d.far) return;
     if (down.current.size === 2) { const is = apart(); visit((v) => v.nearer((is - pinch.current) / 260)); pinch.current = is; } else if (shelf) pull(-dx, 70); else { const { width, height } = e.currentTarget.getBoundingClientRect(); visit((v) => v.look(dx / width, dy / height)); }
   };

@@ -39,13 +39,8 @@ function Small() {
       onClose={() => { if (!box.current?.open && glass.now.mini) void setMini(false); }} // Escape twice closes it whatever the page says
       onMouseDown={(e) => { if (e.button === 0 && !(e.target as Element).closest('button')) { e.preventDefault(); dragWindow(); } }}
       onKeyDown={(e) => {
-        if (e.metaKey || e.ctrlKey || e.altKey) return;
-        if (e.key === ' ' && !(e.target as Element).closest('button')) { e.preventDefault(); press('play'); }
-        else if (e.key === 'ArrowLeft') press('prev');
-        else if (e.key === 'ArrowRight') press('next');
-        else if (e.key.toLowerCase() === 'l' && !e.repeat) box.current!.querySelector<HTMLElement>('.love')?.click();
-        else if (e.key.toLowerCase() === 's' && !e.repeat) press('shuffle');
-        else if (e.key.toLowerCase() === 'r' && !e.repeat) press('repeat');
+        if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+        if (e.key === 'ArrowLeft') press('prev'); else if (e.key === 'ArrowRight') press('next'); // the others are the same everywhere (lib/keys.ts)
       }}
     >
       <div className="spins" data-playing={playing || undefined} aria-hidden="true">{art && <Art key={art} src={art} />}</div>

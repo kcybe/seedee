@@ -1,6 +1,7 @@
 import { Outlet, createRootRouteWithContext, useRouter } from '@tanstack/react-router';
 import { useEffect, useLayoutEffect } from 'react';
 import { Burner } from '~/components/Burn';
+import { Keys } from '~/components/Keys';
 import { Queuer } from '~/components/Line';
 import { Mini } from '~/components/Mini';
 import { Sheet } from '~/components/Sheet';
@@ -25,5 +26,5 @@ function Room() {
   useLayoutEffect(() => collection.fill(home), [collection, home]);
   useLayoutEffect(() => preferencesOf(home.user), [home]);
   useEffect(() => link.follow(() => { if (link.now.up) void router.invalidate(); }), [router]); // the server is back: everything it was needed for goes on
-  return <><Shelf /><Sheet><Outlet /></Sheet><Burner /><Queuer /><Mini /></>;
+  return <><Shelf /><Sheet><Outlet /></Sheet><Burner /><Queuer /><Keys /><Mini /></>;
 }

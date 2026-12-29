@@ -1,6 +1,6 @@
 # How it works
 
-[Accounts](#accounts) · [Profiles](#profiles) · [The room](#the-room) · [The shelf](#the-shelf) · [The store](#the-store) · [Where you were](#where-you-were) · [Where songs live](#where-songs-live) · [From one song to the next](#from-one-song-to-the-next) · [Shuffle and repeat](#shuffle-and-repeat) · [What comes next](#what-comes-next) · [Equalizer](#equalizer) · [Without a connection](#without-a-connection) · [Lyrics](#lyrics) · [Scans](#scans) · [What you play](#what-you-play) · [Scrobbling](#scrobbling) · [Looks](#looks) · [Pixels](#pixels) · [In the app](#in-the-app) · [What goes out](#what-goes-out) · [Limits](#limits)
+[Accounts](#accounts) · [Profiles](#profiles) · [The room](#the-room) · [The shelf](#the-shelf) · [The store](#the-store) · [Where you were](#where-you-were) · [Where songs live](#where-songs-live) · [From one song to the next](#from-one-song-to-the-next) · [Shuffle and repeat](#shuffle-and-repeat) · [Sleep](#sleep) · [What comes next](#what-comes-next) · [Equalizer](#equalizer) · [Without a connection](#without-a-connection) · [Lyrics](#lyrics) · [Scans](#scans) · [What you play](#what-you-play) · [Scrobbling](#scrobbling) · [Looks](#looks) · [Pixels](#pixels) · [Keys](#keys) · [In the app](#in-the-app) · [What goes out](#what-goes-out) · [Limits](#limits)
 
 ## Accounts
 
@@ -26,7 +26,7 @@ Everybody's room has a sideboard with their discs and a CD player on it. It's yo
 
 Press the sideboard to go close. Leaf through the discs, press *Play disc*, and the one in front goes in; if there is another in there, that comes out first. The keys of the player work as they do on the shelf. Escape or the arrow takes you back, one step at a time.
 
-While something plays there is a strip in the corner. Its list opens the songs on the disc, with where in the song you are, shuffle, repeat and *Eject*. Space pauses, S shuffles and R repeats. Leave the room and the music goes on.
+While something plays there is a strip in the corner. Its list opens the songs on the disc, with where in the song you are, shuffle, repeat, sleep and *Eject*. The [keys](#keys) of the player count here too. Leave the room and the music goes on.
 
 On a computer without a graphics card, the disc doesn't fly, and the display is drawn anew every two seconds.
 
@@ -133,6 +133,16 @@ With shuffle on, the order of the disc is drawn once and then kept (`app/src/cd/
 
 Neither key changes how one song follows another. That is without a gap, also when a song follows itself, which then counts as played again. A song that won’t play is passed over as ever, and repeat never takes the player round and round a disc where nothing does.
 
+## Sleep
+
+The key with the moon, beside SHUFFLE and REPEAT on the screen, has the music end by itself. Each press goes on to the next choice: 15, 30 or 60 minutes, the end of this song, the end of this disc, and off. The players have no key for it, but their display says it: SLEEP 30 when you press, and then SLEEP beside the time with the minutes that are left, or the seconds in the last one. In the mini player there is no room for the key, and what was chosen before counts there as well. A room drawn as pixels leaves the small signs on the display out, this one like SHUF and REP.
+
+When the time is up the sound gets quieter over ten seconds and then the player pauses. With *this song* and *this disc* it does so towards the end, over the last ten seconds, or the last third of a very short song, and stops half a second before it, so nothing of a song that would follow without a gap is heard. It is the pause you have by hand, only slower: the volume isn't touched, the disc, the line and the order of a shuffled disc stay, and what you heard counts as heard. Play goes on from there, and after *this song* with the next one, with sleep off.
+
+While it gets quieter, play, another song or a place in this one says that you're still awake: the sound comes back and sleep is off. A press of the key itself brings it back as well, with the next choice.
+
+The minutes go by the clock (`app/src/cd/sleep.js`), so they are over on time in a hidden window too. If the computer was asleep in between and the time is up when it wakes, the player is quiet at once instead of after ten seconds. A disc on repeat ends after its last song, one on REPEAT 1 with the song, and what waits in line stays there. A radio has no end, so there the disc is left out. Minutes also go on over another disc, and they pause what plays in *Discover*. Nothing of this is written down: after a restart sleep is off.
+
 ## What comes next
 
 The button with three lines and a triangle, beside a song or a disc, asks for it without stopping what plays: *Play next* puts a song at the front of the line and a disc behind the songs that are to come first, *Play later* puts either at the end. With nothing in the player it just plays.
@@ -207,13 +217,21 @@ It's meant for computers without a graphics card, a virtual machine for instance
 
 Once you move the slider, your choice counts, *Off* as well. It's kept on the device and not in your account.
 
+## Keys
+
+What the keys on a keyboard do is on a card, which `?` or Ctrl or ⌘ / opens, and *Keys* in the menu behind your picture. The table in [the README](../README.md#controls) has the same. Both come from `app/src/lib/leaflet.ts`, and a test compares them. On a device with no mouse and no keyboard the menu leaves the card out, until a key is pressed.
+
+Those of the player count on every page (`app/src/lib/keys.ts`). They leave alone whoever types, a button or link that takes the key itself, an open window or menu, and somebody who furnishes their room. A letter does nothing with Ctrl, Alt, Shift or any other key held, as those belong to the browser or to a screen reader. On the shelf letters jump along it, and *Discover* and *Rewind* have a sound and keys of their own. With nothing in the player Space scrolls the page, and with Shift it always does. ↑ and ↓ are the volume at the player, and on a page only if nothing there scrolls. A slider that has the keyboard keeps its arrows, and M does nothing there.
+
+*Keys of one letter*, in the settings under *This device*, switches those off that are a single letter or sign, also while furnishing a room and on the shelf. That is for whoever presses them by accident, or talks to the computer and has the words taken for keys. Space, the arrows and those with Ctrl or ⌘ go on.
+
 ## In the app
 
 The tray, or the menu bar on a Mac, says what is playing and has Play or Pause, Next, Previous, Eject, *Show Seedee* and *Quit*.
 
 *Mini player*, next to *Eject*, makes the window small: the disc, the title, three keys and the song's heart, above other windows. Drag it by anything that isn’t a button. It stays where you put it, also the next time, and *Full window* or Esc gives the big window its size and place back. It is the same window and the same player, and the room isn’t drawn meanwhile.
 
-Three switches in the settings are about the computer you’re at, so they aren’t kept on the server:
+Three more switches in the settings are about the computer you’re at, so they aren’t kept on the server:
 
 - *Keep playing when the window is closed.* Closing then hides the window, and the music and your server go on. The tray brings it back, and so does starting Seedee again. *Quit* really quits. Where there is no tray to come back from, closing still quits.
 - *Shortcuts everywhere on this computer.* Ctrl+Alt+Shift+P plays or pauses, with N it skips and with B it goes back. On a Mac those are Control, Option and Shift, and on Windows the Windows key takes the place of Shift, so that AltGr goes on typing its letters. If the system won’t hand them over, the row says so.

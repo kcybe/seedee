@@ -4,6 +4,7 @@
 // only once there is one.
 import { useEffect, useLayoutEffect, useReducer, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as Pointer, type ReactNode } from 'react';
 import { inside } from '~/lib/back';
+import { letters } from '~/lib/keys';
 import { LAMPS, LEDGE, MOST, PANES, bare, boardAt, carry, firstTrouble, lampsIn, makeWay, nearest, oldBoard, radians, readRoom, sizeOf, standing, ON_TOP, topOver, trouble, writeRoom } from '~/lounge/doc.js';
 import { FLOORS, WALLS } from '~/lounge/finishes.js';
 import { byId, drawCover } from '~/lounge/records.js';
@@ -289,7 +290,7 @@ export function Decorate({ world, doc, mine, change, done, tray, near = false, r
       if (el.matches('input[type=text], input[type=search], select')) return;
       if (mod && k.toLowerCase() === 'z') { own(); if (e.shiftKey) w.redo(); else w.undo(); return; }
       if (mod && k.toLowerCase() === 'y') { own(); w.redo(); return; }
-      if (mod || e.altKey) return;
+      if (mod || e.altKey || (k.length === 1 && !letters.now.on)) return;
       const row = a && el.closest('.deco-strip, .deco-grid, [role=slider], input[type=range]');
       if (w.sel && !row) {
         if (a) { own(); moves.step(...a, { far: e.shiftKey, on: e.repeat }); return; }

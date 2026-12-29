@@ -84,7 +84,7 @@ The room the shelf is in comes in nine: Studio, Walnut, Jelly, Concrete, Rain, D
 
 - The volume stays as you left it, and a disc that was in the player when you closed Seedee goes on where it was
 - Records whose songs run into each other play like that here too
-- SHUFFLE and REPEAT keys, as a CD player had them
+- SHUFFLE and REPEAT keys, as a CD player had them, and [SLEEP](docs/how-it-works.md#sleep): the music gets quieter and stops after 15, 30 or 60 minutes, or with the song or the disc
 - *Play next* or *Play later* for any song or disc, without stopping what plays, and a list of what comes next to drag into order
 - Songs from different records play about as loud, and a record keeps its own loud and quiet songs
 - An equalizer with five bands, for thin laptop speakers and headphones that boom
@@ -122,10 +122,18 @@ On Windows, run `scripts/build-app.sh --bundles nsis` in Git Bash, then the inst
 
 ## Controls
 
-| | Shelf | Playing |
-|---|---|---|
-| Mouse or touch | drag, scroll, click a case | the buttons on screen, or the keys on the player itself |
-| Keyboard | arrows, Enter, letters to jump, `/` or Ctrl/⌘ K to search | Space, ← → for tracks, Shift ← → for 10 seconds, ↑ ↓ for volume, M to mute, L to heart the song, S to shuffle, R to repeat, Esc for the shelf (not in your room) |
+Drag, scroll or click a case with a mouse or a finger, and use the buttons on screen or the keys on the player itself. With a keyboard:
+
+| Where | Keys |
+|---|---|
+| Everywhere | `Space` play or pause<br>`Shift ← →` 10 seconds back or ahead<br>`M` mute<br>`L` heart the song<br>`S` shuffle<br>`R` repeat<br>`/` or `Ctrl/⌘ K` search<br>`?` or `Ctrl/⌘ /` all the keys<br>`Esc` one step back<br>*On the shelf, letters jump along it instead.* |
+| At the player | `← →` track before or after<br>`↑ ↓` volume<br>*The volume also on a page that doesn’t scroll.* |
+| On the shelf | `← →` disc by disc<br>`Enter` play the one in front<br>`A – Z` jump to a letter, or a name |
+| In a room on a profile | `← → ↑ ↓` look around<br>`Enter` to the discs, and play one |
+| Furnishing a room | `← → ↑ ↓` 5 cm, with Shift 25 cm<br>`R` or `Shift R` an eighth of a turn<br>`, .` five degrees<br>`Delete` out of the room<br>`Ctrl/⌘ Z` undo |
+| In Discover | `↑ ↓` song before or after<br>`Space` play or pause |
+
+`?` shows the same on a card, which is in the menu behind your picture too. Keys of one letter or sign can be switched off, under *This device* in the settings.
 
 On the pages, the arrow at the top and Esc both go back one step, and the name beside the arrow goes straight to where Seedee starts: the shelf, or your room. If it starts in your room, *Discs* leads to the shelf there, and Esc back from it.
 

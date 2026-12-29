@@ -121,7 +121,7 @@ export function tiny(text) {
   return [...clean].flatMap((ch) => (ch === ' ' ? [0, 0] : [...(TINY[ch.charCodeAt(0) - 33] ?? TINY[30]), 0]));
 }
 // What it says where there isn't room for all of it.
-const SHORT = { 'INSERT DISC': 'NO DISC', 'GETTING READY': 'WAIT', 'SHUFFLE OFF': 'SHUF OFF', SHUFFLE: 'SHUF', 'REPEAT OFF': 'REP OFF', 'REPEAT 1': 'REP 1', REPEAT: 'REP' };
+const SHORT = { 'INSERT DISC': 'NO DISC', 'GETTING READY': 'WAIT', 'SHUFFLE OFF': 'SHUF OFF', SHUFFLE: 'SHUF', 'REPEAT OFF': 'REP OFF', 'REPEAT 1': 'REP 1', REPEAT: 'REP', 'SLEEP SONG': 'ZZ SONG', 'SLEEP DISC': 'ZZ DISC', 'SLEEP OFF': 'ZZ OFF' };
 const WIDE = 160, TALL = 16;
 
 // The display again, as many dots wide as there are pixels for it.

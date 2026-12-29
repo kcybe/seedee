@@ -22,7 +22,7 @@ export function columns(text) {
 export const COLS = 72, ROWS = 11;
 const BARS = 15, FEWER = 8; // and fewer where something else is lit beside them
 // What stays lit beside the time: capitals three dots wide and five high, a row of them a digit.
-const SMALL = { S: '74717', H: '55755', U: '55557', F: '74644', R: '65655', E: '74647', P: '75744', 1: '26227' };
+const SMALL = { S: '74717', H: '55755', U: '55557', F: '74644', R: '65655', E: '74647', P: '75744', L: '44447', D: '65556', I: '72227', C: '74447', O: '75557', N: '65555', G: '74557', 0: '75557', 1: '26227', 2: '71747', 3: '71717', 4: '55711', 5: '74717', 6: '74757', 7: '71122', 8: '75757', 9: '75717', ':': '02020' };
 
 // Light through perforated aluminium.
 export class DotDisplay {
@@ -57,7 +57,9 @@ export class DotDisplay {
   // said for a moment over whatever is there, which goes on meanwhile
   flash(text) { this.over = { text, cols: columns(text), until: performance.now() + 1500 }; this.stale = true; }
   // What is switched on is shown beside the time, one above the other, as players like this did.
-  modes(shuffle, repeat) { this.lamps = [shuffle && 'SHUF', repeat !== 'off' && (repeat === 'one' ? 'REP 1' : 'REP')]; this.stale = true; }
+  modes(shuffle, repeat) { this.lamps = [shuffle && 'SHUF', repeat !== 'off' && (repeat === 'one' ? 'REP 1' : 'REP'), this.lamps[2]]; this.stale = true; }
+  // And that it ends by itself, with how much is left: beside the time as well, or where the bars are if there is something else.
+  sleep(left) { this.lamps = [this.lamps[0], this.lamps[1], left]; this.stale = true; }
   // scroll the title once, then settle on elapsed time and a spectrum
   track(text) { this.mode = 'track'; this.set(text); }
 
@@ -74,7 +76,7 @@ export class DotDisplay {
     let x = (COLS - n) >> 1, second = -1, changed = this.stale;
     if (this.mode === 'track') { x = Math.round(COLS - el * 34); if (el * 34 >= COLS + n) { x = COLS; second = Math.floor(time); } }
     else if (!still) x = Math.round(COLS - ((el * 28) % (COLS + n)));
-    const lit = this.lamps.some(Boolean), bars = lit ? FEWER : BARS;
+    const [shuffle, repeat, sleep] = this.lamps, both = !!sleep && !!(shuffle || repeat), lit = !!(shuffle || repeat || sleep), bars = both ? 0 : lit ? FEWER : BARS;
     if (second >= 0) for (let b = 0; b < bars; b++) { const loud = lit ? Math.max(bands[2 * b], bands[2 * b + 1] ?? 0) : bands[b], h = Math.max(1, Math.round(loud * 9)); if (h !== this.heights[b]) { this.heights[b] = h; changed = true; } }
     if (x !== this.x) { this.x = x; changed = true; }
     if (second !== this.second) { this.second = second; this.clock = second < 0 ? [] : columns(`${Math.floor(second / 60)}:${String(second % 60).padStart(2, '0')}`); changed = true; }
@@ -85,7 +87,8 @@ export class DotDisplay {
     else {
       this.#text(this.clock, 1);
       this.heights.subarray(0, bars).forEach((h, b) => { for (let r = 0; r < h; r++) { const o = (1 + r) * COLS + (lit ? 49 : 27) + b * 3; this.data[o] = this.data[o + 1] = 255; } });
-      this.lamps.forEach((word, i) => word && this.#small(word, 29, i ? 4 : ROWS - 1));
+      [shuffle, repeat].forEach((word, i) => word && this.#small(word, 29, i ? 4 : ROWS - 1));
+      if (sleep) { this.#small('SLEEP', both ? 51 : 29, ROWS - 1); this.#small(sleep, both ? 51 : 29, 4); }
     }
     return this.tex.needsUpdate = true;
   }

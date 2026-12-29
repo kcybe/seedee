@@ -1,5 +1,6 @@
 // What several tests do with the app.
 import assert from 'node:assert/strict';
+import { songFile } from '../../server/tests/youtube.js';
 import { home } from './device.js';
 
 /** Asks until there is something. */
@@ -78,6 +79,29 @@ export const signIn = async ({ page }, person) => {
   const form = page.locator('.auth'); await form.getByLabel('Email').fill(person.email); await form.getByLabel('Password').fill(person.password); await form.getByRole('button', { name: 'Sign in' }).click();
   await me({ page }, person.name).waitFor();
 };
+
+// ---------- songs as long as a test needs them ----------
+// A record of somebody's own: `songs` songs of `long` seconds, each a tone of its own that ends where it began.
+function tone(n, long) {
+  const rate = 8000, frames = rate * long, hz = 200 + 40 * n, b = Buffer.alloc(44 + frames * 4);
+  b.write('RIFF', 0); b.writeUInt32LE(36 + frames * 4, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(2, 22);
+  b.writeUInt32LE(rate, 24); b.writeUInt32LE(rate * 4, 28); b.writeUInt16LE(4, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(frames * 4, 40);
+  for (let i = 0; i < frames; i++) { const v = Math.round(16000 * Math.sin((2 * Math.PI * hz * i) / rate)); b.writeInt16LE(v, 44 + i * 4); b.writeInt16LE(v, 46 + i * 4); }
+  return b;
+}
+export async function record(s, songs, long) {
+  const ada = await somebody(s);
+  let id;
+  for (let n = 0; n < songs; n++) {
+    const body = await songFile({ artist: 'Tone', album: 'Unbroken', title: `Part ${n + 1}`, trackNumber: n + 1, sound: tone(n, long) });
+    const r = await fetch(`${s.url}/api/music?name=${n + 1}.wav`, { method: 'POST', headers: { authorization: `Bearer ${ada.person.token}`, 'content-type': 'application/octet-stream' }, body });
+    ({ id } = await r.json());
+  }
+  await collection(s, ada.person, id);
+  return { ...ada, id };
+}
+/** On a device of theirs, and playing. */
+export const start = async (on, { person, id }, how) => { const a = await on({ as: person, at: `/album/${id}`, ...how }); await a.page.locator('.album').getByRole('button', { name: 'Play disc', exact: true }).click(); await a.view('playing'); await a.playing(); return a; };
 
 // ---------- a long shelf ----------
 /** Fills the shelf up to `n` discs, by as many artists, on this page alone. The server agrees with whatever it is asked about them. */

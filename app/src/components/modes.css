@@ -1,10 +1,16 @@
-/* Shuffle and repeat (components/Modes.tsx). Smaller than the keys they stand by. One that is down has a fill, and a dot under it for whoever doesn't see the fill. */
+/* Shuffle, repeat and sleep (components/Modes.tsx). Smaller than the keys they stand by. One that is down has a fill, and a dot under it for whoever doesn't see the fill. */
 .keys .mode { position: relative; width: 36px; height: 36px; color: var(--soft); }
 .keys .mode svg { width: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .keys .mode:is([aria-pressed=true], [data-on]) { color: var(--ink); background: color-mix(in srgb, var(--tint, var(--ink)) 13%, transparent); }
 .keys .mode:is([aria-pressed=true], [data-on])::after { content: ''; position: absolute; bottom: 2px; left: calc(50% - 2px); width: 4px; height: 4px; border-radius: 50%; background: currentColor; }
 .keys .mode:disabled { opacity: .3; pointer-events: none; }
-@media (max-width: 370px) { .transport .keys { gap: 10px; } }
+@media (max-width: 370px) { .transport .keys { gap: clamp(3px, (100vw - 304px) / 5, 10px); } }
+/* Sleep stands at one end alone. As much room at the other keeps Play in the middle, wherever there is any. */
+@media (max-aspect-ratio: 1/1) and (min-width: 371px) { .transport:not(.home *) .keys { gap: clamp(4px, (100vw - 340px) / 6, 22px); } }
+@media (min-aspect-ratio: 1/1) and (min-width: 941px) and (max-width: 1000px) { .transport:not(.home *) .keys { gap: 14px; } }
+@media (max-aspect-ratio: 1/1) and (min-width: 371px), (min-width: 1001px) and (min-height: 471px) { .transport:not(.home *) .keys::before { content: ''; width: 36px; } }
+@media (min-width: 1280px) and (min-height: 480px), (min-width: 371px) and (max-width: 760px) and (min-height: 480px) { .home .transport .keys::before { content: ''; width: 36px; } }
+@media (max-width: 760px) and (min-height: 480px) { .home .transport .keys { gap: 3px; } }
 /* in the mini player they share the row with the heart */
 .mini-player .keys { justify-content: flex-start; gap: 4px; }
 .mini-player .keys .mode { width: 30px; height: 40px; border-radius: 10px; }

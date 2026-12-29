@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNod
 import { SHOWS, idOf, leadOf, recordOf, seenOn, starter, sung } from '~/lib/collection';
 import { followDownloads, useOffline, type Offline } from '~/lib/downloads';
 import { canPlay, followKept, useHere } from '~/lib/keeping';
-import { covered, isShelf, useHome } from '~/lib/home';
+import { isShelf, useHome } from '~/lib/home';
 import { listenFor } from '~/lib/listening';
 import { followRadio } from '~/lib/radio';
 import { isApp, link } from '~/lib/server';
@@ -20,7 +20,7 @@ import { Line, QueueButton } from './Line';
 import { Cube, Glass, Head, Left, Right, Wordmark } from './icons';
 import { Lyrics } from './Lyrics';
 import { Me } from './Me';
-import { RepeatKey, ShuffleKey } from './Modes';
+import { RepeatKey, ShuffleKey, SleepKey } from './Modes';
 import { Panes } from './Panes';
 import { Pixels, openPixels } from './Pixels';
 import { Playing } from './Playing';
@@ -53,10 +53,10 @@ const metaLine = (a: Album) => (a.year ? `${a.artist}, ${a.year}` : a.artist);
 const filled = (part: number) => ({ '--f': `${part * 100}%` }) as CSSProperties;
 
 export function Shelf() {
-  const canvas = useRef<HTMLCanvasElement>(null), router = useRouter(), collection = useCollection(), user = useUser(), id = user?.id, room = useHome(), path = useRouterState({ select: (s) => s.location.pathname }), bare = isShelf(path, room);
+  const canvas = useRef<HTMLCanvasElement>(null), collection = useCollection(), user = useUser(), id = user?.id, room = useHome(), path = useRouterState({ select: (s) => s.location.pathname }), bare = isShelf(path, room);
   useEffect(() => {
-    startEngine(canvas.current!, collection, { search: () => openSearch(router), say, pixels: () => say('Drawn in pixels, as this device is slow at drawing', { name: 'Change', job: openPixels }) });
-  }, [collection, router]);
+    startEngine(canvas.current!, collection, { say, pixels: () => say('Drawn in pixels, as this device is slow at drawing', { name: 'Change', job: openPixels }) });
+  }, [collection]);
   useEffect(() => { if (id) void greet(user!.name); }, [id]);
   useEffect(() => (id ? followDownloads(collection) : undefined), [collection, id]);
   useEffect(() => (id ? followKept(collection) : undefined), [collection, id]);
@@ -211,25 +211,8 @@ function BigScan({ src, name, of, onClose }: { src?: string | null; name: string
   );
 }
 
-// L hearts what plays, and takes the heart away again. It goes through the button, which says what goes wrong.
-function useLoveKey() {
-  useEffect(() => {
-    const press = (e: KeyboardEvent) => {
-      if (e.key.toLowerCase() !== 'l' || e.repeat || e.metaKey || e.ctrlKey || e.altKey || document.body.dataset.view !== 'playing' || covered() || (e.target as Element).closest?.('input:not([type=range]), textarea, select')) return;
-      const heart = document.getElementById('t-heart');
-      if (!heart) return;
-      const was = heart.getAttribute('aria-pressed') === 'true';
-      heart.click();
-      cd.set({ said: was ? 'Heart taken away' : 'Loved' });
-    };
-    addEventListener('keydown', press);
-    return () => removeEventListener('keydown', press);
-  }, []);
-}
-
 export function Transport({ children }: { children?: ReactNode }) {
   const { sleeve, song, track, elsewhere, playing, note, volume, said } = useLive(cd), from = elsewhere ?? sleeve, pages = usePages(); // the record of what plays
-  useLoveKey();
   return (
     <section className="transport" aria-label="Playback">
       <div className="now">
@@ -242,6 +225,7 @@ export function Transport({ children }: { children?: ReactNode }) {
         <button id="play" aria-label={playing ? 'Pause' : 'Play'} onClick={() => tell((e) => e.press('play'))}><svg className="i-play" viewBox="0 0 32 32"><path d="M9 5.4v21.2L27 16z" /></svg><svg className="i-pause" viewBox="0 0 32 32"><path d="M8.5 6h5v20h-5zM18.5 6h5v20h-5z" /></svg></button>
         <button id="next" aria-label="Next track" onClick={() => tell((e) => e.press('next'))}><svg viewBox="0 0 32 32"><path d="M5 8.2v15.6L15.9 16zM16.5 8.2v15.6L27.4 16z" /></svg></button>
         <RepeatKey />
+        <SleepKey />
       </div>
       <div className="side">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.6V5.4L7.5 9.5z" /><path d="M15.5 9a4.3 4.3 0 010 6M18 6.5a8 8 0 010 11" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" /></svg>

@@ -18,7 +18,7 @@ suite('the menu of one’s own picture', (it) => [
   it('has the ways to what is theirs, for a keyboard too', async ({ s, on }) => {
     const ada = await s.member('Ada'), a = await on({ as: ada }), { page } = a, { keyboard } = page, button = me(a, 'Ada');
     assert.equal(await button.getAttribute('aria-expanded'), 'false'); await button.focus(); await keyboard.press('Enter');
-    const menu = page.getByRole('menu', { name: 'Your account' }); assert.deepEqual(await menu.getByRole('menuitem').allTextContents(), ['Profile', 'Your room', 'Replay', 'Settings', 'Sign out']);
+    const menu = page.getByRole('menu', { name: 'Your account' }); assert.deepEqual(await menu.getByRole('menuitem').allTextContents(), ['Profile', 'Your room', 'Replay', 'Settings', 'Keys', 'Sign out']);
     assert.equal(await menu.locator('.who').textContent(), 'AAda'); assert.equal(await focused(a), 'Profile');
     const front = await page.evaluate(() => __cd.S.focus);
     for (const [key, at] of [['ArrowDown', 'Your room'], ['End', 'Sign out'], ['ArrowDown', 'Profile'], ['ArrowUp', 'Sign out'], ['Home', 'Profile']]) { await keyboard.press(key); assert.equal(await focused(a), at, key); }
@@ -52,7 +52,7 @@ suite('the menu of one’s own picture', (it) => [
     const ada = await s.member('Ada'); await seen(s, 'Nora Lind');
     const old = (page) => page.route('**/api/home', async (r) => { const got = await r.fetch({ url: s.url + '/api/home' }), { others, user: { handle, picture, ...user }, ...rest } = await got.json(); await r.fulfill({ response: got, json: { ...rest, user } }); });
     const a = await on({ as: ada }), { page } = a, asked = []; await old(page); page.on('request', (r) => { if (r.url().includes('/api/people')) asked.push(r.url()); });
-    await page.reload(); await there(a); await me(a).click(); assert.deepEqual(await page.getByRole('menuitem').allTextContents(), ['Replay', 'Settings', 'Sign out']); await page.keyboard.press('Escape');
+    await page.reload(); await there(a); await me(a).click(); assert.deepEqual(await page.getByRole('menuitem').allTextContents(), ['Replay', 'Settings', 'Keys', 'Sign out']); await page.keyboard.press('Escape');
     await type(a, 'radiohead'); await heading(a, 'Artists').waitFor(); await type(a, 'nora'); await page.getByText('Nothing for “nora”').waitFor(); assert.deepEqual(asked, []);
   }),
   it('costs nothing as the app opens', async ({ s, on }) => {
