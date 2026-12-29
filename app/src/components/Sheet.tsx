@@ -39,8 +39,11 @@ export function Sheet({ children }: { children: ReactNode }) {
   useLayoutEffect(() => {
     if (open) show(sheet.current!, start); else if (sheet.current!.open) sheet.current!.close();
   }, [open, start]);
-  // a new page takes the focus, unless somebody is typing
-  useEffect(() => { if (open && document.activeElement?.id !== 'find') page.current?.focus({ preventScroll: true }); }, [open, was]);
+  // a new page takes the focus, unless somebody is typing, or has gone on from the field with the arrows before all of the page was there
+  useEffect(() => {
+    const at = document.activeElement; if (!open || at?.id === 'find' || (path === '/search' ? page.current!.contains(at) : at?.closest('.recent'))) return;
+    page.current?.focus({ preventScroll: true });
+  }, [open, was]);
 
   // Escape is a step back too, once nothing on the page or over it wanted the key. The browser would shut the sheet instead, and says so with `cancel`, which is
   // also how a phone's own Back comes in here.

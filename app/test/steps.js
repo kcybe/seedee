@@ -114,3 +114,11 @@ export async function fillUp(a, n) {
   }, n);
   await a.page.waitForFunction((n) => __cd.cases.length === n && !__cd.sweeping(), n); await a.page.evaluate(() => __cd.focus(0)); await a.page.waitForFunction(() => __cd.S.cursor === 0);
 }
+/** Where to put a finger on something. */
+export const middle = async (it) => { await it.evaluate((e) => e.scrollIntoView({ block: 'center' })); const { x, y, width, height } = await it.boundingBox(); return [x + width / 2, y + height / 2]; };
+/** A phone: nothing on it can be pointed at. Gives what a finger does. */
+export async function phone({ page }, width = 390, height = 844) {
+  const cdp = await page.context().newCDPSession(page), send = (type, ...at) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at.map(([x, y], id) => ({ x, y, id })) });
+  await cdp.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: true }); await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true }); await page.waitForFunction(() => matchMedia('(hover: none)').matches);
+  return { down: (...at) => send('touchStart', ...at), move: (...at) => send('touchMove', ...at), up: () => send('touchEnd'), async hold(at, ms = 650) { await send('touchStart', at); await page.waitForTimeout(ms); await send('touchEnd'); }, async tap(at) { await send('touchStart', at); await send('touchEnd'); } };
+}

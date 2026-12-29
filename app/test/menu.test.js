@@ -1,17 +1,10 @@
 // The one menu of a disc or a song: how it is asked for with a mouse, a finger and the keys, and what is in it.
 import assert from 'node:assert/strict';
 import { suite } from './device.js';
-import { collection, fillUp, until } from './steps.js';
+import { collection, fillUp, middle, phone, until } from './steps.js';
 
 const menu = (a) => a.page.locator('.things'), entries = (a) => menu(a).getByRole('menuitem').allTextContents(), gone = (a) => a.page.waitForFunction(() => !document.querySelector('.pop'));
 const pick = (a, name) => menu(a).getByRole('menuitem', { name, exact: true }).click(), focused = (a) => a.page.evaluate(() => { const e = document.activeElement; return e.id || e.getAttribute('aria-label') || e.querySelector('strong')?.textContent || e.textContent; });
-const middle = async (it) => { await it.evaluate((e) => e.scrollIntoView({ block: 'center' })); const { x, y, width, height } = await it.boundingBox(); return [x + width / 2, y + height / 2]; };
-/** A phone: nothing on it can be pointed at. Gives what a finger does. */
-async function phone({ page }, width = 390, height = 844) {
-  const cdp = await page.context().newCDPSession(page), send = (type, ...at) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at.map(([x, y], id) => ({ x, y, id })) });
-  await cdp.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: true }); await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true }); await page.waitForFunction(() => matchMedia('(hover: none)').matches);
-  return { down: (...at) => send('touchStart', ...at), move: (...at) => send('touchMove', ...at), up: () => send('touchEnd'), async hold(at, ms = 650) { await send('touchStart', at); await page.waitForTimeout(ms); await send('touchEnd'); }, async tap(at) { await send('touchStart', at); await send('touchEnd'); } };
-}
 const said = (a, text) => a.page.waitForFunction((text) => [...document.querySelectorAll('.note')].some((n) => n.textContent === text), text);
 const inLine = (a) => a.page.evaluate(async () => (await import('/src/lib/line.ts')).inLine().map((w) => w.song?.title ?? w.album.title));
 

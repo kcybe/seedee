@@ -1,7 +1,7 @@
 // Finding one's way: the last searches, the keys through what was found, and a few letters in the collection.
 import assert from 'node:assert/strict';
 import { suite } from './device.js';
-import { change, collection, fillUp, somebody, until } from './steps.js';
+import { change, collection, fillUp, middle, phone, somebody, until } from './steps.js';
 
 const recent = (a) => a.page.locator('.recent li a').allTextContents(), kept = (a) => a.page.evaluate(() => Object.values(JSON.parse(localStorage.getItem('seedee.searches') ?? '{}')));
 const type = async (a, q) => { await a.page.keyboard.press('/'); await a.page.fill('#find', q); await a.at(`/search?q=${encodeURIComponent(q).replaceAll('%20', '+')}`); };
@@ -22,6 +22,9 @@ suite('finding', (it) => [
     // with the keys to one of them, and it is the newest again
     await keyboard.press('ArrowDown'); assert.equal(await on(a), 'humble'); await keyboard.press('ArrowRight'); assert.equal(await on(a), 'ok computer'); await keyboard.press('ArrowUp'); await keyboard.press('ArrowUp'); assert.equal(await on(a), 'find'); await keyboard.press('ArrowDown'); await keyboard.press('ArrowDown'); await keyboard.press('Enter'); await a.at('/search?q=ok+computer'); assert.equal(await page.inputValue('#find'), 'ok computer');
     await page.locator('.grid .tile').first().waitFor(); await keyboard.press('ArrowDown'); assert.match(await on(a), /OK Computer/); await page.locator('.grid .tile').first().click(); await until(async () => (await kept(a))[0]?.[0] === 'ok computer'); assert.deepEqual(await kept(a), [['ok computer', 'humble']]);
+    // the arrows needn't wait for the store
+    await page.goto(new URL('/', page.url()).href); await page.waitForFunction(() => window.__cd && document.body.dataset.view === 'browse'); let store; await page.route('**/api/store/front', async (r) => { await new Promise((ok) => { store = ok; }); return r.fallback(); });
+    await keyboard.press('/'); await until(() => store); await page.locator('.recent').waitFor(); await keyboard.press('ArrowDown'); assert.equal(await on(a), 'ok computer'); store(); await page.locator('#page h1').waitFor(); await page.waitForTimeout(300); assert.equal(await on(a), 'ok computer'); await page.unroute('**/api/store/front'); await keyboard.press('Escape'); await a.closed();
     // eight, and the same with other capitals is no other
     await page.evaluate(async () => { const { remember } = await import('/src/lib/recent.ts'); for (const q of ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'HUMBLE']) remember(q); });
     if (await page.evaluate(() => document.querySelector('#store').open)) { await page.click('#store-home'); await a.closed(); } await keyboard.press('/'); await page.locator('.recent').waitFor(); assert.deepEqual(await recent(a), ['HUMBLE', 'seven', 'six', 'five', 'four', 'three', 'two', 'one']);
@@ -67,7 +70,7 @@ suite('finding', (it) => [
   }),
   it('a search that is still to come is taken back by whoever goes elsewhere, and so is Enter', async ({ s, on: open }) => {
     const a = await open({ as: await s.member('Ada') }), { page } = a, { keyboard } = page, go = {}, text = () => page.inputValue('#find'), still = async (at) => { await page.waitForTimeout(400); await a.at(at); };
-    await page.route('**/api/store/search?*', async (r) => { const q = new URL(r.request().url()).searchParams.get('q'); if (q === 'slow') await new Promise((ok) => { go[q] = ok; }); return r.fulfill({ json: { artists: [], discs: [{ id: 'MPREb_okcomp', title: `For ${q}`, artist: 'Radiohead' }] } }); });
+    await page.route('**/api/store/search?*', async (r) => { const q = new URL(r.request().url()).searchParams.get('q'); if (q === 'slow' && !go.slow) await new Promise((ok) => { go[q] = ok; }); return r.fulfill({ json: { artists: [], discs: [{ id: 'MPREb_okcomp', title: `For ${q}`, artist: 'Radiohead' }] } }); });
     // In one go, so that it is within the moment however slow this computer is: a letter, and then away.
     const leave = (q, how) => page.evaluate(([q, how]) => { const el = document.querySelector('#find'); el.focus(); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, q); el.dispatchEvent(new Event('input', { bubbles: true })); if (how === 'back') history.back(); else if (how.startsWith('/')) { history.pushState({}, '', how); dispatchEvent(new PopStateEvent('popstate')); } else document.querySelector(how).click(); }, [q, how]);
     await keyboard.press('/'); await a.at('/store'); await leave('kid', '.tabs a[href="/collection"]'); await still('/collection'); assert.equal(await text(), '');
@@ -116,5 +119,23 @@ suite('finding', (it) => [
     await pause(); await keyboard.type('zm'); await until(async () => await loud() === 0); assert.match(await at(), /^(The )?Z/); await keyboard.press('m'); await until(async () => await loud() === was);
     // and for whoever has no use for keys of one letter, none of it happens
     await page.evaluate(async () => (await import('/src/lib/keys.ts')).setLetters(false)); await pause(); const here = await at(); for (const k of ['c', 'm']) await keyboard.press(k); await page.waitForTimeout(150); assert.equal(await at(), here); assert.equal(await loud(), was);
+  }),
+  it('all of it goes with a finger alone', async (t) => {
+    const a = await many(t), { page } = a, { keyboard } = page, finger = await phone(a), tap = async (it) => finger.tap(await middle(it)), field = page.getByRole('searchbox', { name: 'Filter your discs' }), titles = () => page.locator('.grid .tile strong').allTextContents(), has = (el) => el.evaluate((e) => e === document.activeElement);
+    // the filter, and out of it again. What is typed comes from the keyboard on the glass
+    await tap(field); await until(() => has(field)); await keyboard.type('record 19'); await page.waitForFunction(() => document.querySelectorAll('.grid .tile').length < 20); assert.ok((await titles()).every((t) => /record 19/.test(t)));
+    await field.fill('zzzz'); await tap(page.getByRole('button', { name: 'Show all discs' })); await page.locator('.grid .afar').first().waitFor({ state: 'attached' }); assert.equal(await field.inputValue(), '');
+    // the last searches: two that led somewhere, one is asked for again, one is taken away, and then all
+    const find = page.locator('#find'), again = async () => { await tap(page.locator('.tabs a[href="/store"]')); await a.at('/store'); await tap(find); await page.locator('.recent').waitFor(); };
+    for (const q of ['record 7', 'record 8']) { await tap(find); await until(() => has(find)); await find.fill(q); await a.at(`/search?q=${q.replace(' ', '+')}`); await tap(page.locator('.finds .tile, #page .grid .tile').first()); await until(async () => (await kept(a))[0]?.[0] === q); if (await page.evaluate(() => !document.querySelector('#store').open)) { await tap(page.locator('.top').getByRole('link', { name: 'Collection' })); await a.at('/collection'); } }
+    await again(); assert.deepEqual(await recent(a), ['record 8', 'record 7']); await tap(page.locator('.recent li a').last()); await a.at('/search?q=record+7'); assert.equal(await page.inputValue('#find'), 'record 7');
+    await again(); await tap(page.getByRole('button', { name: 'Forget record 8' })); await until(async () => (await recent(a)).length === 1); await tap(page.getByRole('button', { name: 'Clear all' })); await page.locator('.recent').waitFor({ state: 'detached' }); assert.deepEqual(await kept(a), []);
+  }),
+  it('and with the keys alone', async (t) => {
+    const a = await many(t), { page } = a, { keyboard } = page, to = async (name) => { for (let n = 0; n < 40; n++) { if (await on(a) === name) return; await keyboard.press('Tab'); } assert.fail(`Tab doesn’t come to ${name}, but to ${await on(a)}`); };
+    await page.evaluate(() => document.querySelector('#page').focus()); await to('Filter your discs'); await keyboard.type('zzzz'); await page.getByRole('heading', { name: 'No disc like that' }).waitFor(); await to('Show all discs'); await keyboard.press('Enter'); await until(async () => await on(a) === 'Filter your discs'); assert.equal(await page.locator('.empty').count(), 0);
+    for (const q of ['record 7', 'record 8']) { await keyboard.press('Tab'); await keyboard.press('Control+k'); /* in a field that is the field's */ await until(async () => await on(a) === 'find'); await keyboard.type(q); await a.at(`/search?q=${q.replace(' ', '+')}`); await keyboard.press('ArrowDown'); await until(async () => /record/.test(await on(a))); await keyboard.press('Enter'); await until(async () => (await kept(a))[0]?.[0] === q); await page.evaluate(() => { if (document.querySelector('#store').open) return; history.pushState({}, '', '/collection'); dispatchEvent(new PopStateEvent('popstate')); }); }
+    await page.evaluate(() => { history.pushState({}, '', '/'); dispatchEvent(new PopStateEvent('popstate')); }); await a.closed(); await keyboard.press('/'); await page.locator('.recent').waitFor(); await keyboard.press('ArrowDown'); assert.equal(await on(a), 'record 8');
+    await keyboard.press('Tab'); assert.equal(await on(a), 'Forget record 8'); await keyboard.press('Enter'); await until(async () => await on(a) === 'Forget record 7'); await keyboard.press('Shift+Tab'); await keyboard.press('Shift+Tab'); assert.equal(await on(a), 'Clear all'); await keyboard.press('Enter'); await page.locator('.recent').waitFor({ state: 'detached' }); assert.equal(await on(a), 'find');
   }),
 ]);
