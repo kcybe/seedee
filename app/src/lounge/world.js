@@ -537,7 +537,7 @@ export class World {
     }
     // Both keep the room as it is without what they draw, so where there is rain it is drawn anew for the disc.
     const drew = this.due; if (sings && pane && !this.attends && this.kept?.glass) { this.kept.now = false; airs = true; }
-    this.quiet = !(moved || this.due || this.owes || sings || airs || (every && !this.calm) || this.way || this.fades || this.row.busy);
+    this.quiet = !(moved || this.due || this.owes || sings || airs || (every && !this.calm) || this.way || this.fades);
     if (this.due) this.draw(); else if (airs && !this.attends && !blind()) this.borrow(() => this.drawPane()); else if (sings || airs) this.drawPlayer();
     if (drew) this.after?.(); return drew;
   }

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { suite } from './device.js';
 import { settled } from './motion.js';
 import { collection } from './steps.js';
+import { OK, furnished, inside, play, there } from './twin.js';
 
 const SMALL = { width: 320, height: 240 };
 // In the page: what is on the canvas, and how much of it is other than in another picture, by more than one step of 255.
@@ -79,11 +80,24 @@ suite('sheet', (it) => [
       const soon = []; for (let i = 0; i < 2; i++) { await rests(page); soon.push(await page.evaluate(`(async () => { const { stage } = __cd, { render } = stage, next = () => new Promise((ok) => { stage.render = () => { stage.render = render; ok(performance.now()); return render.call(stage); }; }); const t = await next(); ${what}; return await next() - t; })()`)); }
       assert.ok(Math.min(...soon) < 50, `${what}: ${soon}`); assert.ok(await page.evaluate(async () => await often(900)) > 14, `${what}: and it goes on`);
     }
-    const { from, to } = await page.evaluate(async () => { const { S } = __cd, from = S.cursor; __cd.focus(S.focus + 1); await new Promise((ok) => setTimeout(ok, 1500)); return { from, to: S.cursor }; }); assert.ok(Math.abs(to - from) > 0.9, `${from} to ${to}`);
+    const from = await page.evaluate(() => { const { S } = __cd, from = S.cursor; __cd.focus(S.focus + 1); return from; }); await page.waitForFunction((from) => Math.abs(__cd.S.cursor - from) > 0.9, from);
     // under a page nobody sees the shelf, even if something moved there to the last, and in a room that somebody opened by its address it was never drawn
     await page.evaluate(async () => { const { stage } = __cd, { render } = stage; await new Promise((ok) => { stage.render = () => { stage.stir(); ok(); return render.call(stage); }; }); history.pushState({}, '', '/collection'); dispatchEvent(new PopStateEvent('popstate', { state: {} })); }); await page.waitForFunction(() => document.getElementById('store')?.open); await rests(page);
     const room = await opens('/people/ada/room'); await room.waitForFunction(() => document.body.dataset.lounge === 'room'); await rests(room);
   }),
+  // SLEEP counts on by itself, and what is said for a moment goes again. The one that is asked is the display that is seen: that of the player, or of the one in the room.
+  ...[['on the shelf', '/'], ['in a room', '/people/ada/room']].map(([where, at]) => it(`what the display of a paused player says is drawn as soon as it changes, and not before, ${where}`, async ({ s, on }) => {
+    const a = await on({ as: await furnished(s, 'Ada', OK), viewport: SMALL, calm: false, at, first: awake }), { page } = a; await page.evaluate(watching); if (at === '/') { await page.click('#load'); await a.view('playing'); await a.playing(); } else { await inside(a); await play(a, 'OK Computer'); await there(a, 'OK Computer'); await page.evaluate(() => { window.__visit.world.slow = false; window.__visit.reach(1); }); }
+    await page.evaluate(() => __cd.press('play')); await page.waitForFunction(() => !__cd.deck.playing); let n; for (let i = 0; i < 25 && !(n < 14); i++) n = await page.evaluate(() => often(1000)); assert.ok(n < 14, `still ${n} pictures a second`);
+    const seen = await page.evaluate(async () => {
+      const { stage, player, sleep } = __cd, w = document.body.dataset.lounge === 'room' && window.__visit.world, { display } = (w || __cd).player, says = () => String(display.data), drawn = [], out = {};
+      for (const [o, k] of w ? [[w, 'draw'], [w, 'drawPlayer']] : [[stage, 'render']]) { const draw = o[k]; o[k] = function (...by) { const did = draw.apply(this, by); if (w || did) drawn.push(says()); return did; }; }
+      const see = async (what, ms, job) => { const was = says(); drawn.length = 0; job?.(); await new Promise((ok) => setTimeout(ok, ms)); out[what] = [says() !== was, drawn.length > 0, !drawn.length || drawn.at(-1) === says()]; return was; };
+      await see('chosen', 400, () => sleep.press()); await see('the same minute', 2500); const { now } = Date; await see('a minute later', 1500, () => { Date.now = () => now() + 61_000; });
+      const was = await see('said', 400, () => player.display.flash('VOL 40')); await see('said no more', 1500); out.back = says() === was; await see('off', 400, () => sleep.off()); return out;
+    });
+    const news = [true, true, true]; assert.deepEqual(seen, { chosen: news, 'the same minute': [false, false, true], 'a minute later': news, said: news, 'said no more': news, back: true, off: news });
+  })),
   it('while music plays and nobody is there, a window of another size is filled at once', async ({ s, on }) => {
     const ada = await s.member('Ada'); await collection(s, ada, 'MPREb_okcomp'); const { page } = await on({ as: ada, viewport: SMALL, calm: false, first: awake }); await page.evaluate(watching);
     const { left, half } = await page.evaluate(async () => {
