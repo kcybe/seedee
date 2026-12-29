@@ -108,6 +108,7 @@ h2 { font-weight: var(--heading-weight, 600); letter-spacing: -.035em; line-heig
 .round { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 50%; transition: background .2s; }
 .round:hover { background: color-mix(in srgb, var(--tint, var(--ink)) 9%, transparent); }
 .round:disabled { opacity: .25; pointer-events: none; }
+.pick .round.anew { width: 36px; height: 36px; margin-inline: -4px; } .round.anew svg { width: 18px; } /* a small thing beside *Go on* */
 .round svg { width: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .cta { display: inline-grid; place-items: center; text-decoration: none; height: 48px; padding: 0 26px; border-radius: 24px; background: var(--ink); color: var(--room, #e8e8eb); font-weight: 600; white-space: nowrap; transition: scale .25s var(--ease); }
 .cta:hover { scale: 1.035; } .cta:active { scale: .97; }

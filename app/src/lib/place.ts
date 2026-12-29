@@ -32,13 +32,17 @@ export function keepPlace(who: string, a: Album, n: number, at: number, done?: s
   // the first seconds of the first song aren't worth it, unless a shuffled disc has been played into already
   if (who) write(keyOf(who, a), n || at >= WORTH || done?.length ? { n, title, ms, at: Math.floor(at), ...(done?.length && { done }) } : null);
 }
-/** Where to go on, if there is such a place and it still fits the disc. */
-export function placeOf(who: string, a: Album) {
+// Null if it no longer fits the disc, and nothing if there is none.
+function find(who: string, a: Album) {
   const p = who ? read()[keyOf(who, a)] : undefined;
-  if (!p) return null;
+  if (!p) return;
   // the disc of loved songs gets new ones at the front, so the song is looked for
   const n = isLovedDisc(a) ? a.tracks.findIndex((t) => t.title === p.title && t.ms === p.ms) : p.n, t = a.tracks[n];
   // the disc may have fewer songs by now, or other ones, or this one may be shorter
-  if (!t || t.title !== p.title || !(p.at >= 0) || (t.ms && t.ms < p.ms && p.at >= t.ms / 1000)) { forgetPlace(who, a); return null; }
+  if (!t || t.title !== p.title || !(p.at >= 0) || (t.ms && t.ms < p.ms && p.at >= t.ms / 1000)) return null;
   return { n, at: p.at, done: Array.isArray(p.done) ? p.done : undefined };
 }
+/** Where to go on, if there is such a place and it still fits the disc. */
+export function placeOf(who: string, a: Album) { const p = find(who, a); if (p === null) forgetPlace(who, a); return p ?? null; }
+/** The same, only to say so. */
+export const seePlace = (who: string, a: Album) => find(who, a) ?? null;

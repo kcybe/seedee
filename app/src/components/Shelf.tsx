@@ -17,7 +17,7 @@ import { AddToDisc } from './Burn';
 import { Heart, Picture, SongHeart, albumLink, artistLink } from './discs';
 import { Keep } from './discovery';
 import { Line, QueueButton } from './Line';
-import { Cube, Glass, Head, Left, Right, Wordmark } from './icons';
+import { Anew, Cube, Glass, Head, Left, Right, Wordmark } from './icons';
 import { Lyrics } from './Lyrics';
 import { Me } from './Me';
 import { RepeatKey, ShuffleKey, SleepKey } from './Modes';
@@ -25,6 +25,7 @@ import { Panes } from './Panes';
 import { Pixels, openPixels } from './Pixels';
 import { Playing } from './Playing';
 import { MiniButton } from './Mini';
+import { goingOn, useGoOn } from './GoOn';
 import { Scrub } from './Scrub';
 import { Shut } from './Shut';
 import { Note, openSearch } from './Sheet';
@@ -61,7 +62,7 @@ export function Shelf() {
   useEffect(() => (id ? followDownloads(collection) : undefined), [collection, id]);
   useEffect(() => (id ? followKept(collection) : undefined), [collection, id]);
   useEffect(followRadio, []);
-  useEffect(() => listenFor(user), [user]);
+  useEffect(() => listenFor(user, collection), [user, collection]);
   return (
     <>
       <canvas id="stage" ref={canvas} aria-hidden="true" />
@@ -101,7 +102,7 @@ function Top() {
 
 /** `home`: in the room somebody starts with, where another button leads back to the player. `cover`: with a small one beside the title, where the disc itself is too far away to be seen. */
 export function Browse({ home = false, cover = false }) {
-  const { front, first, last, loaded, playing, undrawn } = useLive(cd), own = useCollection();
+  const { front, first, last, loaded, playing, undrawn } = useLive(cd), own = useCollection(), left = useGoOn(front);
   useHere(front);
   if (undrawn) return <Undrawn />;
   const away = !!front && loaded !== front && !canPlay(front);
@@ -119,7 +120,8 @@ export function Browse({ home = false, cover = false }) {
           <div className="pick" id="pick">
             <Slider front={front} />
             <button className="round" id="left" aria-label="Previous disc" disabled={first} onClick={() => tell((e) => e.move(-1))}><Left /></button>
-            <button className="cta" id="load" data-away={away || undefined} onClick={() => tell((e) => (home && loaded === front ? e.press('play') : e.load()))}>{loaded !== front ? 'Play disc' : !home ? 'Back to player' : playing ? 'Pause' : 'Play'}</button>
+            <button className="cta" id="load" data-away={away || undefined} {...(left && goingOn(left))} onClick={() => tell((e) => (home && loaded === front ? e.press('play') : e.load()))}>{loaded !== front ? left ? 'Go on' : 'Play disc' : !home ? 'Back to player' : playing ? 'Pause' : 'Play'}</button>
+            {left && !away && <button className="round anew" id="anew" aria-label="Play from the start" title="Play from the start" onClick={() => { document.getElementById('load')?.focus({ preventScroll: true }); /* this one goes */ tell((e) => e.play(front, 0)); }}><Anew /></button>}
             <button className="round" id="right" aria-label="Next disc" disabled={last} onClick={() => tell((e) => e.move(1))}><Right /></button>
           </div>
         </>

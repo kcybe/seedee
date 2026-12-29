@@ -1,5 +1,6 @@
 // What the pages ask the server.
 import { ask, getHome as home, letGo, setPass } from './server.ts';
+import { monday } from './spans.ts';
 import type { Album, Around, Artist, Disc, DownloadState, Found, Front, Home, Lead, Lyrics, Play, Preferences, Profile, ProfileChange, Replay, Rewind, Room, Scrobbling, Somebody, Span } from './types.ts';
 
 const query = (q: Record<string, string | undefined>) => new URLSearchParams(Object.entries(q).filter((e): e is [string, string] => !!e[1])).toString();
@@ -15,7 +16,9 @@ export const getAlbum = (id: string, seen?: Pick<Disc, 'title' | 'artist'>) => a
 
 // ---------- the collection ----------
 export const addDisc = (id: string, seen?: { title?: string; artist?: string }) => post<{ at: number; album: Album | null }>('/api/shelf', { id, title: seen?.title, artist: seen?.artist });
-export const removeDisc = (id: string) => post(`/api/shelf/${encodeURIComponent(id)}`, undefined, 'DELETE');
+// `gone` says which time this was, for putBack: the server knows what the disc had. It says none if it can't be put back, as when it is older than this app.
+export const removeDisc = (id: string) => post<{ gone?: number }>(`/api/shelf/${encodeURIComponent(id)}`, undefined, 'DELETE');
+export const putBack = (id: string, gone: number) => post<{ at: number; favourite: boolean }>(`/api/shelf/${encodeURIComponent(id)}/back`, { gone });
 export const loveDisc = (id: string, favourite: boolean) => post(`/api/shelf/${encodeURIComponent(id)}`, { favourite }, 'PATCH');
 // A disc somebody burns holds songs that are on other discs. All that is said of a song is where it was seen: the server knows the rest.
 export interface From { disc: string; song: string; title?: string }
@@ -38,8 +41,7 @@ export const sendPlays = (user: string, plays: Play[]) => post('/api/plays', { u
 export const forgetPlays = () => post('/api/plays', undefined, 'DELETE');
 // Days, weeks and years are those of where the listener is.
 const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
-const monday = () => { const l = new Intl.Locale(navigator.language) as Intl.Locale & { getWeekInfo?(): { firstDay: number }; weekInfo?: { firstDay: number } }; return String((l.getWeekInfo?.() ?? l.weekInfo)?.firstDay ?? 1); };
-export const getReplay = (by: Span, on?: string) => ask<Replay>(`/api/replay?${query({ by, on, zone: zone(), monday: monday() })}`);
+export const getReplay = (by: Span, on?: string) => ask<Replay>(`/api/replay?${query({ by, on, zone: zone(), monday: String(monday()) })}`);
 export const getRewind = (year: string) => ask<Rewind>(`/api/rewind/${encodeURIComponent(year)}?${query({ zone: zone() })}`);
 
 // The lyrics of song `n` on a record. With `to`, a language, each line has its translation, and with `say` how it sounds in Latin letters.

@@ -29,7 +29,7 @@ You begin with one disc, *Kid A* by Radiohead. After that it's your shelf: add r
 
 <img src="docs/pictures/shelf.webp" width="100%" alt="The shelf in the Walnut room: a row of CD cases with a wooden player in front of them">
 
-Drag it, scroll it, or type the first letters of an artist to jump there. From twenty discs on there's a slider too, with a click for every disc it passes. Heart the ones you love, and sort by artist, title, year, when you added them or how long you've listened.
+Drag it, scroll it, or type the first letters of an artist to jump there. From twenty discs on there's a slider too, with a click for every disc it passes. Heart the ones you love, and sort by artist, title, year, when you added them, when you last played them or how long you've listened.
 
 Songs have hearts too. The ones you love are on a disc of their own, newest first.
 

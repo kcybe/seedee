@@ -83,7 +83,7 @@ suite('the volume and the place', (it) => [
     await page.waitForFunction(() => Object.values(JSON.parse(localStorage.getItem('seedee.places')))[0].at >= 50); // and on pause
     await page.evaluate(() => { __cd.deck.el.currentTime = 60; });
     await again(a); // and on the way out
-    assert.deepEqual(await page.evaluate(() => [__cd.S.loaded, __cd.deck.el.src, document.querySelector('#load').textContent]), [null, '', 'Play disc'], 'it isn’t started by itself');
+    assert.deepEqual(await page.evaluate(() => [__cd.S.loaded, __cd.deck.el.src, document.querySelector('#load').textContent]), [null, '', 'Go on'], 'it isn’t started by itself');
     await play(a);
     let { n, at } = await now(a);
     assert.ok(n === 2 && at >= 60 && at < 70, `${n} ${at}`);
@@ -99,10 +99,10 @@ suite('the volume and the place', (it) => [
     assert.ok(n === 7 && at < 10, `${n} ${at}`);
     assert.equal(await page.textContent('#t-note'), '');
 
-    // Play disc on its page goes on, as the one on the shelf does
+    // Go on on its page goes on, as the one on the shelf does
     await seek(a, 30); await again(a);
     await page.click('.top >> text=Collection'); await page.locator('.grid').getByRole('link', { name: 'Kid A' }).click();
-    await page.locator('#store').getByRole('button', { name: 'Play disc' }).click();
+    await page.locator('#store').getByRole('button', { name: /^Go on with song / }).click();
     await a.view('playing'); await a.playing();
     ({ n, at } = await now(a));
     assert.ok(n === 7 && at >= 30, `${n} ${at}`);

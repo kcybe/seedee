@@ -21,7 +21,7 @@ const said = (a, text, where = '#store-note') => a.page.waitForFunction(([where,
 const toStore = (a, path) => a.page.evaluate((path) => { history.pushState({}, '', path); dispatchEvent(new PopStateEvent('popstate')); }, path); // the store opens over whatever is there, as by a link
 /** The loved disc from the collection page, which is where somebody would look for it. */
 const open = async (a) => { await toStore(a, '/collection'); await a.page.locator('.grid li', { hasText: TITLE }).getByRole('link').click(); await a.page.locator('.album').getByRole('heading', { name: TITLE }).waitFor(); };
-const play = async (a) => { await a.page.locator('.album').getByRole('button', { name: 'Play disc' }).click(); await a.view('playing'); await a.playing(); await a.page.waitForFunction(() => !__cd.S.busy); };
+const play = async (a) => { await a.page.locator('.album').getByRole('button', { name: /^(Play disc|Go on)/ }).click(); await a.view('playing'); await a.playing(); await a.page.waitForFunction(() => !__cd.S.busy); };
 // Every heart and row is inside the window, and nothing has been pushed out of its row.
 const fits = async (a) => assert.deepEqual(await a.page.evaluate(() => {
   const off = [...document.querySelectorAll('.love, .list li, .songs li, #tracks li, .transport, .mini-player > *')].filter((e) => e.checkVisibility() && (e.getBoundingClientRect().right > innerWidth + 0.5 || e.getBoundingClientRect().left < -0.5));

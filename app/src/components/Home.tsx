@@ -12,7 +12,7 @@ import { isApp } from '~/lib/server';
 import { hang, takeStill } from '~/lib/still';
 import type { Profile, Room } from '~/lib/types';
 import { preferences } from '~/lib/preferences';
-import { say } from '~/lib/use';
+import { say, useShelf } from '~/lib/use';
 import type { World } from './Decorate';
 import { Left } from './icons';
 import { Floor } from './Lounge';
@@ -28,6 +28,7 @@ const NAME = 'seedee.panel', GAP = 12; // whether what is on the disc lies besid
 const wasOpen = () => { try { return localStorage.getItem(NAME) !== 'shut'; } catch { return true; } };
 
 export function Home({ of }: { of: Profile }) {
+  const own = useShelf();
   const { at, ready, shelf } = useLive(lounge), { view, front, loaded } = useLive(cd), here = at === 'room' && ready, chooses = view === 'browse', plays = view === 'playing';
   const [deco, setDeco] = useState<Room | null>(null), [panel, setPanel] = useState(wasOpen), house = useRef<HTMLDivElement>(null), idle = useRef({ right: 0, below: 0 });
   useLayoutEffect(() => enter(of, house.current!, true), []);
@@ -45,7 +46,7 @@ export function Home({ of }: { of: Profile }) {
     const b = was.current; was.current = { view, front };
     if (plays && b.view !== 'playing') near(false); else if (view === 'loading' && b.view !== view) near(true); /* a disc is seen going in and coming out */ else if (chooses && (b.view === 'playing' || (b.view === 'browse' && b.front && front && b.front !== front))) near(true);
   }, [view, front]);
-  const discs = async () => { await tell((e) => e.settle()); if (cd.now.view === 'playing') tell((e) => e.toShelf()); else near(true); };
+  const discs = async () => { await tell((e) => e.settle()); if (!shelf) own.renew(); /* they are put in order as one goes there, and not while one looks at them */ if (cd.now.view === 'playing') tell((e) => e.toShelf()); else near(true); };
   const rest = () => { if (cd.now.loaded && cd.now.view === 'browse') tell((e) => e.toPlayer()); near(false); };
 
   // One can furnish from close by too. Who began there stays there, and else a step back is first out of that.

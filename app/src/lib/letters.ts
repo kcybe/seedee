@@ -1,5 +1,6 @@
 // Finding one's way on a long shelf by the letter a disc stands under, as the shelf is sorted.
-import { text, who } from './collection.ts';
+import { idOf, text, who } from './collection.ts';
+import { ago } from './spans.ts';
 import type { Album } from './types.ts';
 
 const bare = (s: string) => s.replace(/[\p{P}\p{Z}]+/gu, ''); // the sorting passes over those as well
@@ -12,9 +13,10 @@ export function letterOf(name: string) {
 }
 /** What a disc is found by: its title on a shelf sorted by title, and otherwise its artist. */
 const nameOf = (a: Album, order: string) => (order === 'title' ? a.title : who(a));
-/** What to show large while the shelf goes by, or nothing if it isn't sorted by something that can be read. */
-export function signOf(a: Album | undefined, order: string) {
+/** What to show large while the shelf goes by, or nothing if it isn't sorted by something that can be read. `last`: when each was last heard. */
+export function signOf(a: Album | undefined, order: string, last: Record<string, number> = {}) {
   if (!a) return '';
+  if (order === 'last') return last[idOf(a)] ? ago(last[idOf(a)]!) : 'Never';
   return order === 'year' ? String(a.year ?? '') : order === 'artist' || order === 'title' ? letterOf(nameOf(a, order)) : '';
 }
 /** Where the disc is that somebody types the beginning of. One letter that no disc has leads to the first one after it; more of them have to be there. -1: nowhere. */

@@ -10,11 +10,12 @@ import { enter, keep, lounge, save, tell as visit } from '~/lib/lounge';
 import { cd, tell, touch, type Key } from '~/lib/player';
 import { REPEATS } from '~/lib/modes';
 import type { Album, Disc, Profile, Room } from '~/lib/types';
-import { playDisc, say, useCollection, useDiscs, useOwn, useSource, wholeDisc } from '~/lib/use';
+import { playDisc, say, useCollection, useDiscs, useOwn, useShelf, useSource, wholeDisc } from '~/lib/use';
 import { Avatar } from './Avatar';
 import type { World } from './Decorate';
 import { Job } from './discs';
-import { Check, Left, Right } from './icons';
+import { goingOn, useGoOn } from './GoOn';
+import { Anew, Check, Left, Right } from './icons';
 import './lounge.css';
 import { RepeatKey, ShuffleKey, SleepKey } from './Modes';
 import { Scrub } from './Scrub';
@@ -37,9 +38,9 @@ export function Lounge({ of }: { of: Profile }) {
   useEffect(() => { if (!deco) { visit((v) => v.settle()); void save(); } }, [!deco]);
   useEffect(() => () => void save(), []);
   // The one that is in the player goes on or is paused, any other goes in. A disc that is still on its way gets there first, and of what is asked for meanwhile only the last one follows.
-  const last = useRef({}), play = async (d: Disc) => {
+  const last = useRef({}), play = async (d: Disc, track?: number) => {
     touch(); const mine = last.current = {}, was = isIn(d), whole = () => wholeDisc(collection, d), a = was ? null : await whole();
-    void (async () => { await tell((e) => e.settle()); if (mine !== last.current) return; if (!isIn(d)) await playDisc(collection, a ?? await whole()); else if (was) tell((e) => e.press('play')); })().catch((e: Error) => say(e.message));
+    void (async () => { await tell((e) => e.settle()); if (mine !== last.current) return; if (!isIn(d)) await playDisc(collection, a ?? await whole(), track); else if (was) tell((e) => e.press('play')); })().catch((e: Error) => say(e.message));
   };
   const tryPlay = (d: Disc) => void play(d).catch((e: Error) => say(e.message));
 
@@ -82,7 +83,7 @@ export function Lounge({ of }: { of: Profile }) {
             </div>
           </header>
           <footer>
-            {shelf && front && <Front disc={front} mine={of.me} play={() => play(front)} />}
+            {shelf && front && <Front disc={front} mine={of.me} play={(track) => play(front, track)} />}
             <Playing songs={songs} open={setSongs} />
             {of.me && !shelf && <Offer of={of} />}
           </footer>
@@ -93,15 +94,16 @@ export function Lounge({ of }: { of: Profile }) {
 }
 
 // The disc in front on their shelf.
-function Front({ disc: d, mine, play }: { disc: Disc; mine: boolean; play(): Promise<void> }) {
-  const { toggle } = useDiscs(), { loaded, playing } = useLive(cd), here = !!loaded && idOf(loaded) === idOf(d), own = useOwn((own) => !!own.find(d)), key = useRef<HTMLButtonElement>(null);
+function Front({ disc: d, mine, play }: { disc: Disc; mine: boolean; play(track?: number): Promise<void> }) {
+  const { toggle } = useDiscs(), { loaded, playing } = useLive(cd), here = !!loaded && idOf(loaded) === idOf(d), shelf = useShelf(), own = useOwn((own) => !!own.find(d)), left = useGoOn((own && shelf.find(d)) || null), key = useRef<HTMLButtonElement>(null);
   useEffect(() => { if (own && document.activeElement === document.body) key.current?.focus({ preventScroll: true }); }, [own]);
   return (
     <div className="front">
       <p role="status"><strong>{d.title}</strong><span>{[d.artist, d.year].filter(Boolean).join(' · ')}</span></p>
       <div>
         <button type="button" className="chip" aria-label="Previous disc" onClick={() => visit((v) => v.leaf(-1))}><Left /></button>
-        <Job className="cta" ref={key} job={play}>{here ? playing ? 'Pause' : 'Play' : 'Play disc'}</Job>
+        <Job className="cta" ref={key} job={() => play()} {...(left && goingOn(left))}>{here ? playing ? 'Pause' : 'Play' : left ? 'Go on' : 'Play disc'}</Job>
+        {mine && left && <Job className="chip" aria-label="Play from the start" title="Play from the start" job={() => play(0)}><Anew /></Job>}
         {!mine && (own ? <span className="on"><Check />On your shelf</span> : <Job className="chip" job={() => toggle(d)}>Add to your shelf</Job>)}
         <button type="button" className="chip" aria-label="Next disc" onClick={() => visit((v) => v.leaf(1))}><Right /></button>
       </div>

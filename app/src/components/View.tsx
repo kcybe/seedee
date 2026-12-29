@@ -4,6 +4,7 @@ import { ORDERS, SHOWS, type Order, type Show, type View as Seen } from '~/lib/c
 import { say, see, useCollection, useUser } from '~/lib/use';
 import { Check, Down } from './icons';
 
+const { last: _, ...KNOWN } = ORDERS; // to a server that can't say when a disc was last heard
 const entries = <K extends string>(names: Record<K, string>) => Object.entries(names) as [K, string][];
 
 export function View() {
@@ -44,7 +45,7 @@ export function View() {
       {open && (
         <div className="menu" ref={menu} role="menu" aria-label="Show and sort" tabIndex={-1}>
           {group<Show>('Show', SHOWS, show, (show) => pick({ show }), (k) => (k === 'all' ? own.discs : own.favourites).length)}
-          {group<Order>('Sort by', ORDERS, order, (order) => pick({ order }), (k) => k === 'played' && order === 'played' && !Object.keys(own.played).length && 'Nothing yet')}
+          {group<Order>('Sort by', own.tells ? ORDERS : KNOWN as typeof ORDERS, order, (order) => pick({ order }), (k) => (k === 'played' || k === 'last') && order === k && !Object.keys(own[k]).length && 'Nothing yet')}
         </div>
       )}
     </div>

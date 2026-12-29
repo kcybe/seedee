@@ -32,7 +32,7 @@ export function Slider({ front }: { front: Album }) {
     const to = Math.min(1, Math.max(0, x / long)) * most, near = Math.round(to);
     // a disc likes to be in front rather than nearly so, and where they are too close together for a finger to stop between two, it always is
     if (!(tell((e) => e.pull(long / most < 4 ? near : near + 4 * (to - near) ** 3)) ?? true)) return leave();
-    setAt(to); show(signOf(shelf[near], order));
+    setAt(to); show(signOf(shelf[near], order, own.last));
   }
   function take(e: PointerEvent) {
     if (e.button || hand.current) return;
@@ -74,9 +74,9 @@ export function Sign() {
       if ([...e.key].length !== 1 || !/[\p{L}\p{N}]/u.test(e.key)) return;
       typed = (going ? typed : '') + e.key; last = e.timeStamp;
       const to = findTyped(own.shelf, own.view.order, typed); if (to < 0) return;
-      tell((p) => p.leaf(to)); show(signOf(own.shelf[to], own.view.order)); hide(900);
+      tell((p) => p.leaf(to)); show(signOf(own.shelf[to], own.view.order, own.last)); hide(900);
     };
     addEventListener('keydown', press, true); return () => removeEventListener('keydown', press, true);
   }, [own]);
-  return <div className="sign" data-on={on ? '' : undefined} aria-hidden="true">{text}</div>;
+  return <div className="sign" data-on={on ? '' : undefined} data-words={text.length > 4 || undefined} aria-hidden="true">{text}</div>;
 }

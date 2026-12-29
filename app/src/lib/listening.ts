@@ -2,7 +2,7 @@
 // the server can't be reached or the window was closed, and go to the account they belong to and no other.
 // One that is told twice, or while it still goes on, is kept once: with the most that was heard of it.
 import { forgetPlays, sendPlays } from './api';
-import { leadOf, recordOf } from './collection';
+import { idOf, leadOf, recordOf, type Collection } from './collection';
 import { Ears } from '../cd/ears.js';
 import { playedHere } from './keeping';
 import { lineFor } from './line.ts';
@@ -22,10 +22,13 @@ let me: Listener | null = null;
 const nobody: Listener = { whose: '', user: '' }; // somebody whose history is off
 /** Whose is what is heard now. Nobody's, for a guest. */
 export const listener = () => me?.whose ?? '';
-/** Who is listening from now on. A guest has no history. */
-export function listenFor(user?: User | null) {
+let shelf: Collection | null = null; // which wants to know what was last heard on it
+const onShelf = ({ disc, mix, album: title, artist, at }: Play) => shelf?.heard([...(disc ? [{ id: disc, title, artist }] : []), ...(mix ? [{ id: mix, title: '', artist: '', kind: 'Mix' }] : [])], at);
+/** Who is listening from now on, and what is theirs. A guest has no history. */
+export function listenFor(user?: User | null, collection: Collection | null = null) {
   const now = user ? whose(server.place, user) : '';
-  if (now !== (me?.whose ?? '')) me = user ? { whose: now, user: user.id } : null;
+  shelf = user ? collection : null;
+  if (now !== (me?.whose ?? '')) { me = user ? { whose: now, user: user.id } : null; for (const w of me ? read() : []) if (same(w, me!)) onShelf(w.play); }
   lineFor(now);
   void tellServer();
 }
@@ -34,6 +37,7 @@ function keep(who: Listener, play: Play, rest: boolean, disc: Album) {
   playedHere(disc, play.at);
   if (who === nobody || who.gone) return;
   write([...read().filter((w) => !(same(w, who) && w.play.at === play.at)), { ...who, play }]);
+  if (me && same(who, me)) onShelf(play);
   if (rest) void tellServer();
 }
 
@@ -50,7 +54,7 @@ async function tell() {
   }
 }
 
-export async function clearHistory() { await forgetPlays(); forgetWaiting(); }
+export async function clearHistory() { await forgetPlays(); forgetWaiting(); shelf?.unheard(); }
 /** What waits for this account is never told: its history was cleared, or it is gone itself. */
 export function forgetWaiting() {
   if (!me) return;
@@ -79,6 +83,6 @@ export function hearing(deck: EventTarget & { el: HTMLAudioElement; volume: numb
   return (a: Album, t: Track) => {
     const from = recordOf(a, t); // a song on a mix counts for its own record, or for none, because the mix is gone one day
     on = { song: t.yt[0] ?? '' };
-    ears.begin(Object.assign(on, { title: t.title, artist: t.by ?? a.artist, artistId: t.by ? t.byId : leadOf(a).id, album: from.title ?? t.title, disc: from.id, art: cover(from.art), ms: t.ms }), a);
+    ears.begin(Object.assign(on, { title: t.title, artist: t.by ?? a.artist, artistId: t.by ? t.byId : leadOf(a).id, album: from.title ?? t.title, disc: from.id, art: cover(from.art), ms: t.ms, ...(a.kind === 'Mix' && { mix: idOf(a) }) }), a);
   };
 }

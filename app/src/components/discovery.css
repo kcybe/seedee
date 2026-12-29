@@ -15,7 +15,7 @@ p.mixes { display: flex; align-items: center; gap: 0 10px; min-height: 254px; co
 .list .dot.tune { width: 36px; min-height: 36px; padding: 0; margin-left: 4px; display: grid; grid-template-columns: none; place-items: center; border-radius: 50%; }
 .songs li > .tune { margin-right: -8px; } @media (hover: none) { .songs .tune { display: none; } }
 @media (hover: hover) { .tune:not(:focus-visible, [aria-busy]) { opacity: 0; transition: opacity .15s, background .2s; } li:is(:hover, :focus-within) > .tune { opacity: 1; } }
-@media (max-width: 760px) { .album .buttons .cta { padding: 0 18px; } }
+@media (max-width: 760px) { .album .buttons .cta { padding: 0 18px; } .album .buttons .anew { margin: 0 -6px; } .album .anew ~ .heart { margin-left: -6px; } .album .anew ~ .queue { margin-left: -4px; } } /* still one row at 390 px */
 .artist > div > .cta { margin-top: 14px; height: 40px; padding: 0 20px; font-size: 15px; }
 
 /* A mix: who plays each song, and the record it is from */

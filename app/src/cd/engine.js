@@ -871,7 +871,7 @@ export async function start(canvas, collection, ask) {
     arrange();
     for (const c of cases) c.slip = c.drift = c.above = c.fall = 0;
     // what was in front stays there, or else the next one that is shown. In an order that says which come first, those are what somebody wants to see
-    const after = discs.indexOf(front), first = here && !chosen && (order === 'year' || order === 'added' || (order === 'played' && discs.some((a) => collection.played[idOf(a)])));
+    const after = discs.indexOf(front), first = here && !chosen && (order === 'year' || order === 'added' || ((order === 'played' || order === 'last') && discs.some((a) => collection[order][idOf(a)])));
     const i = catalog.includes(front) ? catalog.indexOf(front) : catalog.findIndex((a) => discs.indexOf(a) > after);
     focus(first ? 0 : !front ? remembered() : i < 0 ? Infinity : i);
     if (!S.busy) { S.cursor = S.aim = S.focus; S.vel = 0; }
@@ -888,7 +888,7 @@ export async function start(canvas, collection, ask) {
     }
     if (next && !sweeping()) { const job = next; next = null; job(); }
   }
-  collection.addEventListener('order', ({ detail }) => { if (!stands) return; due = { ...detail, front: due?.front, here: !covered() }; if (unseen()) atOnce(); else cd.set({ sweeps: true }); });
+  collection.addEventListener('order', ({ detail }) => { if (!stands) return; due = { ...detail, front: due?.front, here: !detail.quiet && !covered() }; if (unseen()) atOnce(); else cd.set({ sweeps: true }); });
   // What changed is seen from the shelf itself: finishing a sequence can make a visitor leave, and then this runs within itself.
   let leaving = false;
   collection.addEventListener('change', ({ detail: { added } }) => {
@@ -959,6 +959,7 @@ export async function start(canvas, collection, ask) {
   let asked = null, hid = true;
   collection.stays = (a) => [S.loaded, S.hero].some((i) => cases[i]?.album === a) || asked === a;
   collection.seen = () => !away();
+  collection.watched = () => S.busy || S.part <= 0.999 || covered();
   // ---------- pointer ----------
   const ray = new THREE.Raycaster();
   ray.layers.enableAll();

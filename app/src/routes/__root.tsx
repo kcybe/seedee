@@ -14,7 +14,11 @@ import { useThere } from '~/lib/use';
 
 export const Route = createRootRouteWithContext<{ collection: Collection }>()({
   // who is looking and what they own; asked again after signing in or out
-  loader: async ({ context: { collection } }) => { const home = await getHome(); if (!collection.version) collection.fill(home); return home; }, // the first time, before any page asks what is on the shelf
+  loader: async ({ context: { collection } }) => {
+    let home, moves; do { moves = collection.moves; home = await getHome(); } while (moves !== collection.moves); // or a disc that has just come back would go again
+    if (!collection.version) collection.fill(home); // the first time, before any page asks what is on the shelf
+    return home;
+  },
   staleTime: Infinity,
   component: Room,
 });

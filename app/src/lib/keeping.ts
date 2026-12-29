@@ -73,7 +73,8 @@ function wanted(): Album[] {
 }
 function choose(discs: Album[]) {
   const { auto, limit } = settings(), hand = discs.filter((a) => rowOf(a)?.want === 'hand').sort((a, b) => rowOf(a)!.since - rowOf(b)!.since);
-  let room = Math.min(limit, ceiling) - hand.reduce((n, a) => n + spaceOf(a), 0);
+  const gone = [...leaving].filter((id) => !discs.some((a) => idOf(a) === id));
+  let room = Math.min(limit, ceiling) - hand.reduce((n, a) => n + spaceOf(a), 0) - gone.reduce((n, id) => n + bytesOf(rows.get(id)?.names ?? []), 0);
   if (!auto) return hand;
   // The rest in the order they were last added or played, so what wasn't touched for longest is what doesn't fit.
   const others = discs.filter((a) => !['hand', 'no'].includes(rowOf(a)?.want ?? '')).sort((a, b) => lastUse(b) - lastUse(a));
@@ -204,6 +205,10 @@ async function sing() {
   singing = false;
 }
 
+/** Discs that were just taken off the shelf and can still be put back (takeOff in use.ts). What is here of them stays until then. */
+export const leaving = new Set<string>();
+/** They can't any more, or they are back. */
+export function hasLeft(id: string) { leaving.delete(id); void work(); }
 // What has no place here any more goes: discs that left the shelf, and those that came by themselves and have to make room.
 async function sweep() {
   if (!shelf || !ours()) return;
@@ -211,7 +216,7 @@ async function sweep() {
   for (const [id, row] of [...rows]) if (id !== COVERS) {
     if (since !== turn()) return; // somebody else is here, who can have the same discs
     const a = on.get(id);
-    if (!a) await dropRow(id);
+    if (!a) { if (!leaving.has(id)) await dropRow(id); }
     else if (row.want === 'auto' && row.names.length && !stay.has(id) && (settings().auto || !isWhole(a))) await dropRow(id, { size: spaceOf(a) });
   }
   await dropStrays();

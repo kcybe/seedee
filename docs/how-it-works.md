@@ -60,7 +60,7 @@ Windows are pieces too: six kinds, in three sizes and any colour, up to six in a
 
 Seedee opens on the shelf. With *Start in your room* in the settings it opens in your room instead, on every device you're signed in on, and the name at the top leads there too. The first time you're in a room you have furnished, it asks you about that, once.
 
-It is the same player and the same shelf, so everything is where your hands expect it. The disc in front is named at the bottom, with *Play disc*, the arrows, the slider and its heart. *Discs*, or the arrow keys, takes you close to look through them. While nothing plays you see all of your room, and once a disc plays you're nearer to the player and what you've put beside it. Its songs, the lyrics and what comes next are beside the player, or out of the way, with the button next to *Eject*. What you play in the collection, the store or somebody's profile goes into the player in your room. The wheel, or two fingers, takes you a step back to see all of the room, and to the player again.
+It is the same player and the same shelf, so everything is where your hands expect it. The disc in front is named at the bottom, with *Play disc* or *Go on*, the arrows, the slider and its heart. *Discs*, or the arrow keys, takes you close to look through them. While nothing plays you see all of your room, and once a disc plays you're nearer to the player and what you've put beside it. Its songs, the lyrics and what comes next are beside the player, or out of the way, with the button next to *Eject*. What you play in the collection, the store or somebody's profile goes into the player in your room. The wheel, or two fingers, takes you a step back to see all of the room, and to the player again.
 
 *Shelf* leads to the shelf as it always was, and *Room* on the shelf leads to your room, whether you start there or not.
 
@@ -70,11 +70,13 @@ The room is never in the way of the music. Where it can't be drawn or can't be l
 
 ## The shelf
 
-The button at the top shows all your discs or only your favourites, and sorts them by artist, title, year, when you added them or how long you listened to them. Each device remembers its own choice, and the collection page follows it. Whatever is shown, the disc in the player stays on the shelf.
+The button at the top shows all your discs or only your favourites, and sorts them by artist, title, year, when you added them, when you last played them or how long you listened to them. Each device remembers its own choice, and the collection page follows it. Whatever is shown, the disc in the player stays on the shelf.
+
+*Last played* puts what you heard last in front, and what you never played last, the newest of it first. The disc that plays comes to the front once its song counts as played, but never while you look: the shelf goes by it the next time you come to it. Loved songs, a disc you burned and a mix count too, from the first time you play them with this version on. Without a history there is nothing to go by, so with that turned off the order isn't offered.
 
 While a disc is in the player, a button at the top shows it with the song that plays. Notes drift up from it for as long as you hear something. Press it to go back to the player, whichever disc is in front.
 
-The slider appears from twenty discs on. It shows the letter you're at, or the year, depending on how the shelf is sorted. You can also type letters, and typing more of them quickly narrows it down.
+The slider appears from twenty discs on. It shows the letter you're at, the year, or when you last played the disc (*Today*, *Last week*, a month), depending on how the shelf is sorted. You can also type letters, and typing more of them quickly narrows it down.
 
 To make a disc a favourite, press the heart by its title: on the shelf, on its page or while it plays. Hearts are kept on the server, so they're the same on every device. Nobody else sees them, and they don't change what is suggested to you. While the server is away they can't be changed.
 
@@ -83,6 +85,8 @@ Songs have hearts too: beside the name of the song that plays (or press L), and 
 A song is the same one wherever you see it if it is the same upload, or goes by the same artist and title. So two different songs that share both are taken for one. The same song from another upload under a longer title, such as one ending in *- 2011 Remaster*, is taken for two.
 
 A playlist is a disc you burn. The button beside a song (on a record's page, on a mix, in the track list while it plays, among the songs a search finds) puts it on one of your discs or on a new one. A disc holds 79 minutes and 99 tracks, and a song whose length isn't known counts as four minutes. It stands on the shelf like the others, with a printed cover and the day it was made. *Change disc*, on its page, renames it, colours it, reorders it, takes songs off and throws it away. That works while it plays, too: the music goes on, and a song you take off is heard to its end. Its songs remember which record they're from, so that is what your history counts. The disc belongs to your account, is there on every device and can be kept on any of them.
+
+*Remove from collection*, on a disc's page, takes it off at once, on all your devices. Nobody asks you first, but for twelve seconds a message says so and has *Undo*. Ctrl or ⌘ Z does the same from anywhere but a text. The disc comes back as it was: with its heart, the day you added it and so its place, and what is kept of it on this device. The server knows what the disc had, for a day, and gives it back only to you and only once. If the app is closed before you undo it, the disc stays removed. If you add it again, that counts from then. The disc that plays stops when you remove it, and goes on where it was once it's back. Its songs in the music folder stay there either way. Throwing away a disc you burned is for good, and that does ask first.
 
 ## The store
 
@@ -101,7 +105,7 @@ The catalogue is YouTube Music's, asked once and then remembered. If you'd rathe
 
 ## Where you were
 
-Each device keeps its own volume. It also notes where a disc is while it's in the player. If the app is closed or reloaded then, the next time you play that disc it goes on at that song and second, and with shuffle on it remembers which songs have had their turn. Choosing a song starts that song from its beginning, and ejecting the disc or hearing it to its end forgets the place. It's noted for your account, so somebody else on the same device doesn't get it. Without an account there is none, nor for a radio or a disc that only visits.
+Each device keeps its own volume. It also notes where a disc is while it's in the player. If the app is closed or reloaded then, the next time you play that disc it goes on at that song and second, and with shuffle on it remembers which songs have had their turn. The button then says *Go on* instead of *Play disc*, on the shelf, in your room and on the disc's page, and with the pointer on it which song that is and where in it. The small button beside it plays the disc from the start. Choosing a song starts that song from its beginning, and ejecting the disc or hearing it to its end forgets the place. It's noted for your account, so somebody else on the same device doesn't get it. Without an account there is none, nor for a radio or a disc that only visits.
 
 ## Where songs live
 
@@ -149,7 +153,7 @@ The button with three lines and a triangle, beside a song or a disc, asks for it
 
 *Next* beside the player shows what comes: first what waits in line, then the songs still to come on the disc, in the order they really come in, also shuffled or on repeat. Press one of those to hear it now. In the order of the disc it goes on from there. Shuffled, only that song is taken out of its place, and those above it still come. A long disc shows thirty at first and more when you ask. Scroll up from there and you find *Heard before*, folded away: the last twenty songs you heard since you opened Seedee. Press one and it plays once more, as a song from the line does. That list is written down nowhere.
 
-What waits can be put in another order: with a mouse take a row anywhere, with a finger by the dots at its left, or use the two arrows in the row. Escape puts back what is still in your hand. The cross takes one out, and *Clear all* all of them. Neither asks first. A message says so and has *Undo*, which puts back what was taken out where it was, and so does Ctrl or ⌘ Z in the list. If the line has moved on since, what has played in the meantime stays out of it.
+What waits can be put in another order: with a mouse take a row anywhere, with a finger by the dots at its left, or use the two arrows in the row. Escape puts back what is still in your hand. The cross takes one out, and *Clear all* all of them. Neither asks first. A message says so and has *Undo*, which puts back what was taken out where it was, and so does Ctrl or ⌘ Z in the list. After you've also removed a disc from your collection, Ctrl or ⌘ Z brings back the disc first, for as long as its message is there. If the line has moved on since, what has played in the meantime stays out of it.
 
 A song in line is heard after the one that plays, without a gap, and its disc doesn’t go into the player for it: the display shows `--` if it isn’t on the disc that is there, and after the last one that disc goes on where it was. It counts as played for itself and its own record. A disc in line waits for the one in the player to be over and then goes in, the way a changer does it, also when the disc there is on repeat. With REPEAT 1 that doesn’t happen, as that disc is never over. The back key, early in a song from the line, goes to what was before it and keeps the song in line.
 

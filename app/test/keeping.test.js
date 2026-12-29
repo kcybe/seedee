@@ -299,8 +299,7 @@ suite('discs on this device', (it) => [
     assert.ok((await stored(a, 'files')).some((n) => n.startsWith('/api/stream/f-')));
     await press(a, 'Remove from collection');
     await a.page.getByRole('button', { name: 'Add to collection' }).waitFor();
-    await a.page.waitForTimeout(500);
-    assert.deepEqual((await stored(a, 'files')).filter((n) => n.startsWith('/api/stream/')), []);
+    await until(async () => !(await stored(a, 'files')).some((n) => n.startsWith('/api/stream/')), 20_000); // once it can't be put back any more
   }),
   it('while the server is still saving a disc, its songs are not asked for a second time', async ({ s, on }) => {
     const a = await on({ as: await s.member('Ada'), at: '/album/MPREb_okcomp' }), c = await cable(a);

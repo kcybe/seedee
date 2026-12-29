@@ -4,13 +4,13 @@ import { getAlbum, type From } from './api';
 import { idOf, starter, trackOf, type Collection, type Sung, type View } from './collection';
 import { startRadio, type RadioFrom } from './discovery';
 import { home } from './home';
-import { canPlay, whyNot } from './keeping';
+import { canPlay, hasLeft, leaving, whyNot } from './keeping';
 import { kept } from './kept.ts';
 import { join, waiting } from './line';
 import { settle } from './listening';
 import { Live } from './live';
 import { cd, play, show, touch } from './player';
-import { ask, isHere, link, source } from './server';
+import { ask, isHere, link, source, type Refused } from './server';
 import type { Album, Disc, Home, ServerInfo, User } from './types';
 
 export const userIn = (s: AnyRouter['state']) => (s.matches[0]?.loaderData as Home | undefined)?.user ?? null;
@@ -18,7 +18,7 @@ export const useUser = (): User | null => useRouterState({ select: userIn });
 /** Whether somebody else has an account on this server. An older one doesn't say, and knows no profiles. */
 export const useOthers = () => useRouterState({ select: (s) => !!(s.matches[0]?.loaderData as Home | undefined)?.others });
 export const useServerInfo = (): ServerInfo | undefined => useRouterState({ select: (s) => (s.matches[0]?.loaderData as Home | undefined)?.server });
-const useShelf = () => useRouter().options.context.collection; // always the same one
+export const useShelf = () => useRouter().options.context.collection; // always the same one
 /** Something about the collection that is a word, a number, or yes or no. Whoever asks is drawn again only once that is another, and there can be hundreds who do. */
 export function useOwn<T extends string | number | boolean>(ask: (own: Collection) => T): T {
   const collection = useShelf(), read = () => ask(collection);
@@ -33,17 +33,17 @@ export function useKept<T extends string | boolean>(disc: Disc, none: T, ask: (a
 }
 
 let choice = 0;
-/** Somebody chooses what the shelf shows, or its order. For the most played it asks how long each disc was heard by now, but it doesn't wait for that for long: what was known when the app opened will do. */
+/** Somebody chooses what the shelf shows, or its order. For the most and the last played it asks what was heard by now, but it doesn't wait for that for long: what was known when the app opened will do. */
 export async function see(collection: Collection, change: Partial<View>) {
   const mine = ++choice;
-  let played: Record<string, number> | undefined;
-  if (change.order === 'played') {
+  let now: Home['own'] | undefined;
+  if (change.order === 'played' || change.order === 'last') {
     const late = new Promise<null>((ok) => setTimeout(ok, 1500, null)), home = link.now.up ? await Promise.race([settle().then(() => ask<Home>('/api/home')), late]).catch(() => null) : null;
     if (mine !== choice) return; // something else was chosen meanwhile
     if (home?.own && !home.own.played) throw new Error('This server can’t tell what you played most yet. It needs an update first.'); // it is older than this app
-    if (home?.user?.id === collection.owner) played = home?.own?.played;
+    if (home?.user?.id === collection.owner) now = home?.own;
   }
-  collection.see(change, played);
+  collection.see(change, now);
 }
 
 const saying: Record<string, number> = {};
@@ -83,6 +83,36 @@ export function say(text: string, act: { name: string; job(): void } | null = nu
   clearTimeout(timer); timer = setTimeout(() => toast.set({ on: false }), act ? 12_000 : 3200);
 }
 
+// Ctrl or ⌘ and Z is the *Undo* of the message that is there, wherever the keyboard is. What was done last is undone first, so this goes before the undo that the list of what comes
+// next has of its own (components/Line.tsx), which lasts longer than its message. In a text the keys belong to that, and in a room that is being furnished to the furniture.
+if (typeof document !== 'undefined') addEventListener('keydown', (e) => {
+  const { on, act } = toast.now;
+  if (!on || act?.name !== 'Undo' || e.key.toLowerCase() !== 'z' || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || document.querySelector('.deco') || (e.target as Element).closest?.('input:not([type=range]), textarea, select, [contenteditable]')) return;
+  e.preventDefault(); e.stopPropagation(); toast.set({ on: false }); act.job();
+}, true);
+
+/** Takes a disc off the shelf. It is off at once, on every device, and for as long as the message is there it can be put back as it was: the server knows what it had. */
+async function takeOff(collection: Collection, d: Album) {
+  const id = idOf(d), { owner } = collection;
+  leaving.add(id);
+  const gone = await collection.remove(d).catch((e) => { hasLeft(id); throw e; });
+  if (!gone) { hasLeft(id); return say(`Removed ${d.title}`); }
+  let busy = false;
+  const act = { name: 'Undo', job: async () => {
+    if (busy || collection.owner !== owner) return; // whoever is here now has nothing to do with it
+    busy = true;
+    try {
+      await collection.back(d, gone); say(`${d.title} is back on your shelf`);
+      requestAnimationFrame(() => { if (document.activeElement === document.body) (document.querySelector<HTMLElement>('#store[open] #page') ?? document.querySelector<HTMLElement>('#browse'))?.focus({ preventScroll: true }); }); // the button that was pressed is gone
+    } catch (e) { if (collection.owner === owner) say((e as Error).message, (e as Refused).status === 0 ? act : null); } // without an answer it can be tried again
+    busy = false; over();
+  } };
+  const over = () => { if (busy || (toast.now.on && toast.now.act === act)) return; stops.forEach((stop) => stop()); hasLeft(id); };
+  // the message goes a moment before what its button does begins
+  const stops = [toast.follow(() => queueMicrotask(over)), collection.follow(() => { if (collection.owner !== owner && toast.now.act === act) toast.set({ on: false }); })];
+  say(`Removed ${d.title}`, act);
+}
+
 // A disc in full, to be played. What is here already is not asked for: somebody's own, what visits them, and the starter disc.
 export async function wholeDisc(collection: Collection, d: Disc): Promise<Album> {
   const same = (a: Disc) => idOf(a) === idOf(d), here = collection.withSong(d) ?? collection.find(d) ?? collection.visitors.find(same) ?? starter.find(same) ?? ('tracks' in d ? d as Album : null);
@@ -103,8 +133,9 @@ export function useDiscs() {
     async toggle(d: Disc) {
       if (!userIn(router.state)) return void signIn(d);
       const own = collection.find(d);
-      if (own) await collection.remove(own); else await collection.add(d);
-      say(own ? `Removed ${d.title}` : `${d.title} is on your shelf`);
+      if (own) return takeOff(collection, own);
+      await collection.add(d);
+      say(`${d.title} is on your shelf`);
     },
     async love(d: Disc, on: boolean) {
       if (!userIn(router.state)) return void signIn(d, undefined, on);

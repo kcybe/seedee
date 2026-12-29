@@ -4,6 +4,8 @@ import { AddToDisc, Changing, roomLeft } from '~/components/Burn';
 import { Whereabouts } from '~/components/Device';
 import { Heart, Jewel, Job, Section, Some, SongHeart, artistLink, count } from '~/components/discs';
 import { Origin, SongRadio, StartRadio, songRadio } from '~/components/discovery';
+import { goingOn, useGoOn } from '~/components/GoOn';
+import { Anew } from '~/components/icons';
 import { QueueButton } from '~/components/Line';
 import { getAlbum, getArtist } from '~/lib/api';
 import { idOf, leadOf, seenOn, starter, sung, trackOf } from '~/lib/collection';
@@ -53,6 +55,7 @@ const long = (ms: number) => { const m = Math.round(ms / 60000); return m < 60 ?
 // Also what shows while the tracks are on their way: then there is a cover and a title at most.
 function Page({ album: a, at = -1 }: { album: Disc & Partial<Pick<Album, 'tracks'>>; at?: number }) {
   const { play, toggle } = useDiscs(), main = useRef<HTMLButtonElement>(null), own = useCollection().find(a), tracks = a.tracks ?? [], total = tracks.reduce((s, t) => s + t.ms, 0), mix = a.kind === 'Mix';
+  const left = useGoOn(at < 0 ? own ?? null : null);
   // one that somebody burned themselves: it is changed here, and it isn't taken off the shelf but thrown away
   const burned = isBurned(a), [changed, setChanged] = useState(''), changing = !!own && changed === a.id;
   const other = useRef<HTMLButtonElement>(null), add = () => toggle(a).finally(() => (other.current ?? main.current)?.focus()); // what was pressed is gone, and the other one of the two may have come
@@ -64,7 +67,8 @@ function Page({ album: a, at = -1 }: { album: Disc & Partial<Pick<Album, 'tracks
         <p className="by">{a.of ? <>Burned by <Link to="/people/$handle" params={{ handle: a.of.handle }}><bdi>{a.of.name}</bdi></Link></> : a.kind === 'Video' || a.kind === 'Mix' ? a.artist : <Link {...artistLink(leadOf(a))}>{a.artist}</Link>}</p>
         <p className="facts">{[a.year, tracks.length > 0 && count(tracks.length, 'song'), total > 0 && long(total), burned && !a.of && roomLeft(tracks)].filter(Boolean).join(' · ')}</p>
         <div className="buttons" hidden={!a.tracks}>
-          <Job className="cta" ref={main} job={() => play(a, at >= 0 ? { at } : null)}>{at >= 0 ? 'Play song' : 'Play disc'}</Job>
+          <Job className="cta" ref={main} job={() => play(a, at >= 0 ? { at } : null)} {...(left && goingOn(left))}>{at >= 0 ? 'Play song' : left ? 'Go on' : 'Play disc'}</Job>
+          {left && <Job className="dot anew" aria-label="Play from the start" title="Play from the start" job={() => play(a, { at: 0 })}><Anew /></Job>}
           {!own && !isWritten(a) && <Job className="cta quiet" ref={other} job={add}>Add to collection</Job>}
           {burned && own && <button type="button" className="cta quiet" onClick={() => setChanged(changing ? '' : a.id!)}>{changing ? 'Finish changing' : 'Change disc'}</button>}
           {!mix && tracks.length > 0 && <StartRadio from={at >= 0 ? songRadio(tracks[at], a.artist) : { disc: idOf(a) }} />}
