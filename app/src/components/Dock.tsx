@@ -1,9 +1,12 @@
-// What plays, along the bottom of the collection, the store and every other page over the shelf, so that nobody has to leave a page to pause. The song leads back to the
-// player. A room shows what plays in itself, and pages with a sound of their own have no use for it.
+// What plays, along the bottom of the collection, the store and every other page over the shelf, so that nobody has to leave a page to pause, to love the song or
+// to hear a part of it again. The song leads back to the player. A room shows what plays in itself, and pages with a sound of their own have no use for it.
 import { useNavigate, useRouterState } from '@tanstack/react-router';
+import { seenOn, sung } from '~/lib/collection';
 import { useLive } from '~/lib/live';
 import { cd, tell, type Key } from '~/lib/player';
-import { Art, Far, artOf } from './Mini';
+import { SongHeart } from './discs';
+import { Art, artOf } from './Mini';
+import { Scrub } from './Scrub';
 import './dock.css';
 
 const press = (key: Key) => () => tell((e) => e.press(key));
@@ -11,16 +14,19 @@ const Icon = ({ d }: { d: string }) => <svg viewBox="0 0 32 32" aria-hidden="tru
 const NOT_ON = /^\/($|store\/(feed|listen)|rewind\/|look\/|sign-|people\/[^/]+\/room$)/;
 
 export function Dock() {
-  const now = useLive(cd), { sleeve, loaded, song, elsewhere, playing, note, volume } = now, navigate = useNavigate(), off = useRouterState({ select: (s) => NOT_ON.test(s.location.pathname) });
+  const now = useLive(cd), { sleeve, loaded, song, track, elsewhere, playing, note, volume } = now, navigate = useNavigate(), off = useRouterState({ select: (s) => NOT_ON.test(s.location.pathname) });
   const of = loaded && sleeve && (elsewhere ?? sleeve); if (off || !of || !song) return null;
   const art = artOf(now), back = async () => { await navigate({ to: '/' }); if (document.body.dataset.view === 'browse') tell((e) => e.toPlayer()); };
   return (
     <section className="dock" aria-label="Playing now">
-      <Far />
-      <button type="button" className="dock-now" title="Back to the player" onClick={() => void back()}>
-        <span className="dock-art">{art && <Art key={art} src={art} />}</span>
-        <span><strong>{song.title}</strong><small role="status">{note || (song.by ?? of.artist)}</small></span>
-      </button>
+      <Scrub />
+      <div className="dock-song">
+        <button type="button" className="dock-now" title="Back to the player" onClick={() => void back()}>
+          <span className="dock-art">{art && <Art key={art} src={art} />}</span>
+          <span><strong>{song.title}</strong><small role="status">{note || (song.by ?? of.artist)}</small></span>
+        </button>
+        <SongHeart song={sung(of, song)} from={seenOn(of, song, !!elsewhere || track >= 0)} />
+      </div>
       <div className="dock-keys">
         <button type="button" className="dock-prev" aria-label="Previous track" onClick={press('prev')}><Icon d="M15.5 8.2v15.6L4.6 16zM27 8.2v15.6L16.1 16z" /></button>
         <button type="button" aria-label={playing ? 'Pause' : 'Play'} onClick={press('play')}><Icon d={playing ? 'M8.5 6h5v20h-5zM18.5 6h5v20h-5z' : 'M9 5.4v21.2L27 16z'} /></button>

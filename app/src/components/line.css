@@ -1,4 +1,4 @@
-/* What comes next: the button for a whole disc, and the list beside the player. That is the list of a burned disc being changed (burn.css), made to fit. */
+/* What comes next: the button for a whole disc, and the list beside the player. What waits there is the list of a burned disc being changed (burn.css), made to fit, and the songs of the disc are those of #tracks. */
 .buttons > .dot.queue { width: 48px; height: 48px; background: none; } .buttons > .dot.queue:is(:hover, [aria-expanded=true]) { background: var(--fill); } .dot.queue svg { stroke-width: 1.8; }
 /* A button more in every row. Where there is little room, a record's page leaves out how long its songs are,
    and a song that was found has its buttons under its name. */
@@ -6,12 +6,30 @@
   .list:has(.queue) time { display: none; }
   .songs li:has(.queue) { flex-wrap: wrap; justify-content: flex-end; row-gap: 0; padding-bottom: 8px; } .songs li:has(.queue) > a { flex-basis: 100%; }
 }
-.queued { display: flex; flex-direction: column; min-height: 0; }
-.queued ol { list-style: none; padding: 0; overflow: hidden auto; min-height: 0; scrollbar-width: none; }
-.queued li > span { font-size: 15px; } .queued li > span, .queued small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.queued { position: relative; min-height: 0; margin: 0 -12px; padding: 10px 12px 26px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; outline: 0; -webkit-mask: linear-gradient(transparent, #000 10px, #000 calc(100% - 26px), transparent); mask: linear-gradient(transparent, #000 10px, #000 calc(100% - 26px), transparent); }
+.queued::-webkit-scrollbar { display: none; }
+.queued ol { list-style: none; padding: 0; } .queued li { scroll-margin-block: 26px; } .queued :is(li span, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.queued header { display: flex; align-items: center; justify-content: space-between; min-height: 40px; scroll-margin-top: 12px; } .queued h3 { font-size: 15px; font-weight: 600; } .queued p:not(.sr) { padding: 6px 0; font-size: 15px; color: var(--soft); text-wrap: pretty; } .queued * + header { margin-top: 10px; }
+.queued .text-btn { min-height: 40px; font-size: 15px; } .queued :is(p, .text-btn):focus-visible { outline-offset: -2px; }
+.queued [data-away] { opacity: .5; }
+
+/* a song that can be pressed */
+.queued li > button:first-child { display: grid; grid-template-columns: 30px minmax(0, 1fr); width: calc(100% + 24px); margin: 0 -12px; padding: 9px 12px; border-radius: 10px; text-align: left; transition: background .2s; } .queued li > button:first-child:focus-visible { outline-offset: -2px; }
+.queued li > button:first-child:hover { background: color-mix(in srgb, var(--tint, var(--ink)) 9%, transparent); }
+.queued li > button > i { font-style: normal; font-variant-numeric: tabular-nums; color: var(--soft); } .queued li > button > i:empty { display: none; } .queued li > button > i:empty + span { grid-column: 1 / -1; }
+.queued small { display: block; font-size: 14px; color: var(--soft); }
+
+/* what was heard before, folded away */
+.queued summary { display: flex; align-items: center; gap: 6px; width: fit-content; min-height: 40px; font-size: 15px; font-weight: 600; color: var(--soft); cursor: pointer; list-style: none; } .queued summary:hover { color: var(--ink); } .queued summary::-webkit-details-marker { display: none; }
+.queued summary svg { width: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; rotate: -90deg; transition: rotate .2s var(--ease); } .queued [open] > summary svg { rotate: 0deg; }
+
+/* in line: a row is taken by its grip, and with a mouse anywhere (lib/sortable.ts) */
+.queued .changing li { gap: 2px; } .queued .changing li > span { flex: 1; font-size: 15px; }
 .queued .changing .dot { position: relative; width: 32px; height: 32px; } /* as in #tracks: what is around it for a thumb is scrolled with it */
-@media (max-width: 940px) { .queued li > i { display: none; } }
-.queued .text-btn { align-self: flex-start; min-height: 40px; }
-.queued .none { color: var(--soft); }
-/* three tabs take more of the title's line than two */
-@media (max-aspect-ratio: 1/1) { .sleeve:has(.panes button:nth-child(3)) h2 { padding-right: 200px; } }
+.queued .changing .grip { display: grid; place-items: center start; align-self: stretch; width: 28px; margin: -6px 0; padding: 0; touch-action: none; } .grip svg { width: 20px; margin-left: -4px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+@media (hover: hover) { .queued .changing li { cursor: grab; } } .queued [data-moving], .queued [data-moving] li { cursor: grabbing; }
+.queued [data-moving] li:not([data-held]) { transition: translate .18s var(--ease); }
+.queued li[data-held] { position: relative; z-index: 1; margin: 0 -10px; padding-inline: 10px; border-radius: 10px; border-color: transparent; background: var(--panel, var(--room, #e8e8eb)); box-shadow: 0 0 0 1px var(--hair), 0 10px 24px -8px rgb(0 0 0 / .4); }
+
+/* A name that leads to its page (Shelf.tsx) looks like any other until then. The line under it is its focus too, as an outline would be cut off where a long name is. */
+.way { text-decoration: none; } .way:focus-visible { outline: 0; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; } @media (hover: hover) { .way:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; } }

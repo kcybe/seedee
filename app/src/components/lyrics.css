@@ -35,7 +35,7 @@
 .languages input:checked { background: var(--ink); } .languages input:checked::before { translate: 16px 0; }
 
 @media (max-aspect-ratio: 1/1) {
-  .panes { position: absolute; top: -5px; right: 0; margin: 0 -10px 0 0; } .sleeve:has(.panes) h2 { padding-right: 150px; }
+  .panes { position: absolute; top: -5px; right: 0; margin: 0 -10px 0 0; } .sleeve:has(.panes) h2 { padding-right: 200px; }
   .lines { --end: 28px; margin-top: 6px; } .line { font-size: 22px; padding-block: 6px; } .lyrics .credit { margin-top: 0; }
   .sleeve:has(.lyrics) .maker { display: none; } /* a line more to sing along to */
 }

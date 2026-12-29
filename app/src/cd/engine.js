@@ -33,7 +33,7 @@ import { forgetPlace, keepPlace, placeOf } from '../lib/place.ts';
 import { keepVolume, muted, nudged } from '../lib/volume.ts';
 import { AFTER, keepModes } from '../lib/modes.ts';
 import { covered as sheetOpen, isIn as home } from '../lib/home.ts';
-import { followLine, inLine, leave, putBack } from '../lib/line.ts';
+import { followLine, inLine, leave, played, putBack } from '../lib/line.ts';
 import { soundOf } from '../lib/system.ts';
 
 // Builds the scene on the canvas and keeps it going. `collection` is the shelf; `ask` opens the search. Returns what the page may tell the player (Engine in lib/player.ts).
@@ -509,6 +509,15 @@ export async function start(canvas, collection, ask) {
   }
   // how many are still to come on the disc, with the one where it is
   const left = () => (shuffled() ? shuffled().ahead.length + 1 : inside().tracks.length - S.track);
+  // The songs of that disc still to come, by their numbers in the order they are played in: the first `most`, and how many there are. `again`: the one it stays with. Null while there is no disc.
+  function coming(most) {
+    if (S.loaded === null || !S.playing) return null;
+    const { tracks } = inside(), { repeat } = cd.now, drawn = shuffled(), round = repeat === 'disc' && !inLine().some((w) => !w.song && canPlay(w.album)); // as following() has it: a disc that waits goes in rather than this one going round
+    const again = repeat === 'one' && onDisc() ? discSong().title : '';
+    if (!drawn) { const all = round ? tracks.length : Math.max(0, tracks.length - S.track - 1); return { all, again, first: Array.from({ length: Math.min(most, all) }, (_, n) => (S.track + 1 + n) % tracks.length) }; }
+    const all = drawn.upcoming(round), at = new Map(keysOf(tracks).map((k, n) => [k, n]));
+    return { all: all.length, again, first: all.slice(0, most).map((k) => at.get(k)) };
+  }
   // the number of what plays on the disc in the player, or -1 if it isn't on it
   function number() {
     const t = playing();
@@ -661,6 +670,7 @@ export async function start(canvas, collection, ask) {
   deck.addEventListener('playing', () => {
     if (S.loaded === null) return;
     failures = 0; failed.clear(); spent = false;
+    if (song.cued) played(guest?.album ?? inside(), S.playing);
     heard ||= song.cued; sounded ||= song.cued;
     note('');
     if (since) { clearTimeout(quiet); quiet = setTimeout(() => { since = ''; if (cd.now.note === GOING_ON) note(''); }, 5000); }
@@ -1118,6 +1128,7 @@ export async function start(canvas, collection, ask) {
     press,
     playTrack: (n) => { if (!S.busy && S.loaded !== null && (n !== cd.now.track || song.over)) playTrack(n); },
     seek: seekTo,
+    coming,
     volume: setVolume,
     hush() { const on = deck.on; if (on) deck.pause(0.5); return () => { if (on && S.loaded !== null && !S.busy && !deck.on) song.resume(); }; },
     play: insert,

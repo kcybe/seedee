@@ -1,12 +1,17 @@
-// What comes next (lib/line.ts): the button beside a song or a disc that puts it there, and the list beside
-// the player, where it is put in order and thinned out.
-import { useEffect, useState } from 'react';
+// What comes next (lib/line.ts): the button beside a song or a disc that puts it in line, and the list beside the player:
+// what waits there, to be put in order and thinned out, the songs still to come on the disc, and those that were heard.
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { idOf } from '~/lib/collection';
-import { clearLine, inLine, leave, move, useLine, type Waiting } from '~/lib/line';
+import { canPlay } from '~/lib/keeping';
+import { kept, songHere } from '~/lib/kept.ts';
+import { inLine, move, putBack, takeOut, useHeard, useLine, waiting, type Waiting } from '~/lib/line';
 import { useLive } from '~/lib/live';
+import { cd, tell } from '~/lib/player';
+import { link } from '~/lib/server';
+import { sortable } from '~/lib/sortable';
 import type { Disc } from '~/lib/types';
-import { say, useDiscs } from '~/lib/use';
-import { Cross, Down, Queue, Up } from './icons';
+import { say, toast, useDiscs } from '~/lib/use';
+import { Cross, Down, Grip, Queue, Up } from './icons';
 import { asking, Pop, useOpener } from './Pop';
 import './line.css';
 
@@ -38,36 +43,88 @@ export function Queuer() {
 }
 
 const named = (w: Waiting) => w.song?.title ?? w.album.title;
+const MORE = 30; // songs of a disc at a time: loved songs and a radio have hundreds
+interface Row { key: string; n?: number; title: string; by?: string; away: boolean; go(): void }
+
+// Songs that are there to be pressed. The second press of a double click lands on whatever has moved up to there, so it doesn't count.
+const Rows = ({ all, by }: { all: Row[]; by: string }) => (
+  <ol aria-labelledby={by}>
+    {all.map((r) => <li key={r.key}><button type="button" title={r.away ? `${r.title}, not on this device` : r.title} data-away={r.away || undefined} onClick={(e) => { if (e.detail < 2) r.go(); }}><i>{r.n}</i><span>{r.title}{r.by && <small>{r.by}</small>}</span></button></li>)}
+  </ol>
+);
 
 export function Line() {
-  const all = useLine(), [told, setTold] = useState('');
+  const all = useLine(), heard = useHeard(), { sleeve: disc, song } = useLive(cd), { up } = useLive(link), [told, setTold] = useState(''), [most, setMost] = useState(MORE);
+  useLive(kept); useEffect(() => setMost(MORE), [disc]);
+  const box = useRef<HTMLDivElement>(null), line = useRef<HTMLOListElement>(null), held = useRef<{ row: Element; list: Element | null } | null>(null), undo = useRef<(() => void) | null>(null);
   const focus = (id: string) => requestAnimationFrame(() => document.getElementById(id)?.focus());
-  const step = (w: Waiting, by: number) => {
-    move(w.key, by);
-    setTold(`${named(w)} is ${inLine().findIndex((x) => x.key === w.key) + 1} of ${inLine().length} in line`);
-    focus(`${by < 0 ? 'up' : 'down'}-${w.key}`);
+  const away = (w: Pick<Waiting, 'album' | 'song'>) => !up && !(w.song ? songHere(w.album, w.song) : canPlay(w.album));
+
+  // What had the keyboard is gone when its song begins. What comes after it in that list has it then.
+  useLayoutEffect(() => {
+    const at = held.current;
+    if (!at || at.row.isConnected || document.activeElement !== document.body) return;
+    held.current = null; ((at.list?.isConnected && at.list.querySelector<HTMLElement>('button:not([aria-disabled=true])')) || box.current!).focus();
+  });
+
+  // ---------- in line ----------
+  const step = (key: string, by: number) => {
+    const w = inLine().find((x) => x.key === key)!;
+    move(key, by);
+    setTold(`${named(w)} is ${inLine().findIndex((x) => x.key === key) + 1} of ${inLine().length} in line`);
   };
-  const off = (w: Waiting, n: number) => {
-    leave(w.key);
-    setTold(`${named(w)} is out of the line`);
-    const next = inLine()[Math.min(n, inLine().length - 1)];
-    focus(next ? `off-${next.key}` : 'line-empty');
+  useLayoutEffect(() => (line.current ? sortable(line.current, box.current!, (from, by) => step(all[from].key, by)) : undefined), [all]);
+  // What is taken out can be put back for as long as the message is there, and here with Ctrl or ⌘ and Z until something else is.
+  const out = (text: string, next: string, key?: string) => {
+    let back = takeOut(key); const job = () => {
+      if (undo.current === job) undo.current = null;
+      back(); back = () => {}; toast.set({ on: false }); setTold(key ? 'It is back in line' : 'All of it is back in line'); focus(`off-${key ?? inLine()[0]?.key}`);
+    };
+    held.current = null; undo.current = job; say(text, { name: 'Undo', job }); focus(next);
   };
+  const off = (w: Waiting, n: number) => { const next = all[n + 1] ?? all[n - 1]; out(`${named(w)} is out of the line`, next ? `off-${next.key}` : 'line-empty', w.key); };
+
+  // ---------- on this disc, and heard before ----------
+  const coming = tell((e) => e.coming(most)), seen = new Set<number>(), next = all.find((w) => !w.song);
+  const rows = disc && coming ? coming.first.flatMap((n): Row[] => {
+    const t = disc.tracks[n], key = seen.has(n) ? `${n} again` : `${n}`; seen.add(n);
+    return t ? [{ key, n: n + 1, title: t.title, by: disc.kind === 'Mix' ? t.by : undefined, away: away({ album: disc, song: t }), go: () => { tell((e) => (cd.now.track === n && !cd.now.over ? e.seek(0) : e.playTrack(n))); requestAnimationFrame(() => document.getElementById('on-disc')?.scrollIntoView({ block: 'nearest' })); } }] : [];
+  }) : [];
+  // One of those plays once more, as a song out of the line does, and the disc goes on where it was.
+  const replay = (w: Waiting) => {
+    if (away(w)) return say(`${named(w)} isn’t on this device, and the server can’t be reached.`);
+    const once = waiting(w.album, w.song);
+    putBack(once); if (inLine()[0]?.key === once.key) tell((e) => e.press('next')); // with the disc at its end it has begun by itself
+  };
+  const before = heard.filter((w) => w.song !== song);
+
   return (
-    <div className="queued" id="queued">
+    <div
+      className="queued" id="queued" ref={box} tabIndex={-1}
+      onFocus={(e) => { held.current = { row: e.target, list: e.target.closest('ol') }; }} onBlur={() => { held.current = null; }}
+      onKeyDown={(e) => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && undo.current) { e.preventDefault(); undo.current(); } }}
+    >
+      {before.length > 0 && <details><summary id="heard"><Down />Heard before</summary><Rows by="heard" all={before.map((w) => ({ key: w.key, title: named(w), by: w.song!.by ?? w.album.artist, away: away(w), go: () => replay(w) }))} /></details>}
       {all.length ? <>
-        <ol className="changing" aria-label="What comes next">
+        <header><h3 id="in-line">In line</h3><button type="button" className="text-btn" onClick={() => out('The line is empty', 'line-empty')}>Clear all</button></header>
+        <ol className="changing" aria-labelledby="in-line" ref={line}>
           {all.map((w, n) => (
-            <li key={w.key}>
-              <i>{n + 1}</i><span>{named(w)}<small>{w.song ? w.song.by ?? w.album.artist : `Whole disc, ${w.album.artist}`}</small></span>
-              <button type="button" className="dot" id={`up-${w.key}`} aria-label={`Move ${named(w)} up`} title="Move up" aria-disabled={n === 0} onClick={() => step(w, -1)}><Up /></button>
-              <button type="button" className="dot" id={`down-${w.key}`} aria-label={`Move ${named(w)} down`} title="Move down" aria-disabled={n === all.length - 1} onClick={() => step(w, 1)}><Down /></button>
+            <li key={w.key} data-away={away(w) || undefined}>
+              <i className="grip" aria-hidden="true"><Grip /></i><span>{named(w)}<small>{w.song ? w.song.by ?? w.album.artist : `Whole disc, ${w.album.artist}`}</small></span>
+              <button type="button" className="dot" id={`up-${w.key}`} aria-label={`Move ${named(w)} up`} title="Move up" aria-disabled={n === 0} onClick={() => { step(w.key, -1); focus(`up-${w.key}`); }}><Up /></button>
+              <button type="button" className="dot" id={`down-${w.key}`} aria-label={`Move ${named(w)} down`} title="Move down" aria-disabled={n === all.length - 1} onClick={() => { step(w.key, 1); focus(`down-${w.key}`); }}><Down /></button>
               <button type="button" className="dot" id={`off-${w.key}`} aria-label={`Take ${named(w)} out of the line`} title="Take out" onClick={() => off(w, n)}><Cross /></button>
             </li>
           ))}
         </ol>
-        <button type="button" className="text-btn" onClick={() => { clearLine(); setTold('The line is empty'); focus('line-empty'); }}>Clear all</button>
-      </> : <p className="none" id="line-empty" tabIndex={-1}>Nothing is waiting. The disc goes on as it is.</p>}
+      </> : <p id="line-empty" tabIndex={-1}>Nothing is waiting. The disc goes on as it is.</p>}
+      {coming && <>
+        <header><h3 id="on-disc">On this disc</h3></header>
+        {coming.again && <p>{coming.again} plays again until you turn repeat off. {rows.length > 0 && 'Or go on with:'}</p>}
+        <Rows by="on-disc" all={rows} />
+        {coming.all > most ? <button type="button" className="text-btn" onClick={() => { setMost(most + MORE); requestAnimationFrame(() => box.current?.querySelectorAll<HTMLElement>('[aria-labelledby=on-disc] button')[most]?.focus({ preventScroll: true })); }}>Show {Math.min(MORE, coming.all - most)} more of {coming.all}</button>
+          : !coming.again && <p>{disc?.radio ? 'More comes as it plays.' : next ? `Then ${named(next)} goes in.` : !coming.all ? 'This is the last song.' : null}</p>}
+      </>}
       <p className="sr" role="status">{told}</p>
     </div>
   );

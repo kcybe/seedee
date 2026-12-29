@@ -8,6 +8,8 @@ export interface Waiting { key: string; album: Album & { alone?: boolean }; song
 
 const NAME = 'seedee.line', MOST = 100; // a line longer than that is a disc somebody should burn
 const box = new Live({ all: [] as Waiting[] });
+// What was heard since the app was opened, the last first, each song once and as it would stand in line. It is written down nowhere.
+const past = new Live({ all: [] as Waiting[] }), HEARD = 20;
 let who: string | null = null;
 
 const read = (): Record<string, Waiting[]> => { try { return JSON.parse(localStorage.getItem(NAME) ?? '{}') ?? {}; } catch { return {}; } };
@@ -24,7 +26,7 @@ function write(all: Waiting[]) {
 /** Whose line it is from now on. */
 export function lineFor(now: string) {
   if (now === who) return;
-  who = now;
+  who = now; past.set({ all: [] });
   const all = read()[now];
   box.set({ all: Array.isArray(all) ? all.filter(fits) : [] });
 }
@@ -56,4 +58,25 @@ export function move(key: string, by: number) {
   all.splice(to, 0, ...all.splice(from, 1));
   write(all);
 }
-export const clearLine = () => write([]);
+/** Takes one out, or all of them, and gives what puts back where it was whatever that took. */
+export function takeOut(key?: string) {
+  const was = inLine(), whose = who;
+  write(key === undefined ? [] : was.filter((x) => x.key !== key));
+  return () => {
+    if (who !== whose) return; // somebody else has signed in since
+    const all = [...inLine()], place = (w: Waiting) => all.findIndex((x) => x.key === w.key);
+    was.forEach((w, n) => {
+      if ((key !== undefined && w.key !== key) || place(w) >= 0) return;
+      const before = was.slice(0, n).findLast((x) => place(x) >= 0); // the line may have moved on, or been put in another order
+      all.splice(before ? place(before) + 1 : 0, 0, w);
+    });
+    write(all);
+  };
+}
+
+/** The player tells of each song that is heard. */
+export function played(a: Album, song: Track) {
+  const same = ({ album, song: one }: Waiting) => one!.yt[0] === song.yt[0] && one!.title === song.title && (album.id ?? album.slug) === (a.id ?? a.slug), { all } = past.now;
+  if (!all[0] || !same(all[0])) past.set({ all: [waiting(a, song), ...all.filter((w) => !same(w))].slice(0, HEARD) });
+}
+export const useHeard = () => useLive(past).all;
