@@ -69,6 +69,29 @@ suite('favourites', (it) => [
     await page.evaluate(() => __cd.collection.remove(__cd.collection.discs.find((d) => d.title.startsWith('DAMN')))); await page.goto(`${home}/album/${DAMN}`); await page.getByRole('button', { name: 'Add to collection' }).click(); await page.getByRole('button', { name: 'Remove from collection' }).waitFor(); await page.click('#store-home'); await a.front(DAMNED);
     await page.keyboard.press('/'); await page.fill('#find', 'kid'); await page.getByRole('link', { name: /^Kid A/ }).first().click(); await a.closed(); await a.front('Kid A'); await shows(a, ['Kid A', 'OK Computer']);
   }),
+  // The engine comes late, or it is there and the type it waits for comes late. Until then somebody is on the pages already.
+  ...['engine', 'type'].flatMap((what) => {
+    const late = async (a) => {
+      let come; const held = new Promise((ok) => { come = ok; });
+      if (what === 'engine') await a.page.route(/\/cd\/engine\.js/, async (r) => { await held; await r.fallback(); });
+      else await a.page.addInitScript(() => { const { load } = FontFaceSet.prototype, held = new Promise((ok) => { window.__come = ok; }); FontFaceSet.prototype.load = async function (...a) { window.__waits = true; await held; return load.apply(this, a); }; });
+      return async () => { assert.notEqual(await a.page.evaluate(() => document.body.dataset.view), 'browse'); if (what === 'engine') return come(); await a.page.waitForFunction(() => window.__waits); await a.page.evaluate(() => __come()); };
+    }, button = (a, name) => a.page.locator('.album').getByRole('button', { name, exact: true });
+    return [
+      it(`a disc that is added before the shelf is there is the one it opens at, also the next time (the ${what} is late)`, async ({ s, on }) => {
+        const ada = await reader(s, OK, DAMN), a = await on({ as: ada.person }), { page } = a, come = await late(a);
+        await page.goto(`${home}/album/${ODD}`); await button(a, 'Add to collection').click(); await button(a, 'Remove from collection').waitFor(); await page.click('#store-home'); await come();
+        await a.view('browse'); await a.front(ODDLY); assert.deepEqual([await a.shelf(), await page.evaluate(() => __cd.cases.map((c) => c.album.title))], Array(2).fill([ODDLY, DAMNED, 'OK Computer', 'Kid A']));
+        const b = await on({ as: ada.person, context: a.context }); await b.front(ODDLY);
+      }),
+      it(`what is taken off, or sorted, before the shelf is there is so on it (the ${what} is late)`, async ({ s, on }) => {
+        const ada = await reader(s, OK, ODD, DAMN), a = await on({ as: ada.person }), { page } = a, come = await late(a);
+        await page.goto(`${home}/album/${OK}`); await button(a, 'Remove from collection').click(); await button(a, 'Add to collection').waitFor(); await page.locator('.tabs').getByRole('link', { name: 'Collection' }).click(); await choose(a, 'Title', '#store'); await page.click('#store-home'); await come();
+        await a.view('browse'); assert.deepEqual([await a.shelf(), await page.evaluate(() => __cd.cases.map((c) => c.album.title))], Array(2).fill([DAMNED, 'Kid A', ODDLY]));
+        await front(a, 1); await a.front('Kid A');
+      }),
+    ];
+  }),
   it('the disc in the player stays, whatever is shown, and the music plays on', async ({ s, on }) => {
     const ada = await reader(s, OK, DAMN); await ada.me(`/api/shelf/${OK}`, { method: 'PATCH', body: { favourite: true } });
     const a = await on({ as: ada.person }), { page } = a; s.yt.lasting(600); await front(a, (await a.shelf()).indexOf('Kid A')); await a.front('Kid A'); await page.click('#load'); await a.view('playing'); await a.playing(); await page.waitForFunction(() => !__cd.S.busy);

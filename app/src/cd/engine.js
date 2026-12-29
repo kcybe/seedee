@@ -21,7 +21,6 @@ import { at, isHere, link, look, source, uploadsOf } from '../lib/server.ts';
 import { kept, songHere } from '../lib/kept.ts';
 import { canPlay, whyNot } from '../lib/keeping.ts';
 import { recordOf } from '../lib/collection.ts';
-import { isLovedDisc } from '../../../server/app/services/cd.js';
 import { fill, turn, worn } from '../lib/look.ts';
 import { preferences } from '../lib/preferences.ts';
 import { levelFor, putIn } from '../lib/loudness.ts';
@@ -824,6 +823,7 @@ export async function start(canvas, collection, ask) {
 
   // ---------- discs coming and going ----------
   const stir = () => stage.stir();
+  let stands = false; // whether there are cases yet. What happens to the collection before that is in it when they are made
   let stood = []; // the discs as they stand by now, another list whenever they stand otherwise
   // Put the cases in the collection's order. What is in front, out or playing stays so.
   function arrange() {
@@ -872,10 +872,11 @@ export async function start(canvas, collection, ask) {
     }
     if (next && !sweeping()) { const job = next; next = null; job(); }
   }
-  collection.addEventListener('order', ({ detail }) => { due = { ...detail, front: due?.front, here: !covered() }; if (unseen()) atOnce(); else cd.set({ sweeps: true }); });
+  collection.addEventListener('order', ({ detail }) => { if (!stands) return; due = { ...detail, front: due?.front, here: !covered() }; if (unseen()) atOnce(); else cd.set({ sweeps: true }); });
   // What changed is seen from the shelf itself: finishing a sequence can make a visitor leave, and then this runs within itself.
   let leaving = false;
   collection.addEventListener('change', ({ detail: { added } }) => {
+    if (!stands) return;
     if (cases.length === catalog.length && cases.every((c) => catalog.includes(c.album))) { // a visitor that was added has another place now, and goes there as if somebody had sorted them
       if (cases.some((c, i) => c.album !== catalog[i])) { due ??= {}; if (unseen()) atOnce(); else cd.set({ sweeps: true }); }
       return;
@@ -884,7 +885,7 @@ export async function start(canvas, collection, ask) {
     if (sweeping()) atOnce();
     cases.filter((c) => !catalog.includes(c.album)).forEach(drop);
     arrange();
-    if (added.length === 1 && !isLovedDisc(added[0])) { focus(catalog.indexOf(added[0])); wantScans(cases[S.focus]); } // the loved songs come by themselves, so nobody is taken there
+    if (added.length && added[0] === collection.newcomer) { focus(catalog.indexOf(added[0])); wantScans(cases[S.focus]); }
   });
   // A burned disc was written again. What is printed is printed anew, and if it is in the player the music goes on.
   collection.addEventListener('edit', ({ detail: { album, before } }) => {
@@ -1113,8 +1114,8 @@ export async function start(canvas, collection, ask) {
   document.addEventListener('visibilitychange', () => { stir(); pace.wait(performance.now()); });
 
   await document.fonts.load('600 34px "Instrument Sans Variable"').catch(() => {});
-  cases.push(...catalog.map((a) => new Case(a, stir))); stood = [...catalog];
-  openAt(S.cursor = S.aim = S.focus = remembered());
+  cases.push(...catalog.map((a) => new Case(a, stir))); stood = [...catalog]; stands = true;
+  const came = catalog.indexOf(collection.newcomer); openAt(S.cursor = S.aim = S.focus = came < 0 ? remembered() : came);
   if (!home()) { S.part = 1; halt(); } // in a room nobody sees it
   resize(null); idleText(); showShelf(); stage.frame();
   // What follows comes in pieces, so that nothing waits long for it. The covers are asked for first, and are on their way while the card gets ready for the player.
@@ -1126,7 +1127,7 @@ export async function start(canvas, collection, ask) {
   // Open on the player, then rise to the shelf. That stays off to the sides until all of it that will be seen has its covers on, however long that takes.
   if (!home() && !calm) { Object.assign(stage.view, { ...shots.load(), y: 0.25, h: 1.25, w: 1.6, az: 26, el: 20 }); shoot('browse', 2.6); }
   loop(); turns.begin();
-  setView(home() ? 'browse' : 'intro'); settled = true;
+  setView(home() ? 'browse' : 'intro'); settled = true; if (cases[S.focus] && cases[S.focus].album === collection.newcomer) focus(S.focus); // which is where it opens the next time, too
   setTimeout(() => { if (document.body.dataset.view === 'intro') setView('browse'); }, calm ? 0 : 1500); // a disc may have been started from the store by now
 
   const began = performance.now(), clothe = () => { void rise(began); noneSoon(); };

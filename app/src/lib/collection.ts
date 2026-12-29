@@ -91,6 +91,7 @@ export class Collection extends EventTarget {
   // what the engine knows: which discs stand there whatever is shown, such as the one in the player, and whether somebody sees the shelf
   stays: (a: Album) => boolean = () => false;
   seen = () => false;
+  newcomer: Album | null = null; // the disc that came last by itself, which is where the shelf goes, or opens if it wasn't there yet when that came
   version = 0;
   edits = 0; // how often what a disc says was written over, as they stay the same objects
   #followers = new Set<() => void>();
@@ -107,7 +108,7 @@ export class Collection extends EventTarget {
     const wrote = this.edits, begin = !this.#from, had = new Map([...this.discs, ...this.visitors].map((a) => [idOf(a), a])), another = this.#from?.user?.id !== home.user?.id, there = [...this.shelf], owned = [...this.discs], loved = this.loved.join();
     this.#from = home;
     if (begin) this.view = remembered();
-    if (another) { this.played = home.own?.played ?? {}; this.#linger.clear(); this.#wishes = new Map(); this.#songs = new Map(); }
+    if (another) { this.played = home.own?.played ?? {}; this.#linger.clear(); this.#wishes = new Map(); this.#songs = new Map(); this.newcomer = null; }
     this.#hearts = new Set(home.own?.favourites);
     const edits: Edit[] = [];
     const now = [...starter.filter((a) => !home.own || home.own.starters.includes(a.slug!)), ...(home.own?.added ?? [])].map((a) => {
@@ -306,7 +307,10 @@ export class Collection extends EventTarget {
     if (!this.#jobs.has(id)) this.#jobs.set(id, job(id).finally(() => this.#jobs.delete(id)));
     return this.#jobs.get(id) as Promise<T>;
   }
-  #tell(what: 'change' | 'order' | 'heart' | 'edit', detail?: { added: Album[]; removed: Album[] } | Partial<View> | Edit) { this.version++; this.dispatchEvent(new CustomEvent(what, { detail })); }
+  #tell(what: 'change' | 'order' | 'heart' | 'edit', detail?: { added: Album[]; removed: Album[] } | Partial<View> | Edit) {
+    if (what === 'change') { const [one, other] = (detail as { added: Album[] }).added; if (other) this.newcomer = null; else if (one && !isLovedDisc(one)) this.newcomer = one; } // the loved songs come by themselves, so nobody is taken there
+    this.version++; this.dispatchEvent(new CustomEvent(what, { detail }));
+  }
   /** Hears of all four. An EventTarget goes through everybody who listens for each one who comes or goes, and here that is a page full of tiles. */
   follow = (f: () => void) => { this.#followers.add(f); return () => { this.#followers.delete(f); }; };
 }
