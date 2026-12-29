@@ -34,6 +34,17 @@ suite('discs on this device', (it) => [
     await press(a, 'Keep on this device'); await line(a, 'On this device'); c.cut = true;
     await a.page.goto(`${home}/album/MPREb_okcomp`); await there(a); await line(a, 'On this device');
   }),
+  it('a cover that was read from this device is shown to nobody else, nor once it was taken off', async ({ s, on }) => {
+    const bea = await s.member('Bea'); await collection(s, bea, 'MPREb_okcomp');
+    const { a } = await keeps(s, on), leave = async () => { await go(a, '/settings'); await a.page.locator('.album').waitFor({ state: 'detached' }); };
+    // where the cover on the page of the disc comes from, on coming to that page anew
+    const cover = async () => { await leave(); await go(a, '/album/MPREb_okcomp'); await a.page.waitForFunction(() => document.querySelector('.album img')?.complete); return a.page.evaluate(() => document.querySelector('.album img').src.split(':')[0]); };
+    assert.deepEqual([await cover(), await cover()], ['blob', 'blob']);
+    await press(a, 'Remove from this device'); await a.page.locator('.album').getByRole('button', { name: 'Keep on this device' }).waitFor(); assert.equal(await cover(), 'http');
+    await press(a, 'Keep on this device'); await line(a, 'On this device'); assert.equal(await cover(), 'blob');
+    await leave(); await row(a, 'Sign out'); await a.page.getByRole('button', { name: 'Sign out and remove 1 disc' }).click(); await a.page.getByRole('link', { name: 'Sign in' }).waitFor(); await signIn(a, bea); assert.equal(await cover(), 'http');
+    assert.deepEqual(await a.page.evaluate(() => [...document.images].filter((i) => i.src.startsWith('blob:')).length), 0);
+  }),
   it('opens by itself with what is here when this device is slow to say so and there is no server', async ({ s, on }) => {
     const { a } = await keeps(s, on); s.process.kill(); await s.gone; await a.page.addInitScript(late(4500)); await a.page.goto(home);
     await a.page.getByRole('heading', { name: 'No answer' }).waitFor(); await there(a); assert.deepEqual(await a.shelf(), ['OK Computer', 'Kid A']);

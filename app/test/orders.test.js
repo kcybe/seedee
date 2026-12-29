@@ -206,6 +206,10 @@ const moments = {
   'the one before is still being tidied up after when somebody else comes who has the same disc': [async ({ kept, keeping, server, clock, there }) => {
     server.connectTo('x', 'x'); void kept.meet('', ada, 'old'); await clock.on(200); keeping.followKept(Object.assign(new EventTarget(), { discs: [], loved: [], version: 0 })); await clock.on(5); void kept.meet('', bea, 'new'); await clock.on(900); assert.deepEqual(there('rows'), ['2 b']);
   }, { about: [[ada]], rows: [[ada, 'a'], [ada, 'b'], [bea, 'b']] }],
+  'a song comes that was asked for before somebody else was here and gone again': [async ({ kept, clock, there }) => {
+    void kept.meet('', ada, 'old'); await clock.on(200); let answer; void kept.keepFile('song', () => new Promise((ok) => { answer = ok; })).catch(() => {}); await clock.on(100); void kept.meet('', bea, 'new'); await clock.on(200); void kept.meet('', ada, 'newer'); await clock.on(200);
+    answer({ status: 200, headers: { get: () => 'audio/mp4' }, blob: async () => ({ whose: 'Ada', size: 9 }) }); await clock.on(200); assert.deepEqual([kept.isKept('song'), there('files')], [false, []]);
+  }, { about: [[ada]] }],
   'a song turns out to be another file when somebody else is here who has it': [async ({ kept, clock, there }) => {
     void kept.meet('', ada, 'old'); await clock.on(200); let answer; void kept.keepFile('song', () => new Promise((ok) => { answer = ok; })).catch(() => {}); await clock.on(100); void kept.meet('', bea, 'new'); await clock.on(200);
     answer({ status: 206, headers: { get: (h) => (h === 'content-type' ? 'audio/webm' : 'bytes 4-7/8') }, body: { cancel: async () => {} } }); await clock.on(200); assert.deepEqual([kept.isKept('song'), there('files')], [true, ['2 song']]);
