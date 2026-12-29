@@ -13,7 +13,7 @@ import { useLive } from './live.ts';
 import { extrasOf } from './lyrics';
 import { learnSong } from './loudness.ts';
 import { preferences } from './preferences';
-import { HERE, Refused, ask, askAgain, keptFile, link, look, nameOf, send, server, heardChanged, shelfChanged, shelfWritten, written } from './server.ts';
+import { HERE, Refused, SLOW, ask, askAgain, keptFile, link, look, nameOf, send, server, heardChanged, shelfChanged, shelfWritten, written } from './server.ts';
 import type { Album, Home, Lyrics, Track } from './types';
 
 // Everything a record needs to be whole without the server, in the order it is fetched. What else belongs to a
@@ -213,7 +213,8 @@ export function hasLeft(id: string) { leaving.delete(id); void work(); }
 async function offShelf() {
   const off = () => [...rows.keys()].filter((id) => id !== COVERS && !leaving.has(id) && !shelf!.discs.some((a) => idOf(a) === id));
   if (!off().length) return [];
-  const since = turn(), home = await ask<Home>('/api/home').catch(() => null);
+  // The question can also get lost while the server answers all others, and whatever is still to come here waits for this.
+  const since = turn(), late = new Promise<null>((ok) => { setTimeout(ok, SLOW, null); }), home = await Promise.race([ask<Home>('/api/home').catch(() => null), late]);
   if (since !== turn() || !shelf || !home?.own || home.user?.id !== shelf.owner) return [];
   const there = new Set([...home.own.starters, ...home.own.added.map(idOf)]);
   return off().filter((id) => !there.has(id));

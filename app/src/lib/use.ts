@@ -75,66 +75,74 @@ export function useSource(address: string) {
   return src;
 }
 
+interface Act { name: string; job(): void }
 // A line at the bottom of the store that goes away by itself.
-export const toast = new Live({ text: '', on: false, act: null as null | { name: string; job(): void } });
+export const toast = new Live({ text: '', on: false, act: null as null | Act });
+const LONG = 12_000;
 let timer: ReturnType<typeof setTimeout>;
 /** With something that can be done about it, it stays longer. */
-export function say(text: string, act: { name: string; job(): void } | null = null) {
+export function say(text: string, act: Act | null = null, ms = act ? LONG : 3200) {
   toast.set({ text, on: true, act });
-  clearTimeout(timer); timer = setTimeout(() => toast.set({ on: false }), act ? 12_000 : 3200);
+  clearTimeout(timer); timer = setTimeout(() => toast.set({ on: false }), ms);
 }
 
-// Ctrl or ⌘ and Z is the *Undo* of the message that is there, wherever the keyboard is. What was done last is undone first, so this goes before the undo that the list of what comes
-// next has of its own (components/Line.tsx), which lasts longer than its message. In a text the keys belong to that, and in a room that is being furnished to the furniture.
+// Ctrl or ⌘ and Z is the *Undo* of the message that is there, or of the removed discs while another one is over theirs, wherever the keyboard is. What was done last is undone first,
+// so this goes before the undo that the list of what comes next has of its own (components/Line.tsx), which lasts longer than its message. In a text the keys belong to that, and in a
+// room that is being furnished to the furniture.
 if (typeof document !== 'undefined') addEventListener('keydown', (e) => {
-  const { on, act } = toast.now;
-  if (!on || act?.name !== 'Undo' || keyOf(e).toLowerCase() !== 'z' || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || document.querySelector('.deco') || (e.target as Element).closest?.('input:not([type=range]), textarea, select, [contenteditable]')) return;
+  const { on, act: its } = toast.now, act = on && its?.name === 'Undo' ? its : taken.now.offer?.act;
+  if (!act || keyOf(e).toLowerCase() !== 'z' || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || document.querySelector('.deco') || (e.target as Element).closest?.('input:not([type=range]), textarea, select, [contenteditable]')) return;
   e.preventDefault(); e.stopPropagation(); toast.set({ on: false }); act.job();
 }, true);
 
 interface Taken { d: Album; gone: number }
+interface Offer { act: Act; join(id: string, one: Taken): void }
+const taken = new Live({ offer: null as Offer | null }); // what can still be put back. There is never more than one
 const names = (discs: Album[]) => new Intl.ListFormat('en-GB').format(discs.map((d) => d.title));
-// What one message can put back. A disc that is taken off while it is still there joins the others, and the time begins anew.
-function takenOff(collection: Collection, refresh: () => Promise<void>) {
-  const { owner } = collection, discs = new Map<string, Taken>(); let busy = false;
-  const mine = () => toast.now.on && toast.now.act === act, other = () => toast.now.on && toast.now.act?.name === 'Undo' && !mine();
+// What one message can put back. A disc that is taken off meanwhile joins the others, and the time begins anew.
+// That time is its own: another message only goes over this one, which is there again after it for what is left.
+function takenOff(collection: Collection, refresh: () => Promise<void>): Offer {
+  const { owner } = collection, discs = new Map<string, Taken>(); let busy = false, until = 0, text = '', end: ReturnType<typeof setTimeout>;
+  const there = () => taken.now.offer === me, mine = () => toast.now.on && toast.now.act === act, other = () => (!!taken.now.offer && !there()) || (toast.now.on && toast.now.act?.name === 'Undo' && !mine());
+  const offer = (now: string) => { taken.set({ offer: me }); text = now; until = performance.now() + LONG; clearTimeout(end); end = setTimeout(over, LONG); say(text, act); };
+  const again = () => { const left = until - performance.now(); if (there() && left > 1000 && !toast.now.on) say(text, act, left); }; // for less it would only flash. The keys still count
+  const over = () => { if (there()) taken.set({ offer: null }); clearTimeout(end); if (busy) return; stops.forEach((stop) => stop()); [...discs.keys()].forEach(settled); if (mine()) toast.set({ on: false }); };
   const what = () => (discs.size === 1 ? `Removed ${[...discs.values()][0]!.d.title}` : `Removed ${discs.size} discs`), settled = (id: string) => { discs.delete(id); hasLeft(id); };
   const act = { name: 'Undo', job: async () => {
-    if (busy || collection.owner !== owner) return; // whoever is here now has nothing to do with it
-    busy = true;
+    if (busy || !there() || collection.owner !== owner) return; // its time is over, or whoever is here now has nothing to do with it
+    busy = true; over();
     const back: Album[] = [], not: Album[] = []; let why = '', lost = false;
     await Promise.all([...discs].map(([id, { d, gone }]) => collection.back(d, gone).then(() => { back.push(d); settled(id); }, (e: Refused) => { why = e.message; if (e.status === 0) lost = true; else { not.push(d); settled(id); } })));
     if (lost && collection.owner === owner) { // the answer can be what got lost, and then it is back
       await refresh().catch(() => {});
       for (const [id, { d }] of [...discs]) if (collection.discs.some((a) => idOf(a) === id)) { back.push(d); settled(id); }
     }
-    if (discs.size || not.length) await new Promise<void>((ok) => { const look = () => { if (!other()) { stop(); ok(); } }, stop = toast.follow(look); look(); }); // what went wrong is said, but not in place of another way back
+    if (discs.size || not.length) await new Promise<void>((ok) => { const look = () => queueMicrotask(() => { if (!other()) { free.forEach((stop) => stop()); ok(); } }), free = [toast.follow(look), taken.follow(look)]; look(); }); // what went wrong is said, but not in place of another way back
     if (collection.owner === owner) {
-      if (not.length) say(not.length + back.length + discs.size === 1 ? why : `${names(not)} couldn’t be put back`, discs.size ? act : null);
-      else if (discs.size) say(why, act); // it can be tried again
+      if (not.length) why = not.length + back.length + discs.size === 1 ? why : `${names(not)} couldn’t be put back`;
+      if (discs.size) offer(why); // it can be tried again
+      else if (not.length) say(why);
       else if (back.length && !other()) say(back.length === 1 ? `${back[0]!.title} is back on your shelf` : `${back.length} discs are back on your shelf`);
       requestAnimationFrame(() => { if (document.activeElement === document.body) (document.querySelector<HTMLElement>('#store[open] #page') ?? document.querySelector<HTMLElement>('#browse'))?.focus({ preventScroll: true }); }); // the button that was pressed is gone
     }
-    busy = false; over();
+    busy = false; if (!there()) over();
   } };
-  const over = () => { if (busy || mine()) return; stops.forEach((stop) => stop()); [...discs.keys()].forEach(settled); };
   // One that is added again is there anew, so this has nothing more to do with it. What is here of it stays until that is done.
-  const added = (e: Event) => { const { id, asked } = (e as CustomEvent<{ id: string; asked: Promise<unknown> }>).detail; if (!discs.delete(id)) return; asked.catch(() => {}).then(() => hasLeft(id)); if (mine()) toast.set(discs.size ? { text: what() } : { on: false }); };
+  const added = (e: Event) => { const { id, asked } = (e as CustomEvent<{ id: string; asked: Promise<unknown> }>).detail; if (!discs.delete(id)) return; asked.catch(() => {}).then(() => hasLeft(id)); if (!there()) return; if (!discs.size) return over(); text = what(); if (mine()) toast.set({ text }); };
   collection.addEventListener('add', added);
   // the message goes a moment before what its button does begins
-  const stops = [toast.follow(() => queueMicrotask(over)), collection.follow(() => { if (collection.owner !== owner && mine()) toast.set({ on: false }); }), () => collection.removeEventListener('add', added)];
-  return { there: () => !busy && mine(), join(id: string, one: Taken) { discs.set(id, one); say(what(), act); } };
+  const stops = [toast.follow(() => queueMicrotask(again)), collection.follow(() => { if (collection.owner !== owner && there()) over(); }), () => collection.removeEventListener('add', added)];
+  const me: Offer = { act, join(id: string, one: Taken) { discs.set(id, one); offer(what()); } };
+  return me;
 }
-let taken: ReturnType<typeof takenOff> | null = null;
-/** Takes a disc off the shelf. It is off at once, on every device, and for as long as the message is there it can be put back as it was: the server knows what it had. */
+/** Takes a disc off the shelf. It is off at once, on every device, and for twelve seconds it can be put back as it was: the server knows what it had. */
 async function takeOff(collection: Collection, d: Album, refresh: () => Promise<void>) {
   const id = idOf(d), { owner } = collection;
   leaving.add(id);
   const gone = await collection.remove(d).catch((e) => { hasLeft(id); throw e; });
   if (collection.owner !== owner) return hasLeft(id);
   if (!gone) { hasLeft(id); return say(`Removed ${d.title}`); }
-  if (!taken?.there()) taken = takenOff(collection, refresh);
-  taken.join(id, { d, gone });
+  (taken.now.offer ?? takenOff(collection, refresh)).join(id, { d, gone });
 }
 
 // A disc in full, to be played. What is here already is not asked for: somebody's own, what visits them, and the starter disc.

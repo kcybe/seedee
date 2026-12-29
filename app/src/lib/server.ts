@@ -120,7 +120,7 @@ export function uploadsOf(a: Album, t: Track) {
 // ---------- asking ----------
 export class Refused extends Error { status: number; constructor(message: string, status: number) { super(message); this.status = status; } }
 export const NO_ANSWER = 'The server didn’t answer. Check your connection and try again.';
-const SLOW = 6000; // after this long without an answer it is time to see whether anybody is there
+export const SLOW = 6000; // after this long without an answer it is time to see whether anybody is there
 
 /** Send the server something, as whoever is signed in. */
 export const send = (path: string, { headers, signal, ...init }: RequestInit = {}) => fetch(server.address + path, {

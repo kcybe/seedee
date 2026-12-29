@@ -127,9 +127,27 @@ suite('a disc taken off by mistake', (it) => [
     const next = hold(); await page.route('**/api/shelf/*/back', async (r) => { await next.held; await r.fulfill({ status: 404, json: { error: 'That disc can’t be put back any more' } }); }, { times: 1 });
     await off(a, OK, 'Removed OK Computer'); await undo(a).click(); await off(a, ODD, 'Removed Who'); next.go(); await later(a, 500); await said(a, 'Removed Who'); await page.keyboard.press('Control+z'); await said(a, 'That disc can’t be put back any more'); await until(async () => (await a.shelf()).includes(ODDLY));
   }),
+  it('another message only goes over it, and all of them can be put back until their time is over', async ({ s, on }) => {
+    const ada = await reader(s, OK, DAMN, ODD); await love(ada, OK); const was = await shelfOf(ada), a = await on({ as: ada.person }), { page } = a; await keep(a, OK); const kept = (await songs(a)).toSorted();
+    const refused = () => page.route(`**/api/shelf/${ODD}`, (r) => r.fulfill({ status: 500, json: { error: 'Something went wrong' } }), { times: 1 }), two = async () => { await off(a, DAMN, 'Removed DAMN'); await off(a, OK, 'Removed 2 discs'); };
+    // the third is refused, and then the message is there again
+    await two(); await refused(); await off(a, ODD, 'Something went wrong'); await later(a, 1000); assert.deepEqual((await songs(a)).toSorted(), kept); await said(a, 'Removed 2 discs'); await undo(a).click(); await said(a, '2 discs are back on your shelf'); assert.deepEqual(await shelfOf(ada), was); assert.deepEqual((await songs(a)).toSorted(), kept);
+    // the keys work while the other one is there
+    await two(); await refused(); await off(a, ODD, 'Something went wrong'); assert.equal(await undo(a).count(), 0); await page.keyboard.press('Control+z'); await said(a, '2 discs are back on your shelf'); assert.deepEqual(await shelfOf(ada), was); assert.deepEqual((await songs(a)).toSorted(), kept);
+    // one is added again, and the other one can still come back
+    await two(); await nav(a, `/album/${DAMN}`); await press(a, 'Add to collection'); await said(a, `${DAMNED} is on your shelf`); await said(a, 'Removed OK Computer'); await undo(a).click(); await said(a, 'OK Computer is back on your shelf'); assert.deepEqual((await shelfOf(ada)).favourites, was.favourites); assert.deepEqual((await songs(a)).toSorted(), kept);
+    // a message with an Undo of its own is undone first
+    await two(); await page.evaluate(async () => { const { say } = await import('/src/lib/use.ts'); window.did = 0; say('Something else', { name: 'Undo', job() { did++; } }); }); await page.keyboard.press('Control+z'); await said(a, 'Removed 2 discs'); assert.deepEqual([await page.evaluate(() => did), (await shelfOf(ada)).added.length], [1, 1]); await page.keyboard.press('Control+z'); await said(a, '2 discs are back on your shelf');
+    // and its time is over when it would have been, whatever else is said
+    await two(); const began = Date.now(); await later(a, 6000); await page.evaluate(async () => (await import('/src/lib/use.ts')).say('Something else')); await said(a, 'Removed 2 discs'); await later(a, 11_000 - (Date.now() - began)); assert.deepEqual((await songs(a)).toSorted(), kept); await page.evaluate(async () => (await import('/src/lib/use.ts')).say('Something else')); await until(async () => !(await songs(a)).length, 5000); await note(a).waitFor({ state: 'detached' }); await page.keyboard.press('Control+z'); await later(a, 500); assert.equal(await note(a).count(), 0); assert.equal((await shelfOf(ada)).added.length, 1);
+  }),
+  it('if the question about the shelf gets lost, the next disc still comes to the device', async ({ s, on }) => {
+    const ada = await reader(s, OK, DAMN), a = await on({ as: ada.person }), { page } = a; await keep(a, OK); const kept = await songs(a); let asked = 0; await off(a, OK, 'Removed OK Computer'); await page.route('**/api/home', () => { asked++; }, { times: 1 }); // no answer ever comes
+    await until(() => asked === 1, 20_000); assert.deepEqual((await songs(a)).toSorted(), kept.toSorted(), 'no answer takes nothing away'); await nav(a, `/album/${DAMN}`); await press(a, 'Keep on this device'); await line(a, 'On this device'); await until(async () => { const now = await songs(a); return now.length && !now.some((n) => kept.includes(n)); }, 20_000);
+  }),
   it('Ctrl and Z is where it is on every keyboard', async ({ s, on }) => {
     const ada = await reader(s, OK), a = await on({ as: ada.person }), type = (key, code) => a.page.evaluate(([key, code]) => { document.body.dispatchEvent(new KeyboardEvent('keydown', { key, code, ctrlKey: true, bubbles: true, cancelable: true })); }, [key, code]);
     for (const [key, code] of [['ז', 'KeyZ'], ['я', 'KeyZ'], ['ζ', 'KeyZ'], ['z', 'KeyY'], ['Z', 'KeyZ']]) { await off(a, OK, 'Removed OK Computer'); await type(key, code); await said(a, 'is back'); }
     await off(a, OK, 'Removed OK Computer'); for (const [key, code] of [['y', 'KeyZ'], ['ñ', 'KeyZ'], ['ט', 'KeyY'], ['Control', 'ControlLeft']]) await type(key, code); await later(a, 300); assert.equal((await shelfOf(ada)).added.length, 0);
   }),
-], 170_000);
+], 200_000);
