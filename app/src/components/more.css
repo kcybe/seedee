@@ -12,11 +12,10 @@
   .grid li:not(:hover) > .tile:not(:focus-visible) ~ .dots:not([aria-expanded=true]) { opacity: 0; translate: 0 6px; }
 }
 /* In a row: where nothing can be pointed at they stand there with the heart alone, and what the other buttons do is in the menu. */
-li > .dots { display: none; }
+:is(.list, #tracks, .songs, .queued) li > .dots { display: none; } /* a list makes every button in it a row, so it takes more to say so */
 @media (hover: none), (pointer: coarse) {
-  li > .dots { display: grid; width: 32px; height: 32px; color: var(--soft); } li > .dots::after { inset: -6px -4px; } li > .love + .dots { margin-left: 8px; } #tracks li > .dots { margin-right: 4px; }
-  .list li > .dots { width: 32px; min-height: 32px; margin-left: 8px; padding: 0; grid-template-columns: none; place-items: center; border-radius: 50%; }
-  :is(.list, #tracks, .songs) li > .dot { display: none; } .songs li:has(.queue) { flex-wrap: nowrap; padding-bottom: 0; } .songs li:has(.queue) > a { flex-basis: 0; } .songs li > .love { margin-right: 0; }
+  :is(.list, #tracks, .songs, .queued) li > .dots { display: grid; grid-template-columns: none; place-items: center; width: 32px; height: 32px; min-height: 32px; padding: 0; border-radius: 50%; color: var(--soft); } li > .dots::after { inset: -6px -4px; } li > .love + .dots { margin-left: 8px; } #tracks li > .dots { margin-right: 4px; }
+  :is(.list, #tracks, .songs) li > .dot { display: none; } .songs li > .love { margin-right: 0; }
 }
 /* What is held is asked for its menu, and not for the browser's own, nor taken away. */
 :is(.grid, .songs, .list, #tracks, .queued) li, #stage, .floor { -webkit-touch-callout: none; } @media (hover: none), (any-pointer: coarse) { :is(.grid, .songs) li a { -webkit-user-drag: none; } }

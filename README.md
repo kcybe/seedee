@@ -136,6 +136,10 @@ Drag, scroll or click a case with a mouse or a finger, and use the buttons on sc
 
 `?` shows the same on a card, which is in the menu behind your picture too. Keys of one letter or sign can be switched off, under *This device* in the settings.
 
+A right click on a disc or a song opens a menu with everything you can do with it. So does holding a finger on it, and Shift F10 or the Menu key for what has the focus. On the shelf the keys open the menu of the disc in front.
+
+In the search, ↓ and ↑ go through what was found, ← and → along a row, and Enter in the field opens the first result. Letters typed in the collection jump to a disc, as they do on the shelf.
+
 On the pages, the arrow at the top and Esc both go back one step, and the name beside the arrow goes straight to where Seedee starts: the shelf, or your room. If it starts in your room, *Discs* leads to the shelf there, and Esc back from it.
 
 Media keys work too, and the app can take [three shortcuts](docs/how-it-works.md#in-the-app) from the whole computer. And if you've seen the disc go in often enough, click, or press Space or Enter, and it hurries up.

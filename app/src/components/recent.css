@@ -7,6 +7,8 @@
 @media (pointer: coarse) { .recent a { line-height: 44px; } .recent li { border-radius: 22px; } .recent li > button { width: 44px; height: 44px; } }
 
 /* A few letters that say which discs of a collection are shown */
-.sift { display: flex; align-items: center; gap: 6px; width: 168px; height: 36px; padding: 0 12px; border-radius: 18px; background: var(--fill); color: var(--soft); } .sift:focus-within { outline: 2px solid var(--ink); }
-.sift svg { flex: none; width: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; } .sift input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none; color: var(--ink); font: 500 16px/1 'Instrument Sans Variable', system-ui, sans-serif; user-select: text; -webkit-user-select: text; -webkit-appearance: none; appearance: none; } .sift input::placeholder { color: var(--soft); opacity: 1; }
-@media (forced-colors: active) { .recent li, .sift:not(:focus-within) { outline: 1px solid; outline-offset: -1px; } :is(.grid .dots, .grid .dot.play) { border: 1px solid; } }
+.sift { position: relative; width: 168px; height: 36px; } .sift svg { position: absolute; left: 12px; top: 9px; width: 18px; fill: none; stroke: var(--soft); stroke-width: 2; stroke-linecap: round; pointer-events: none; }
+.sift input { width: 100%; height: 100%; padding: 0 12px 0 36px; border: 0; border-radius: 18px; background: var(--fill); color: var(--ink); font: 500 16px/1 'Instrument Sans Variable', system-ui, sans-serif; user-select: text; -webkit-user-select: text; -webkit-appearance: none; appearance: none; }
+.sift input::placeholder { color: var(--soft); opacity: 1; } .sift input:focus-visible { outline: 2px solid var(--ink); }
+@media (max-width: 500px) { .sift { flex: 1 1 200px; } } /* with the order in a line of their own */
+@media (forced-colors: active) { .recent li, .sift input:not(:focus-visible) { outline: 1px solid; outline-offset: -1px; } :is(.grid .dots, .grid .dot.play) { border: 1px solid; } }

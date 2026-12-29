@@ -1,4 +1,4 @@
-import { Link, createFileRoute } from '@tanstack/react-router';
+import { Link, createFileRoute, useRouter } from '@tanstack/react-router';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { Empty, Faces, Grid, artistAndYear, count } from '~/components/discs';
 import { AddMusic } from '~/components/AddMusic';
@@ -19,7 +19,7 @@ export const Route = createFileRoute('/collection')({ component: CollectionPage 
 let left: { page?: string; id: string } | null = null; // the disc that was opened out of a few, which on the way back stands among all of them again
 
 function CollectionPage() {
-  const own = useCollection(), { shown, artists } = own, here = useDiscsHere(), { up } = useLive(link), [q, sift] = useState(''), go = useRef<(id: string) => void>(null), field = useRef<HTMLInputElement>(null);
+  const router = useRouter(), own = useCollection(), { shown, artists } = own, here = useDiscsHere(), { up } = useLive(link), [q, sift] = useState(''), go = useRef<(id: string) => void>(null), field = useRef<HTMLInputElement>(null);
   useLayoutEffect(() => own.renew(), [own]); // before it is seen, and not again while it is
   const discs = useMemo(() => [...shown], [own.version]); // the collection's own array stays the same whatever is in it
   const faces = useMemo(() => <Faces id="faces" people={artists} />, [artists]);
@@ -32,7 +32,10 @@ function CollectionPage() {
   const all = () => { sift(''); field.current?.focus(); };
   useLayoutEffect(() => (q ? inside(all) : undefined), [!q]); // a step back is first out of that
   useJumps(some, own.view.order, go);
-  useEffect(() => { const was = left; left = null; if (!was || was.page !== page()) return; const soon = setTimeout(() => go.current?.(was.id)); return () => clearTimeout(soon); }, []);
+  useLayoutEffect(() => { // once the router has put the sheet where it was when it had only those few
+    const was = left; if (!was || was.page !== page()) { left = null; return; }
+    const off = router.subscribe('onRendered', () => { off(); left = null; setTimeout(() => go.current?.(was.id)); }); return off;
+  }, []);
   if (!own.discs.length) return <><title>Collection · Seedee</title><Empty title="Your collection is empty" text="Discs you add in the store are kept here and on your shelf."><Link className="cta" to="/store">Open the store</Link><AddMusic /></Empty></>;
   const first = (e: KeyboardEvent) => { if ((e.key !== 'ArrowDown' && e.key !== 'Enter') || e.nativeEvent.isComposing) return; e.preventDefault(); if (some[0]) go.current?.(idOf(some[0])); };
   return (
@@ -41,7 +44,7 @@ function CollectionPage() {
       <header className="head">
         <div><h1>Collection</h1><p>{some.length < own.discs.length ? `${some.length} of ${count(own.discs.length, 'disc')}` : count(own.discs.length, 'disc')}{(here > 0 || !up) && `, ${here || 'none'} on this device`}</p></div>
         <div className="tools"><AddMusic />
-          {shown.length > 1 && <label className="sift"><Glass /><input type="search" ref={field} value={q} placeholder="Filter" aria-label="Filter your discs" autoComplete="off" autoCapitalize="off" spellCheck={false} maxLength={80} enterKeyHint="done" onChange={(e) => sift(e.target.value)} onKeyDown={first} /></label>}
+          {shown.length > 1 && <div className="sift"><Glass /><input type="search" ref={field} value={q} placeholder="Filter" aria-label="Filter your discs" autoComplete="off" autoCapitalize="off" spellCheck={false} maxLength={80} enterKeyHint="done" onChange={(e) => sift(e.target.value)} onKeyDown={first} /></div>}
           <View /></div>
       </header>
       <p className="sr" role="status">{q.trim() && some.length > 0 && count(some.length, 'disc')}</p>
