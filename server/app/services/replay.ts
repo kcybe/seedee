@@ -101,20 +101,24 @@ const topSongs = async (piles: Pile[], n: number) => (await lastOf(bySong(piles.
 const asSong = (r: Row): Disc & Heard => ({ ...named(r), pick: { id: r.song, title: r.title }, ms: r.ms, plays: r.plays })
 
 // ---------- the shelf ----------
-/** How long somebody listened to each disc on their shelf, ever, by what it is called there. What they heard of a record under
- * another id, such as their own files of it, counts for the disc with the same name. A disc they never played isn't in it. */
-export async function heardOn(userId: number, shelf: Album[]): Promise<Record<string, number>> {
-  const rows = await all<{ disc: string; ms: number }>('select disc, sum(heard) as ms from plays where user_id = ? and disc is not null group by disc', [userId])
-  const there = new Set(shelf.map(idOf)), others = rows.filter((r) => !there.has(r.disc)), heard = new Map(rows.filter((r) => there.has(r.disc)).map((r) => [r.disc, r.ms]))
+// From one disc to the next by the index, and at each one only its own plays. Grouping all of them says the same, but is slower even without `at`.
+const HEARD = `with recursive d(disc) as (select min(disc) from plays where user_id = ? union all select (select min(disc) from plays where user_id = ? and disc > d.disc) from d where d.disc is not null)
+  select disc, (select sum(heard) from plays p where p.user_id = ? and p.disc = d.disc) as ms, (select max(at) from plays p where p.user_id = ? and p.disc = d.disc) as at from d where disc is not null`
+/** How long somebody listened to each disc on their shelf, ever, and when last, by what it is called there. What they heard of a record under
+ * another id, such as their own files of it, counts for the disc with the same name. A disc they never played isn't in it. A song of a mix, a burned
+ * disc or the loved songs counts for its own record, so of those it's only known when they were last heard, and that is on the shelf. */
+export async function heardOn(userId: number, shelf: Album[], lately: Record<string, number>): Promise<{ played: Record<string, number>; last: Record<string, number> }> {
+  const rows = await all<{ disc: string; ms: number; at: number }>(HEARD, [userId, userId, userId, userId])
+  const there = new Set(shelf.map(idOf)), others = rows.filter((r) => !there.has(r.disc)), known = rows.filter((r) => there.has(r.disc)), heard = new Map(known.map((r) => [r.disc, r.ms])), last = new Map(known.map((r) => [r.disc, r.at]))
   if (others.length) {
-    const named = new Map(shelf.flatMap((a) => (isWritten(a) ? [] : namesOf(a).map((n) => [n, idOf(a)] as const)))), ms = new Map(others.map((r) => [r.disc, r.ms]))
+    const named = new Map(shelf.flatMap((a) => (isWritten(a) ? [] : namesOf(a).map((n) => [n, idOf(a)] as const)))), of = new Map(others.map((r) => [r.disc, r]))
     // of the plays of each the last one says what it is called
-    for (const d of await all<{ disc: string; title: string; artist: string }>('select p.disc, p.album as title, p.artist from json_each(?) j join plays p on p.id = (select max(id) from plays where user_id = ? and disc = j.value)', [JSON.stringify([...ms.keys()]), userId])) {
+    for (const d of await all<{ disc: string; title: string; artist: string }>('select p.disc, p.album as title, p.artist from json_each(?) j join plays p on p.id = (select max(id) from plays where user_id = ? and disc = j.value)', [JSON.stringify([...of.keys()]), userId])) {
       const id = namesOf(d).map((n) => named.get(n)).find(Boolean)
-      if (id) heard.set(id, (heard.get(id) ?? 0) + ms.get(d.disc)!)
+      if (id) { const r = of.get(d.disc)!; heard.set(id, (heard.get(id) ?? 0) + r.ms); last.set(id, Math.max(last.get(id) ?? 0, r.at)) }
     }
   }
-  return Object.fromEntries(heard)
+  return { played: Object.fromEntries(heard), last: { ...Object.fromEntries(last), ...lately } }
 }
 
 // ---------- Replay ----------

@@ -23,7 +23,7 @@ test('the server', { concurrency: 6 }, async (t) => {
       assert.deepEqual((({ fresh, signups }) => ({ fresh, signups }))((await call('/api/server')).data), { fresh: true, signups: true });
       const first = (await call('/api/sign-up', post({ name: ' Ada ', email: 'Ada@Example.com', password: 'correct horse' }))).data, ada = call.as(first);
       const home = (await ada('/api/home')).data;
-      assert.deepEqual([home.user.name, home.user.email, home.user.owner, home.own, home.closed], ['Ada', 'ada@example.com', true, { starters: ['kid-a'], added: [], favourites: [], played: {} }, false]);
+      assert.deepEqual([home.user.name, home.user.email, home.user.owner, home.own, home.closed], ['Ada', 'ada@example.com', true, { starters: ['kid-a'], added: [], favourites: [], played: {}, last: {} }, false]);
       assert.deepEqual((({ fresh, signups }) => ({ fresh, signups }))((await call('/api/server')).data), { fresh: false, signups: false });
       assert.equal((await call('/api/sign-up', post(b))).status, 403);
       assert.equal((await ada('/api/server', { method: 'PATCH', body: { signups: true } })).status, 200);
@@ -64,7 +64,7 @@ test('the server', { concurrency: 6 }, async (t) => {
       await bob('/api/shelf/MPREb_okcomp', { method: 'DELETE' });
       assert.equal((await ada('/api/home')).data.own.added.length, 1, 'nobody removes a disc of somebody else');
       await ada('/api/shelf/kid-a', { method: 'DELETE' }); await ada('/api/shelf/MPREb_okcomp', { method: 'DELETE' });
-      assert.deepEqual((await ada('/api/home')).data.own, { starters: [], added: [], favourites: [], played: {} });
+      assert.deepEqual((await ada('/api/home')).data.own, { starters: [], added: [], favourites: [], played: {}, last: {} });
       assert.deepEqual((await bob('/api/home')).data.own.starters, ['kid-a']);
       assert.deepEqual([(await ada('/api/shelf', post({ id: '../x' }))).data.error, (await ada('/api/shelf', post({ id: 'MPREb_silent' }))).data.error, (await ada('/api/shelf', post({}))).status], ['That is not a record', 'This one has no tracks to play', 400]);
     }),

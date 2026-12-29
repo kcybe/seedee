@@ -15,10 +15,10 @@ const kept = keeping<Buffer>(4)
 /** Somebody's shelf as it goes out in the answer. */
 export async function shelfFor(userId: number) {
   return kept(String(userId), `${await databaseNow()} ${folderNow()}`, async () => {
-    const { starters, added, favourites } = await shelfOf(userId)
-    const played = await heardOn(userId, [...starter.filter((a) => starters.includes(a.slug!)), ...added])
+    const { starters, added, favourites, last } = await shelfOf(userId)
+    const heard = await heardOn(userId, [...starter.filter((a) => starters.includes(a.slug!)), ...added], last)
     // the framework writes JSON three times as slowly: it looks for circles and big numbers
-    return Buffer.from(JSON.stringify({ starters, added: added.map(cased), favourites, played } satisfies Home['own']))
+    return Buffer.from(JSON.stringify({ starters, added: added.map(cased), favourites, ...heard } satisfies Home['own']))
   })
 }
 

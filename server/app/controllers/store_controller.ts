@@ -10,14 +10,14 @@ import { lovedOf } from '#services/loved'
 import { mixOf } from '#services/mixes'
 import { namesOf, ownDiscs, ownFound, recordOf, refresh, sameRecord, takeIn } from '#services/music'
 import { cased, tile } from '#services/pictures'
-import { discsOf, loveDisc, putOnShelf, takeOffShelf } from '#services/shelf'
+import { discsOf, loveDisc, putBack, putOnShelf, takeOffShelf } from '#services/shelf'
 import { alsoStarter, isStarter, starter, starterHas } from '#services/starter'
 import type { Album } from '../types.ts'
 
 const line = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '')
 const needed = (v: unknown, max: number) => line(v, max) || (() => { throw fail(400, 'Something is missing from that request') })()
 const hint = (q: Record<string, unknown>) => ({ title: line(q.title, 300), artist: line(q.artist, 160) })
-const love = vine.create({ favourite: vine.boolean({ strict: true }) })
+const love = vine.create({ favourite: vine.boolean({ strict: true }) }), since = vine.create({ gone: vine.number({ strict: true }) })
 
 export default class StoreController {
   async front({ auth }: HttpContext) {
@@ -49,8 +49,12 @@ export default class StoreController {
     return { at, album: { ...cased(album), at } }
   }
   async remove({ params, auth }: HttpContext) {
-    await takeOffShelf(auth.getUserOrFail().id, needed(params.id, 60))
-    return { ok: true }
+    return { ok: true, gone: await takeOffShelf(auth.getUserOrFail().id, needed(params.id, 60)) }
+  }
+  // `gone` is what remove() gave.
+  async back({ request, params, auth }: HttpContext) {
+    const { gone } = await request.validateUsing(since)
+    return putBack(auth.getUserOrFail().id, needed(params.id, 60), gone)
   }
 
   // The heart of a disc on the shelf.

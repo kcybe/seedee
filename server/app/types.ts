@@ -66,7 +66,7 @@ export interface Scrobbler { name: string; refused: boolean; waiting: number }
 export interface Scrobbling { listenbrainz: Scrobbler | null; lastfm?: Scrobbler | null }
 
 // A song somebody listened to. `at` is when it began, `heard` how many milliseconds of it they heard.
-export interface Play { at: number; song: string; title: string; artist: string; artistId?: string; album: string; disc?: string; art?: string; ms: number; heard: number }
+export interface Play { at: number; song: string; title: string; artist: string; artistId?: string; album: string; disc?: string; art?: string; ms: number; heard: number; mix?: string } // `mix`: what it was heard on, if that isn't its own record. A device tells it, and it isn't kept with the play
 
 // What somebody's plays add up to in a week, a month, a year or all time (services/replay.ts). Days are
 // written as "2026-12-23", in the listener's own time zone.
@@ -128,9 +128,9 @@ export interface ServerInfo { seedee: string; name: string; fresh: boolean; sign
 
 // Who is looking and what they own: starter discs by slug, everything else in full. A guest has no `own`
 // and gets the starter disc. `favourites` are the discs they love, by id or slug, and `played` says how many milliseconds
-// they listened to each disc on their shelf. `closed`: this server has an owner, so a guest can play that and nothing more.
+// they listened to each disc on their shelf, `last` when they last heard it (an older server doesn't say). `closed`: this server has an owner, so a guest can play that and nothing more.
 // `songHearts`: this server keeps hearts on songs too, on a disc in `added`. `others`: somebody else here can be found.
-export interface Home { user: User | null; own: { starters: string[]; added: Album[]; favourites: string[]; played: Record<string, number> } | null; songHearts?: boolean; others?: boolean; room?: Room | null; closed: boolean; server: ServerInfo } // `room`: only for who starts in theirs, null as long as it isn't furnished
+export interface Home { user: User | null; own: { starters: string[]; added: Album[]; favourites: string[]; played: Record<string, number>; last?: Record<string, number> } | null; songHearts?: boolean; others?: boolean; room?: Room | null; closed: boolean; server: ServerInfo } // `room`: only for who starts in theirs, null as long as it isn't furnished
 
 // ---------- profiles ----------
 // A lounge, as it is written down: app/src/lounge/doc.js reads and writes it, and says there what everything means. The server only sees to its size and shape: what is in it is up to the app,

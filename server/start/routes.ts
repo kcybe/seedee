@@ -42,6 +42,7 @@ router.group(() => {
     router.post('shelf', [Store, 'add'])
     router.patch('shelf/:id', [Store, 'love'])
     router.delete('shelf/:id', [Store, 'remove'])
+    router.post('shelf/:id/back', [Store, 'back'])
     router.post('loved', [Loved, 'add'])
     router.delete('loved/:song', [Loved, 'remove'])
     router.post('discs', [Burned, 'burn'])

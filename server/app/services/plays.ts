@@ -2,7 +2,7 @@
 import logger from '@adonisjs/core/services/logger'
 import db from '@adonisjs/lucid/services/db'
 import type { Play } from '../types.ts'
-import { ALBUM_ID, ARTIST_ID, FILE_ID, OWN_ID, VIDEO_ID } from './ids.js'
+import { ALBUM_ID, ARTIST_ID, BURN_ID, FILE_ID, LOVED_ID, MIX_ID, OWN_ID, VIDEO_ID } from './ids.js'
 import { forgetScrobbles, queueScrobbles } from './scrobbling.ts'
 import { isStarter } from './starter.ts'
 
@@ -37,15 +37,24 @@ export function sane(given: unknown, now = Date.now()): Play | null {
 export async function takePlays(userId: number, given: unknown[]) {
   const { preferences, history_since: since }: { preferences: string | null; history_since: number | null } = await db.from('users').where('id', userId).select('preferences', 'history_since').firstOrFail()
   if (preferences && JSON.parse(preferences).history === false) return
-  const kept = given.map((p) => sane(p)).filter((p) => p !== null && p.at >= (since ?? 0)) as Play[]
+  const said = given.flatMap((p) => { const play = sane(p); return play && play.at >= (since ?? 0) ? [{ play, mix: text((p as Play).mix) }] : [] }), kept = said.map((p) => p.play)
   await keepPlays(userId, kept)
+  await heardFrom(userId, said)
   // for somebody who wants them told elsewhere too; that is no reason for the app to hear of trouble
   await queueScrobbles(userId, kept).catch((e) => logger.warn(`scrobbling: ${e.message}`))
+}
+
+// A play knows the record its song is from, as a mix may be gone one day. That it was heard on a mix, a burned disc or their loved songs is written down with that disc on their shelf.
+async function heardFrom(userId: number, said: { play: Play; mix: string }[]) {
+  const last = new Map<string, number>()
+  for (const { play: { at }, mix } of said) if ([MIX_ID, BURN_ID, LOVED_ID].some((id) => id.test(mix))) last.set(mix, Math.max(at, last.get(mix) ?? 0))
+  for (const [disc, at] of last) await db.from('collection').where({ user_id: userId, disc }).update({ heard_at: db.raw('max(coalesce(heard_at, 0), ?)', [at]) })
 }
 
 export async function clearPlays(userId: number) {
   await db.from('users').where('id', userId).update({ history_since: Date.now() })
   await db.from('plays').where('user_id', userId).delete()
+  for (const table of ['collection', 'taken_off']) await db.from(table).where('user_id', userId).whereNotNull('heard_at').update({ heard_at: null })
   await forgetScrobbles(userId)
 }
 /** Somebody wants a history. If they didn't until now, it begins now. */

@@ -23,7 +23,7 @@ export const tile = (d: Disc): Disc => ({ ...d, art: img(d.art, TILE) });
 export const face = <T extends Person>(a: T): T => ({ ...a, art: img(a.art, FACE, '-p') });
 // A song on a mix has the cover of its own record.
 export const sample = (t: Track): Track => (t.on ? { ...t, on: { ...t.on, art: img(t.on.art, TILE) } } : t);
-export const cased = <T extends Disc & { tracks?: Track[] }>(a: T): T => ({ ...a, art: img(a.art, COVER), thumb: img(a.art, TILE), ...(a.tracks && { tracks: a.tracks.map(sample) }) });
+export const cased = <T extends Disc & { tracks?: Track[] }>(a: T): T => ({ ...a, art: img(a.art, COVER), thumb: img(a.art, TILE), ...(a.tracks?.some((t) => t.on) && { tracks: a.tracks.map(sample) }) });
 
 export async function remotePicture(address: string | null) {
   const u = address && URL.canParse(address) ? new URL(address) : null;
