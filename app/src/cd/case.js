@@ -70,8 +70,8 @@ function parts() {
   const hole = new THREE.Path(); hole.absarc(CX, 0, 0.606, 0, Math.PI * 2, true); s.holes.push(hole);
   const plate = new THREE.ExtrudeGeometry(s, { depth: 0.026, bevelEnabled: true, bevelSize: 0.004, bevelThickness: 0.004, bevelSegments: 2, curveSegments: 72 });
   const hub = (r, z0, z1) => { const c = new THREE.CylinderGeometry(r, r, z1 - z0, 64); c.rotateX(Math.PI / 2); return at(c, CX, 0, (z0 + z1) / 2); };
-  const ribs = [];
-  for (const sgn of [1, -1]) for (let i = 0; i < 8; i++) ribs.push(rbox(0.085, 0.011, 0.007, RIBS, sgn * (0.3 + i * 0.038), 0.014, 0.003));
+  const ribs = [], rib = rbox(0.085, 0.011, 0.007, RIBS, 0, 0.014, 0.003);
+  for (const sgn of [1, -1]) for (let i = 0; i < 8; i++) ribs.push(rib.clone().translate(0, sgn * (0.3 + i * 0.038), 0));
   const tray = mergeGeometries([
     at(plate, 0, 0, -0.018),
     at(new THREE.CircleGeometry(0.609, 72), CX, 0, -0.012),
@@ -86,24 +86,28 @@ function parts() {
   }
   const side = (s) => { const g = new THREE.PlaneGeometry(T * 0.6, H * 0.975); g.rotateY(s * Math.PI / 2); return at(g, s * (W / 2 + 0.0008), 0, -0.012); };
 
-  const prof = [[0.075, 0.006], [0.075, -0.006], [R - 0.003, -0.006], [R, -0.003], [R, 0.003], [R - 0.004, 0.006]].map((q) => new THREE.Vector2(...q));
-  const mirror = new THREE.LatheGeometry(prof, 128); mirror.rotateX(Math.PI / 2);
-  // hard creases, so the flat side stays optically flat
-  const m2 = mirror.toNonIndexed(); m2.computeVertexNormals();
-
   kit = {
-    lid, base, tray: sorted(mergeVertices(tray)), label: label(128, 4), mirror: mergeVertices(m2), spines: weld([side(-1), side(1)]),
+    lid, base, tray: sorted(mergeVertices(tray)), spines: weld([side(-1), side(1)]),
     // the same for big pixels (pixels.js): a shut case is a block and a pane, and a disc is flat
     block: at(new THREE.BoxGeometry(W, H, T - 0.022), 0, 0, -0.011), pane: at(new THREE.PlaneGeometry(W, H), W / 2 - 0.012, 0, T / 2),
     page: new THREE.PlaneGeometry(1.206, 1.206), whole: new THREE.BoxGeometry(W, H, T), unseen: new THREE.MeshBasicMaterial({ visible: false }),
     clear: glass({ color: 0xa6a9ae, body: 0.05, edge: 0.3, roughness: 0.07, env: 0.16, veil: 0.12, along: [0.75, 0.42, 0], shift: -0.3 }),
     trayMat: new THREE.MeshPhysicalMaterial({ color: 0x17181a, roughness: 0.38, metalness: 0, clearcoat: 0.3, clearcoatRoughness: 0.3, shadowSide: THREE.DoubleSide }),
-    mirrorMat: discMaterial({ shine: 0.85 }),
     // how big each is at most, for its shadow (stage.js)
     sizes: { shut: box(W / 2 + 0.01, H / 2 + 0.01, T / 2 + 0.01), open: box(3 * W / 2 + 0.01, H / 2 + 0.01, W + T), disc: box(R, R, 0.03) },
   };
   kit.trayMat.userData.pixel = { plain: true };
   return kit;
+}
+// Those of a disc, which is only seen once a case opens.
+let round;
+function disc() {
+  if (round) return round;
+  const prof = [[0.075, 0.006], [0.075, -0.006], [R - 0.003, -0.006], [R, -0.003], [R, 0.003], [R - 0.004, 0.006]].map((q) => new THREE.Vector2(...q));
+  const mirror = new THREE.LatheGeometry(prof, 128); mirror.rotateX(Math.PI / 2);
+  // hard creases, so the flat side stays optically flat
+  const m2 = mirror.toNonIndexed(); m2.computeVertexNormals();
+  return round = { label: label(128, 4), mirror: mergeVertices(m2), mirrorMat: discMaterial({ shine: 0.85 }) };
 }
 
 // A print, ready for the graphics card, from a canvas or from the pixels of a picture. `again` makes it anew:
@@ -171,10 +175,10 @@ export const coverTexture = (a) => paper(a, 1024, 1024, (g) => {
 
 export class Disc {
   constructor(tex) {
-    const k = parts();
-    this.group = new THREE.Group(); this.group.userData.size = k.sizes.disc;
+    const k = disc();
+    this.group = new THREE.Group(); this.group.userData.size = parts().sizes.disc;
     this.mat = discMaterial({ map: tex, shine: 0.9 });
-    const top = fixed(simply(new THREE.Mesh(k.label, this.mat), () => (k.round ??= label(40, 1)))), under = fixed(new THREE.Mesh(k.mirror, k.mirrorMat));
+    const top = fixed(simply(new THREE.Mesh(k.label, this.mat), () => (k.simple ??= label(40, 1)))), under = fixed(new THREE.Mesh(k.mirror, k.mirrorMat));
     top.castShadow = under.castShadow = true; top.receiveShadow = true;
     this.group.add(top, under); unmirrored(top); under.renderOrder = -2; // the underside glints below the player, so it comes before the core of that
   }

@@ -86,9 +86,12 @@ async function take(a: About) {
   owner = a.owner; about = a;
   stir();
 }
-/** What is here of somebody is known from now on. Anybody else's things from this server go. */
+/** What is here of somebody is known from now on. Anybody else's things from this server go. There is only something to wait for if it is known whose that is: until then nothing is taken for kept. */
 export async function meet(place: string, user: User, key: string) {
   const mine = whose(place, user); if (owner === mine) return; // mostly, as `homeKept` was asked when the app opened
+  const met = meets(place, user, key, mine); if (owner) await met; else met.catch(() => {});
+}
+async function meets(place: string, user: User, key: string, mine: string) {
   const was = await inside<About | undefined>('readonly', (s) => s.about.get(place));
   if (was && was.owner !== mine) await removeAccount(place);
   await take({ auto: false, limit: 5e9, home: '', ...(was?.owner === mine && was), owner: mine, key });

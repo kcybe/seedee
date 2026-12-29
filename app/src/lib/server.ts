@@ -63,7 +63,7 @@ export async function greet(address: string, ms = 8000): Promise<ServerInfo | nu
   return d?.seedee ? d : null;
 }
 /** The same for the server somebody has their collection on, which was asked for that as well (`ahead`): with that answer there, there is no need for this one. */
-export const met = (address: string, ms: () => Promise<number>) => Promise.race([ms().then((n) => greet(address, n)).then((d) => !!d), new Promise<boolean>((ok) => { void aheadOf(address)?.then((r) => { if (r?.ok) ok(true); }); })]);
+export const met = (address: string, ms: () => Promise<number>) => Promise.race([ms().then((n) => greet(address, n)).then((d) => !!d), new Promise<boolean>((ok) => { void aheadOf(address)?.then((r) => { if (r?.ok && r.headers.get('content-type')?.includes('json')) ok(true); }); })]); // not what a hotel answers to everything
 export function setLink(up: boolean) {
   clearTimeout(next);
   if (up) wait = 0;

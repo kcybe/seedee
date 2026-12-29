@@ -8,6 +8,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { Readable } from 'node:stream';
 import test from 'node:test';
 import { brotliDecompressSync, gunzipSync, zstdDecompressSync } from 'node:zlib';
+import sharp from 'sharp';
 import { stack } from './stack.js';
 import { RADIOHEAD, SONG } from './youtube.js';
 
@@ -115,6 +116,15 @@ test('the server', { concurrency: 6 }, async (t) => {
       assert.equal((await me('/api/account/delete', post({ password: 'battery staple' }))).status, 200);
       assert.equal((await me('/api/home')).data.user, null);
       assert.equal((await call('/api/server')).data.fresh, true);
+    }),
+
+    it('a whole cover comes half as large for the shelf, also without YouTube, and one of another size as it is', async ({ call, member, yt }) => {
+      const me = call.as(await member()), at = (size) => `/api/img?u=${encodeURIComponent(`https://lh3.googleusercontent.com/x=w${size}-h${size}-l90-rj`)}`, wide = async (a) => (await sharp((await me(a)).data).metadata()).width;
+      assert.equal(await wide(`${at(1200)}&half`), 600); yt.down = true;
+      assert.deepEqual([await wide(`${at(1200)}&half`), await wide(at(1200))], [600, 1200], 'and the whole one is there by then'); yt.down = false;
+      assert.equal(await wide(`${at(1201)}&half`), 1201);
+      for (const [u, status] of [['http://127.0.0.1/a=w1200-h1200', 400], ['https://evil-ytimg.com/a=w1200-h1200', 400]]) assert.equal((await me(`/api/img?half&u=${encodeURIComponent(u)}`)).status, status);
+      assert.equal((await call(`${at(1200)}&half`)).status, 401);
     }),
 
     it('songs and pictures open with the key, and only those', async ({ call, member, yt, home }) => {

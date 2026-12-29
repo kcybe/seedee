@@ -159,11 +159,25 @@ test('the music folder', { concurrency: 4 }, async (t) => {
       assert.deepEqual(await write(red), was); assert.equal(await colour(), 'red');
     }),
 
+    it('a cover comes half as large for the shelf, is made once, and is another one when the file has another picture', async ({ call, member, send, home, dir }) => {
+      const ada = await member('Ada'), me = call.as(ada), song = { ...OK, title: 'Airbag', trackNumber: 1, size: 1500 }, file = path.join(dir, 'Radiohead/OK Computer (1997)/01 Airbag.wav');
+      const { data } = await send(ada, 'a.wav', await songFile({ ...song, cover: true })), { data: { album } } = await me('/api/shelf', post({ id: data.id }));
+      const wide = async (at) => { const { data } = await me(at), { width, height, format } = await sharp(data).metadata(), { r, b } = (await sharp(data).stats()).dominant; return [width, height, format, r > b ? 'red' : 'blue']; };
+      const kept = async () => (await fs.readdir(path.join(home, 'Pictures'), { recursive: true, withFileTypes: true })).filter((f) => f.isFile()).length;
+      assert.deepEqual(await wide(`${album.art}&half`), [600, 600, 'jpeg', 'blue']); assert.equal(await kept(), 2, 'with the whole one it was made from');
+      assert.deepEqual(await wide(album.art), [1200, 1200, 'jpeg', 'blue']); await wide(`${album.art}&half`); assert.equal(await kept(), 2);
+      await fs.writeFile(file, await songFile({ ...song, cover: '#c22' }));
+      assert.deepEqual(await wide(`${album.art}&half`), [600, 600, 'jpeg', 'red']);
+      await fs.writeFile(file, await songFile({ ...song, cover: true, size: 300 })); const small = (await me(album.art)).data;
+      assert.equal(Buffer.compare((await me(`${album.art}&half`)).data, small), 0, 'a small one goes out as it is');
+      await fs.rm(file); assert.ok((await me(`${album.art}&half`)).status >= 400);
+    }),
+
     it('when no picture can be kept, covers are there all the same', async ({ call, member, send, home }) => {
       const ada = await member('Ada'), me = call.as(ada);
       await fs.writeFile(path.join(home, 'Pictures'), 'in the way');
       const { data } = await send(ada, 'a.wav', await songFile({ ...OK, title: 'Airbag', trackNumber: 1, cover: true })), { data: { album } } = await me('/api/shelf', post({ id: data.id }));
-      assert.equal((await me(album.art)).status, 200);
+      assert.deepEqual([(await me(album.art)).status, (await me(`${album.art}&half`)).status], [200, 200]);
     }),
   ]);
 });

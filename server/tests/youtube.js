@@ -47,8 +47,8 @@ const wav = (channels, seconds = 8) => {
 };
 export const SONG = wav(2);
 // The same as a file with tags, and a blue cover if asked for, or one of another colour, or this one.
-export async function songFile({ mono = false, cover = false, sound, ...tags } = {}) {
-  const data = cover instanceof Uint8Array ? cover : cover && await sharp({ create: { width: 48, height: 48, channels: 3, background: cover === true ? '#22c' : cover } }).jpeg().toBuffer();
+export async function songFile({ mono = false, cover = false, size = 48, sound, ...tags } = {}) {
+  const data = cover instanceof Uint8Array ? cover : cover && await sharp({ create: { width: size, height: size, channels: 3, background: cover === true ? '#22c' : cover } }).jpeg().toBuffer();
   return Buffer.from(await updateBuffer(sound ?? wav(mono ? 1 : 2), { ...tags, ...(cover && { picture: [{ data, format: 'image/jpeg', type: 'Cover (front)' }] }) }));
 }
 const AHEAD = 1 << 20; // of a long song about a minute is sent at once, so a browser never has all of it
@@ -94,7 +94,8 @@ export async function youtube() {
       if (req.headers.range !== 'bytes=0-0' && state.cut.has(pathname.split('/').pop())) return res.writeHead(200, { 'content-type': 'audio/wav', 'content-length': SONG.length }).write(SONG.subarray(0, SONG.length / 2), () => res.destroy());
       return sound(req, res, state);
     }
-    if (req.method === 'GET') return res.writeHead(200, { 'content-type': 'image/jpeg', 'content-length': red.length }).end(red);
+    const large = Number(/=w(\d{4})-/.exec(pathname)?.[1]), cover = large ? await sharp({ create: { width: large, height: large, channels: 3, background: '#c22' } }).jpeg().toBuffer() : red; // as large as it is asked for, if that is large
+    if (req.method === 'GET') return res.writeHead(200, { 'content-type': 'image/jpeg', 'content-length': cover.length }).end(cover);
     const body = JSON.parse(Buffer.concat(await Array.fromAsync(req)).toString());
     if (pathname.endsWith('visitor_id')) return json({ responseContext: { visitorData: 'v' } });
     if (pathname.endsWith('/player') && state.puzzle) return json(body.context.client.clientName === 'TVHTML5' ? { playabilityStatus: { status: 'OK' }, streamingData: { adaptiveFormats: [puzzle(body.videoId)] } } : { playabilityStatus: { status: 'ERROR', reason: 'Not for this client' } });

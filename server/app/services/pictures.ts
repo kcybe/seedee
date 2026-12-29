@@ -59,7 +59,12 @@ export async function keptPicture(name: string, days: number, make: () => Promis
 // A cover is as large as it is for the one somebody takes off the shelf. On the shelf, and in a room, none is drawn larger than half of that, and there are
 // twenty of them at once. So one that size is made of the whole one, the first time somebody asks for it, and is kept beside it. `name` has to be another one
 // whenever the picture is. One that isn't as large to begin with, or that can't be read here, goes out as it is.
-const halved = async (b: Buffer) => sharp(b).rotate().resize(HALF, HALF, { fit: 'outside', withoutEnlargement: true, fastShrinkOnLoad: false }).flatten({ background: '#fff' }).jpeg({ quality: 90, chromaSubsampling: '4:4:4' }).toBuffer().catch(() => b);
+async function halved(b: Buffer) {
+  try {
+    const { width, height } = await sharp(b).metadata(); if (Math.min(width, height) <= HALF) return b;
+    return await sharp(b).rotate().resize(HALF, HALF, { fit: 'outside', fastShrinkOnLoad: false }).flatten({ background: '#fff' }).jpeg({ quality: 90, chromaSubsampling: '4:4:4' }).toBuffer();
+  } catch { return b; }
+}
 export const halfPicture = (name: string, days: number, whole: () => Promise<Buffer>) => keptPicture(`half|${name}`, days, async () => new Response(new Uint8Array(await halved(await whole()))));
 // The store's covers come in the size their address says, and those on YouTube itself are small already.
 export const isWhole = (u: string) => u.includes(`=w${COVER}-h${COVER}`);

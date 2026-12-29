@@ -9,7 +9,7 @@ import { Deck } from './audio.js';
 import { Song } from './song.js';
 import { keysOf, Order } from './order.js';
 import { fetchScans } from './scans.js';
-import { fetchAhead, loadPicture, taken } from './pictures.js';
+import { fetchAhead, loadPicture, loadSoon, noneSoon, taken } from './pictures.js';
 import { Turns } from './turns.js';
 import { scansOf } from './rooms.js';
 import { letGo, surface } from './surfaces.js';
@@ -36,6 +36,8 @@ import { covered as sheetOpen, isIn as home } from '../lib/home.ts';
 import { followLine, inLine, leave, played, putBack } from '../lib/line.ts';
 import { soundOf } from '../lib/system.ts';
 
+const gap = () => new Promise((ok) => { const { port1, port2 } = new MessageChannel(); port1.onmessage = () => { port1.close(); ok(); }; port2.postMessage(0); });
+
 // Builds the scene on the canvas and keeps it going. `collection` is the shelf; `ask` opens the search. Returns what the page may tell the player (Engine in lib/player.ts).
 export async function start(canvas, collection, ask) {
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -47,6 +49,7 @@ export async function start(canvas, collection, ask) {
     return null;
   }
   const { scene, camera } = stage;
+  await gap();
   const player = new Player();
   const wear = (look, record) => {
     const was = player.model; stage.wear(look); player.wear(look, () => stage.stir()); stage.setRoom(tones(look, record));
@@ -894,8 +897,8 @@ export async function start(canvas, collection, ask) {
   });
   function seeOff(a) { if (cases[S.hero]?.album === a) S.hero = null; leaving = true; collection.leave(a); leaving = false; }
   // The shelf comes for the first time. Somebody may leaf meanwhile, or take a disc, and then it comes when that is ejected.
-  async function rise(sight) {
-    const from = performance.now() + (calm ? 0 : 500), late = () => (from - performance.now()) / 1000;
+  async function rise(sight, since) {
+    const from = since + (calm ? 0 : 500), late = () => (from - performance.now()) / 1000;
     for (let at = null; at !== S.focus;) { at = S.focus; await Promise.all(cases.slice(Math.max(0, at - sight), at + sight + 1).map((c) => c.covered)); }
     if (S.part !== 1 || S.busy || S.loaded !== null) return;
     openAt(S.focus);
@@ -985,7 +988,7 @@ export async function start(canvas, collection, ask) {
   // Covers are fetched for the cases near the front, and let go again away from it, so a big collection
   // costs no more memory than a small one. On the shelf a cover is as big as the screen can show; the one
   // that comes out of it is needed whole.
-  const NEAR = 9, FAR = 12, FULL = 1200, HALF = 600;
+  const LATER = 1500, NEAR = 9, FAR = 12, FULL = 1200, HALF = 600;
   const shelfPx = () => (stage.pixels(shots.browse(), 1.206, 1) > HALF * 1.1 ? FULL : HALF);
   function cover(c, px = shelfPx()) {
     const body = c.build(), here = () => c.group === body && c.px === px;
@@ -1095,7 +1098,7 @@ export async function start(canvas, collection, ask) {
   }
   // A sequence goes on when the window changes, unless it is a phone that is turned: then the shot it is in is another one.
   function measure() { const { style } = canvas, was = [style.width, style.height]; style.width = style.height = ''; const now = [canvas.clientWidth, canvas.clientHeight]; [style.width, style.height] = was; return now; }
-  function resize() { if (asleep()) return; arrived(); stage.resize(...measure()); dress(); besides(); if (!S.busy || tall() !== upright) { stand(); framed = player.model; } upright = tall(); }
+  function resize(e) { if (asleep()) return; arrived(); stage.resize(...measure()); if (e !== null) dress(); besides(); if (!S.busy || tall() !== upright) { stand(); framed = player.model; } upright = tall(); }
   let slept = false;
   glass.follow(() => {
     if (glass.now.away) setTimeout(finish);
@@ -1110,16 +1113,24 @@ export async function start(canvas, collection, ask) {
   await document.fonts.load('600 34px "Instrument Sans Variable"').catch(() => {});
   cases.push(...catalog.map((a) => new Case(a, stir))); stood = [...catalog];
   openAt(S.cursor = S.aim = S.focus = remembered());
-  resize(); idleText(); showShelf();
-  // Open on the player, then rise to the shelf. That stays off to the sides until all of it that will be seen has its covers on, however long that takes. In a room nobody sees it.
-  if (!home()) {
-    stage.frame(); void rise(inSight()); // as it is seen from where the camera is going
-    S.part = 1; halt();
-    if (!calm) { Object.assign(stage.view, { ...shots.load(), y: 0.25, h: 1.25, w: 1.6, az: 26, el: 20 }); shoot('browse', 2.6); }
+  if (!home()) { S.part = 1; halt(); } // in a room nobody sees it
+  resize(null); idleText(); showShelf(); stage.frame();
+  // What follows comes in pieces, so that nothing waits long for it. The covers are asked for first, and are on their way while the card gets ready for the player.
+  const sight = inSight(), open = !covered(), px = shelfPx(), near = (d) => [cases[S.focus - d], d ? cases[S.focus + d] : null];
+  if (open) {
+    for (let d = 0; d <= NEAR; d++) for (const c of near(d)) if (c && c.album.kind !== 'Mix') loadSoon(coverOf(c.album), true, px);
+    await gap(); await Promise.race([stage.ready(player.group).catch(() => {}), new Promise((ok) => setTimeout(ok, 300))]);
   }
+  // Open on the player, then rise to the shelf. That stays off to the sides until all of it that will be seen has its covers on, however long that takes.
+  if (!home() && !calm) { Object.assign(stage.view, { ...shots.load(), y: 0.25, h: 1.25, w: 1.6, az: 26, el: 20 }); shoot('browse', 2.6); }
   loop(); turns.begin();
   setView(home() ? 'browse' : 'intro'); settled = true;
   setTimeout(() => { if (document.body.dataset.view === 'intro') setView('browse'); }, calm ? 0 : 1500); // a disc may have been started from the store by now
+
+  const began = performance.now(), clothe = () => { if (!asleep()) dress(); noneSoon(); void rise(sight, began); };
+  await gap();
+  // Behind a page nobody sees it, and what that shows goes first.
+  if (open) clothe(); else (function later() { if (!covered() || performance.now() - began > LATER) clothe(); else setTimeout(later, 50); })();
 
   if (import.meta.env.DEV) window.__cd = { S, sweeping, far, inSight, leaf, pull, release, tick, room, scene, stage, player, cases, deck, gsap, catalog, song, load, eject, focus, openShelf, openPlayer, playTrack, press, collection }; // for the tests
 
