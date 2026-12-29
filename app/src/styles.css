@@ -394,7 +394,7 @@ section + .finds { margin-top: clamp(32px, 4vw, 48px); padding-top: clamp(32px, 
   .artist { grid-template-columns: auto 1fr; } .artist > :is(.sorter, .cta) { grid-column: 1 / -1; justify-self: start; }
   .album { grid-template-columns: minmax(0, 1fr); } .album > .case { position: relative; top: 0; width: min(74%, 340px); margin: 0 auto; translate: -8% 0; } .album h1, .by, .facts { text-align: center; } .buttons { justify-content: center; } .saved { justify-content: center; text-align: center; }
 }
-@media (max-width: 350px) { .bar { gap: 6px; } .bar .tabs a { padding: 7px 9px; font-size: 14px; } .bar-name { margin-left: -6px; } .bar-name svg { width: 46px; } }
+@media (max-width: 352px) { .bar { gap: 6px; } .bar .tabs a { padding: 7px 9px; font-size: 14px; } .bar-name { margin-left: -6px; } .bar-name svg { width: 46px; } }
 @media (prefers-reduced-motion: reduce) { *, .swap { transition-duration: 0s !important; /* and not a little: a colour would come to what is within something one frame later than to that */ animation: none !important; } }
 
 /* High contrast, as Windows has it: fills and shadows are left out, and whatever is drawn with nothing else would be gone. Those get the colours of the system, what is chosen gets its mark, and what only its fill set apart gets a line. */
