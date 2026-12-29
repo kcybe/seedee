@@ -69,7 +69,7 @@ interface Tiles { discs: Disc[]; sub: Sub; each?(d: Disc, i: number): ReactNode 
 export function Grid({ discs, sub, owned = false, aside = false, each }: Tiles & { owned?: boolean; aside?: boolean }) {
   const { list, many, beside, tall, near } = useNear(useMemo(() => discs.map(idOf), [discs]));
   useEffect(() => { if (owned) void refreshDownloads(); }, [owned]);
-  const tile = (d: Disc, i: number) => { const Its = owned ? Own : Found, at = many ? { 'data-key': idOf(d), 'aria-posinset': i + 1, 'aria-setsize': discs.length } : {}; return each ? <li key={idOf(d)} {...at}>{each(d, i)}</li> : <Its key={idOf(d)} disc={d} sub={sub} {...at} />; };
+  const tile = (d: Disc, i: number) => { const Its = owned ? Own : Found, at = { 'data-key': idOf(d), ...(many && { 'aria-posinset': i + 1, 'aria-setsize': discs.length }) }; return each ? <li key={idOf(d)} {...at}>{each(d, i)}</li> : <Its key={idOf(d)} disc={d} sub={sub} {...at} />; };
   // Of hundreds only those near the window are there (lib/near.ts), and each row of the others is one line with their names. Until it is known how many stand in a row, a few will do.
   const names = useMemo(() => Array.from({ length: many && beside ? Math.ceil(discs.length / beside) : 0 }, (_, r) => <li key={r} className="afar" role="presentation">{discs.slice(r * beside, (r + 1) * beside).map((d) => `${d.title}, ${line(sub(d))}`).join('. ')}</li>), [discs, sub, many, beside]);
   const rows = names.map((name, r) => near(r) ? discs.slice(r * beside, (r + 1) * beside).map((d, i) => tile(d, r * beside + i)) : name).flat();
@@ -95,8 +95,7 @@ function useNote(disc: Disc) { const read = () => { const o = offlineOf(disc); r
 // The first few, and a button for the rest.
 export function Some({ discs, n, ...how }: Tiles & { n: number }) {
   const [all, setAll] = useState(discs.length <= n + 2);
-  if (all) return <Grid discs={discs} {...how} />;
-  return <><Grid discs={discs.slice(0, n)} {...how} /><button className="more" type="button" onClick={(e) => { const box = e.currentTarget.parentElement!; setAll(true); requestAnimationFrame(() => box.querySelectorAll<HTMLElement>('.tile')[n]?.focus({ preventScroll: true })); }}>Show all {discs.length}</button></>;
+  return <><Grid discs={all ? discs : discs.slice(0, n)} {...how} />{!all && <button className="more" type="button" onClick={(e) => { const box = e.currentTarget.parentElement!; setAll(true); requestAnimationFrame(() => box.querySelector<HTMLElement>(`[data-key="${CSS.escape(idOf(discs[n]!))}"] .tile`)?.focus({ preventScroll: true })); }}>Show all {discs.length}</button>}</>;
 }
 export function Songs({ discs, sub = (d) => [d.artist, d.title] }: { discs: Disc[]; sub?: Sub }) {
   const { play } = useDiscs();

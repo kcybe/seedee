@@ -43,6 +43,17 @@ suite('many discs', (it) => [
     // and back again from the page of a disc it is where it was
     await page.evaluate(() => { document.querySelector('#store').scrollTop = 2500; }); await page.waitForTimeout(200); const seen = page.locator('.grid li[aria-posinset="42"] .tile'); await seen.scrollIntoViewIfNeeded(); await page.waitForTimeout(200); const place = await page.evaluate(() => document.querySelector('#store').scrollTop); assert.ok(place > 1500, `${place}`);
     await seen.focus(); await page.keyboard.press('Enter'); await page.locator('.album').waitFor(); await page.goBack(); await page.waitForFunction((place) => Math.abs(document.querySelector('#store').scrollTop - place) < 2, place); await seen.waitFor(); assert.ok(await page.evaluate(drawn));
+    // and has the focus, also where all of it takes longer, and leaves it to whoever has moved on; a page one comes to anew begins at its top
+    const on = () => page.evaluate(() => document.activeElement.closest('.grid li')?.ariaPosInSet ?? document.activeElement.id); await page.waitForFunction(() => document.activeElement.closest('.grid li')?.ariaPosInSet === '42'); await page.waitForTimeout(400); assert.equal(await on(), '42');
+    const cdp = await page.context().newCDPSession(page); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 }); await page.keyboard.press('Enter'); await page.locator('.album').waitFor(); await page.goBack(); await page.waitForFunction(() => document.activeElement.closest('.grid li')?.ariaPosInSet === '42'); await page.waitForTimeout(800); assert.equal(await on(), '42'); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+    await page.keyboard.press('Tab'); await page.keyboard.press('Tab'); assert.equal(await on(), '43');
+    await page.click('#store-home'); await page.waitForFunction(() => !document.querySelector('.grid')); await page.locator('.top').getByRole('link', { name: 'Collection' }).click(); await page.locator('.grid .afar').first().waitFor({ state: 'attached' }); await page.waitForTimeout(400); assert.equal(await on(), 'page');
+  }),
+  it('the button for all discs leads on to the first one that wasn’t there yet, however many there are', async ({ s, on }) => {
+    const bea = await s.member('Bea'), { status } = await s.call.as(bea)('/api/profile', { method: 'PATCH', body: { seen: true } }); assert.equal(status, 200); const { page } = await on({ as: await s.member('Ada'), viewport: { width: 390, height: 700 } });
+    await page.route('**/api/people/bea', async (r) => { const got = await r.fetch({ url: `${s.url}/api/people/bea` }), all = await got.json(), one = { title: 'Post', artist: 'Björk', year: 1995, kind: 'Album', art: null, ...all.shelf[0] }; await r.fulfill({ json: { ...all, shelf: Array.from({ length: 200 }, (_, i) => ({ ...one, id: `long${i}`, title: `Record ${i}` })) } }); });
+    await page.goto(new URL('/people/bea', page.url()).href); const more = page.getByRole('button', { name: 'Show all 200' }); await more.waitFor(); assert.equal(await page.locator('.grid .tile').count(), 60);
+    await more.scrollIntoViewIfNeeded(); const place = await page.evaluate(() => document.querySelector('#store').scrollTop); await more.click(); await page.waitForFunction(() => document.activeElement.closest('.grid li')?.ariaPosInSet === '61'); assert.ok(await page.evaluate(drawn)); assert.equal(await page.evaluate(() => document.querySelector('#store').scrollTop), place, 'nothing moves');
   }),
   // In Chromium an image that still waits to be scrolled to keeps its whole page in memory. Not as this app is built for the tests, though, so this looks at what the images are left with.
   it('covers that haven’t come wait for nothing once their page is closed', async (t) => {
@@ -69,6 +80,7 @@ suite('many discs', (it) => [
     const beside = () => page.evaluate(() => getComputedStyle(document.querySelector('.grid')).gridTemplateColumns.split(' ').length), was = await beside();
     for (const [width, h] of [[640, 700], [380, 700], [1250, 500]]) { await page.setViewportSize({ width, height: h }); await frame(); await frame(); assert.ok(await page.evaluate(drawn), `${width} wide`); const now = await page.evaluate(there); assert.equal(now.all, 200); assert.equal(new Set(now.tiles).size, now.tiles.length); }
     assert.notEqual(await beside(), was);
+    await page.setViewportSize({ width: 900, height: 600 }); await frame(); await frame(); assert.equal(await beside(), was); assert.equal(await sheet(() => document.querySelector('#store').scrollHeight), height, 'as long as it was, once the window is as wide again');
     // and larger letters make every row taller, those of names as well
     await page.evaluate(() => { document.documentElement.style.fontSize = '24px'; }); await frame(); await frame(); const rows = await page.evaluate(() => { const g = document.querySelector('.grid'); return [g.querySelector('.afar').getBoundingClientRect().height, g.children[0].getBoundingClientRect().height]; }); assert.ok(Math.abs(rows[0] - rows[1]) < .1, `${rows}`); assert.ok(await page.evaluate(drawn));
   }),
