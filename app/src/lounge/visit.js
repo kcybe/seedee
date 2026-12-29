@@ -77,7 +77,7 @@ export class Visit {
     await w.ready(); if (other()) return false;
     if (!this.#cube()) w.rect = { x: 0, y: 0, w: 300, h: 300 }; const gl = stage.renderer.getContext();
     if (!byProcessor(gl) && !maybeProcessor(gl) && !await w.warm(async () => { await rest(); return !other(); })) return false; // without a graphics card that would only be more to do
-    w.draw(true); await Promise.race([Promise.all(this.between), wait(2500)]); this.between = []; if (other()) return false; // that asked for the covers
+    w.draw(true); await Promise.race([Promise.all(this.between), wait(2500)]); this.between = []; await rest(); if (other()) return false; // that asked for the covers
     this.#printed(); this.#judge(); if (this.homely && this.slow && this.tell({ slow: true })) return false; this.ready = true;
     this.still(); this.tell({ ready: true, trouble: false }); return true;
   }

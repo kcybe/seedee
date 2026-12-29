@@ -93,16 +93,17 @@ export async function meet(place: string, user: User, key: string) {
 }
 async function meets(place: string, user: User, key: string, mine: string) {
   const was = await inside<About | undefined>('readonly', (s) => s.about.get(place));
-  if (was && was.owner !== mine) await removeAccount(place);
+  if (was && was.owner !== mine) await removeAccount(place); else if (owner === mine) return;
   await take({ auto: false, limit: 5e9, home: '', ...(was?.owner === mine && was), owner: mine, key });
 }
 /** Who somebody is and what is on their shelf, to go by while the server is away. */
 export async function keepHome(place: string, user: User, key: string, home: string) {
   const mine = whose(place, user), was = await inside<About | undefined>('readonly', (s) => s.about.get(place));
   if (was && was.owner !== mine) await removeAccount(place);
-  const now: About = { auto: false, limit: 5e9, ...(was?.owner === mine && was), owner: mine, key, home };
-  if (was?.owner !== mine || was.key !== key || was.home !== home) await inside('readwrite', (s) => { s.about.put(now, place); }); // mostly it is what it was the last time
-  if (owner !== mine) await take(now); else about = now;
+  const now = (a?: About): About => ({ auto: false, limit: 5e9, ...(a?.owner === mine && a), owner: mine, key, home });
+  if (owner === mine) about = now(about!); // before it is written, as somebody may choose something meanwhile, and that is written after it
+  if (was?.owner !== mine || was.key !== key || was.home !== home) await inside('readwrite', (s) => { const r = s.about.get(place); r.onsuccess = () => { s.about.put(now(r.result), place); }; }); // mostly it is what it was the last time
+  if (owner !== mine) await take(now(was));
 }
 /** The same, read back. Only for the pass it was kept with. */
 export async function homeKept(place: string, key: string) {

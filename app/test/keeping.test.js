@@ -244,6 +244,20 @@ suite('discs on this device', (it) => [
     await a.page.waitForTimeout(1500);
     assert.deepEqual(c.asked.filter((p) => p.startsWith('/api/stream/')), []);
   }, { SEEDEE_DOWNLOADS: '1' }),
+  it('what somebody chooses while the shelf is being written down stays chosen, and the shelf is written', async ({ s, on }) => {
+    const { page } = await on({ as: await s.member('Ada') }); await page.waitForTimeout(1200); // by then its own is written
+    const lost = await page.evaluate(async () => {
+      const { keepHome, saveSettings, settings } = await import('/src/lib/kept.ts'), out = [];
+      const about = () => new Promise((ok) => { const r = indexedDB.open('seedee', 1); r.onsuccess = () => { const q = r.result.transaction('about').objectStore('about').getAll(); q.onsuccess = () => { ok(q.result[0]); r.result.close(); }; }; });
+      const { owner, key } = await about(), [place, id, since] = owner.split('|');
+      for (let n = 1; n < 25; n++) {
+        const written = keepHome(place, { id, since }, key, `{"n":${n}}`); for (let i = 0; i < n % 6; i++) await new Promise((ok) => setTimeout(ok));
+        await Promise.all([written, saveSettings(place, { limit: n })]); const now = await about(); if (now.limit !== n || now.home !== `{"n":${n}}` || settings().limit !== n) out.push([n, now.limit, now.home, settings().limit]);
+      }
+      return out;
+    });
+    assert.deepEqual(lost, []);
+  }),
   it('a full device says so in plain words', async ({ s, on }) => {
     const ada = await s.member('Ada');
     await collection(s, ada, 'MPREb_okcomp');

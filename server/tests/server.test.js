@@ -120,7 +120,7 @@ test('the server', { concurrency: 6 }, async (t) => {
 
     it('a whole cover comes half as large for the shelf, also without YouTube, and one of another size as it is', async ({ call, member, yt }) => {
       const me = call.as(await member()), at = (size) => `/api/img?u=${encodeURIComponent(`https://lh3.googleusercontent.com/x=w${size}-h${size}-l90-rj`)}`, wide = async (a) => (await sharp((await me(a)).data).metadata()).width;
-      assert.equal(await wide(`${at(1200)}&half`), 600); yt.down = true;
+      yt.large = true; assert.equal(await wide(`${at(1200)}&half`), 600); yt.down = true;
       assert.deepEqual([await wide(`${at(1200)}&half`), await wide(at(1200))], [600, 1200], 'and the whole one is there by then'); yt.down = false;
       assert.equal(await wide(`${at(1201)}&half`), 1201);
       for (const [u, status] of [['http://127.0.0.1/a=w1200-h1200', 400], ['https://evil-ytimg.com/a=w1200-h1200', 400]]) assert.equal((await me(`/api/img?half&u=${encodeURIComponent(u)}`)).status, status);

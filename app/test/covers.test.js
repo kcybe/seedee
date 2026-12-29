@@ -17,7 +17,7 @@ const asks = (how) => `{
   window.bare = []; window.stood = false;
   const seen = () => { const c = window.__cd; if (c && c.S.part < 0.999) { window.stood = true; const n = c.cases.filter((k) => k.group?.parent && !k.prints.cover).length; if (n) window.bare.push(n); } requestAnimationFrame(seen); }; requestAnimationFrame(seen);
 }`;
-const shelf = async (s) => { const ada = await s.member('Ada'); for (const id of RECORDS) await collection(s, ada, id); return ada; };
+const shelf = async (s) => { s.yt.large = true; const ada = await s.member('Ada'); for (const id of RECORDS) await collection(s, ada, id); return ada; };
 const covered = ({ page }) => page.waitForFunction(() => __cd.cases.length > 2 && __cd.cases.every((c) => c.prints.cover));
 const wide = ({ page }) => page.evaluate(() => __cd.cases.filter((c) => c.album.art?.startsWith('/api/')).map((c) => c.prints.cover.image.width));
 

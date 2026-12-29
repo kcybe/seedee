@@ -77,9 +77,9 @@ const puzzle = (id) => ({ mimeType: 'audio/webm; codecs="opus"', bitrate: 1, sig
 
 // `asked` collects what was looked up. `down` makes it
 // refuse everything (but not what goes to Shazam, if it is 'YouTube'), `silent` only songs, `refused` the uploads in it. `slow` never finishes a song, and
-// the uploads in `cut` break off halfway. `lyrics` is what it answers about the words of an upload, `loud` what it says of its loudness. Songs last eight seconds, or what `lasting` says.
+// the uploads in `cut` break off halfway. `lyrics` is what it answers about the words of an upload, `loud` what it says of its loudness. Songs last eight seconds, or what `lasting` says. With `large` a cover is as large as it is asked for, and small otherwise.
 export async function youtube() {
-  const red = await sharp({ create: { width: 48, height: 48, channels: 3, background: '#c22' } }).jpeg().toBuffer(), state = { asked: [], puzzle: false, refused: new Set(), silent: false, slow: false, down: false, refuseSong: new Set(), cut: new Set(), lyrics: {}, loud: {}, song: SONG, lasting(seconds) { this.song = wav(2, seconds); } };
+  const red = await sharp({ create: { width: 48, height: 48, channels: 3, background: '#c22' } }).jpeg().toBuffer(), state = { asked: [], large: false, puzzle: false, refused: new Set(), silent: false, slow: false, down: false, refuseSong: new Set(), cut: new Set(), lyrics: {}, loud: {}, song: SONG, lasting(seconds) { this.song = wav(2, seconds); } };
   const server = http.createServer(async (req, res) => {
     const { pathname, searchParams } = new URL(req.url, 'http://x'), json = (v, status = 200) => res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(v));
     if (state.down && !(state.down === 'YouTube' && pathname.startsWith('/discovery/'))) return json({}, 500);
@@ -94,7 +94,7 @@ export async function youtube() {
       if (req.headers.range !== 'bytes=0-0' && state.cut.has(pathname.split('/').pop())) return res.writeHead(200, { 'content-type': 'audio/wav', 'content-length': SONG.length }).write(SONG.subarray(0, SONG.length / 2), () => res.destroy());
       return sound(req, res, state);
     }
-    const large = Number(/=w(\d{4})-/.exec(pathname)?.[1]), cover = large ? await sharp({ create: { width: large, height: large, channels: 3, background: '#c22' } }).jpeg().toBuffer() : red; // as large as it is asked for, if that is large
+    const large = state.large && Number(/=w(\d{4})-/.exec(pathname)?.[1]), cover = large ? await sharp({ create: { width: large, height: large, channels: 3, background: '#c22' } }).jpeg().toBuffer() : red; // as large as it is asked for
     if (req.method === 'GET') return res.writeHead(200, { 'content-type': 'image/jpeg', 'content-length': cover.length }).end(cover);
     const body = JSON.parse(Buffer.concat(await Array.fromAsync(req)).toString());
     if (pathname.endsWith('visitor_id')) return json({ responseContext: { visitorData: 'v' } });
