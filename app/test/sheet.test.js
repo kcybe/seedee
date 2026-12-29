@@ -84,6 +84,14 @@ suite('sheet', (it) => [
     // under a page nobody sees the shelf, even if something moved there to the last, and in a room that somebody opened by its address it was never drawn
     await page.evaluate(async () => { const { stage } = __cd, { render } = stage; await new Promise((ok) => { stage.render = () => { stage.stir(); ok(); return render.call(stage); }; }); history.pushState({}, '', '/collection'); dispatchEvent(new PopStateEvent('popstate', { state: {} })); }); await page.waitForFunction(() => document.getElementById('store')?.open); await rests(page);
     const room = await opens('/people/ada/room'); await room.waitForFunction(() => document.body.dataset.lounge === 'room'); await rests(room);
+    // nor does a slow one, when the display of a player far away has news that isn't drawn
+    await room.evaluate(() => { const { world } = __visit; world.slow = true; world.owes = true; }); await rests(room); assert.ok(await room.evaluate(() => __visit.world.owes));
+    // another look, chosen somewhere else meanwhile, doesn't put the shelf on the canvas of the room
+    assert.deepEqual(await room.evaluate(async () => {
+      const { stage } = __cd, { render } = stage, { look } = stage, was = window.__noDraw; let n = 0; window.__noDraw = false; stage.render = () => { n++; return render.call(stage); };
+      const [{ tryOn }, { readLook }] = await Promise.all([import('/src/lib/look.ts'), import('/src/lib/looks.ts')]); tryOn(readLook('walnut'));
+      await new Promise((ok) => setTimeout(ok, 700)); stage.render = render; window.__noDraw = was; return [stage.look !== look, n];
+    }), [true, 0]);
   }),
   // SLEEP counts on by itself, and what is said for a moment goes again. The one that is asked is the display that is seen: that of the player, or of the one in the room.
   ...[['on the shelf', '/'], ['in a room', '/people/ada/room']].map(([where, at]) => it(`what the display of a paused player says is drawn as soon as it changes, and not before, ${where}`, async ({ s, on }) => {

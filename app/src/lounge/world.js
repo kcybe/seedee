@@ -536,8 +536,9 @@ export class World {
       if (burns && this.open === 1) { this.flicker(); this.due = true; } else if (pane) { airs = true; if (both && this.owes) { this.sang = now; this.owes = false; } } else this.due = true;
     }
     // Both keep the room as it is without what they draw, so where there is rain it is drawn anew for the disc.
+    // In a slow room the display is only drawn close by, so from further off what it owes keeps nobody busy.
     const drew = this.due; if (sings && pane && !this.attends && this.kept?.glass) { this.kept.now = false; airs = true; }
-    this.quiet = !(moved || this.due || this.owes || sings || airs || (every && !this.calm) || this.way || this.fades);
+    this.quiet = !(moved || this.due || (this.owes && !(this.slow && this.close <= 0.5)) || sings || airs || (every && !this.calm) || this.way || this.fades);
     if (this.due) this.draw(); else if (airs && !this.attends && !blind()) this.borrow(() => this.drawPane()); else if (sings || airs) this.drawPlayer();
     if (drew) this.after?.(); return drew;
   }

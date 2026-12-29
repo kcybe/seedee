@@ -246,7 +246,7 @@ export async function start(canvas, collection, ask) {
   worn.follow(() => { chosen = performance.now(); words(); });
   function dressUp(covered) {
     const { look, record } = worn.now;
-    if (!calm) stage.keep();
+    if (!calm && !tenant) stage.keep(); // that draws the shelf, and the canvas may be a room's
     gsap.killTweensOf(stage.bg.uR);
     wear(look, record); settling = 4; pace.wait(performance.now());
     if (covered) stage.ready(player.group); // so that it can come at once when the page over it is closed
