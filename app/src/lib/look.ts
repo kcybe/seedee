@@ -49,12 +49,15 @@ function put() {
 // How much ink the lyrics that wait take: just enough to be read in this room, so that the line that is sung stands out.
 function waiting(room: string, ink: string) { let n = 60; while (n < 84 && contrast(room, mix(ink, room, n / 100)) < 3.5) n++; return `${n}%`; }
 
+// How much what is softer than the rest takes: less than all of it only where that can still be read. The lamp makes the room lighter around it than its colour is, so a little to spare.
+function softly(room: string, ink: string) { let n = 86; while (n < 100 && contrast(room, mix(ink, room, n / 100)) < 5.3) n += 2; return `${n}%`; }
+
 // The red of a heart that is on, one that can be told from this room. Where no red can, as on pink, it is white, or else the ink.
 function heart(room: string, ink: string) { return ['#e0243b', '#ff6b7d', '#a3001a', '#ffffff'].find((red) => contrast(room, red) >= 3) ?? ink; }
 
 // Everything a look says to the page. The look Seedee comes with says next to nothing: its colours are in styles.css.
 function styles(look: Look, record: string | null): Styles {
-  const { room, ink } = tones(look, record), out: Styles = { '--room': room, '--ink': ink, '--waiting': waiting(room, ink) }, red = heart(room, ink);
+  const { room, ink } = tones(look, record), out: Styles = { '--room': room, '--ink': ink, '--waiting': waiting(room, ink), '--softly': softly(room, ink) }, red = heart(room, ink);
   if (red !== '#e0243b') out['--heart'] = red;
   if (lum(ink) > 0.4) Object.assign(out, { '--lift': '#000000', '--on-ink': room }); // by what the room wears now, as a dark record makes a light one dark
   if (look.code === 'studio') return out;
