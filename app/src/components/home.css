@@ -1,7 +1,7 @@
 /* The room somebody starts with (Home.tsx): the controls of the shelf in the dark glass of all that floats in a room (lounge.css). What is said here is only where they are and how much
    room they take. Which of them is there goes by the same as on the shelf ([data-view] in styles.css). */
 .home { --strip: 0px; --side: 340px; } .home::before { opacity: 0; }
-body:not(:has(#still)) .home:not([data-there]) :is(.browse, .sleeve, .transport, .chip, .chooser > button, .mini) { background: rgb(24 24 27 / .84); } /* over the bare page, until there is a room */
+#root:first-child .home:not([data-there]) :is(.browse, .sleeve, .transport, .chip, .chooser > button, .mini) { background: rgb(24 24 27 / .84); } /* over the bare page, until there is a room. A picture of one stands before #root (lib/still.ts) */
 .lounge.home > header { opacity: 1; z-index: 3; } .lounge.home > header > * { pointer-events: auto; }
 .home > header > .mini { grid-column: 2; border-radius: 20px; } .home .chip:disabled { opacity: .5; }
 .home :is(.browse, .sleeve, .transport, .chooser > button, .mini, .slip-key) {

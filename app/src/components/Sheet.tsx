@@ -8,7 +8,7 @@ import { useLive } from '~/lib/live';
 import type { Only } from '~/routes/search';
 import { canListen } from '~/lib/listen';
 import { link } from '~/lib/server';
-import { toast, useOthers, useUser } from '~/lib/use';
+import { toast, useOthers, useThere, useUser } from '~/lib/use';
 import { Dock } from './Dock';
 import { Glass, Left, Mic, Wordmark } from './icons';
 import { Me } from './Me';
@@ -32,6 +32,7 @@ export function Sheet({ children }: { children: ReactNode }) {
   const sheet = useRef<HTMLDialogElement>(null), page = useRef<HTMLElement>(null), router = useRouter(), navigate = useNavigate();
   const { path, was } = useRouterState({ select: (s) => ({ path: s.location.pathname, was: s.resolvedLocation?.pathname }), structuralSharing: true });
   const room = useHome(), open = !isShelf(path, room), start = path === '/'; // `start`: on this sheet that is one's own room
+  useThere('sheet', open);
 
   useLayoutEffect(() => {
     if (open) show(sheet.current!, start); else if (sheet.current!.open) sheet.current!.close();

@@ -1,6 +1,6 @@
 // The parts the store's pages are made of.
 import { Link, type LinkProps } from '@tanstack/react-router';
-import { memo, useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { From } from '~/lib/api';
 import { faceOf, idOf, type Sung } from '~/lib/collection';
 import { followServer, offlineOf, refreshDownloads, type Offline } from '~/lib/downloads';
@@ -28,15 +28,16 @@ const coverOf = (d: Disc, big: boolean) => (big && !(d.art && d.thumb && !isHere
 export function Picture({ className, name, src, now = false }: { className: string; name: string; src?: string | null; now?: boolean }) {
   return <span className={className} aria-hidden="true">{[...name.replace(/^the /i, '')][0]?.toUpperCase()}{src && <Arriving key={src} src={src} now={now} />}</span>;
 }
+const seen = new Set<string>(); // the pictures that came once: when a tile comes back near the window, its cover is there with it and doesn't fade in anew
 export function Arriving({ src: address, now }: { src: string; now: boolean }) {
-  const src = useSource(address), [state, setState] = useState<'coming' | 'here' | 'gone'>('coming');
+  const src = useSource(address), again = useRef(seen.has(address)).current, [state, setState] = useState<'coming' | 'here' | 'gone'>(again ? 'here' : 'coming');
   const look = useCallback((img: HTMLImageElement) => {
     if (src && !img.hasAttribute('src')) img.src = src; // React does all this twice while developing
     if (img.complete && img.naturalWidth) setState('here'); // it may have come before the scripts
     // One that was never scrolled to goes on waiting for that, and in Chromium the whole page it was on stays in memory with it.
     return () => { if (!img.complete) img.removeAttribute('src'); };
   }, [src]);
-  return state === 'gone' || !src ? null : <img ref={look} src={src} alt="" decoding="async" loading={now ? 'eager' : 'lazy'} className={state === 'here' ? 'here' : undefined} onLoad={() => setState('here')} onError={() => setState('gone')} />;
+  return state === 'gone' || !src ? null : <img ref={look} src={src} alt="" decoding="async" loading={now || again ? 'eager' : 'lazy'} className={state === 'here' ? 'here' : undefined} onLoad={() => { seen.add(address); setState('here'); }} onError={() => setState('gone')} />;
 }
 export const Jewel = ({ disc, big = false }: { disc: Disc; big?: boolean }) => <span className="case"><span className="cd" /><span className="shell">{disc.kind === 'Mix' ? <Burned disc={disc} big={big} /> : <Picture className="cover" name={disc.title} src={coverOf(disc, big)} now={big} />}</span></span>;
 
@@ -66,14 +67,12 @@ export const Tile = ({ disc, sub, own = false }: { disc: Disc; sub: Sub; own?: b
 interface Tiles { discs: Disc[]; sub: Sub; each?(d: Disc, i: number): ReactNode }
 /** `aside`: the button of each stands beside its name, and not over its cover. */
 export function Grid({ discs, sub, owned = false, aside = false, each }: Tiles & { owned?: boolean; aside?: boolean }) {
-  const { list, many, beside, tall, near } = useNear(discs.map(idOf));
+  const { list, many, beside, tall, near } = useNear(useMemo(() => discs.map(idOf), [discs]));
   useEffect(() => { if (owned) void refreshDownloads(); }, [owned]);
   const tile = (d: Disc, i: number) => { const Its = owned ? Own : Found, at = many ? { 'data-key': idOf(d), 'aria-posinset': i + 1, 'aria-setsize': discs.length } : {}; return each ? <li key={idOf(d)} {...at}>{each(d, i)}</li> : <Its key={idOf(d)} disc={d} sub={sub} {...at} />; };
   // Of hundreds only those near the window are there (lib/near.ts), and each row of the others is one line with their names. Until it is known how many stand in a row, a few will do.
-  const rows = Array.from({ length: many && beside ? Math.ceil(discs.length / beside) : 0 }, (_, r) => {
-    const from = r * beside, some = discs.slice(from, from + beside);
-    return near(r) ? some.map((d, i) => tile(d, from + i)) : <li key={from} className="afar" role="presentation">{some.map((d) => `${d.title}, ${line(sub(d))}`).join('. ')}</li>;
-  }).flat();
+  const names = useMemo(() => Array.from({ length: many && beside ? Math.ceil(discs.length / beside) : 0 }, (_, r) => <li key={r} className="afar" role="presentation">{discs.slice(r * beside, (r + 1) * beside).map((d) => `${d.title}, ${line(sub(d))}`).join('. ')}</li>), [discs, sub, many, beside]);
+  const rows = names.map((name, r) => near(r) ? discs.slice(r * beside, (r + 1) * beside).map((d, i) => tile(d, r * beside + i)) : name).flat();
   return <ul className={aside ? 'grid aside' : 'grid'} style={{ '--n': beside, '--tall': `${tall}px` } as React.CSSProperties} {...list}>{rows.length ? rows : (many ? discs.slice(0, 14) : discs).map(tile)}</ul>;
 }
 // One that may not be in the collection. `fresh`: it was put there just now, and until the pointer or the focus comes to it anew its button says that this worked, and not yet that it can go again.

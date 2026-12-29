@@ -5,7 +5,7 @@ import { findTyped, signOf } from '~/lib/letters';
 import { Live, useLive } from '~/lib/live';
 import { cd, tell } from '~/lib/player';
 import type { Album } from '~/lib/types';
-import { useCollection } from '~/lib/use';
+import { useCollection, useThere } from '~/lib/use';
 import './slider.css';
 
 const MANY = 20; // a shelf with fewer discs is at hand as it is
@@ -61,6 +61,7 @@ export function Slider({ front }: { front: Album }) {
 /** The letter, large, while the slider or the keys go past the discs. It listens to the keys as well. */
 export function Sign() {
   const own = useCollection(), { text, on } = useLive(sign);
+  useThere('sign', on);
   useEffect(() => {
     let typed = '', last = 0;
     // before the engine hears of it: a space in the middle of a name isn't meant for the music

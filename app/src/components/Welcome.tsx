@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { installHere, lookHere, startHere, type Here } from '~/lib/here';
 import { HERE, chosen, connectTo, forgetServer, greet, isApp, opensAlone, setLink } from '~/lib/server';
+import { useThere } from '~/lib/use';
 import { Left, Wordmark } from './icons';
 
 // `silent`: the address at which nothing answered
@@ -104,7 +105,7 @@ export function Welcome({ onReady }: { onReady(): void }) {
   );
 }
 
-const Card = ({ quiet = false, waits = false, children }: { quiet?: boolean; waits?: boolean; children: ReactNode }) => <main className="welcome" data-quiet={quiet || undefined} data-waits={waits || undefined}><p className="mark"><Wordmark /></p><div>{children}</div></main>;
+const Card = ({ quiet = false, waits = false, children }: { quiet?: boolean; waits?: boolean; children: ReactNode }) => { useThere('shown', !quiet && !waits); return <main className="welcome" data-quiet={quiet || undefined} data-waits={waits || undefined}><p className="mark"><Wordmark /></p><div>{children}</div></main>; };
 
 function Address({ back, found }: { back(): void; found(address: string): void }) {
   const [busy, setBusy] = useState(false), [trouble, setTrouble] = useState(''), [plain, setPlain] = useState<string | null>(null);

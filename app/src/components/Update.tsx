@@ -2,6 +2,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useLive } from '~/lib/live';
 import { fetchIt, lookNow, putAside, restartNow, slip, update } from '~/lib/update';
+import { useThere } from '~/lib/use';
 import { Job } from './discs';
 import { Right } from './icons';
 import { Row } from './settings';
@@ -13,6 +14,7 @@ const releaseOf = (page: string, version: string) => `${page}/tag/v${version}`;
 /** Small, and folded until somebody wants to know more. It is there while the shelf is, and never over what plays. */
 export function Slip() {
   const now = useLive(update), what = slip(now), [open, setOpen] = useState(false), box = useRef<HTMLDivElement>(null), key = useRef<HTMLButtonElement>(null), id = useId();
+  useThere('slip', !!what);
   useEffect(() => { if (!what) setOpen(false); }, [what]);
   useEffect(() => {
     if (!open) return;

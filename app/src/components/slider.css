@@ -25,4 +25,4 @@ body:not([data-view=browse]) .sign { opacity: 0; }
 }
 /* no room for a row of its own under the player. A swipe goes to the next disc as well as the arrows do */
 @media (max-aspect-ratio: 1/1) and (max-height: 800px) { .pick:has(.slide) { flex-wrap: nowrap; gap: 16px; width: min(100%, 340px); } .pick .slide { flex: 1; } .pick:has(.slide) .round { display: none; } }
-@media (min-aspect-ratio: 1/1) and (max-width: 940px), (min-aspect-ratio: 1/1) and (max-height: 470px) { .pick:has(.slide) { width: 24vw; gap: 0 2px; } .sign { --bar: 20px; top: calc(50% - var(--over) - 8px); } body:has(.sign[data-on]) .mini { opacity: 0; } }
+@media (min-aspect-ratio: 1/1) and (max-width: 940px), (min-aspect-ratio: 1/1) and (max-height: 470px) { .pick:has(.slide) { width: 24vw; gap: 0 2px; } .sign { --bar: 20px; top: calc(50% - var(--over) - 8px); } body[data-view][data-sign] .mini { opacity: 0; } }

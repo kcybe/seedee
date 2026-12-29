@@ -8,7 +8,7 @@ import { closeFeed, feed, fillFeed, heard, leaveQuietly, openFeed, pauseFeed, re
 import { useLive } from '~/lib/live';
 import { preferences } from '~/lib/preferences';
 import type { Sample } from '~/lib/types';
-import { say, useCollection, useDiscs, useMark } from '~/lib/use';
+import { say, useCollection, useDiscs, useThere } from '~/lib/use';
 
 export const Route = createFileRoute('/store_/feed')({
   loader: async ({ parentMatchPromise, location }) => {
@@ -20,7 +20,7 @@ export const Route = createFileRoute('/store_/feed')({
   pendingComponent: () => <section className="feed"><Title /><Waiting /></section>,
   component: online(Feed),
 });
-const Title = () => { useMark('feed'); return <title>Discover · Seedee</title>; };
+const Title = () => { useThere('feed'); return <title>Discover · Seedee</title>; };
 const Waiting = () => <article className="waiting" role="status" aria-label="Loading"><span className="sound"><span className="case"><span className="shell" /></span></span></article>;
 
 function Feed() {

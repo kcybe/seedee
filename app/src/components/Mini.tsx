@@ -5,7 +5,7 @@ import { dragWindow, setMini } from '~/lib/desktop';
 import { useLive } from '~/lib/live';
 import { cd, clock, glass, tell, type Key } from '~/lib/player';
 import { isApp } from '~/lib/server';
-import { toast, useSource } from '~/lib/use';
+import { toast, useSource, useThere } from '~/lib/use';
 import { SongHeart } from './discs';
 import './mini.css';
 import { RepeatKey, ShuffleKey } from './Modes';
@@ -28,6 +28,7 @@ function Small() {
   const box = useRef<HTMLDialogElement>(null), play = useRef<HTMLButtonElement>(null);
   const now = useLive(cd), { sleeve, loaded, song, track, elsewhere, playing, note, said: changed } = now, said = useLive(toast); // the store's line at the bottom can't be seen from here
   const a = loaded && sleeve, t = a ? song : null, of = a && (elsewhere ?? a); // the record of what plays, if it isn't the disc's own
+  useThere('small');
   // modal, so that neither the keyboard nor a screen reader finds the room behind it; closing gives the focus back
   useLayoutEffect(() => { const el = box.current!; el.showModal(); play.current!.focus(); return () => el.close(); }, []);
   const art = artOf(now);

@@ -18,7 +18,7 @@
   [data-playing] > .notes > svg { opacity: 0; }
   .notes > span { display: block; opacity: 0; transition: opacity .3s; } [data-playing] > .notes > span { opacity: 1; }
   .notes span svg { bottom: 1px; animation: drift 4.2s linear infinite paused; }
-  [data-view=browse]:not(:has(:is(.store, .mini-player)[open])) .mini[data-playing] .notes span svg { animation-play-state: running; } /* where nobody sees them they would only be work, as the room would */
+  [data-view=browse]:not([data-sheet], [data-small]) .mini[data-playing] .notes span svg { animation-play-state: running; } /* where nobody sees them they would only be work, as the room would */
   .notes span :nth-child(1) { width: 15px; left: -1px; } .notes span :nth-child(2) { width: 17px; left: 10px; animation-delay: -1.4s; } .notes span :nth-child(3) { width: 14px; left: 4px; animation-delay: -2.8s; }
 }
 @keyframes drift {

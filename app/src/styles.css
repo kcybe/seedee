@@ -35,7 +35,7 @@ body { color: var(--ink); user-select: none; -webkit-user-select: none; }
 #stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: 0; opacity: 0; transition: opacity 1.1s ease; }
 body:not([data-view=boot]) #stage { opacity: 1; }
 /* For who starts in their own room: a picture of it (lib/still.ts), and then the room on the canvas over that, which is behind the sheet as any room is (components/lounge.css). */
-#still { position: fixed; inset: 0; } #still img { position: absolute; object-fit: cover; } body:not([data-home]):has(#root > :not([data-quiet], [data-waits])) #still { display: none; }
+#still { position: fixed; inset: 0; } #still img { position: absolute; object-fit: cover; } [data-shown]:not([data-home]) #still { display: none; }
 #still ~ #root .welcome[data-waits] { visibility: hidden; }
 [data-home]:not([data-home=there]) #stage { opacity: 0 !important; transition: none; } [data-home=there] #stage { transition: opacity .35s; }
 [data-home] :is(.store, .bar) { background: transparent; transition: none; } [data-home] .bar { -webkit-backdrop-filter: none; backdrop-filter: none; } [data-home] .store { overflow: hidden; } [data-home] .store::backdrop { background: none; } [data-home] #root > :not(#stage, dialog) { opacity: 0 !important; transition: none !important; }
@@ -253,7 +253,7 @@ section + .finds { margin-top: clamp(32px, 4vw, 48px); padding-top: clamp(32px, 
 
 /* A row of discs that is far from the window, and an artist who is: only the names, in as much room as they will take. Should such a row be seen for a moment, it is one of empty cases. */
 .grid .afar { grid-column: 1 / -1; height: var(--tall); overflow: clip; color: transparent; --one: calc((100% + var(--gap)) / var(--n)); background: linear-gradient(90deg, #17181a 9%, #34363b 10%, #1b1c1f 11% calc(100% - var(--gap)), transparent 0) 0 0 / var(--one) calc(100% - 15px - 1.35 * (1rem + 14px)) repeat-x; }
-.face.afar::before { content: ''; display: block; aspect-ratio: 1; margin-bottom: 12px; border-radius: 50%; background: var(--blank); }
+.face.afar { flex: none; } .face.afar::before { content: ''; display: block; aspect-ratio: 1; margin-bottom: 12px; border-radius: 50%; background: var(--blank); }
 
 /* a jewel case, with the disc looking out when it is pointed at */
 .case { position: relative; display: block; aspect-ratio: 142 / 125; }
