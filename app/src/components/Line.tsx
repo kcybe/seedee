@@ -1,6 +1,7 @@
 // What comes next (lib/line.ts): the button beside a song or a disc that puts it in line, and the list beside the player:
 // what waits there, to be put in order and thinned out, the songs still to come on the disc, and those that were heard.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { idOf } from '~/lib/collection';
 import { canPlay } from '~/lib/keeping';
 import { kept, songHere } from '~/lib/kept.ts';
@@ -75,7 +76,8 @@ export function Line() {
     if (Math.abs(by) > 0.1) b.scrollTop += by;
     shown.current = disc; look();
   });
-  const focus = (id: string) => requestAnimationFrame(() => document.getElementById(id)?.focus());
+  // At once and not a frame later, or a second press right after the first would land on whatever has the keyboard until then.
+  const focus = (id: string) => { flushSync(() => {}); document.getElementById(id)?.focus(); };
   const away = (w: Pick<Waiting, 'album' | 'song'>) => !up && !(w.song ? songHere(w.album, w.song) : canPlay(w.album));
 
   // What had the keyboard is gone when its song begins. What comes after it in that list has it then.

@@ -143,6 +143,17 @@ suite('what comes next', (it) => [
     assert.deepEqual(await page.evaluate(async () => (await import('/src/lib/line.ts')).inLine()), []);
     assert.equal((await listed(a)).length, 3, 'and Ada’s is still there for them');
   }),
+  it('pressed again at once, a button in the list is still that of the same song, and what is taken out hands the keyboard on', async ({ s, on }) => {
+    const ada = await shelf(s, 30), a = await start(on, ada), { page } = a; await visit(a, 'Elsewhere'); await queue(a, 'Side 1', 'Play later', '.list'); await queue(a, 'Side 2', 'Play later', '.list'); await queue(a, 'Elsewhere', 'Play later'); await room(a); await tab(a).click();
+    await until(async () => (await listed(a)).length === 3);
+    // all of it within one task, so not even a frame goes by between two presses
+    const press = (name, times) => page.evaluate(([name, times]) => { const has = []; document.querySelector(`#queued [aria-label="${name}"]`).focus(); while (times--) { document.activeElement.click(); has.push(document.activeElement.ariaLabel ?? document.activeElement.textContent); } return has; }, [name, times]);
+    assert.deepEqual(await press('Move Elsewhere up', 2), Array(2).fill('Move Elsewhere up')); assert.deepEqual(await listed(a), ['Elsewhere', 'Side 1', 'Side 2']);
+    assert.deepEqual(await press('Move Elsewhere down', 1), ['Move Elsewhere down']); assert.deepEqual(await listed(a), ['Side 1', 'Elsewhere', 'Side 2']);
+    assert.deepEqual(await press('Take Side 1 out of the line', 3), ['Take Elsewhere out of the line', 'Take Side 2 out of the line', 'On this disc']); assert.deepEqual(await listed(a), []);
+    // and what is put back has it
+    assert.equal(await page.evaluate(() => { [...document.querySelectorAll('.note[data-on] button')].find((b) => b.textContent === 'Undo').click(); return document.activeElement.ariaLabel; }), 'Take Side 2 out of the line'); assert.deepEqual(await listed(a), ['Side 2']);
+  }),
   it('back from a song in the line is where the disc was, and it is next again', async ({ s, on }) => {
     const ada = await shelf(s, 30), a = await start(on, ada), { page } = a;
     await visit(a, 'Elsewhere');
