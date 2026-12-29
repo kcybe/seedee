@@ -229,12 +229,18 @@ export class Stage {
     const { style } = this.renderer.domElement;
     if (this.art && !this.lent) {
       const { x, y, w, h } = this.#grid();
-      this.renderer.setPixelRatio(1); this.renderer.setSize(x, y, false); this.art.resize(x, y);
+      this.renderer.setPixelRatio(1); this.renderer.setSize(x, y, false); this.art.resize(x, y); this.sheet.drop(); // pixels are drawn on the canvas alone
       Object.assign(style, { width: `${w}px`, height: `${h}px`, imageRendering: 'pixelated' });
-    } else { this.renderer.setPixelRatio(this.lent || this.dpr); this.renderer.setSize(w, h, false); Object.assign(style, { width: '', height: '', imageRendering: '' }); }
+    } else { this.#fit(this.lent || this.dpr); Object.assign(style, { width: '', height: '', imageRendering: '' }); }
     this.camera.aspect = w / h;
     this.bg.uAspect.value = w / h;
-    this.stir();
+    this.blank = true; this.stir(); // that empties the canvas
+  }
+
+  // A card takes only so many dots across, and then a browser makes the canvas smaller by itself without a word. So it gets as many as there is room for. (None at all: the card has lost everything, and will say when it is back.)
+  #fit(ratio) {
+    const { renderer: r, w, h } = this, { canvas: c, drawingBufferWidth: x, drawingBufferHeight: y } = (r.setPixelRatio(ratio), r.setSize(w, h, false), r.getContext()), k = Math.min(x / c.width, y / c.height);
+    if (k > 0 && k < 1 && !blind()) { r.setPixelRatio(ratio * k); r.setSize(w, h, false); if (this.lent) this.lent = ratio * k; }
   }
 
   // Somebody else draws on the canvas for a while, with so many pixels for each of the page's, and never in large ones. With 0 it is the shelf's again.
@@ -266,7 +272,7 @@ export class Stage {
   frame(now = this.now) {
     const v = this.view, { uR } = this.bg, { sway } = this; this.now = now;
     const moved = this.moved(v.x, v.y, v.z, v.az, v.el, v.h, v.w, v.sx, v.sy, this.w, this.h, uR.value, this.gone.value, this.block), swayed = this.swayed(sway.x, sway.y, this.pulse);
-    if (!moved && !swayed) { if (this.late) { this.stir(); this.#place(); } return false; } // where it comes to rest it is always drawn
+    if (!moved && !swayed) { if (this.late && !this.due) { this.stir(); this.#place(); } return false; } // where it comes to rest it is always drawn
     this.late = true;
     if (moved || this.art || this.#strayed(this.#distance(v)) > FAR || Math.abs(this.pulse - this.bg.uPulse.value) > LOUDER || now - this.at >= SOON) { this.stir(); this.#place(); }
     return true;
@@ -303,7 +309,7 @@ export class Stage {
 
   // Where in the picture these are, in pixels from the lower left, as [x, y, w, h]. Null: anywhere. Each thing says how much room it takes, whatever it does there; and `lit`, together with the light it throws on the floor.
   #where(things, light = false) {
-    const { width: W, height: H } = this.sheet.fine, all = [W, H, 0, 0];
+    const { width: W, height: H } = this.sheet, all = [W, H, 0, 0];
     for (const { matrixWorld, userData: { lit, span, size } } of things) {
       const { min, max } = (light && lit) || (span ?? size ?? {}), on = [Infinity, Infinity, -Infinity, -Infinity]; if (!min) return null;
       for (const x of [min.x, max.x]) for (const y of [min.y, max.y]) for (const z of [min.z, max.z]) {
@@ -315,9 +321,9 @@ export class Stage {
     }
     return all[2] ? [all[0], all[1], all[2] - all[0], all[3] - all[1]] : [0, 0, 0, 0];
   }
-  // Wall and floor are as smooth as they get, so all around where something stands they are put down plainly. Only there each edge is smoothed. A part is only that much of what stands there.
+  // A picture that isn't to stay is drawn all in one go. In one that is, only where something stands each edge is smoothed: wall and floor are as smooth as they get, so all around they are put down plainly. A part is only that much of what stands there.
   #paint(part) {
-    const { renderer: r, scene, camera: { layers }, sheet, sheet: { flat: { width: W, height: H } } } = this, { mask } = layers, bare = (1 << FLOOR) | (1 << WALL), on = part ?? this.#where(scene.children.filter((o) => o.visible && (o.isGroup || o === this.patch || (o.isMesh && o.layers.test(layers)))));
+    const { renderer: r, scene, camera: { layers }, sheet, sheet: { width: W, height: H } } = this, { mask } = layers, bare = (1 << FLOOR) | (1 << WALL), on = part ?? (sheet.by && this.#where(scene.children.filter((o) => o.visible && (o.isGroup || o === this.patch || (o.isMesh && o.layers.test(layers))))));
     const draw = (fine, at) => { if (at && !(at[2] > 0 && at[3] > 0)) return; sheet.draw(fine, at); r.clear(); r.render(scene, this.camera); };
     const beside = part ? scene.children.filter((o) => o.isGroup && o.visible && !meets(this.#where([o]), part)) : []; for (const o of beside) o.visible = false;
     try {
@@ -330,7 +336,7 @@ export class Stage {
   render() {
     const turned = [...this.turned]; this.turned.clear();
     if (!this.due && !this.airs && !turned.length && !this.behind) return false;
-    const all = this.due || this.airs || !turned.length || !!this.art || !!this.was || this.now - this.at >= SOON || !(blind() || this.sheet.ready(this));
+    const all = this.due || this.airs || !turned.length || !!this.art || !!this.was || this.now - this.at >= SOON || !(blind() || this.sheet.holds(this));
     if (!all) { this.behind = true; for (const o of turned) o.updateMatrixWorld(); if (!blind()) { this.#paint(this.#where(turned, true)); this.sheet.show(); } return true; }
     const due = this.due || this.late || this.behind || !!turned.length; // what the floor shows sways too
     if (this.late) this.#place();
@@ -347,7 +353,7 @@ export class Stage {
     roomTint.value.copy(air.value).multiplyScalar(0.92 / Math.max(peak, 0.35)).lerp(WHITE, 0.12);
     this.room.refresh?.(!!this.art);
     if (this.art) { this.art.render(); if (this.was) r.render(this.oldScene, this.bgCam); return true; }
-    this.#reflect(); this.sheet.ready(this);
+    this.#reflect(); this.sheet.open(this);
     if (r.shadowMap.needsUpdate) this.#cast();
     if (due) this.mirror();
     this.#paint(null);

@@ -215,7 +215,7 @@ Choose how the room looks in the settings, or change a look until it's yours: th
 
 ## At rest
 
-The view moves gently to and fro beside the player while the music plays. When you pause it comes to rest where it is, and then nothing is drawn at all until something moves again. While a disc turns, only the disc and the display are drawn sixty times a second, and the rest about twenty times. If the window stays open but you're busy with another one, it's half of that after ten seconds. A window that nobody can see draws nothing.
+The view moves gently to and fro beside the player while the music plays. When you pause it comes to rest where it is, and then nothing is drawn at all until something moves again. While a disc turns, only the disc and the display are drawn sixty times a second, and the rest twenty to thirty times. If the window stays open but you're busy with another one, it's half of that after ten seconds. A window that nobody can see draws nothing.
 
 ## Pixels
 

@@ -448,7 +448,7 @@ export class World {
   // Draws in that part of the picture and nowhere else, or in only a part of that.
   within(view, job, { part = view, fine = true } = {}) { const k = this.renderer.getPixelRatio(), on = ({ x, y, w, h }) => [x, this.H - y - h, w, h].map((v) => Math.round(v * k)); this.sheet.draw(fine, on(part), on(view)); try { job(); } finally { this.renderer.setRenderTarget(null); } }
   // The four corners of the frame, in the colour of the page.
-  corners(at) {
+  corners(at, fine = false) {
     const { w, h, round } = at;
     if (!round) return; let c = this.nooks;
     if (!c) {
@@ -457,7 +457,7 @@ export class World {
       c = this.nooks = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, uniforms: { by: { value: new THREE.Vector2() }, px: { value: 1 }, ink: { value: new THREE.Color() } },
         vertexShader: 'uniform vec2 by; varying vec2 u; void main() { u = 1.0 - uv; gl_Position = vec4(position.xy * (1.0 - uv * by), 0.0, 1.0); }', fragmentShader: 'uniform float px; uniform vec3 ink; varying vec2 u; void main() { gl_FragColor = vec4(ink, clamp((length(u) - 1.0) * px + 0.5, 0.0, 1.0)); }' })); c.frustumCulled = false;
     }
-    const { by, px, ink } = c.material.uniforms; by.value.set(2 * round / w, 2 * round / h); px.value = round * this.renderer.getPixelRatio(); ink.value.copy(this.page).convertLinearToSRGB(); this.within(at, () => this.renderer.render(c, this.camera), { fine: false }); // they are smooth by themselves
+    const { by, px, ink } = c.material.uniforms; by.value.set(2 * round / w, 2 * round / h); px.value = round * this.renderer.getPixelRatio(); ink.value.copy(this.page).convertLinearToSRGB(); this.within(at, () => this.renderer.render(c, this.camera), { fine }); // they are smooth by themselves
   }
   // The two walls that are left are the one at the back and the one the shelf stands at.
   get side() { return shelfOf(this.doc).side === 'right' ? -1 : 1; }
@@ -563,10 +563,10 @@ export class World {
     if ((this.shadeNear || this.nearDue) && c > 0.02) { this.near.shadow.needsUpdate = true; this.shadeNear = this.nearDue = false; }
     if (shell.S.shine && c < 0.6) this.mirror.draw();
     if (this.lived !== shell.time.value) { this.lived = shell.time.value; shell.live(); }
-    const k = part || 1, at = part ? { x: 0, y: this.H - this.rect.h * k, w: this.rect.w * k, h: this.rect.h * k } : this.region; this.sheet.ready(this); r.setClearColor(this.page, 1); if (!part) { this.sheet.draw(false); r.clear(); }
+    const k = part || 1, at = part ? { x: 0, y: this.H - this.rect.h * k, w: this.rect.w * k, h: this.rect.h * k } : this.region; this.sheet.open(this, { stays: this.slow && this.open === 1, part: !!part }); r.setClearColor(this.page, 1); if (!part) { this.sheet.draw(true); r.clear(); }
     // Whatever is clear, such as the cases of the discs, is to be seen before the windows that somebody has put in, so there the outside comes first.
     const outside = () => { if (shell.pane.children.length) r.render(shell.pane, this.camera); };
-    this.within(at, () => { r.clear(); if (shell.theirs) { if (this.cube.hides) r.render(this.cube.shut, this.camera); outside(); } r.shadowMap.needsUpdate = true; /* of all lights, only those that are due are drawn */ r.render(s, this.camera); if (!shell.theirs) outside(); }); if (part) this.sheet.by = null; else this.corners(at); // what stays of a part is no room to draw into
+    this.within(at, () => { if (part) r.clear(); if (shell.theirs) { if (this.cube.hides) r.render(this.cube.shut, this.camera); outside(); } r.shadowMap.needsUpdate = true; /* of all lights, only those that are due are drawn */ r.render(s, this.camera); if (!shell.theirs) outside(); }); if (!part) this.corners(at, true);
     if (this.kept) this.kept.now = false; this.sheet.show();
     if (this.fades && !part) { if (this.fades.x === this.canvas.width && this.fades.y === this.canvas.height) paintInto(r, null, this.veil, true); else this.unfade(); }
     this.count = { shaded: due, calls: r.info.render.calls, triangles: r.info.render.triangles, ms: performance.now() - t0 }; this.drawn = (this.drawn ?? 0) + 1;
@@ -598,7 +598,7 @@ export class World {
     this.sung = (this.sung ?? 0) + 1; if (blind()) return;
     this.borrow(() => {
       const r = this.renderer, s = this.scene, { pane, theirs, alive } = this.shell, rains = alive === 'pane' && !this.calm;
-      if (rains) this.drawPane(false); else if (!this.sheet.ready(this)) { this.paint(false); s.matrixWorldAutoUpdate = true; return; }
+      if (rains) this.drawPane(false); else if (!this.sheet.holds(this)) { this.paint(false); s.matrixWorldAutoUpdate = true; return; }
       const { x, y, w, h } = this.playerAt(); if (w <= 0 || h <= 0) return; this.far(); s.updateMatrixWorld();
       const outside = () => { if (pane.children.length) r.render(pane, this.camera); };
       this.within(this.f, () => { r.setClearColor(this.page, 1); r.clear(); if (theirs) outside(); r.render(s, this.camera); if (!theirs) outside(); }, { part: { x, y, w, h } }); this.sheet.show();
@@ -634,7 +634,7 @@ export class World {
     const r = this.renderer, gl = r.getContext(), px = new Uint8Array(4), kinds = new Map(), { scene, camera, shell } = this, spot = { x: 0, y: this.H - 1, w: 1, h: 1 };
     for (const of of [scene, shell.pane]) of.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) { const kind = r.properties.get(m).currentProgram; if (kind && !kinds.has(kind)) kinds.set(kind, [of, o]); } });
     let since = performance.now(); const turn = async () => { if (performance.now() - since < SLICE) return true; const on = await rest(); since = performance.now(); return on; };
-    this.see(true); this.sheet.ready(this); this.sheet.by = null; // there is no picture on it yet
+    this.see(true); this.sheet.open(this, { part: true });
     for (const [of, one] of kinds.values()) {
       const jobs = [() => this.within(spot, () => r.render(of, camera))]; if (of === scene && shell.S.shine) jobs.push(() => this.mirror.draw());
       for (const job of jobs) {

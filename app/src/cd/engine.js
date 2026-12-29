@@ -1057,8 +1057,8 @@ export async function start(canvas, collection, ask) {
   let dozes = 0, woke = false, touched = performance.now(), rested = 0;
   function beat(now) {
     if (woke) { woke = false; last = now - 16; }
-    nap = deck.playing && !S.busy && !document.hasFocus() && now - touched > ALONE_MS ? HALF_MS : 0; if (now - last < nap) return;
-    tick(now); if (stage.art && !tenant) return;
+    nap = deck.playing && !S.busy && !document.hasFocus() && now - touched > ALONE_MS ? HALF_MS : 0; if (now - last < nap && !stage.blank) return;
+    stage.blank = false; tick(now); if (stage.art && !tenant) return;
     const quiet = idle > 0 && !deck.playing && !S.busy && S.held === null && !drag.on && !waiting.length && !wanted.size && gsap.globalTimeline.getChildren(false).every((t) => t.paused() || t.totalProgress() === 1); if (!quiet) rested = now;
     if (nothingDrawn || now - rested < 1000) return;
     stage.renderer.setAnimationLoop(null); dozes = setTimeout(up, DOZE);
@@ -1125,7 +1125,7 @@ export async function start(canvas, collection, ask) {
       explain();
       if (stage.render()) idle = 0; else idle++;
     } else if (tenant) { if (!asleep() && tenant(now, gone) === false) idle++; else idle = 0; }
-    else for (const [to, one] of wanted) if (one.ready) { wanted.delete(to); photograph(to, one); break; }
+    else { idle = turns ? 0 : idle + 1; for (const [to, one] of wanted) if (one.ready) { wanted.delete(to); photograph(to, one); break; } }
     fit(hidden); words();
     if (!nothingDrawn && !pixels.now.own && pixels.now.step < STEPS.at(-1) && pace.tooSlow(now, !hidden, idle < 10, nap)) relieve();
     if (stage.art) nap = turns ? MOVES : TURNS;
