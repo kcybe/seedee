@@ -83,11 +83,18 @@ function Find() {
   const asked = useRouterState({ select: (s) => (s.location.pathname === '/search' ? String((s.location.search as { q?: string }).q ?? '') : '') });
   const [text, setText] = useState(asked), timer = useRef<ReturnType<typeof setTimeout>>(undefined), field = useRef<HTMLInputElement>(null);
   useEffect(() => { if (document.activeElement !== field.current || !asked) setText(asked); }, [asked]);
+  // Whoever goes elsewhere within the moment a search waits for more letters isn't fetched back by it, nor is a result opened later that Enter was pressed for.
+  const own = useRef(false); // it is the field itself that navigates
+  useEffect(() => router.history.subscribe(({ location: { pathname, search } }) => {
+    if (own.current) return;
+    clearTimeout(timer.current); seeking.set({ enter: '' }); setText(pathname === '/search' ? String(router.options.parseSearch!(search).q ?? '') : '');
+  }), [router]);
   const go = (q: string) => {
-    clearTimeout(timer.current);
+    clearTimeout(timer.current); own.current = true;
     const { pathname, state } = router.history.location, on = pathname === '/search', { find } = state; // the page there was only opened for this, so a search takes its place
     if (q) navigate({ to: '/search', search: (s: { only?: Only }) => ({ q, ...(on && s.only && { only: s.only }) }), state: { find }, replace: on || find }); // one entry in the history for a search, not one for every letter
     else if (on) navigate({ to: '/store', state: { find }, replace: true });
+    own.current = false; // the address is changed by now, and only the page is still to come
   };
   return (
     <form className="find" id="find-form" role="search" onSubmit={(e) => {

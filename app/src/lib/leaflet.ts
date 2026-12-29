@@ -9,7 +9,7 @@ export const LEAFLET: Place[] = [
     { keys: ['/', 'Ctrl/⌘ K'], does: 'Search' },
     { keys: ['?', 'Ctrl/⌘ /'], does: 'All the keys' },
     { keys: ['Ctrl/⌘ Z'], does: 'Undo, while it’s offered' },
-    { keys: ['Shift F10', 'Menu'], does: 'What can be done with a disc or a song' },
+    { keys: ['Shift F10', 'Menu'], does: 'Menu of a disc or a song' },
     { keys: ['Esc'], does: 'One step back' },
   ] },
   { where: 'At the player and on pages', note: 'Not in Discover.', facts: [

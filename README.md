@@ -126,7 +126,7 @@ Drag, scroll or click a case with a mouse or a finger, and use the buttons on sc
 
 | Where | Keys |
 |---|---|
-| Nearly everywhere | `Space` play or pause<br>`/` or `Ctrl/⌘ K` search<br>`?` or `Ctrl/⌘ /` all the keys<br>`Ctrl/⌘ Z` undo, while it’s offered<br>`Shift F10` or `Menu` what can be done with a disc or a song<br>`Esc` one step back |
+| Nearly everywhere | `Space` play or pause<br>`/` or `Ctrl/⌘ K` search<br>`?` or `Ctrl/⌘ /` all the keys<br>`Ctrl/⌘ Z` undo, while it’s offered<br>`Shift F10` or `Menu` menu of a disc or a song<br>`Esc` one step back |
 | At the player and on pages | `Shift ← →` 10 seconds back or ahead<br>`M` mute<br>`L` heart the song<br>`S` shuffle<br>`R` repeat<br>*Not in Discover.* |
 | At the player | `← →` track before or after<br>`↑ ↓` volume<br>*The volume also on a page that doesn’t scroll.* |
 | On the shelf | `← →` disc by disc<br>`Enter` play the one in front<br>`A – Z` jump to a letter, or a name |

@@ -65,6 +65,22 @@ suite('finding', (it) => [
     await page.fill('#find', 'kid a'); await keyboard.press('Enter'); await a.closed(); await a.front('Kid A');
     await type(a, 'nobody'); await keyboard.press('Enter'); await until(() => go.nobody); go.nobody(); await page.getByText('Nothing for “nobody”').waitFor(); assert.equal(await on(a), 'find');
   }),
+  it('a search that is still to come is taken back by whoever goes elsewhere, and so is Enter', async ({ s, on: open }) => {
+    const a = await open({ as: await s.member('Ada') }), { page } = a, { keyboard } = page, go = {}, text = () => page.inputValue('#find'), still = async (at) => { await page.waitForTimeout(400); await a.at(at); };
+    await page.route('**/api/store/search?*', async (r) => { const q = new URL(r.request().url()).searchParams.get('q'); if (q === 'slow') await new Promise((ok) => { go[q] = ok; }); return r.fulfill({ json: { artists: [], discs: [{ id: 'MPREb_okcomp', title: `For ${q}`, artist: 'Radiohead' }] } }); });
+    // In one go, so that it is within the moment however slow this computer is: a letter, and then away.
+    const leave = (q, how) => page.evaluate(([q, how]) => { const el = document.querySelector('#find'); el.focus(); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, q); el.dispatchEvent(new Event('input', { bubbles: true })); if (how === 'back') history.back(); else if (how.startsWith('/')) { history.pushState({}, '', how); dispatchEvent(new PopStateEvent('popstate')); } else document.querySelector(how).click(); }, [q, how]);
+    await keyboard.press('/'); await a.at('/store'); await leave('kid', '.tabs a[href="/collection"]'); await still('/collection'); assert.equal(await text(), '');
+    await leave('kid', '/settings'); await still('/settings'); assert.equal(await text(), '');
+    await type(a, 'first'); await page.locator('.tile', { hasText: 'For first' }).waitFor(); await leave('first of all', '.finds a[href="/album/MPREb_okcomp"], #page a[href="/album/MPREb_okcomp"]'); await still('/album/MPREb_okcomp');
+    await page.goBack(); await a.at('/search?q=first'); assert.equal(await text(), 'first'); await page.locator('.tile', { hasText: 'For first' }).waitFor(); await leave('first of', 'back'); await page.waitForTimeout(400); assert.notEqual(new URL(page.url()).pathname, '/search');
+    // Enter waits for what was typed, and for nobody who has left meanwhile and comes to the same search again
+    await type(a, 'slow'); await keyboard.press('Enter'); await until(() => go.slow); await page.evaluate(() => { history.pushState({}, '', '/settings'); dispatchEvent(new PopStateEvent('popstate')); }); await still('/settings'); go.slow();
+    await page.goBack(); await a.at('/search?q=slow'); await page.locator('.tile', { hasText: 'For slow' }).waitFor(); await still('/search?q=slow');
+    // the field's own searches take nothing back: letters go on while the page of the one before is still coming, and Enter right after them is for all of them
+    await page.locator('#find').focus(); await page.fill('#find', ''); await a.at('/store'); await keyboard.type('okay then', { delay: 45 }); await a.at('/search?q=okay+then'); assert.equal(await text(), 'okay then');
+    await page.fill('#find', ''); await a.at('/store'); await keyboard.type('ending', { delay: 70 }); await keyboard.press('Enter'); await a.at('/album/MPREb_okcomp'); assert.equal((await kept(a))[0][0], 'ending');
+  }),
   it('a few letters leave the discs of a collection they fit', async (t) => {
     const a = await many(t), { page } = a, { keyboard } = page, field = page.getByRole('searchbox', { name: 'Filter your discs' }), titles = () => page.locator('.grid .tile strong').allTextContents();
     await field.fill('record 19'); await page.waitForFunction(() => document.querySelectorAll('.grid .tile').length < 20); const some = await titles(); assert.ok(some.length > 5 && some.every((t) => /record 19/.test(t)), `${some}`); assert.ok(await page.locator('.head p').first().textContent().then((t) => t.startsWith(`${some.length} of 200 discs`))); assert.equal(await page.locator('#page [role=status]').first().textContent(), `${some.length} discs`);
