@@ -9,7 +9,7 @@ import { Deck } from './audio.js';
 import { Song } from './song.js';
 import { keysOf, Order } from './order.js';
 import { fetchScans } from './scans.js';
-import { loadPicture, taken } from './pictures.js';
+import { fetchAhead, loadPicture, taken } from './pictures.js';
 import { Turns } from './turns.js';
 import { scansOf } from './rooms.js';
 import { letGo, surface } from './surfaces.js';
@@ -792,7 +792,7 @@ export async function start(canvas, collection, ask) {
     // a disc that stays in front gets its scans, one that is passing by doesn't
     const c = cases[S.focus];
     if (c && settled && !collection.visitors.includes(c.album)) localStorage.setItem(FRONT, idOf(c.album));
-    clearTimeout(rest); rest = setTimeout(() => { if (c && cases[S.focus] === c && !c.album.disc) wantScans(c); }, 500);
+    clearTimeout(rest); rest = setTimeout(() => { if (!c || cases[S.focus] !== c) return; if (!c.album.disc) wantScans(c); if (c.px === HALF && c.album.kind !== 'Mix') fetchAhead(coverOf(c.album)); }, 500); // and its whole cover is at hand for when it is taken off the shelf
     showShelf();
   }
 
@@ -893,6 +893,14 @@ export async function start(canvas, collection, ask) {
     if (inside() === album) renumber(before);
   });
   function seeOff(a) { if (cases[S.hero]?.album === a) S.hero = null; leaving = true; collection.leave(a); leaving = false; }
+  // The shelf comes for the first time. Somebody may leaf meanwhile, or take a disc, and then it comes when that is ejected.
+  async function rise(sight) {
+    const from = performance.now() + (calm ? 0 : 500), late = () => (from - performance.now()) / 1000;
+    for (let at = null; at !== S.focus;) { at = S.focus; await Promise.all(cases.slice(Math.max(0, at - sight), at + sight + 1).map((c) => c.covered)); }
+    if (S.part !== 1 || S.busy || S.loaded !== null) return;
+    openAt(S.focus);
+    if (calm) { S.part = 0; halt(); } else gsap.to(S, { part: 0, duration: 2.2, delay: Math.max(0, late()), ease: 'power3.out' });
+  }
   // The shelf again, at once, with nothing in the player.
   function empty() {
     heard = false; // it wasn't ejected, so where it was stays as it is
@@ -972,7 +980,7 @@ export async function start(canvas, collection, ask) {
   // ---------- pictures ----------
   const drawn = async (draw, a) => print(draw(a), () => drawn(draw, a));
   // `c` is the case it is for, and `here` says whether it still wants it. If it doesn't, there is none.
-  const texture = async (c, here, url, square, px = Infinity) => { const image = await loadPicture(url, square); try { return await turns.take(c, here, () => upload(stage.renderer, print(image, () => texture(c, here, url, square, px)), px)); } finally { image.data?.buffer.transfer?.(0); taken(); } }; // if it didn't get to the card, its memory is free at once all the same (case.js)
+  const texture = async (c, here, url, square, px = Infinity) => { const image = await loadPicture(url, square, px); try { return await turns.take(c, here, () => upload(stage.renderer, print(image, () => texture(c, here, url, square, px)), px), image.much); } finally { image.data?.buffer.transfer?.(0); taken(image); } }; // if it didn't get to the card, its memory is free at once all the same (case.js)
   const turns = new Turns(stage.renderer.getContext(), (c) => { const i = cases.indexOf(c); return Math.min(Math.abs(i - S.focus), Math.abs(i - S.cursor)); });
   // Covers are fetched for the cases near the front, and let go again away from it, so a big collection
   // costs no more memory than a small one. On the shelf a cover is as big as the screen can show; the one
@@ -997,10 +1005,9 @@ export async function start(canvas, collection, ask) {
   function dress() {
     shade();
     if (cases[S.focus]) prepare(cases[S.focus]);
+    for (let d = 1; d <= NEAR; d++) for (const c of [cases[S.focus - d], cases[S.focus + d]]) if (c) cover(c); // the nearest first
     cases.forEach((c, i) => {
-      const d = Math.abs(i - S.focus);
-      if (d <= NEAR) cover(c);
-      else if (d > FAR && Math.abs(i - S.cursor) > FAR && !S.busy && i !== S.loaded && i !== S.hero && ![...S.stand?.values() ?? []].includes(c)) c.strip();
+      if (Math.abs(i - S.focus) > FAR && Math.abs(i - S.cursor) > FAR && !S.busy && i !== S.loaded && i !== S.hero && ![...S.stand?.values() ?? []].includes(c)) c.strip();
     });
   }
   canvas.addEventListener('webglcontextrestored', () => { arrived(); stage.look = null; wear(worn.now.look, worn.now.record); settling = 4; void turns.renew(cases.flatMap((c) => c.renew())); guess(); });
@@ -1103,14 +1110,12 @@ export async function start(canvas, collection, ask) {
   await document.fonts.load('600 34px "Instrument Sans Variable"').catch(() => {});
   cases.push(...catalog.map((a) => new Case(a, stir))); stood = [...catalog];
   openAt(S.cursor = S.aim = S.focus = remembered());
-  resize(); if (!home()) await Promise.all(cases.map((c) => c.covered)); // in a room nobody sees these
-  idleText(); showShelf();
-  // open on the player, then rise to the shelf
-  if (!calm && !home()) {
-    Object.assign(stage.view, { ...shots.load(), y: 0.25, h: 1.25, w: 1.6, az: 26, el: 20 });
-    S.part = 1;
-    gsap.to(S, { part: 0, duration: 2.2, delay: 0.5, ease: 'power3.out' });
-    shoot('browse', 2.6);
+  resize(); idleText(); showShelf();
+  // Open on the player, then rise to the shelf. That stays off to the sides until all of it that will be seen has its covers on, however long that takes. In a room nobody sees it.
+  if (!home()) {
+    stage.frame(); void rise(inSight()); // as it is seen from where the camera is going
+    S.part = 1; halt();
+    if (!calm) { Object.assign(stage.view, { ...shots.load(), y: 0.25, h: 1.25, w: 1.6, az: 26, el: 20 }); shoot('browse', 2.6); }
   }
   loop(); turns.begin();
   setView(home() ? 'browse' : 'intro'); settled = true;

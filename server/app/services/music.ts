@@ -18,7 +18,7 @@ import { VIDEO_ID } from './ids.js'
 import { databaseNow, keeping } from './keeping.ts'
 import { bare, core, fold, keyFor, lead, words } from './names.js'
 import { NEUTRAL, roomColor } from './palette.js'
-import { keptPicture } from './pictures.ts'
+import { halfPicture, keptPicture } from './pictures.ts'
 import { remembered } from './remembered.ts'
 import { starter } from './starter.ts'
 import { dropSong, keepSong, keepSongs, knownSongs, readLoudness } from './store.js'
@@ -248,11 +248,12 @@ async function pictureIn(f: File, px: number) {
 }
 /** The picture inside one of the files of a record. It is kept by when the file last changed in any way, so another one is made
  * then, also after a program that puts the file's date back. */
-export async function ownCover(id: string) {
+export async function ownCover(id: string, half = false) {
   const f = byId.get(id)?.files.find((x) => x.cover)
   if (!f) throw fail(404, 'No picture')
   const { size, mtimeMs, ctimeMs } = await fs.stat(path.join(DIR, f.path))
-  return keptPicture(`own|${f.path}|${size} ${mtimeMs} ${ctimeMs}`, Infinity, async () => new Response(new Uint8Array(await pictureIn(f, 1200))))
+  const name = `own|${f.path}|${size} ${mtimeMs} ${ctimeMs}`, whole = () => keptPicture(name, Infinity, async () => new Response(new Uint8Array(await pictureIn(f, 1200))))
+  return half ? halfPicture(name, Infinity, whole) : whole()
 }
 
 // ---------- playing ----------

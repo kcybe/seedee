@@ -10,7 +10,7 @@ import { fail } from '#services/errors'
 import { FILE_ID, OWN_ID, VIDEO_ID } from '#services/ids'
 import { fileFor, loudnessFor, ownCover } from '#services/music'
 import { keyFor } from '#services/names'
-import { keptPicture, remotePicture, typeOf } from '#services/pictures'
+import { halfPicture, isWhole, keptPicture, remotePicture, typeOf } from '#services/pictures'
 import { readArt } from '#services/store'
 
 const MONTH = 'private, max-age=2592000, immutable'
@@ -19,11 +19,11 @@ const line = (v: unknown, max: number) => { const s = typeof v === 'string' ? v.
 const picture = ({ response }: HttpContext, body: Buffer) => response.header('content-type', typeOf(body)).header('cache-control', MONTH).send(body)
 
 export default class MediaController {
-  // A cover at the address in `u`. Only YouTube's own image hosts are asked.
+  // A cover at the address in `u`. Only YouTube's own image hosts are asked. With `half` it is as large as the shelf shows it, which a server from before this doesn't look at: the whole one does as well.
   async cover(ctx: HttpContext) {
-    const u = line(ctx.request.input('u'), 2000)
-    if (OWN_ID.test(u)) return picture(ctx, await ownCover(u))
-    return picture(ctx, await keptPicture(u, 30, () => remotePicture(u)))
+    const u = line(ctx.request.input('u'), 2000), half = 'half' in ctx.request.qs(), whole = () => keptPicture(u, 30, () => remotePicture(u))
+    if (OWN_ID.test(u)) return picture(ctx, await ownCover(u, half))
+    return picture(ctx, await (half && isWhole(u) ? halfPicture(u, 30, whole) : whole()))
   }
   // An artist's portrait, by `id` or by `name`.
   async face(ctx: HttpContext) {

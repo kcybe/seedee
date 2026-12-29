@@ -86,6 +86,8 @@ async function take(a: About) {
   owner = a.owner; about = a;
   stir();
 }
+/** Whether what is known here is theirs already. */
+export const isOwner = (place: string, user: User) => owner === whose(place, user);
 /** Who somebody is and what is on their shelf, to go by while the server is away. Anybody else's things from this server go. */
 export async function keepHome(place: string, user: User, key: string, home: string) {
   const mine = whose(place, user), was = await inside<About | undefined>('readonly', (s) => s.about.get(place));

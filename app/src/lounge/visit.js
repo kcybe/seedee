@@ -19,7 +19,7 @@ const idle = () => new Promise((ok) => (window.requestIdleCallback ? requestIdle
 const QUICK = 6.8;    // how hard the flight is pulled to where it goes: it is off at once, and there after about 1.5 seconds
 const FADE = 240;     // milliseconds, for who wants no movement, or has a computer that couldn't draw it
 const MOST = 12.5;    // milliseconds a picture of the room may take. With more, it gets fewer pixels.
-const WIDE = 256, FINE = 640; // of a cover on the wall, and of one that somebody holds
+const WIDE = 256, FINE = 600; // of a cover on the wall, and of one that somebody holds, which is drawn with 512
 const STILLS = 6;
 const LOWEST = 320, LOW = 200, FOLDS = 300; // pixels: a room isn't made lower than that for what one decorates with, nor than the second when most of that lies beside it. And in how many milliseconds it is.
 const calm = matchMedia('(prefers-reduced-motion: reduce)'), stills = new Map();
@@ -34,8 +34,8 @@ const NEARER = 'playing'; // when the eye rests by the player in the room somebo
 const covers = new Map(), asked = new Set(); // by address
 const addressOf = (d, fine) => (fine ? d.art ?? d.thumb : d.thumb ?? d.art) ?? (d.slug ? `/art/${d.slug}.jpg` : null);
 async function fetched(url, size) {
-  const { data, width, height } = await loadPicture(url, true); // from the bottom up
-  try { return await createImageBitmap(new ImageData(new Uint8ClampedArray(data.buffer, data.byteOffset, data.length), width, height), { imageOrientation: 'flipY', resizeWidth: Math.min(size, width), resizeHeight: Math.min(size, height), resizeQuality: 'high' }); } finally { taken(); }
+  const image = await loadPicture(url, true, size), { data, width, height } = image; // from the bottom up
+  try { return await createImageBitmap(new ImageData(new Uint8ClampedArray(data.buffer, data.byteOffset, data.length), width, height), { imageOrientation: 'flipY', resizeWidth: Math.min(size, width), resizeHeight: Math.min(size, height), resizeQuality: 'high' }); } finally { taken(image); }
 }
 
 export class Visit {
