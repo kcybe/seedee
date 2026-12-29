@@ -55,6 +55,7 @@ async function pictureOf(url, square, px) {
 // Ask for one a moment before there is something to put it on. Whoever does that sees to it that it is loaded right after, or says that none of them will be.
 const sooner = new Map();
 export function loadSoon(url, square, px) {
+  if (sooner.has(`${px} ${url}`)) return; // several discs can have the same cover, and each asks for its own once it is there
   if (apart && threads < THREADS) idle.push(hire()); // it takes as long as a cover until there is one
   const p = pictureOf(url, square, px); p.catch(go); sooner.set(`${px} ${url}`, p);
 }

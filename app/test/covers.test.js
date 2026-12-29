@@ -13,9 +13,16 @@ const asks = (how) => `{
     if (how.slow) await new Promise((ok) => setTimeout(ok, how.slow));
     return real(how.old ? url.replace('&half', '') : at, ...more);
   };
+  // Home, with as many discs more as twins says, which share the covers of two others, or with same all of them one; with stall it goes silent halfway.
+  { const ask = window.fetch; window.fetch = async (at, ...more) => {
+    const r = await ask(at, ...more); if (!String(at?.url ?? at).endsWith('/api/home') || !(how.twins || how.stall)) return r;
+    if (how.stall && !window.stalled) { window.stalled = true; return new Response(new ReadableStream({ start: (c) => c.enqueue(new TextEncoder().encode('{"user":')) }), { headers: { 'content-type': 'application/json' } }); }
+    const all = await r.json(), { added } = all.own ?? {}; if (added?.length) { const [a] = added; for (let i = 0; i < how.twins; i++) added.splice(1, 0, { ...a, id: a.id + i, art: i % 3 ? a.art : added.at(-1).art }); if (how.same) for (const b of added) b.art = a.art; }
+    return new Response(JSON.stringify(all), { headers: { 'content-type': 'application/json' } });
+  }; }
   // Every moment in which the shelf can be seen, and a cover on it can't.
   window.bare = []; window.stood = false;
-  const seen = () => { const c = window.__cd; if (c && c.S.part < 0.999) { window.stood = true; const n = c.cases.filter((k) => k.group?.parent && !k.prints.cover).length; if (n) window.bare.push(n); } requestAnimationFrame(seen); }; requestAnimationFrame(seen);
+  const seen = () => { const c = window.__cd; if (c && c.S.part < 0.999) { window.stood = true; const n = c.cases.filter((k, i) => k.group?.parent && !k.prints.cover && Math.abs(i - c.S.focus) <= c.inSight()).length; if (n) window.bare.push(n); } requestAnimationFrame(seen); }; requestAnimationFrame(seen);
 }`;
 const shelf = async (s) => { s.yt.large = true; const ada = await s.member('Ada'); for (const id of RECORDS) await collection(s, ada, id); return ada; };
 const covered = ({ page }) => page.waitForFunction(() => __cd.cases.length > 2 && __cd.cases.every((c) => c.prints.cover));
@@ -47,6 +54,17 @@ suite('covers', (it) => [
     await page.waitForFunction(() => __cd.S.hero !== null); assert.equal(await page.evaluate(() => stood), true); assert.deepEqual(await page.evaluate(() => bare), []);
     await page.waitForFunction(() => document.body.dataset.view === 'playing' && !__cd.S.busy);
   }),
+  ...[4, 12, 40].flatMap((twins) => [false, true].map((same) => it(`${twins} discs more ${same ? 'and all of them with one cover' : 'with the covers of two others'} are no reason for the shelf to stay away`, async ({ s, on }) => {
+    const a = await on({ as: await shelf(s), viewport: { width: 1700, height: 900 }, first: asks({ twins, same }) }), { page } = a;
+    await page.waitForFunction(() => __cd.S.part === 0); assert.ok(await page.evaluate(() => __cd.catalog.length) > twins); assert.deepEqual(await page.evaluate(() => bare), []);
+    const near = () => page.waitForFunction(() => __cd.cases.slice(Math.max(0, __cd.S.focus - 9), __cd.S.focus + 10).every((c) => c.prints.cover)); await near();
+    await page.evaluate(() => __cd.focus(__cd.cases.length - 1)); await near(); // there is still room for others
+    await page.evaluate(() => { __cd.load(__cd.S.focus); }); await page.waitForFunction(() => __cd.S.hero !== null || __cd.S.loaded !== null);
+  }))),
+  it('the whole cover of the disc in front is at hand soon after the app is opened, too', async ({ s, on }) => {
+    const { page } = await on({ as: await shelf(s), first: `localStorage.setItem('seedee.order', 'added'); ${asks()}` }), front = await page.evaluate(() => __cd.cases[__cd.S.focus].album.art);
+    assert.match(front, /w1200/); await page.waitForFunction((art) => asked.includes(new URL(art, location.href).href) || asked.includes(art), front);
+  }),
   it('they come where nothing can be decoded beside the page', async ({ s, on }) => {
     const first = `${asks()} window.Worker = class { constructor() { setTimeout(() => this.onerror?.(new Event('error')), 30); } postMessage() {} terminate() {} };`;
     await covered(await on({ as: await shelf(s), first }));
@@ -56,6 +74,9 @@ suite('covers', (it) => [
     const a = await on({ as: ada, first: asks() }); await covered(a); assert.equal(await times(a), 1); assert.equal(await a.page.evaluate(() => 'ahead' in window), false);
     const b = await on({ as: ada, first: `${asks()} { const f = window.fetch; let n = 0; window.fetch = (at, ...more) => (String(at).endsWith('/api/home') && !n++ ? (asked.push(String(at)), Promise.reject(new TypeError('gone'))) : f(at, ...more)); }` });
     await covered(b); assert.equal(await times(b), 2);
+    await a.page.waitForTimeout(1200); // by then it is written down here
+    const c = await on({ as: ada, context: a.context, first: `${asks({ stall: true })} { const f = window.setTimeout; window.setTimeout = (job, ms, ...a) => f(job, ms === 6000 ? 300 : ms, ...a); const g = window.fetch; let n = 0; window.fetch = (at, ...more) => (String(at).endsWith('/api/server') && n++ === 1 ? Promise.reject(new TypeError('gone')) : g(at, ...more)); }` });
+    await covered(c); assert.equal(await c.page.evaluate(() => stalled), true, 'nor is it waited for when it goes silent halfway');
     const nobody = await on({ first: asks() }); assert.equal(await times(nobody), 1);
   }),
 ]);

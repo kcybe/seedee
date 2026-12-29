@@ -786,6 +786,7 @@ export async function start(canvas, collection, ask) {
     else if (n === S.focus && n !== clad && since > 120) dress(clad = n);
   }
   let rest = 0, settled = false;
+  const whole = (c) => { if (c?.px === HALF && c.album.kind !== 'Mix') fetchAhead(coverOf(c.album)); }; // the whole cover of the disc in front is at hand for when it is taken off the shelf
   function focus(i) {
     S.focus = Math.max(0, Math.min(cases.length - 1, i)); S.held = null; clad = -1;
     drag.free = byHand = false;
@@ -793,7 +794,7 @@ export async function start(canvas, collection, ask) {
     // a disc that stays in front gets its scans, one that is passing by doesn't
     const c = cases[S.focus];
     if (c && settled && !collection.visitors.includes(c.album)) localStorage.setItem(FRONT, idOf(c.album));
-    clearTimeout(rest); rest = setTimeout(() => { if (!c || cases[S.focus] !== c) return; if (!c.album.disc) wantScans(c); if (c.px === HALF && c.album.kind !== 'Mix') fetchAhead(coverOf(c.album)); }, 500); // and its whole cover is at hand for when it is taken off the shelf
+    clearTimeout(rest); rest = setTimeout(() => { if (!c || cases[S.focus] !== c) return; if (!c.album.disc) wantScans(c); whole(c); }, 500);
     showShelf();
   }
 
@@ -900,6 +901,7 @@ export async function start(canvas, collection, ask) {
   async function rise(since) {
     const from = since + (calm ? 0 : 500), late = () => (from - performance.now()) / 1000;
     await clothed();
+    if (!rest) rest = setTimeout(() => whole(cases[S.focus]), 500); // nobody chose the first one, but it is the likeliest to be taken
     if (S.part !== 1 || S.busy || S.loaded !== null) return; // somebody took a disc, and then it comes with that, or when that is ejected
     awaited = 0; openAt(S.focus);
     if (calm) { S.part = 0; halt(); } else gsap.to(S, { part: 0, duration: 2.2, delay: Math.max(0, late()), ease: 'power3.out' });
