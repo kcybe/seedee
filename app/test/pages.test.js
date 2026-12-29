@@ -84,6 +84,24 @@ suite('many discs', (it) => [
     // and larger letters make every row taller, those of names as well
     await page.evaluate(() => { document.documentElement.style.fontSize = '24px'; }); await frame(); await frame(); const rows = await page.evaluate(() => { const g = document.querySelector('.grid'); return [g.querySelector('.afar').getBoundingClientRect().height, g.children[0].getBoundingClientRect().height]; }); assert.ok(Math.abs(rows[0] - rows[1]) < .1, `${rows}`); assert.ok(await page.evaluate(drawn));
   }),
+  it('another width or other letters leave the same disc in the window, and whoever goes back to what it was is where they were', async (t) => {
+    const { page } = await many(t), sheet = () => page.evaluate(() => document.querySelector('#store').scrollTop), settle = () => page.evaluate(async () => { for (let i = 0; i < 4; i++) await new Promise((ok) => requestAnimationFrame(() => setTimeout(ok))); });
+    const seen = () => page.evaluate(() => [...document.querySelectorAll('.grid li[aria-posinset]')].filter((l) => { const r = l.getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight; }).map((l) => +l.ariaPosInSet)); // where a row begins in the window
+    for (const from of [3000, 5210]) {
+      await page.setViewportSize({ width: 900, height: 600 }); await settle(); await page.evaluate((y) => { document.querySelector('#store').scrollTop = y; }, from); await settle(); const was = await sheet(), [disc] = await seen();
+      for (const [width, height] of [[700, 600], [390, 700], [1250, 600], [900, 600]]) { await page.setViewportSize({ width, height }); await settle(); assert.ok((await seen()).includes(disc), `${disc} at ${width} from ${from}, not ${await seen()}`); assert.ok(await page.evaluate(drawn)); }
+      assert.ok(Math.abs(await sheet() - was) <= 1, `${await sheet()}, not ${was}`);
+      for (const size of ['24px', '32px', '']) { await page.evaluate((size) => { document.documentElement.style.fontSize = size; }, size); await settle(); assert.ok((await seen()).includes(disc), `${disc} with ${size}, not ${await seen()}`); assert.ok(await page.evaluate(drawn)); }
+      assert.ok(Math.abs(await sheet() - was) <= 1, `${await sheet()}, not ${was}`); const tall = await page.evaluate(() => ['.afar', 'li:first-child'].map((q) => document.querySelector(`.grid ${q}`).getBoundingClientRect().height)); assert.ok(Math.abs(tall[0] - tall[1]) < .1, `${tall}`);
+      // and what is scrolled to in between counts
+      await page.setViewportSize({ width: 390, height: 700 }); await settle(); await page.evaluate(() => { document.querySelector('#store').scrollTop += 1500; }); await settle(); const [now] = await seen(); assert.ok(now > disc); await page.setViewportSize({ width: 900, height: 600 }); await settle(); assert.ok((await seen()).includes(now), `${now}, not ${await seen()}`);
+    }
+  }),
+  it('without the router’s name for a page of the history nothing is remembered, and nothing is given back', async (t) => {
+    const { page } = await many(t, { first: () => { const { get } = Object.getOwnPropertyDescriptor(History.prototype, 'state'), named = new WeakMap(); Object.defineProperty(History.prototype, 'state', { get() { const is = get.call(this); if (!is?.__TSR_key) return is; if (!named.has(is)) { const { __TSR_key: key, ...rest } = is; named.set(is, { ...rest, key }); } return named.get(is); } }); } });
+    await page.evaluate(() => { document.querySelector('#store').scrollTop = 2500; }); await page.locator('.grid li[aria-posinset="42"] .tile').click(); await page.locator('.album').waitFor();
+    await page.locator('.tabs').getByRole('link', { name: 'Collection' }).click(); await page.locator('.grid .afar').first().waitFor({ state: 'attached' }); await page.waitForTimeout(500); assert.equal(await page.evaluate(() => document.activeElement.id), 'page');
+  }),
   it('the keyboard goes through all discs one after the other, comes in at either end, and what has the focus stays there', async (t) => {
     const { page } = await many(t), { keyboard } = page, on = () => page.evaluate(() => +document.activeElement.closest('.grid li')?.ariaPosInSet || document.activeElement.className);
     await page.locator('.grid li[aria-posinset="1"] .tile').focus(); const went = [];
@@ -92,8 +110,14 @@ suite('many discs', (it) => [
     await keyboard.press('Shift+Tab'); assert.equal(await on(), 45);
     // scrolled away it keeps the focus, and Tab goes on from there
     await page.evaluate(() => { document.querySelector('#store').scrollTop = 0; }); await page.waitForTimeout(100); assert.equal(await on(), 45); await keyboard.press('Tab'); assert.equal(await on(), 46); await page.waitForFunction(() => { const r = document.activeElement.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }); await page.waitForFunction(drawn);
+    // also at the end of a row and at the start of one: the disc before and the one after it are in rows that are far away as well
+    const n = await page.evaluate(() => getComputedStyle(document.querySelector('.grid')).gridTemplateColumns.split(' ').length), far = () => page.evaluate(async () => { document.querySelector('#store').scrollTop = 6000; await new Promise((ok) => setTimeout(ok, 100)); });
+    for (const [from, key, to] of [[2 * n, 'Tab', 2 * n + 1], [2 * n + 1, 'Shift+Tab', 2 * n], [1, 'Tab', 2], [n, 'Tab', n + 1]]) {
+      await page.evaluate(() => { document.querySelector('#store').scrollTop = 0; }); const li = page.locator(`.grid li[aria-posinset="${from}"]`); await li.locator(key === 'Tab' ? '.dot' : '.tile').focus(); await far(); assert.equal(await on(), from); await keyboard.press(key); assert.equal(await on(), to, `${key} from ${from}`);
+    }
     // and the other way it comes in by the last one
     await page.evaluate(() => { const b = document.createElement('button'); b.id = 'after'; document.querySelector('#page').append(b); b.focus({ preventScroll: true }); }); await keyboard.press('Shift+Tab'); assert.equal(await on(), 200); await keyboard.press('Shift+Tab'); await keyboard.press('Shift+Tab'); assert.equal(await on(), 199); await page.waitForFunction(drawn);
+    const third = await page.locator('.faces a').nth(3).textContent(); await page.locator('.faces a').nth(2).focus(); await page.evaluate(async () => { document.querySelector('.faces').scrollLeft = 9000; await new Promise((ok) => setTimeout(ok, 100)); }); await keyboard.press('Tab'); assert.equal(await page.evaluate(() => document.activeElement.textContent), third); await keyboard.press('Shift+Tab'); await keyboard.press('Shift+Tab'); assert.equal(await page.evaluate(() => [...document.querySelectorAll('.faces li')].indexOf(document.activeElement.closest('li'))), 1);
     // the artists as well, of whom the last is far to the right
     const face = () => page.evaluate(() => document.activeElement.closest('.faces') && document.activeElement.textContent); await page.locator('.faces a').first().focus(); const one = await face(); await keyboard.press('Tab'); const two = await face(); assert.notEqual(one, two); await page.locator('.grid li[aria-posinset="1"] .tile').focus(); await keyboard.press('Shift+Tab'); assert.equal(await face(), await page.evaluate(() => document.querySelector('.faces').lastElementChild.textContent));
   }),

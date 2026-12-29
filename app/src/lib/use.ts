@@ -55,14 +55,21 @@ export const useThere = (what: string, on = true) => useLayoutEffect(() => {
   return () => { if (!--saying[what]!) delete dataset[what]; };
 }, [what, on]);
 
-// Where a picture comes from for as long as it is shown: this device if it is kept here, or else the server.
+// Where a picture comes from: this device if it is kept here, or else the server. What was read from this device stays at hand for a while after nobody shows it any more, as the tiles of a
+// long page come and go (near.ts), and each would show the letter under its cover while that is read again. Only what is still kept is taken from here, so what was dropped or is another account's isn't.
+const read = new Map<string, { src: string; free(): void; shown: number }>(), SPARE = 300; // the last ones nobody shows; they go with the page
+const clear = () => { let n = 0; for (const r of read.values()) n += +!r.shown; for (const [a, r] of read) { if (n <= SPARE) break; if (!r.shown) { read.delete(a); r.free(); n--; } } };
 export function useSource(address: string) {
-  const [src, setSrc] = useState(() => (isHere(address) ? undefined : address));
+  const [src, setSrc] = useState(() => (isHere(address) ? read.get(address)?.src : address));
   useEffect(() => {
     if (!isHere(address)) return setSrc(address);
-    let gone = false, free = () => {};
-    void source(address).then((s) => { if (gone) return s.free(); free = s.free; setSrc(s.src); });
-    return () => { gone = true; free(); };
+    let gone = false, mine: { src: string; free(): void; shown: number } | undefined, free = () => {};
+    const take = (r: NonNullable<typeof mine>) => { mine = r; r.shown++; setSrc(r.src); }, there = read.get(address);
+    if (there) take(there); else void source(address).then((s) => {
+      if (gone) return s.free(); const other = read.get(address);
+      if (other) { s.free(); take(other); } else if (s.src.startsWith('blob:')) { const r = { ...s, shown: 0 }; read.set(address, r); take(r); } else { free = s.free; setSrc(s.src); } // it isn't here after all
+    });
+    return () => { gone = true; free(); if (mine && !--mine.shown && read.get(address) === mine) { read.delete(address); read.set(address, mine); queueMicrotask(clear); } }; // the last of them now. Later, as the tile that comes may want what this one leaves
   }, [address]);
   return src;
 }

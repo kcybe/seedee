@@ -251,8 +251,8 @@ section + .finds { margin-top: clamp(32px, 4vw, 48px); padding-top: clamp(32px, 
 :is(.dot, .cta)[aria-busy] { animation: wait .6s ease-in-out infinite alternate; pointer-events: none; }
 @keyframes wait { to { opacity: .4; } }
 
-/* A row of discs that is far from the window, and an artist who is: only the names, in as much room as they will take. Should such a row be seen for a moment, it is one of empty cases. */
-.grid .afar { grid-column: 1 / -1; height: var(--tall); overflow: clip; color: transparent; --one: calc((100% + var(--gap)) / var(--n)); background: linear-gradient(90deg, #17181a 9%, #34363b 10%, #1b1c1f 11% calc(100% - var(--gap)), transparent 0) 0 0 / var(--one) calc(100% - 15px - 1.35 * (1rem + 14px)) repeat-x; }
+/* A row of discs that is far from the window, and an artist who is: only the names, in as much room as they will take. Should such a row be seen for a moment, it is one of cases whose covers are still coming. */
+.grid .afar { grid-column: 1 / -1; height: var(--tall); overflow: clip; color: transparent; --one: calc((100% + var(--gap)) / var(--n)); background: linear-gradient(90deg, #17181a 9%, #34363b 10%, var(--blank) 11% calc(100% - var(--gap)), transparent 0) 0 0 / var(--one) calc(100% - 15px - 1.35 * (1rem + 14px)) repeat-x; }
 .face.afar { flex: none; } .face.afar::before { content: ''; display: block; aspect-ratio: 1; margin-bottom: 12px; border-radius: 50%; background: var(--blank); }
 
 /* a jewel case, with the disc looking out when it is pointed at */
