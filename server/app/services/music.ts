@@ -161,7 +161,7 @@ async function look() {
   }))
   if (fresh.length) keepAll(fresh)
   if (changed) arrange()
-  repaint.forEach(paintLater)
+  for (const f of repaint) paintLater(f)
   looked = Date.now()
 }
 /** Look at the folder again, unless that was done in the last `age` milliseconds. */
@@ -212,7 +212,7 @@ const keepRooms = () => { if (painted.length) keepAll(painted) }
 app.terminating(keepRooms)
 function paint(f: File) {
   if (!painting.has(f)) painting.set(f, pictureIn(f, 24).then((b) => {
-    f.room = roomColor(new Uint8Array(b)); colours++
+    f.room = roomColor(new Uint8Array(b))
     if (painted.push(f) === 1) setTimeout(keepRooms, 500).unref() // a whole shelf is asked for at once, and nobody should wait for the disk
     return f.room
   }).catch(() => NEUTRAL))
@@ -220,14 +220,14 @@ function paint(f: File) {
 }
 // One after the other, so that covers and songs that somebody waits for come first.
 let behind: Promise<unknown> = Promise.resolve()
-function paintLater(f: File) { if (!queued.has(f)) { queued.add(f); behind = behind.then(() => paint(f)) } }
+function paintLater(f: File, was?: string) { if (!queued.has(f)) { queued.add(f); behind = behind.then(() => paint(f)).then((is) => { if (was && is !== was) colours++ }) } }
 async function roomOf(r: Own, told?: () => string | undefined) {
   const f = r.files.find((x) => x.cover)
   if (!f) return NEUTRAL
   if (f.room) return f.room
   const was = asBefore.has(f) ? told?.() : undefined
   if (!was) return paint(f)
-  paintLater(f)
+  paintLater(f, was)
   return was
 }
 // Most covers are no larger than what we make of them. Such a one is given as it is, which is quicker, and better than a copy of a copy.
