@@ -1037,6 +1037,7 @@ export async function start(canvas, collection, ask) {
 
   // ---------- loop ----------
   let tenant = null; // who draws on the canvas while a page covers the room (lend)
+  let swung = 0, goes = 0; // where the camera is on its way to and fro beside the player, and how fast it goes: with the music, and when that stops it comes to rest where it is
   let last = performance.now(), moved = gsap.globalTimeline.time(), slow = 0, settling = 4, breath = 0, tired = calm;
   // In pixels there are 15 pictures a second, or 30 while more goes on than a disc that turns. More would hardly look better, and cost a computer that
   // has to draw them by itself what it needs for other things: the whole window is put together again for each, which by now is most of the work. So between
@@ -1045,11 +1046,27 @@ export async function start(canvas, collection, ask) {
   let nap = 0, idle = 0, explained = false, loops = 0;
   const TURNS = 56, MOVES = 24;
   function loop() {
-    const mine = ++loops, { renderer } = stage, art = stage.art && !tenant; nap = 0;
-    renderer.setAnimationLoop(art ? null : tick);
+    const mine = ++loops, { renderer } = stage, art = stage.art && !tenant; nap = 0; clearTimeout(dozes); dozes = 0;
+    renderer.setAnimationLoop(art ? null : beat);
     const next = () => requestAnimationFrame((now) => { if (mine !== loops) return; if (now - last < nap) return next(); tick(now); setTimeout(next, Math.max(0, now + nap - performance.now())); });
     if (art) next();
   }
+  // Where nobody is at the window and the music plays on in it, every other picture of the screen will do. And where nothing at all has moved for a second, it is only looked at ten times a
+  // second whether anything does by now: asking a browser for each of its pictures keeps it busy, even if nothing comes of it. Whatever somebody does wakes it at once.
+  const ALONE_MS = 10_000, HALF_MS = 26, DOZE = 100;
+  let dozes = 0, woke = false, touched = performance.now(), rested = 0;
+  function beat(now) {
+    if (woke) { woke = false; last = now - 16; }
+    nap = deck.playing && !S.busy && !document.hasFocus() && now - touched > ALONE_MS ? HALF_MS : 0; if (now - last < nap) return;
+    tick(now); if (stage.art && !tenant) return;
+    const quiet = idle > 0 && !deck.playing && !S.busy && S.held === null && !drag.on && !waiting.length && !wanted.size && gsap.globalTimeline.getChildren(false).every((t) => t.paused() || t.totalProgress() === 1); if (!quiet) rested = now;
+    if (nothingDrawn || now - rested < 1000) return;
+    stage.renderer.setAnimationLoop(null); dozes = setTimeout(up, DOZE);
+  }
+  const up = () => { clearTimeout(dozes); dozes = 0; woke = true; stage.renderer.setAnimationLoop(beat); };
+  function wake() { rested = performance.now(); if (dozes) up(); }
+  stage.wake = wake; deck.addEventListener('state', wake);
+  for (const what of ['pointermove', 'pointerdown', 'wheel', 'keydown', 'touchstart', 'focus']) addEventListener(what, () => { touched = performance.now(); wake(); }, { capture: true, passive: true });
   // Drawing by itself, all the way to the last pixel, which is asked for.
   const pace = new Pace(() => { const gl = stage.renderer.getContext(), done = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); done(); const t = performance.now(); stage.stir(); stage.render(); done(); return performance.now() - t; }, maybeProcessor(stage.renderer.getContext()) ? HINTED : LONG);
   const nothingDrawn = import.meta.env.DEV && window.__noDraw; // in tests, where nothing can be too slow
@@ -1063,7 +1080,7 @@ export async function start(canvas, collection, ask) {
   // Said once, when there is somebody to see it.
   function explain() { if (explained || pixels.now.own || pixels.now.step < 2 || document.body.dataset.view === 'intro') return; explained = true; if (tell()) ask.pixels(); }
   function tick(now) {
-    const dt = Math.min(stage.art ? 0.08 : 0.05, (now - last) / 1000), hidden = covered(), left = away(); last = now;
+    const gone = (now - last) / 1000, dt = Math.min(stage.art ? 0.08 : 0.05, gone), hidden = covered(), left = away(); last = now;
     // critically damped spring: the shelf eases into a move as well as out of it.
     // It chases a point that travels at most 18 discs a second, so a long jump glides instead of strobing, and yet a hand that turns the wheel fast is followed.
     // On a long way, or at the hand on the slider, it is as fast as each disc can still be heard, and keeps closer to it.
@@ -1081,11 +1098,12 @@ export async function start(canvas, collection, ask) {
     stepAside(dt);
     if (byHand) swish(now);
     deck.analyse(dt);
-    if (player.update(dt, calm ? undefined : deck)) stir();
-    if (stage.art ? stage.art.tick(now, deck.place, deck.bands) : player.display.update(now, deck.place, deck.bands)) stir();
-    stage.bg.uPulse.value = calm || stage.art ? 0 : deck.level;
+    const stirs = player.update(dt, calm ? undefined : deck); if (stirs) stage.turn(stirs > 1 ? player.group : player.platter);
+    if (stage.art ? stage.art.tick(now, deck.place, deck.bands) : player.display.update(now, deck.place, deck.bands)) stage.turn(player.display.mesh);
+    stage.pulse = calm || stage.art ? 0 : deck.level;
     if (!calm) {
-      stage.sway.x = ease(stage.sway.x, (Math.abs(ptr.x) > 1 ? 0 : ptr.x * 3) + (shot === 'playing' && !stage.art ? Math.sin(now / 5200) * 2.4 : 0), 0.04, dt, 0.001);
+      swung += dt / 5.2 * (goes = ease(goes, Number(deck.playing), 0.03, dt, 0.002));
+      stage.sway.x = ease(stage.sway.x, (Math.abs(ptr.x) > 1 ? 0 : ptr.x * 3) + (shot === 'playing' && !stage.art ? Math.sin(swung) * 2.4 : 0), 0.04, dt, 0.001);
       stage.sway.y = ease(stage.sway.y, Math.abs(ptr.y) > 1 ? 0 : ptr.y * 1.4, 0.04, dt, 0.001);
     }
     // shadows only change while a case or a disc on its way is moving; the spinning disc does not count, nor the lid, which is clear, nor the camera. The renderer puts
@@ -1106,13 +1124,13 @@ export async function start(canvas, collection, ask) {
       if (stage.room.alive && !tired && now - breath > (stage.art ? 95 : 32)) { stage.breathe(Math.min(0.1, (now - breath) / 1000)); breath = now; }
       explain();
       if (stage.render()) idle = 0; else idle++;
-    } else if (tenant) { if (!asleep()) tenant(now); }
+    } else if (tenant) { if (!asleep() && tenant(now, gone) === false) idle++; else idle = 0; }
     else for (const [to, one] of wanted) if (one.ready) { wanted.delete(to); photograph(to, one); break; }
     fit(hidden); words();
     if (!nothingDrawn && !pixels.now.own && pixels.now.step < STEPS.at(-1) && pace.tooSlow(now, !hidden, idle < 10, nap)) relieve();
-    nap = !stage.art ? 0 : turns ? MOVES : TURNS;
+    if (stage.art) nap = turns ? MOVES : TURNS;
     // drop resolution before dropping frames
-    slow = dt > 0.026 ? slow + 1 : Math.max(0, slow - 0.5);
+    slow = dt > 0.026 + (stage.art ? 0 : nap / 1000) ? slow + 1 : Math.max(0, slow - 0.5);
     if (tenant) slow = 0; // it sees to that itself
     if (slow > 45) { if (stage.dpr > 1) { stage.dpr = Math.max(1, stage.dpr - 0.25); stage.resize(...size()); } else tired = true; slow = 0; } // a room that is alive holds still then
   }

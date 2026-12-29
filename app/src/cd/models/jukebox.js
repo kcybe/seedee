@@ -78,6 +78,6 @@ export default function jukebox(k) {
     if (runs && speed) { for (const b of balls) b.at = (b.at + dt * b.pace * Math.min(1, speed)) % 1; place(); }
     for (let i = 0; i < 64; i++) { const a = 1 - Math.abs(i / 63 * 2 - 1); colour.setHSL((0.955 + a * 0.225 + 0.035 * Math.sin(time * 0.5 + i * 0.1)) % 1, 1, 0.44 + 0.04 * a); strip.set([colour.r, colour.g, colour.b].map((v) => Math.round(255 * Math.max(0, v) ** (1 / 2.2))), i * 4); }
     map.needsUpdate = true; lit.emissiveIntensity = 0.12 + light * 0.5; ivory.emissiveIntensity = 0.03 + light * 0.22; red.emissiveIntensity = 0.05 + light * 0.4;
-    return false;
+    return runs && speed > 0;
   };
 }

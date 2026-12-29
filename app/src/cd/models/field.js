@@ -45,5 +45,5 @@ export default function field(k) {
   [['play', 0, 0, orange, 0xffffff], ['prev', 1, 0, pale], ['next', 2, 0, pale], ['eject', 0, 1, mid, 0xffffff], ['shuffle', 1, 1, mid, 0xffffff], ['repeat', 2, 1, mid, 0xffffff]].forEach(([n, i, j, made, colour = 0x1b1c1e]) => k.key(n, { at: [0.11 + i * 0.105, 0.279 - j * 0.092, Z], shape: 'block', w: 0.094, h: 0.082, corner: 0.01, high: 0.014, made, sign: { colour, size: 1.15 } }));
   // what is left of them in big pixels, where the keys are only their signs
   for (const [made, row, all] of [[orange, 0, [0]], [pale, 0, [1, 2]], [mid, 1, [0, 1, 2]]]) k.add(() => mergeGeometries(all.map((i) => new THREE.BoxGeometry(0.08, 0.068, 0.012).translate(0.11 + i * 0.105, 0.279 - row * 0.092, Z + 0.001))), made);
-  k.tick = (dt, { speed, bands }) => { if (bands.length) wheel.rotation.y -= dt * speed * 0.12; return false; };
+  k.tick = (dt, { speed, bands }) => { if (bands.length) wheel.rotation.y -= dt * speed * 0.12; return !!bands.length && speed > 0; };
 }

@@ -213,6 +213,10 @@ What can't be sent waits on the server, also across restarts, and is tried again
 
 Choose how the room looks in the settings, or change a look until it's yours: the colour of the room, which player stands in it and what that is made of, the letters on its display, and whether the pages are light or dark. Every look has a player of its own, and there are twenty-one to choose from. Another player comes in the material that suits it best, unless you chose one yourself. Looks you made before there was a choice keep the player they had. A link shares it with somebody else.
 
+## At rest
+
+The view moves gently to and fro beside the player while the music plays. When you pause it comes to rest where it is, and then nothing is drawn at all until something moves again. While a disc turns, only the disc and the display are drawn sixty times a second, and the rest about twenty times. If the window stays open but you're busy with another one, it's half of that after ten seconds. A window that nobody can see draws nothing.
+
 ## Pixels
 
 The room can be drawn as pixel art, with pixels in four sizes. *Pixels* is under the looks in the settings, and in the room itself for guests. The bigger they are, the less work it is. The menus and the text stay as sharp as they were, and so do the pictures of your looks.

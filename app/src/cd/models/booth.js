@@ -38,10 +38,10 @@ export default function booth(k) {
   k.knob({ at: [0.74, 0.168, 0.835], out: [0, 0, 1], r: 0.038, high: 0.022, made: k.paint(0x55585f, 'metal') });
   k.turned([[0.03, 0], [0.03, 0.005], [0.026, 0.008], [0.017, 0.008]], 'chrome', { at: [0.62, 0.168, 0.835], turn: [Math.PI / 2, 0, 0], round: 32 }); k.sheet({ at: [0.62, 0.168, 0.836], w: 0.036, corner: 0.018, made: 'black' });
 
-  k.tick = (dt, { light, bands }) => {
+  k.tick = (dt, { light, speed, bands }) => {
     const n = bands.length, { look, plate } = k.player; glass.color.set(plate); glow.color.set(look.display); glow.emissive.set(look.display);
     for (let i = 0; i < MARKS; i++) { const a = Math.abs(((i + 0.5) / MARKS + 0.25) % 1 * 2 - 1), v = n ? bands[Math.min(n - 1, Math.floor(a * n))] : 0.4, on = Math.min(1, 0.1 + light * (0.15 + v * 0.9)); for (let j = 0; j < FINE; j++) { const at = (i * FINE + j) * 4, much = j ? on : 0.02; data[at] = data[at + 1] = data[at + 2] = Math.round(255 * much ** 0.6); } }
     strip.needsUpdate = true; go.emissiveIntensity = 0.35 + light * 0.9; cue.emissiveIntensity = 0.7 - light * 0.35;
-    return false;
+    return n > 0 && speed > 0;
   };
 }

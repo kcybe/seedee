@@ -43,7 +43,7 @@ async function fetched(url, size) {
 export class Visit {
   // `engine` lends the canvas, `on` hears what happens: `tell` a few words about how things are (lib/lounge.ts). Of a slow device it says whether the shelf is there instead.
   constructor(engine, tell) {
-    this.engine = engine; this.tell = tell; this.frame = (now) => this.tick(now); this.open = this.v = this.goal = 0; this.el = null; this.last = 0; this.over = false; this.lean = { az: 0, el: 0, up: 0 }; this.to = { az: 0, el: 0 };
+    this.engine = engine; this.tell = tell; this.frame = (now, by) => this.tick(now, by); this.open = this.v = this.goal = 0; this.el = null; this.last = 0; this.over = false; this.lean = { az: 0, el: 0, up: 0 }; this.to = { az: 0, el: 0 };
     this.dpr = undefined; this.fresh = new Set(); this.landing = []; this.between = []; this.house = null; this.homely = false; this.pulled = 0; this.cover = { right: 0, below: 0, by: false }; this.low = { is: 0, from: 0, to: 0, t: 1, wide: 0, was: 0, less: 0 };
     this.stop = worn.follow(() => { this.dyed = true; }); // the page may have another colour now
     // The graphics card lost all there was. Whoever is there gets it anew, as it is by now, and goes on from where they are; on the shelf that can wait until the next visit.
@@ -70,7 +70,7 @@ export class Visit {
     if (first) { const el = stage.renderer.domElement; el.addEventListener('webglcontextlost', this.gone); el.addEventListener('webglcontextrestored', this.lost); }
     for (const [is, size] of [['sideboard'], ...room.things.map((t) => [t.is, t.size])]) { const by = SIZES[size ?? 'm']; if (!shaped(is, by)) { await rest(); if (other()) return false; shapeOf(is, by); } }
     await rest(); if (other()) return false; shapes(); await rest(); if (other()) return false;
-    const w = this.world = first ? new World(stage.renderer, { calm: calm.matches }) : this.world; this.stood = null; w.shows = () => this.engine.seen(); w.start = this.#begins(); if (first) { await rest(); if (other()) return false; }
+    const w = this.world = first ? new World(stage.renderer, { calm: calm.matches }) : this.world; this.stood = null; w.shows = () => this.engine.seen(); w.wake = () => stage.wake?.(); w.start = this.#begins(); if (first) { await rest(); if (other()) return false; }
     w.open = this.open; w.dpr = stage.lent; this.#measure(); w.show(room, ids); if (first && this.homely && this.open === 1) { this.#settle(); this.#said(); } /* the graphics card was lost, and the eye goes back to where it rests */ this.tell({ front: null });
     if (blind()) { this.ready = true; this.tell({ ready: true, trouble: false }); return true; }
     await rest(); if (other()) return false;
@@ -133,7 +133,7 @@ export class Visit {
   }
   #show(s) { const to = this.el.querySelector('canvas'); to.width = s.width; to.height = s.height; to.getContext('2d').drawImage(s, 0, 0); this.el.dataset.drawn = ''; }
   // A pointer is on it, at this place between -1 and 1 each way, or it has the focus.
-  touch(x, y) { this.over = true; this.#page().style.willChange = 'transform, opacity'; this.to.az = x * 7; this.to.el = -y * 3.5; }
+  touch(x, y) { this.over = true; this.stage?.wake?.(); this.#page().style.willChange = 'transform, opacity'; this.to.az = x * 7; this.to.el = -y * 3.5; }
   let() { this.over = false; this.to.az = this.to.el = 0; if (!this.flying) this.#page().style.willChange = ''; }
 
   // ---------- the way in and out ----------
@@ -174,17 +174,19 @@ export class Visit {
   #fold(dt) { const l = this.low; if (l.t >= 1) return; l.t = Math.min(1, l.t + dt * 1000 / FOLDS); const k = 1 - (1 - l.t) ** 3; l.is = l.from + (l.to - l.from) * k; l.wide = l.was + (l.less - l.was) * k; this.#frame(); }
 
   // Once for each picture of the screen, from the engine.
-  tick(now) {
-    const dt = Math.min(0.05, (now - this.last) / 1000), { world: w, stage } = this; if (this.flying) this.times?.push(now - this.last); this.last = now;
-    if (!w || !this.ready) return;
+  // Says whether anything goes on. `by`: the seconds since the last one that count, for after nothing did it isn't asked for some time.
+  tick(now, by = (now - this.last) / 1000) {
+    const dt = Math.min(0.05, by), { world: w, stage } = this; if (this.flying) this.times?.push(now - this.last); this.last = now;
+    if (!w || !this.ready) return true;
     this.#fold(dt); if (this.homely) this.#follow();
     if (stage.w !== w.W || stage.h !== w.H || this.dyed) { this.dyed = false; this.#measure(); if (this.open < 1) { if (this.flying) this.#cube(); else this.still(); } }
     if (this.flying) this.#fly(dt, now);
-    else if (this.open === 1) { this.#printed(); w.tick(now); this.#said(); }
+    else if (this.open === 1) { this.#printed(); if (now - w.last > by * 1000) w.last = now - by * 1000; w.tick(now); this.#said(); }
     else {
       if (this.fresh.size) { this.#printed(); if (!this.over) this.still(); }
       this.#sway(dt);
     }
+    return this.flying || this.low.t < 1 || !(this.open === 1 ? w.quiet : !this.over && Object.values(this.lean).every((v) => !v));
   }
   #fly(dt, now) {
     const { world: w } = this;

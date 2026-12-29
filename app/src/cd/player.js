@@ -4,7 +4,7 @@ import { DotDisplay } from './dots.js';
 import { FINISHES } from './finishes.js';
 import { BUILD } from './models/index.js';
 import { Kit, SUNK, TOP, signOf } from './models/kit.js';
-import { MIRRORED, unmirrored } from './stage.js';
+import { FLOOR, MIRRORED, unmirrored } from './stage.js';
 import { watch } from './watch.js';
 
 export { TOP };
@@ -34,9 +34,11 @@ export class Player {
     // light seam under the body
     this.seam = new THREE.Mesh(undefined, new THREE.MeshBasicMaterial({ color: 0x000000 })); this.seam.material.userData.pixel = { wider: true };
     this.glow = new THREE.Mesh(undefined, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, opacity: 0, blending: THREE.AdditiveBlending, toneMapped: false }));
-    this.glow.rotation.x = -Math.PI / 2; this.glow.position.y = 0.003; unmirrored(this.glow);
+    this.glow.rotation.x = -Math.PI / 2; this.glow.position.y = 0.003; unmirrored(this.glow); this.glow.layers.enable(FLOOR); // it lies on it
     g.add(core, this.seam, this.glow);
-    this.light = 0; this.speed = 0; this.shine = { value: 0 }; this.moved = watch();
+    this.light = 0; this.speed = 0; this.shine = { value: 0 }; this.moved = watch(); this.turned = watch();
+    p.userData.span = new THREE.Box3(new THREE.Vector3(-0.62, -0.06, -0.62), new THREE.Vector3(0.62, 0.06, 0.62)); // where a disc on it is, however it is turned
+    this.display.mesh.userData.span = new THREE.Box3(new THREE.Vector3(-0.32, -0.07, -0.02), new THREE.Vector3(0.32, 0.07, 0.02));
   }
   /** Where the disc lies, how high the deck is, what it stands on, and whether it has a lid at all. */
   get disc() { return this.kit.disc; }
@@ -71,12 +73,13 @@ export class Player {
     mesh.renderOrder = back ? 4.6 : 0;
     if (inside) { const o = inside(kit); this.group.add(o); extra.push(o); made.push(...all(o)); }
     for (const o of extra) o.traverse((m) => unmirrored(m));
+    kit.spans();
     this.undress = () => { for (const m of new Set([body, deck, keys, trim, back, ...made])) m?.dispose(); for (const o of extra) o.removeFromParent(); this.undress = null; };
   }
 
   press(name) { this.keys[name].userData.t = 1; }
 
-  // Says whether any of it moved. `heard`: how loud the music is, from 0 to 1, as a whole and in bands, for the models that have something that goes by it.
+  // Says how much of it moved: nothing (0), only what lies on the platter (1), or more (2). `heard`: how loud the music is, from 0 to 1, as a whole and in bands, for the models that have something that goes by it.
   update(dt, { level, bands } = SILENT) {
     const { kit, lid, speed, light } = this;
     kit.open(lid);
@@ -89,7 +92,8 @@ export class Player {
     this.glow.material.opacity = light * pool; this.shine.value = light;
     this.shades = kit.heavy && lid !== this.was; this.was = lid; // a lid that isn't clear takes its shadow along
     const more = kit.tick?.(dt, { lid, speed, light, level, bands });
-    return this.moved(lid, this.platter.rotation.y, light, down, this.playGlyph.visible) || !!more;
+    const turned = this.turned(this.platter.rotation.y); this.kit.reaches(lid);
+    return this.moved(lid, light, down, this.playGlyph.visible) || more ? 2 : Number(turned);
   }
 
   dispose() {

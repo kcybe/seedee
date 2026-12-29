@@ -59,5 +59,5 @@ export default function tripod(k) {
     return new THREE.ExtrudeGeometry(s, { depth: 0.008, curveSegments: few ? 8 : 32, bevelThickness: 0.003, bevelSize: 0.003, bevelSegments: 2 }).rotateX(-Math.PI / 2).translate(0, 0.0205, 0);
   }, 'chrome', { on: k.lid, at: [0, high, -back], shadow: true, moves: true });
   k.turned([[0.1, 0.029], [0.1, 0.041], [0.094, 0.047], [0, 0.047]], 'body', { on: k.lid, at: [0, high, -back], shadow: true });
-  k.tick = (dt, { speed }) => { ring.rotation.y -= speed * dt; }; // it lies on the disc, and goes round with it
+  k.tick = (dt, { speed }) => { ring.rotation.y -= speed * dt; return speed > 0; }; // it lies on the disc, and goes round with it
 }

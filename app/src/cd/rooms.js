@@ -262,8 +262,8 @@ export function buildRoom(renderer, name, shared, stir) {
   if (scan) { const s = uniforms.uMap = surface(scan, stir); made.push({ dispose: () => letGo(s) }); }
   if (room.leaves) { const rt = leaves(renderer); made.push(rt); uniforms.uMap = { value: rt.texture }; }
   const material = new THREE.ShaderMaterial({
-    uniforms, depthTest: false, depthWrite: false, toneMapped: false,
-    vertexShader: draw ? 'uniform mat4 uBack; varying vec2 u; varying vec3 vFar; void main() { u = uv; vec4 f = uBack * vec4(position.xy, 1.0, 1.0); vFar = f.xyz / f.w; gl_Position = vec4(position.xy, 0.0, 1.0); }' : 'varying vec2 u; void main(){ u = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    uniforms, depthWrite: false, toneMapped: false, // as far away as can be
+    vertexShader: draw ? 'uniform mat4 uBack; varying vec2 u; varying vec3 vFar; void main() { u = uv; vec4 f = uBack * vec4(position.xy, 1.0, 1.0); vFar = f.xyz / f.w; gl_Position = vec4(position.xy, 1.0, 1.0); }' : 'varying vec2 u; void main(){ u = uv; gl_Position = vec4(position.xy, 1.0, 1.0); }',
     fragmentShader: draw ? `${PLACE} ${draw} void main() { gl_FragColor = vec4(pow(max(room(), 0.0), vec3(1.0 / 2.2)) + (hash(gl_FragCoord.xy) - 0.5) / 160.0, 1.0); }` : /* glsl */`
         varying vec2 u; uniform vec3 uA, uB; uniform float uR, uAspect, uPulse; uniform vec2 uC;
         ${HASH}

@@ -290,6 +290,17 @@ export class Kit {
     group.parent = parent; group.position.copy(at); this.open(this.player.lid); this.heavy = inLid;
     size.min.x -= 0.01; size.max.x += 0.01; size.min.z -= 0.01; size.max.z += 0.01; size.min.y = 0; size.max.y = Math.max(size.max.y, this.disc + SUNK) + 0.05;
   }
+  // Where all there is to be seen of it can be, however it is dressed, and a little more for what moves by itself: while it is shut, and wherever the lid is. Only there edges are smoothed, and only that much
+  // is drawn anew for it, together with the light on the floor.
+  spans() {
+    const { group, player: { glow } } = this, { parent } = group, at = group.position.clone(), round = (steps) => {
+      const box = new THREE.Box3(); glow.removeFromParent(); for (let i = 0; i <= steps; i++) { this.open(i / (steps || 1)); group.updateMatrixWorld(true); box.expandByObject(group); }
+      group.add(glow); group.updateMatrixWorld(true); return { span: box.expandByScalar(0.06), lit: box.clone().expandByObject(glow) };
+    };
+    group.parent = null; group.position.set(0, 0, 0); this.span = [round(0), round(this.lidless ? 0 : 6)];
+    group.parent = parent; group.position.copy(at); this.open(this.player.lid); this.reaches(this.player.lid);
+  }
+  reaches(lid) { Object.assign(this.group.userData, this.span[lid ? 1 : 0]); }
   dispose() {
     const all = new Set(this.own); for (const m of Object.values(this.stock)) all.add(m);
     for (const p of this.parts) { p.removeFromParent(); p.traverse((o) => { if (o.isMesh) { all.add(o.geometry); o.userData.unmake?.(); } }); }

@@ -6,6 +6,7 @@ import { lamplit } from './lamps.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { surroundings } from '../cd/stage.js';
 import { Player } from '../cd/player.js';
+import { Sheet } from '../cd/sheet.js';
 import { air, lamp as lampTint, roomTint } from '../cd/materials.js';
 import { readLook } from '../lib/looks.ts';
 import { FLAT, letTilesGo, paintInto, paintTiles, target } from './tiles.js';
@@ -50,7 +51,7 @@ const isWindow = (q) => Array.isArray(q?.size) && Object.hasOwn(WINDOWS, q.is), 
 const glassOf = (windows) => JSON.stringify(windows, (k, v) => (k === 'tint' ? undefined : v)); // all but the paint
 
 function rendererOf(canvas) {
-  const r = new THREE.WebGLRenderer({ canvas, failIfMajorPerformanceCaveat: false, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true });
+  const r = new THREE.WebGLRenderer({ canvas, failIfMajorPerformanceCaveat: false, antialias: false, depth: false, powerPreference: 'high-performance', preserveDrawingBuffer: true });
   r.toneMapping = THREE.NeutralToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.VSMShadowMap; r.shadowMap.autoUpdate = false; r.autoClear = false;
   r.setOpaqueSort((a, b) => a.renderOrder - b.renderOrder || a.z - b.z || a.id - b.id); return r;
 }
@@ -62,7 +63,7 @@ function between(a, b, k, turn = k) { const h = a.h * (b.h / a.h) ** k, t = Math
 export class World {
   // `on` is the renderer of the app, or a canvas to make one for.
   constructor(on, { calm = false } = {}) {
-    const r = this.renderer = on.isWebGLRenderer ? on : rendererOf(on); this.own = r !== on; this.canvas = r.domElement;
+    const r = this.renderer = on.isWebGLRenderer ? on : rendererOf(on); this.own = r !== on; this.canvas = r.domElement; this.sheet = Sheet.of(r);
     this.calm = calm; this.dpr = Math.min(window.devicePixelRatio || 1, 2);
     this.open = 1; this.lean = { az: 0, el: 0, up: 0 }; this.rect = { x: 0, y: 0, w: 1, h: 1 }; this.page = new THREE.Color(1, 1, 1); this.f = { x: 0, y: 0, w: 1, h: 1, round: 0 }; this.W = this.H = 1;
     paintTiles(r); whenScanned(() => this.stir(true));
@@ -165,8 +166,7 @@ export class World {
   }
   // A window that was moved is where it is already, and then all of a wall is of another colour at once. So the picture in the old light goes away over the one in the new light, and as soon as the eye moves it is gone.
   fade() {
-    this.unfade(); if (this.calm || this.slow || blind() || this.open < 1) return; const { x, y } = this.renderer.getDrawingBufferSize(new THREE.Vector2()), map = new THREE.FramebufferTexture(x, y);
-    this.draw(); this.renderer.copyFramebufferToTexture(map); this.veil ??= new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, toneMapped: false, uniforms: { t: { value: null }, k: { value: 1 } }, vertexShader: FLAT, fragmentShader: 'varying vec2 u; uniform sampler2D t; uniform float k; void main() { gl_FragColor = vec4(texture2D(t, u).rgb, k); }' });
+    this.unfade(); if (this.calm || this.slow || blind() || this.open < 1) return; this.draw(); const map = this.sheet.copy(), { width: x, height: y } = this.canvas; this.veil ??= new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, toneMapped: false, uniforms: { t: { value: null }, k: { value: 1 } }, vertexShader: FLAT, fragmentShader: 'varying vec2 u; uniform sampler2D t; uniform float k; void main() { gl_FragColor = vec4(texture2D(t, u).rgb, k); }' });
     this.veil.uniforms.t.value = map; this.veil.uniforms.k.value = 1; this.fades = { map, x, y, since: 0 };
   }
   unfade() { const f = this.fades; if (!f) return; f.map.dispose(); this.fades = null; }
@@ -445,18 +445,19 @@ export class World {
     const { f, rect: q, open } = this; if (open === 1) return f; const t = smooth(0, 0.6, open), r = this.dpr, on = (v) => Math.round(v * r) / r, out = (a, b) => on(a + (b - a) * t);
     const x = out(Math.min(f.x, Math.max(0, q.x)), f.x), y = out(Math.max(f.y, this.under ?? 0), f.y); return { x, y, w: out(Math.max(f.x + f.w, Math.min(this.W, q.x + q.w)), f.x + f.w) - x, h: out(Math.max(f.y + f.h, Math.min(this.H, q.y + q.h)), f.y + f.h) - y, round: f.round };
   }
-  // Draws in that part of the canvas and nowhere else.
-  within({ x, y, w, h }, job) { const r = this.renderer; r.setViewport(x, this.H - y - h, w, h); r.setScissor(x, this.H - y - h, w, h); r.setScissorTest(true); try { job(); } finally { r.setScissorTest(false); r.setViewport(0, 0, this.W, this.H); } }
+  // Draws in that part of the picture and nowhere else, or in only a part of that.
+  within(view, job, { part = view, fine = true } = {}) { const k = this.renderer.getPixelRatio(), on = ({ x, y, w, h }) => [x, this.H - y - h, w, h].map((v) => Math.round(v * k)); this.sheet.draw(fine, on(part), on(view)); try { job(); } finally { this.renderer.setRenderTarget(null); } }
   // The four corners of the frame, in the colour of the page.
-  corners({ w, h, round }) {
+  corners(at) {
+    const { w, h, round } = at;
     if (!round) return; let c = this.nooks;
     if (!c) {
-      const at = [], in_ = []; for (const x of [-1, 1]) for (const y of [-1, 1]) for (const [u, v] of [[0, 0], [1, 0], [0, 1], [0, 1], [1, 0], [1, 1]]) { at.push(x, y, 0); in_.push(u, v); }
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(in_, 2));
+      const to = [], in_ = []; for (const x of [-1, 1]) for (const y of [-1, 1]) for (const [u, v] of [[0, 0], [1, 0], [0, 1], [0, 1], [1, 0], [1, 1]]) { to.push(x, y, 0); in_.push(u, v); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(to, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(in_, 2));
       c = this.nooks = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, uniforms: { by: { value: new THREE.Vector2() }, px: { value: 1 }, ink: { value: new THREE.Color() } },
         vertexShader: 'uniform vec2 by; varying vec2 u; void main() { u = 1.0 - uv; gl_Position = vec4(position.xy * (1.0 - uv * by), 0.0, 1.0); }', fragmentShader: 'uniform float px; uniform vec3 ink; varying vec2 u; void main() { gl_FragColor = vec4(ink, clamp((length(u) - 1.0) * px + 0.5, 0.0, 1.0)); }' })); c.frustumCulled = false;
     }
-    const { by, px, ink } = c.material.uniforms; by.value.set(2 * round / w, 2 * round / h); px.value = round * this.renderer.getPixelRatio(); ink.value.copy(this.page).convertLinearToSRGB(); this.renderer.render(c, this.camera);
+    const { by, px, ink } = c.material.uniforms; by.value.set(2 * round / w, 2 * round / h); px.value = round * this.renderer.getPixelRatio(); ink.value.copy(this.page).convertLinearToSRGB(); this.within(at, () => this.renderer.render(c, this.camera), { fine: false }); // they are smooth by themselves
   }
   // The two walls that are left are the one at the back and the one the shelf stands at.
   get side() { return shelfOf(this.doc).side === 'right' ? -1 : 1; }
@@ -536,6 +537,7 @@ export class World {
     }
     // Both keep the room as it is without what they draw, so where there is rain it is drawn anew for the disc.
     const drew = this.due; if (sings && pane && !this.attends && this.kept?.glass) { this.kept.now = false; airs = true; }
+    this.quiet = !(moved || this.due || this.owes || sings || airs || (every && !this.calm) || this.way || this.fades || this.row.busy);
     if (this.due) this.draw(); else if (airs && !this.attends && !blind()) this.borrow(() => this.drawPane()); else if (sings || airs) this.drawPlayer();
     if (drew) this.after?.(); return drew;
   }
@@ -561,11 +563,11 @@ export class World {
     if ((this.shadeNear || this.nearDue) && c > 0.02) { this.near.shadow.needsUpdate = true; this.shadeNear = this.nearDue = false; }
     if (shell.S.shine && c < 0.6) this.mirror.draw();
     if (this.lived !== shell.time.value) { this.lived = shell.time.value; shell.live(); }
-    const k = part || 1, at = part ? { x: 0, y: this.H - this.rect.h * k, w: this.rect.w * k, h: this.rect.h * k } : this.region; r.setRenderTarget(null); r.setClearColor(this.page, 1); if (!part) r.clear();
+    const k = part || 1, at = part ? { x: 0, y: this.H - this.rect.h * k, w: this.rect.w * k, h: this.rect.h * k } : this.region; this.sheet.ready(this); r.setClearColor(this.page, 1); if (!part) { this.sheet.draw(false); r.clear(); }
     // Whatever is clear, such as the cases of the discs, is to be seen before the windows that somebody has put in, so there the outside comes first.
     const outside = () => { if (shell.pane.children.length) r.render(shell.pane, this.camera); };
-    this.within(at, () => { if (part) r.clear(); if (shell.theirs) { if (this.cube.hides) r.render(this.cube.shut, this.camera); outside(); } r.shadowMap.needsUpdate = true; /* of all lights, only those that are due are drawn */ r.render(s, this.camera); if (!shell.theirs) outside(); if (!part) this.corners(at); });
-    if (this.kept) this.kept.now = false; if ((this.slow || this.sings) && !part && this.open === 1 && !this.kept?.glass) this.keep(); // so that it needn't be drawn once more for that
+    this.within(at, () => { r.clear(); if (shell.theirs) { if (this.cube.hides) r.render(this.cube.shut, this.camera); outside(); } r.shadowMap.needsUpdate = true; /* of all lights, only those that are due are drawn */ r.render(s, this.camera); if (!shell.theirs) outside(); }); if (part) this.sheet.by = null; else this.corners(at); // what stays of a part is no room to draw into
+    if (this.kept) this.kept.now = false; this.sheet.show();
     if (this.fades && !part) { if (this.fades.x === this.canvas.width && this.fades.y === this.canvas.height) paintInto(r, null, this.veil, true); else this.unfade(); }
     this.count = { shaded: due, calls: r.info.render.calls, triangles: r.info.render.triangles, ms: performance.now() - t0 }; this.drawn = (this.drawn ?? 0) + 1;
   }
@@ -577,18 +579,18 @@ export class World {
   }
   // Only what is behind the window is another picture now. A browser throws away what is on the canvas once it has shown it, so the room is kept as it was, with
   // where the window can be seen in it, and the two are put together again.
-  drawPane() {
+  drawPane(shows = true) {
     const r = this.renderer, { pane, time } = this.shell, k = this.store(pane);
     if (!k.glass) {
-      const [glass] = pane.children, m = glass.material, mask = { value: new THREE.FramebufferTexture(k.x, k.y) }; Object.assign(k, { mask, white: new THREE.MeshBasicMaterial({ toneMapped: false }), scene: new THREE.Scene() });
+      const [glass] = pane.children, m = glass.material, mask = { value: null }; Object.assign(k, { mask, white: new THREE.MeshBasicMaterial({ toneMapped: false }), scene: new THREE.Scene() });
       k.glass = new THREE.ShaderMaterial({ uniforms: { ...m.uniforms, uSeen: mask }, vertexShader: m.vertexShader, fragmentShader: `uniform sampler2D uSeen; ${m.fragmentShader.replace(/\}\s*$/, 'gl_FragColor.a = texelFetch(uSeen, ivec2(gl_FragCoord.xy), 0).r; }')}`, transparent: true, depthTest: false, depthWrite: false, toneMapped: false });
       const o = new THREE.Mesh(glass.geometry, k.glass); o.frustumCulled = false; k.scene.add(o); k.now = false; // the room may have been kept for the player before, without where the window is
     }
     if (!k.now) {
-      this.paint(false); this.scene.matrixWorldAutoUpdate = true; this.keep(pane); r.setClearColor(0, 1); r.clear(true, false, false);
-      this.within(this.f, () => { pane.overrideMaterial = k.white; r.render(pane, this.camera); pane.overrideMaterial = null; if (this.shell.theirs) this.clearOnes(() => r.render(this.scene, this.camera)); }); r.copyFramebufferToTexture(k.mask.value);
+      this.paint(false); this.scene.matrixWorldAutoUpdate = true; k.room = this.sheet.copy(k.room ?? undefined); k.whole.uniforms.t.value = k.room; k.now = true; r.setClearColor(0, 1);
+      this.within(this.f, () => { r.clear(true, false, false); pane.overrideMaterial = k.white; r.render(pane, this.camera); pane.overrideMaterial = null; if (this.shell.theirs) this.clearOnes(() => r.render(this.scene, this.camera)); }); k.mask.value = this.sheet.copy(k.mask.value ?? undefined);
     }
-    if (this.lived !== time.value) { this.lived = time.value; this.shell.live(); } paintInto(r, null, k.whole); this.within(this.f, () => { r.render(k.scene, this.camera); this.corners(this.f); });
+    if (this.lived !== time.value) { this.lived = time.value; this.shell.live(); } this.sheet.over(k.whole); this.within(this.f, () => r.render(k.scene, this.camera), { fine: false }); this.corners(this.f); if (shows) this.sheet.show();
   }
   // A disc that turns, and a display that counts: of a room that stands still otherwise only the part of the picture with the player in it is drawn anew.
   // The rain on a window behind it goes on all around it, so close by the two are drawn anew together.
@@ -596,10 +598,10 @@ export class World {
     this.sung = (this.sung ?? 0) + 1; if (blind()) return;
     this.borrow(() => {
       const r = this.renderer, s = this.scene, { pane, theirs, alive } = this.shell, rains = alive === 'pane' && !this.calm;
-      if (rains) this.drawPane(); else { const k = this.store(); if (!k.now) { this.paint(false); s.matrixWorldAutoUpdate = true; if (!k.now) this.keep(); return; } r.setRenderTarget(null); paintInto(r, null, k.whole); }
+      if (rains) this.drawPane(false); else if (!this.sheet.ready(this)) { this.paint(false); s.matrixWorldAutoUpdate = true; return; }
       const { x, y, w, h } = this.playerAt(); if (w <= 0 || h <= 0) return; this.far(); s.updateMatrixWorld();
       const outside = () => { if (pane.children.length) r.render(pane, this.camera); };
-      this.within(this.f, () => { r.setScissor(x, this.H - y - h, w, h); r.setClearColor(this.page, 1); r.clear(); if (theirs) outside(); r.render(s, this.camera); if (!theirs) outside(); });
+      this.within(this.f, () => { r.setClearColor(this.page, 1); r.clear(); if (theirs) outside(); r.render(s, this.camera); if (!theirs) outside(); }, { part: { x, y, w, h } }); this.sheet.show();
     });
   }
   // Where in the window the player is, with the light it throws on what it stands on.
@@ -608,11 +610,10 @@ export class World {
     for (const x of [-wide, wide]) for (const y of [0, Math.max(0.62, max.y)]) for (const z of [-deep, deep]) { const [u, v] = this.screen(group.localToWorld(at.set(x, y, z))); box[0] = Math.min(box[0], u); box[1] = Math.min(box[1], v); box[2] = Math.max(box[2], u); box[3] = Math.max(box[3], v); }
     const [l, t, r, b] = [Math.max(0, Math.floor(box[0])), Math.max(0, Math.floor(box[1])), Math.min(f.w, Math.ceil(box[2])), Math.min(f.h, Math.ceil(box[3]))]; return { x: f.x + l, y: f.y + t, w: r - l, h: b - t };
   }
-  // What is on the canvas now is the room to draw into, until it is drawn again. `of`: for whom.
-  keep(of) { const k = this.store(of); this.renderer.copyFramebufferToTexture(k.room); k.now = true; }
-  store(of = this.shell.alive === 'pane' && !this.slow ? this.shell.pane : null) {
-    const size = this.renderer.getDrawingBufferSize(new THREE.Vector2()), k = this.kept; if (k && k.x === size.x && k.y === size.y && k.of === of) return k; this.letKept(); const room = new THREE.FramebufferTexture(size.x, size.y);
-    return (this.kept = { x: size.x, y: size.y, of, room, now: false, whole: new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, uniforms: { t: { value: room } }, vertexShader: FLAT, fragmentShader: 'varying vec2 u; uniform sampler2D t; void main() { gl_FragColor = vec4(texture2D(t, u).rgb, 1.0); }' }) });
+  // The room without what is behind the window, until it is drawn again. `of`: which window.
+  store(of) {
+    const { width: x, height: y } = this.canvas, k = this.kept; if (k && k.x === x && k.y === y && k.of === of) return k; this.letKept();
+    return (this.kept = { x, y, of, room: null, now: false, whole: new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, uniforms: { t: { value: null } }, vertexShader: FLAT, fragmentShader: 'varying vec2 u; uniform sampler2D t; void main() { gl_FragColor = vec4(texture2D(t, u).rgb, 1.0); }' }) });
   }
   // Only what is clear, and all black: the outside must not be drawn over it.
   clearOnes(job) { const s = this.scene, was = new Map(); s.traverseVisible((o) => { if (o.isMesh && ![].concat(o.material).some((m) => m.transparent)) was.set(o, o.layers.mask); }); for (const o of was.keys()) o.layers.mask = 0; s.overrideMaterial = this.black ??= new THREE.MeshBasicMaterial({ color: 0, toneMapped: false }); try { job(); } finally { s.overrideMaterial = null; for (const [o, mask] of was) o.layers.mask = mask; } }
@@ -633,9 +634,9 @@ export class World {
     const r = this.renderer, gl = r.getContext(), px = new Uint8Array(4), kinds = new Map(), { scene, camera, shell } = this, spot = { x: 0, y: this.H - 1, w: 1, h: 1 };
     for (const of of [scene, shell.pane]) of.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) { const kind = r.properties.get(m).currentProgram; if (kind && !kinds.has(kind)) kinds.set(kind, [of, o]); } });
     let since = performance.now(); const turn = async () => { if (performance.now() - since < SLICE) return true; const on = await rest(); since = performance.now(); return on; };
-    this.see(true);
+    this.see(true); this.sheet.ready(this); this.sheet.by = null; // there is no picture on it yet
     for (const [of, one] of kinds.values()) {
-      const jobs = [() => { r.setRenderTarget(null); this.within(spot, () => r.render(of, camera)); }]; if (of === scene && shell.S.shine) jobs.push(() => this.mirror.draw());
+      const jobs = [() => this.within(spot, () => r.render(of, camera))]; if (of === scene && shell.S.shine) jobs.push(() => this.mirror.draw());
       for (const job of jobs) {
         this.alone(of, one, () => this.borrow(job)); gl.flush(); if (!await turn()) return false;
         gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); if (!await turn()) return false;
