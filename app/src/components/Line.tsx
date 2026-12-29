@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { idOf } from '~/lib/collection';
 import { canPlay } from '~/lib/keeping';
 import { kept, songHere } from '~/lib/kept.ts';
+import { keyOf } from '~/lib/keys';
 import { inLine, move, putBack, takeOut, useHeard, useLine, waiting, type Waiting } from '~/lib/line';
 import { useLive } from '~/lib/live';
 import { cd, tell } from '~/lib/player';
@@ -120,7 +121,7 @@ export function Line() {
     <div
       className="queued" id="queued" ref={box} tabIndex={-1}
       onScroll={look} onFocus={(e) => { held.current = { row: e.target, list: e.target.closest('ol') }; }} onBlur={() => { held.current = null; }}
-      onKeyDown={(e) => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && undo.current) { e.preventDefault(); undo.current(); } }}
+      onKeyDown={(e) => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && keyOf(e).toLowerCase() === 'z' && undo.current) { e.preventDefault(); undo.current(); } }}
     >
       {before.length > 0 && <details onToggle={look}><summary id="heard"><Down />Heard before</summary><Rows by="heard" all={before.map((w) => ({ key: w.key, title: named(w), by: w.song!.by ?? w.album.artist, away: away(w), go: () => replay(w) }))} /></details>}
       <div ref={next}>

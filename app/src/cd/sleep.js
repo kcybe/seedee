@@ -9,7 +9,7 @@ export class Sleep {
   #deck; #on; #since = [0, 0]; #seen = 0; #timer = 0; #shown = '';
 
   // on.last(kind): whether what plays is the last there is to hear. on.coming(): nothing sounds, but something is on its way. on.shows(kind, left): what the display says.
-  // on.turned(): it begins to get quieter, or somebody is awake after all. on.done(): it is quiet.
+  // on.turned(slowly): it begins to get quieter, over some seconds or at once, or somebody is awake after all. on.done(): it is quiet.
   constructor(deck, on) {
     this.#deck = deck; this.#on = on;
     for (const el of deck.els) el.addEventListener('timeupdate', () => this.#look()); // which come in a hidden window too, where timers are held back
@@ -26,7 +26,9 @@ export class Sleep {
   wake() { const late = this.ending || (this.kind > 0 && this.#left <= 0); if (late) this.off(); return late; }
 
   /** A song is over that didn't get quieter first, as nobody could say how long it is. Says whether it was to be the last. */
-  end() { const { kind } = this, last = (kind === 'song' || kind === 'disc') && this.#on.last(kind); if (last) this.#fade(0.12); return last; }
+  end() { const { kind } = this, last = (kind === 'song' || kind === 'disc') && this.#on.last(kind); if (last) this.stop(); return last; }
+  /** Nothing comes after this. */
+  stop() { this.#fade(0.12); }
 
   #set(kind) {
     const was = this.ending;
@@ -62,6 +64,6 @@ export class Sleep {
       if (rest <= Math.min(FADE, duration / 3) + 0.5 && (this.#gone > SOON || rest < SOON)) this.#fade(Math.max(0.12, rest - 0.5));
     }
   }
-  #fade(seconds) { this.ending = true; this.#deck.pause(seconds); this.#on.turned(); }
+  #fade(seconds) { this.ending = true; this.#deck.pause(seconds); this.#on.turned(seconds > 1); }
   #done() { this.kind = 'off'; this.ending = false; clearInterval(this.#timer); this.#show(); this.#on.done(); }
 }

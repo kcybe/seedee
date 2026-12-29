@@ -16,6 +16,9 @@ const go = async ({ page }, to) => { await page.evaluate((to) => { history.pushS
 const plays = async (a) => { await a.page.click('#load'); await a.view('playing'); await a.playing(); };
 const now = (a) => a.page.evaluate(() => { const on = document.body.dataset.playing === 'true', { volume } = __cd.deck; return { on, volume, shuffle: document.querySelector('#shuffle').getAttribute('aria-pressed') === 'true', repeat: document.querySelector('#repeat').getAttribute('aria-label') }; });
 const is = (a, want) => until(async () => { const n = await now(a); return Object.keys(want).every((k) => n[k] === want[k]); }).catch(async () => assert.deepEqual(await now(a), want));
+// A press as another keyboard, or another system, tells of it. Says whether the page took it.
+const send = (a, init) => a.page.evaluate((init) => { const el = document.activeElement ?? document.body, how = { bubbles: true, cancelable: true, ...init }, e = new KeyboardEvent('keydown', how); el.dispatchEvent(e); el.dispatchEvent(new KeyboardEvent('keyup', how)); return e.defaultPrevented; }, init);
+const found = (a) => until(() => a.page.evaluate(() => document.activeElement.id === 'find'));
 const card = (a) => a.page.locator('#keys'), focused = (a) => a.page.evaluate(() => document.activeElement.getAttribute('aria-label') ?? document.activeElement.textContent);
 // Presses every key that means something and finds that nothing came of it.
 const nothing = async (a, how = (k) => a.page.keyboard.press(k), keys = ['m', 'l', 's', 'r', '/', '?']) => { const was = await now(a), at = a.page.url(); for (const k of keys) await how(k); await a.page.waitForTimeout(150); assert.deepEqual(await now(a), was); assert.equal(a.page.url(), at); assert.equal(await card(a).isVisible(), false); };
@@ -57,12 +60,51 @@ suite('the keys of the player', (it) => [
     // with another key
     for (const down of ['Control', 'Alt', 'Meta', 'CapsLock', 'Insert', 'q']) { await keyboard.down(down); await nothing(a, undefined, ['m', 'l', 's']); await keyboard.up(down); }
     await nothing(a, (k) => keyboard.press(`Shift+${k.toUpperCase()}`), ['m', 'l', 's', 'r']);
+    // with AltGr, whatever comes of that on this keyboard
+    for (const init of [{ key: 'm', code: 'KeyM' }, { key: 'µ', code: 'KeyM' }, { key: 'ß', code: 'KeyS' }, { key: 's', code: 'KeyS' }, { key: 'r', code: 'KeyR', ctrlKey: true, altKey: true }]) await nothing(a, () => send(a, { ...init, modifierAltGraph: true }), ['']);
+    // a Mac tells nothing of a key that is let go of while ⌘ is down, and the next one counts all the same
+    await keyboard.down('Meta'); await keyboard.down('q'); await keyboard.up('Meta'); await keyboard.press('m'); await is(a, { volume: 0 }); await keyboard.up('q'); await keyboard.press('m'); await is(a, { volume: 0.8 });
+    // Space with Shift scrolls the page back
+    assert.equal(await send(a, { key: ' ', code: 'Space', shiftKey: true }), false); await is(a, { on: true });
     // while a word is put together, or somebody has seen to the key
     await nothing(a, (key) => page.evaluate((key) => { document.body.dispatchEvent(new KeyboardEvent('keydown', { key, isComposing: true, bubbles: true, cancelable: true })); const e = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }); e.preventDefault(); document.body.addEventListener('keydown', (x) => x.preventDefault(), { once: true }); document.body.dispatchEvent(e); }, key), [' ', 'm', 's']);
     // a key that is held does it once
     await keyboard.down('m'); await keyboard.down('m'); await keyboard.down('m'); await keyboard.up('m'); await is(a, { volume: 0 }); await keyboard.press('m'); await is(a, { volume: 0.8 });
     // and one whose going up was never told doesn't silence the others for good
     await keyboard.down('q'); await nothing(a, undefined, ['m']); await page.waitForTimeout(2100); await keyboard.press('m'); await is(a, { volume: 0 }); await keyboard.up('q');
+  }),
+  it('are where the letters are, on every keyboard', async ({ s, on }) => {
+    const ada = await s.member('Ada'); await collection(s, ada, 'MPREb_okcomp'); const a = await on({ as: ada }), { page } = a; await plays(a);
+    const leave = async () => { await page.goBack(); await a.closed(); await a.view('playing'); await page.evaluate(() => document.activeElement.blur()); };
+    // Hebrew, Russian, Greek and Arabic have letters of their own there
+    await send(a, { key: 'צ', code: 'KeyM' }); await is(a, { volume: 0 }); await send(a, { key: 'ь', code: 'KeyM' }); await is(a, { volume: 0.8 });
+    await send(a, { key: 'ы', code: 'KeyS' }); await is(a, { shuffle: true }); await send(a, { key: 'σ', code: 'KeyS' }); await is(a, { shuffle: false }); await send(a, { key: 'ק', code: 'KeyE' }); await send(a, { key: 'ق', code: 'KeyR' }); await is(a, { repeat: 'Repeat: the disc' });
+    for (const init of [{ key: 'ل', code: 'KeyK', ctrlKey: true }, { key: 'ל', code: 'KeyK', metaKey: true }, { key: 'ظ', code: 'Slash' }]) { await send(a, init); await found(a); await leave(); }
+    await send(a, { key: '؟', code: 'Slash', shiftKey: true }); await card(a).waitFor(); await send(a, { key: '؟', code: 'Slash', shiftKey: true }); await card(a).waitFor({ state: 'hidden' });
+    // and French and German ones have Latin letters, but elsewhere
+    await nothing(a, () => send(a, { key: ',', code: 'KeyM' }), ['']); await send(a, { key: 'm', code: 'Semicolon' }); await is(a, { volume: 0 }); await send(a, { key: 'M', code: 'Semicolon', modifierCapsLock: true }); await is(a, { volume: 0.8 }); await nothing(a, () => send(a, { key: 'q', code: 'KeyA' }), ['']);
+    await send(a, { key: '/', code: 'Digit7', shiftKey: true }); await found(a); await leave(); await send(a, { key: '/', code: 'Digit7', shiftKey: true, ctrlKey: true }); await card(a).waitFor(); await page.keyboard.press('Escape'); await card(a).waitFor({ state: 'hidden' });
+    // on the shelf a letter is what was typed, and a sign that needs AltGr is that sign
+    await page.keyboard.press('Escape'); await a.view('browse'); const was = await now(a); for (const [key, code] of [['к', 'KeyR'], ['ך', 'KeyL']]) await send(a, { key, code }); await page.waitForTimeout(150); assert.deepEqual(await now(a), was);
+    for (const more of [{}, { ctrlKey: true, altKey: true }]) { await send(a, { key: '?', code: 'KeyW', modifierAltGraph: true, ...more }); await card(a).waitFor(); await page.keyboard.press('Escape'); await card(a).waitFor({ state: 'hidden' }); }
+    await send(a, { key: '/', code: 'KeyQ', modifierAltGraph: true }); await found(a);
+  }),
+  it('scroll the page while there is nothing to play', async ({ s, on }) => {
+    const a = await on({ as: await s.member('Ada') }); await go(a, '/collection'); await a.page.evaluate(() => document.activeElement.blur()); assert.equal(await send(a, { key: ' ', code: 'Space' }), false);
+    await a.page.goBack(); await a.closed(); await plays(a); await go(a, '/collection'); await a.page.evaluate(() => document.activeElement.blur()); assert.equal(await send(a, { key: ' ', code: 'Space' }), true); await is(a, { on: false });
+  }),
+  it('are those of the mini player too, also over Discover', async ({ s, on }) => {
+    const a = await on({ as: await s.member('Ada'), first: () => { window.__TAURI_INTERNALS__ = { invoke: async () => null, transformCallback: () => 1, unregisterCallback: () => {} }; } }), { page } = a, { keyboard } = page, small = (on) => page.evaluate(async (on) => { await (await import('/src/lib/desktop.ts')).setMini(on); }, on); s.yt.lasting(300); await plays(a);
+    for (const to of ['/', '/store/feed']) {
+      if (to !== '/') await go(a, to); await small(true); await page.locator('#mini-player').waitFor();
+      await keyboard.press('s'); await is(a, { shuffle: true }); await keyboard.press('s'); await is(a, { shuffle: false }); await keyboard.press('r'); await is(a, { repeat: 'Repeat: the disc' }); await keyboard.press('r'); await keyboard.press('r'); await is(a, { repeat: 'Repeat: off' });
+      await keyboard.press('m'); await is(a, { volume: 0 }); await keyboard.press('m'); await is(a, { volume: 0.8 });
+      await nothing(a, undefined, ['/', '?', 'Control+k', 'ArrowUp', 'ArrowDown']); await small(false); await page.locator('#mini-player').waitFor({ state: 'detached' }); // it has no room for a page
+    }
+  }),
+  it('leave the arrows to a room, also on the bar over it', async ({ s, on }) => {
+    const ada = await s.member('Ada'); await s.call.as(ada)('/api/profile', { method: 'PATCH', body: { seen: true } }); const a = await on({ as: ada }), { page } = a; await plays(a); await go(a, '/people/ada/room');
+    await page.locator('.bar button, .bar a').first().focus(); for (const k of ['ArrowUp', 'ArrowDown', 'ArrowDown']) await page.keyboard.press(k); await page.waitForTimeout(150); assert.equal((await now(a)).volume, 0.8);
   }),
   it('leave the letters to the shelf, and to pages with a sound of their own', async ({ s, on }) => {
     const a = await on({ as: await s.member('Ada') }), { page } = a, { keyboard } = page; await plays(a); await keyboard.press('Escape'); await a.view('browse'); await a.page.waitForTimeout(100);

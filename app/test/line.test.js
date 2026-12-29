@@ -319,6 +319,7 @@ suite('what comes next', (it) => [
     await undo(a).click(); assert.deepEqual(await listed(a), all); await until(async () => await focused(a) === 'Take Part 3 out of the line');
     await page.getByRole('button', { name: 'Clear all' }).click(); assert.deepEqual(await listed(a), []); await until(() => page.evaluate(() => document.activeElement.id === 'on-disc'));
     await page.keyboard.press('Control+z'); assert.deepEqual(await listed(a), all, 'by the keyboard, without going to the message'); await page.keyboard.press('Control+z'); assert.deepEqual(await listed(a), all, 'once');
+    await page.getByRole('button', { name: 'Clear all' }).click(); await until(() => page.evaluate(() => document.activeElement.id === 'on-disc')); await page.evaluate(() => { document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'я', code: 'KeyZ', ctrlKey: true, bubbles: true, cancelable: true })); }); assert.deepEqual(await listed(a), all, 'also where Z types another letter');
     // the line goes on meanwhile: what was put in stays, and what has played doesn't come back
     await page.getByRole('button', { name: 'Take Side 1 out of the line' }).click(); await page.click('#next'); await hears(a, 'Part 2'); await wait4(a, ['Elsewhere', 1]);
     await undo(a).click(); assert.deepEqual(await listed(a), ['Part 3', 'Side 1', 'Side 2']);

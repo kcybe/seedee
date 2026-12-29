@@ -41,6 +41,9 @@ suite('moving things about', (it) => [
     const a = await decorate(t, WIDE), { keyboard } = a.page, was = await one(a, 'sofa'), x = async () => (await one(a, 'sofa')).at[0]; await taps(a, await spot(a, was.at[0], 3, was.at[1])); assert.equal(await chosen(a), 'Sofa');
     await keyboard.press('ArrowRight'); assert.ok(close(await x(), was.at[0] + 0.5)); await keyboard.press('Shift+ArrowRight'); assert.ok(close(await x(), was.at[0] + 3)); await until(async () => /^(In|On|Beside|Before|Behind)/.test(await said(a)));
     await a.page.waitForTimeout(1600); await keyboard.down('ArrowLeft'); for (let i = 0; i < 6; i++) await keyboard.down('ArrowLeft'); await keyboard.up('ArrowLeft'); assert.ok(close(await x(), was.at[0] - 0.5), `${await x()}`); await keyboard.press('Control+z'); assert.ok(close(await x(), was.at[0] + 3), 'one step');
+    const deg = async () => (await one(a, 'sofa')).deg, letters = (on) => a.page.evaluate(async (on) => (await import('/src/lib/keys.ts')).setLetters(on), on), hebrew = (init) => a.page.evaluate((init) => { document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init })); }, init);
+    await letters(false); await keyboard.press('r'); await keyboard.press(','); assert.equal(await deg(), 0, 'switched off in the settings'); await letters(true);
+    await hebrew({ key: 'ר', code: 'KeyR' }); assert.equal(await deg(), 315, 'a keyboard with other letters'); await hebrew({ key: 'ז', code: 'KeyZ', ctrlKey: true }); assert.equal(await deg(), 0);
     await keyboard.press('r'); assert.equal((await one(a, 'sofa')).deg, 315); await keyboard.press('Shift+R'); await keyboard.press(','); assert.equal((await one(a, 'sofa')).deg, 5); await keyboard.press('.'); await keyboard.press('.'); assert.equal((await one(a, 'sofa')).deg, 355); assert.equal(await clash(a), null);
   }),
   it('by the round handle, by hand and with the keys', async (t) => {

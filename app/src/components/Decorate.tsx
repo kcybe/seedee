@@ -4,7 +4,7 @@
 // only once there is one.
 import { useEffect, useLayoutEffect, useReducer, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as Pointer, type ReactNode } from 'react';
 import { inside } from '~/lib/back';
-import { letters } from '~/lib/keys';
+import { keyOf, letters } from '~/lib/keys';
 import { LAMPS, LEDGE, MOST, PANES, bare, boardAt, carry, firstTrouble, lampsIn, makeWay, nearest, oldBoard, radians, readRoom, sizeOf, standing, ON_TOP, topOver, trouble, writeRoom } from '~/lounge/doc.js';
 import { FLOORS, WALLS } from '~/lounge/finishes.js';
 import { byId, drawCover } from '~/lounge/records.js';
@@ -282,7 +282,7 @@ export function Decorate({ world, doc, mine, change, done, tray, near = false, r
   useEffect(() => {
     const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
     const key = (e: globalThis.KeyboardEvent) => {
-      const k = e.key, a = ARROWS[k], mod = e.ctrlKey || e.metaKey, el = e.target as HTMLElement, own = () => { e.preventDefault(); e.stopPropagation(); }; if (!el.closest) return;
+      const k = keyOf(e), a = ARROWS[k], mod = e.ctrlKey || e.metaKey, el = e.target as HTMLElement, own = () => { e.preventDefault(); e.stopPropagation(); }; if (!el.closest) return;
       const bar = el.closest('.bar'); if (bar && (k !== 'Escape' || bar.querySelector('[aria-expanded=true]'))) return; // what is over the room has keys of its own
       if (k === 'Escape' && el.matches('.find input') && (el as HTMLInputElement).value) return; // that is emptied first
       if (k === 'Escape') { own(); if (held.current) held.current(); else if (moves.held || moves.spin) moves.letGo('Left as it was'); else if (el.closest('.deco-mixer')) settled(); else if (placing) setPlacing(false); else if (all && (small || el.closest('.deco-grid'))) close(); else if (w.sel) leave(); else if (all) close(); else out.current.back(); return; }

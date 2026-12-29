@@ -53,6 +53,7 @@ suite('lyrics', (it) => [
     await a.page.evaluate(() => document.querySelector('#next').click()); // it was asked for ahead, with the old answer
     await sung(a, 'This is line 1');
     await a.page.click('#next'); await a.page.waitForFunction(() => document.querySelector('.lines[data-plain]')?.textContent === 'Only textwithout times');
+    const loud = () => a.page.evaluate(() => __cd.deck.volume), was = await loud(); await a.page.focus('.lines[data-plain]'); await a.page.keyboard.press('ArrowDown'); await a.page.waitForTimeout(150); assert.equal(await loud(), was, 'here an arrow scrolls the words');
     await a.page.reload(); await a.view('browse');
     await a.page.click('#load'); await a.view('playing');
     assert.equal(await a.page.getByRole('button', { name: 'Lyrics' }).getAttribute('aria-pressed'), 'true');

@@ -26,6 +26,8 @@ export function watchKeys() {
   addEventListener('blur', none, on); document.addEventListener('visibilitychange', none, on);
   return () => end.abort();
 }
+/** The key as it is called on the card. Letters of another alphabet have none of those names, so there it goes by the place: צ is where M is. A keyboard with Latin letters says itself where they are. */
+export const keyOf = ({ key, code }: { key: string; code: string }) => (key === '؟' ? '?' : !/^(?!\p{Script=Latin})\p{L}$/u.test(key) ? key : code === 'Slash' ? '/' : /^Key[A-Z]$/.test(code) ? code[3]!.toLowerCase() : key);
 const chord = (e: KeyboardEvent) => [...held].some(([code, when]) => code !== e.code && e.timeStamp - when < FOR);
 
 const TYPED = 'input:not([type=range], [type=checkbox], [type=radio], [type=file]), textarea, select, [contenteditable]';
@@ -35,20 +37,21 @@ const scrolls = (el: Element | null): boolean => !!el && ((el.scrollHeight > el.
 
 /** What this press is to do for the player, or null if it is meant for something else. */
 export function wishOf(e: KeyboardEvent): Wish | null {
-  const { key } = e, el = e.target instanceof Element ? e.target : null, low = key.toLowerCase();
+  const key = keyOf(e), el = e.target instanceof Element ? e.target : null, low = key.toLowerCase();
   if (e.defaultPrevented || e.isComposing || el?.closest(TYPED)) return null;
   const open = [...document.querySelectorAll('dialog[open]')], mini = open.some((d) => d.id === 'mini-player');
   if ((!mini && open.some((d) => d.id !== 'store')) || document.querySelector('.menu, .deco')) return null; // a window or a menu, or somebody furnishes their room
   const help = !mini; // the small window has no room for a page or a card
-  if (e.ctrlKey || e.metaKey) return !help || e.altKey || e.shiftKey && key !== '/' ? null : low === 'k' ? 'search' : key === '/' ? 'card' : null;
-  if (e.altKey || e.getModifierState('AltGraph')) return null;
+  const third = e.getModifierState('AltGraph'); // Windows says of AltGr that Ctrl and Alt are held
+  if (third ? key !== '/' && key !== '?' : e.altKey) return null; // some keyboards have these there. The rest may be a sign, or nothing
+  if (!third && (e.ctrlKey || e.metaKey)) return !help || e.shiftKey && key !== '/' ? null : low === 'k' ? 'search' : key === '/' ? 'card' : null;
 
   const letter = [...key].length === 1 && key !== ' ';
   if (letter && (!letters.now.on || chord(e))) return null;
   if (letter && help && (key === '/' || key === '?')) return key === '/' ? 'search' : 'card';
 
   const { pathname } = location, { view } = document.body.dataset, page = !mini && covered(); // else one looks at the shelf, at the player, or at both in a room
-  if (OWN.test(pathname)) return null;
+  if (!mini && OWN.test(pathname)) return null;
   if (key === ' ') return el?.closest('button, a, summary, input:not([type=range])') || (page && (!cd.now.loaded || e.shiftKey)) ? null : 'play'; // with nothing to play it scrolls the page, and with Shift it scrolls back
   if (!cd.now.loaded || (!mini && !page && view !== 'playing')) return null; // on the shelf the letters are its own
   if (letter) return e.shiftKey || (low === 'm' && el?.closest('input')) ? null : ({ m: 'mute', l: 'love', s: 'shuffle', r: 'repeat' } as const)[low] ?? null; // a slider that has the keyboard may be the volume's own, and nobody mutes what they are setting

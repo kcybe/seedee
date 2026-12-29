@@ -2,7 +2,7 @@
 import { useRouter } from '@tanstack/react-router';
 import { useEffect, useRef } from 'react';
 import { covered } from '~/lib/home';
-import { keyboard, letters, setLetters, watchKeys, wishOf, type Wish } from '~/lib/keys';
+import { keyboard, keyOf, letters, setLetters, watchKeys, wishOf, type Wish } from '~/lib/keys';
 import { LEAFLET } from '~/lib/leaflet';
 import { useLive } from '~/lib/live';
 import { cd, tell } from '~/lib/player';
@@ -40,7 +40,7 @@ export function Keys() {
   useEffect(() => { let was = cd.now.said; return cd.follow(() => { const { said } = cd.now; if (said === was) return; was = said; if (said && covered() && !document.querySelector('.dock, .playing, .mini-player')) say(said); }); }, []);
 
   return (
-    <dialog className="leaflet" id={ID} aria-labelledby="keys-title" ref={dialog} onClick={(e) => { if (e.target === dialog.current) close(); }} onKeyDown={(e) => { if (e.key === '?') { e.preventDefault(); close(); } }}>
+    <dialog className="leaflet" id={ID} aria-labelledby="keys-title" ref={dialog} onClick={(e) => { if (e.target === dialog.current) close(); }} onKeyDown={(e) => { if (keyOf(e) === '?') { e.preventDefault(); close(); } }}>
       <div>
         <header><h2 id="keys-title">Keys</h2><Shut shut={close} /></header>
         <div className="leaves">

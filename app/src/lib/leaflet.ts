@@ -4,16 +4,18 @@ export interface Fact { keys: string[]; does: string }
 export interface Place { where: string; note?: string; facts: Fact[] }
 
 export const LEAFLET: Place[] = [
-  { where: 'Everywhere', note: 'On the shelf, letters jump along it instead.', facts: [
+  { where: 'Nearly everywhere', facts: [
     { keys: ['Space'], does: 'Play or pause' },
+    { keys: ['/', 'Ctrl/⌘ K'], does: 'Search' },
+    { keys: ['?', 'Ctrl/⌘ /'], does: 'All the keys' },
+    { keys: ['Esc'], does: 'One step back' },
+  ] },
+  { where: 'At the player and on pages', note: 'Not in Discover.', facts: [
     { keys: ['Shift ← →'], does: '10 seconds back or ahead' },
     { keys: ['M'], does: 'Mute' },
     { keys: ['L'], does: 'Heart the song' },
     { keys: ['S'], does: 'Shuffle' },
     { keys: ['R'], does: 'Repeat' },
-    { keys: ['/', 'Ctrl/⌘ K'], does: 'Search' },
-    { keys: ['?', 'Ctrl/⌘ /'], does: 'All the keys' },
-    { keys: ['Esc'], does: 'One step back' },
   ] },
   { where: 'At the player', note: 'The volume also on a page that doesn’t scroll.', facts: [
     { keys: ['← →'], does: 'Track before or after' },

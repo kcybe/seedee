@@ -322,7 +322,7 @@ export async function start(canvas, collection, ask) {
   function ejectTimeline(then) {
     // `way` is there before `tl`: gsap passes over a frame of whatever comes after something that is taken away while it goes through them all
     const c = cases[S.loaded], way = unpacking(c, () => { S.loaded = null; }, true), tl = gsap.timeline(), from = 0.35, home = 3.3, long = home - 0.05, visitor = !collection.belongs(c.album);
-    song.stop(); clearTimeout(skipTimer);
+    song.stop(); clearTimeout(skipTimer); if (!(sleep.kind > 0)) sleep.off(); // this song or this disc was meant, and not the one that comes
     heard = false; forgetPlace(listener(), c.album);
     guest = null; trail = []; spent = false;
     S.hero = S.loaded;
@@ -445,9 +445,9 @@ export async function start(canvas, collection, ask) {
   // The music ends by itself. What it stands at then stays: the disc, the line, and with shuffle on what was drawn.
   const sleep = new Sleep(deck, {
     last: (kind) => S.loaded !== null && !S.busy && (kind === 'song' || cd.now.repeat === 'one' || further(false) === null), // a disc that stays with one song has no other end
-    coming: () => S.busy || (S.loaded !== null && !spent && !song.waiting && (deck.meant || !deck.current)), // the next song loads, or another is tried
+    coming: () => S.busy || (S.loaded !== null && !spent && !song.waiting && (deck.meant || (!deck.current && (!song.over || !!skipTimer)))), // the next song loads, or another is tried, or will be in a moment
     shows: (kind, left) => { night.set({ kind, left }); player.display.sleep(left); },
-    turned: () => tellState(),
+    turned: (slowly) => { tellState(); if (slowly) tellOf('Getting quieter. Play keeps the music on'); },
     done: () => {
       night.set({ nights: night.now.nights + 1 });
       if (song.waiting) song.hush();
@@ -597,28 +597,32 @@ export async function start(canvas, collection, ask) {
   addEventListener('pagehide', remember);
   document.addEventListener('visibilitychange', () => { if (document.hidden) remember(); });
   function gaveUp() {
-    const a = inside(), away = !link.now.up, keys = keysOf(a.tracks), round = cd.now.repeat === 'disc', drawn = shuffled(), was = guest;
-    failed.add(playing());
-    const rest = () => { const all = [...a.tracks.keys()]; return all.slice(S.track + 1).concat(round ? all.slice(0, S.track + 1) : []); };
+    const a = inside(), away = !link.now.up, keys = keysOf(a.tracks), drawn = shuffled(), was = guest;
+    failed.add(playing()); skipTimer = 0;
+    const rest = (round) => { const all = [...a.tracks.keys()]; return drawn ? drawn.upcoming(round).map((k) => keys.indexOf(k)) : all.slice(S.track + 1).concat(round ? all.slice(0, S.track + 1) : []); };
+    // without the server, the next one that is here
+    const another = (round) => rest(round).find((n) => !failed.has(a.tracks[n]) && (!away || songHere(a, a.tracks[n])));
     const after = () => {
-      const upcoming = drawn ? drawn.upcoming(round).map((k) => keys.indexOf(k)) : rest(), head = nextInLine();
-      // without the server, the next one that is here. A song that is to be repeated isn't traded for another.
-      const n = cd.now.repeat === 'one' ? (was && onDisc() ? S.track : undefined) : upcoming.find((n) => !failed.has(a.tracks[n]) && (!away || songHere(a, a.tracks[n])));
+      const head = nextInLine();
+      // A song that is to be repeated isn't traded for another.
+      const n = cd.now.repeat === 'one' ? (was && onDisc() ? S.track : undefined) : another(cd.now.repeat === 'disc');
       return head?.song ? { entry: head } : n !== undefined ? { n } : head ? { changer: head } : null;
     };
     const next = after();
-    const on = (why) => { note(why); skipTimer = setTimeout(() => { const next = after(); if (next?.n !== undefined) startTrack(next.n, undefined, !was); else if (next) go(next); }, 1600); };
+    const on = (why) => { note(why); skipTimer = setTimeout(() => { skipTimer = 0; const next = after(); if (next?.n !== undefined) startTrack(next.n, undefined, !was); else if (next) go(next); }, 1600); };
     // halfway a song is no time to skip it. Without the server, though, only one that was playing has been cut off.
     if (deck.el.currentTime > 0 && (sounded || !away)) note('The music was cut off. Press play to go on from here.');
     else if (away && !next) song.wait();
+    // the disc was to be the last thing heard, and nothing else on it can be
+    else if (sleep.kind === 'disc' && another(false) === undefined) { note(away ? 'This track isn’t on this device.' : 'This track won’t play here.'); sleep.stop(); }
     else if (away) on('This track isn’t on this device. Skipping…');
     else if (++failures >= 3) note('YouTube isn’t giving us audio right now. Press play to try again.');
     else if (!next) note('This track won’t play here. Choose another track or disc.');
     else on('This track won’t play here. Skipping…');
   }
   function skip(d) {
-    awake();
-    if (d < 0 && deck.place > 3) { deck.el.currentTime = 0; return; }
+    if (d < 0 && deck.place > 3) return awake(0);
+    if (deck.el.ended) sleep.wake(); else awake(); // one that was over before it was quiet would go on to the next by itself, and this to the one after that
     const { tracks } = inside(), drawn = shuffled();
     if (d > 0) {
       const next = following(true);
@@ -650,8 +654,11 @@ export async function start(canvas, collection, ask) {
     sounded = false;
     song.resume();
   }
-  // It was getting quieter, and somebody does something that says they still listen.
-  function awake() { const { ending } = sleep; if (sleep.wake() && ending) song.resume(); }
+  // It was getting quieter, and somebody does something that says they still listen. `to`: they want to hear it from there.
+  function awake(to) { const { ending } = sleep, back = sleep.wake() && ending; if (to !== undefined) deck.el.currentTime = to; if (back) song.resume(); }
+  // Somebody asks for a disc, or for a song of it. The one that is in already just plays on.
+  function asksFor(a, track) { if (a && a === inside() && track === undefined) awake(); else sleep.wake(); }
+  function choose(i) { if (cases[i]) asksFor(cases[i].album, cases[i].start); load(i); }
   function doze() {
     const was = sleep.ending; sleep.press(inside().radio);
     if (was) song.resume();
@@ -681,7 +688,7 @@ export async function start(canvas, collection, ask) {
     const next = spent && !deck.playing ? following() : null;
     if (next) go(next); else lookAhead();
   });
-  const act = { prev: () => skip(-1), next: () => skip(1), play: toggle, eject: () => { if (!(sleep.kind > 0)) sleep.off(); eject(); }, sleep: doze, shuffle: () => setModes({ shuffle: !cd.now.shuffle }), repeat: () => setModes({ repeat: AFTER[cd.now.repeat] }) };
+  const act = { prev: () => skip(-1), next: () => skip(1), play: toggle, eject, sleep: doze, shuffle: () => setModes({ shuffle: !cd.now.shuffle }), repeat: () => setModes({ repeat: AFTER[cd.now.repeat] }) };
   // the keys on the player, on screen, on the keyboard and on the lock screen all end up here
   const press = (k) => { if (S.loaded === null || S.busy) return; if (k !== 'sleep') player.press(k); act[k](); }; // the music answers, or the lid, so the key itself is silent. The players have none for sleep
 
@@ -721,11 +728,8 @@ export async function start(canvas, collection, ask) {
   function setVolume(v) { deck.setVolume(v); cd.set({ volume: v }); keepVolume(v); }
   // What a key changed is shown on the player for a moment, and told to a screen reader once the key is let be.
   let telling = 0;
-  function report(shown, said) {
-    player.display.flash(shown);
-    clearTimeout(telling); cd.set({ said: '' });
-    telling = setTimeout(() => cd.set({ said }), 300);
-  }
+  function report(shown, said) { player.display.flash(shown); tellOf(said); }
+  function tellOf(said) { clearTimeout(telling); cd.set({ said: '' }); telling = setTimeout(() => cd.set({ said }), 300); }
   function toVolume(v) { setVolume(v); const n = Math.round(v * 100); report(v ? `VOL ${n}` : 'MUTE', v ? `Volume ${n}%` : 'Muted'); }
   function jump(by) {
     if (S.loaded === null || S.busy) return;
@@ -733,7 +737,7 @@ export async function start(canvas, collection, ask) {
     const at = Math.round(deck.el.currentTime), time = `${Math.floor(at / 60)}:${String(at % 60).padStart(2, '0')}`;
     report(time, `At ${time}`);
   }
-  const seekTo = (t) => { if (S.loaded === null || S.busy) return; awake(); deck.el.currentTime = Math.max(0, Math.min(trackLength(), t)); tellPosition(); };
+  const seekTo = (t) => { if (S.loaded === null || S.busy) return; awake(Math.max(0, Math.min(trackLength(), t))); tellPosition(); };
   const outside = soundOf({
     play: () => deck.on || song.waiting || press('play'), pause: () => (deck.on || song.waiting) && press('play'), previoustrack: () => press('prev'), nexttrack: () => press('next'),
     seekbackward: (d) => seekTo(deck.place - (d.seekOffset ?? 10)), seekforward: (d) => seekTo(deck.place + (d.seekOffset ?? 10)), seekto: (d) => seekTo(d.seekTime),
@@ -825,7 +829,7 @@ export async function start(canvas, collection, ask) {
       if (onRange && e.key.startsWith('Arrow')) return; // the slider's own
       if (e.key === 'ArrowLeft') leafTo(S.focus - 1);
       else if (e.key === 'ArrowRight') leafTo(S.focus + 1);
-      else if (e.key === 'Enter' && !onButton) load(S.focus);
+      else if (e.key === 'Enter' && !onButton) choose(S.focus);
     } else if (v === 'playing') {
       if (e.key === 'Escape') { if (!home()) openShelf(); } // there it is the way back, and that ends here
       else if (e.key === 'ArrowLeft' && !onRange && !e.shiftKey) press('prev'); // with Shift it isn't meant for another song
@@ -985,7 +989,7 @@ export async function start(canvas, collection, ask) {
     if (S.busy) return hurry();
     pick();
     if (hoverKey) press(hoverKey);
-    else if (hover >= 0) hover === S.focus ? load(hover) : leafTo(hover);
+    else if (hover >= 0) hover === S.focus ? choose(hover) : leafTo(hover);
   });
   canvas.addEventListener('pointercancel', () => { drag.on = false; if (drag.free) settle(); });
   let wheel = 0;
@@ -1153,7 +1157,7 @@ export async function start(canvas, collection, ask) {
     greet,
     move: (by) => leafTo(S.focus + by),
     leaf, pull, release,
-    load: () => load(S.focus),
+    load: () => choose(S.focus),
     toShelf: openShelf,
     toPlayer: openPlayer,
     press,
@@ -1166,8 +1170,8 @@ export async function start(canvas, collection, ask) {
     seekBy: (by) => seekTo(deck.place + by),
     toCome,
     volume: setVolume,
-    hush() { const on = deck.on; if (on || sleep.ending) deck.pause(0.5); return () => { if (on && S.loaded !== null && !S.busy && !deck.on) song.resume(); }; },
-    play: (a, track) => { sleep.wake(); insert(a, track); },
+    hush() { const on = deck.on || sleep.ending; if (sleep.ending) sleep.off(); if (on) deck.pause(0.5); return () => { if (on && S.loaded !== null && !S.busy && !deck.on) song.resume(); }; },
+    play: (a, track) => { asksFor(a, track); insert(a, track); },
     show: (a) => soon(() => bring(a)),
     touch: () => deck.unlock(),
     picture,
