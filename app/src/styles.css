@@ -153,8 +153,8 @@ body[data-playing=true] .i-pause { display: block !important; } body[data-playin
 .scrub output:last-child { text-align: right; }
 
 input[type=range] { appearance: none; -webkit-appearance: none; background: none; height: 24px; width: 100%; cursor: pointer; --f: 0%; }
-input[type=range]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--ink) var(--f), var(--hair) var(--f)); }
-input[type=range]::-moz-range-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--ink) var(--f), var(--hair) var(--f)); }
+input[type=range]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: var(--track, linear-gradient(90deg, var(--ink) var(--f), var(--hair) var(--f))); }
+input[type=range]::-moz-range-track { height: 4px; border-radius: 2px; background: var(--track, linear-gradient(90deg, var(--ink) var(--f), var(--hair) var(--f))); }
 input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; margin-top: -5px; border-radius: 50%; background: var(--ink); scale: 0; transition: scale .2s var(--ease); }
 input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: var(--ink); }
 input[type=range]:hover::-webkit-slider-thumb, input[type=range]:focus-visible::-webkit-slider-thumb { scale: 1; }
@@ -399,8 +399,12 @@ section + .finds { margin-top: clamp(32px, 4vw, 48px); padding-top: clamp(32px, 
 
 /* High contrast, as Windows has it: fills and shadows are left out, and whatever is drawn with nothing else would be gone. Those get the colours of the system, what is chosen gets its mark, and what only its fill set apart gets a line. */
 @media (forced-colors: active) {
-  :is(input[type=range], .slide, .bars, .switch input, .languages input, progress, .story header ol) { forced-color-adjust: none; --ink: CanvasText; --soft: CanvasText; --hair: GrayText; --fill: GrayText; --on-ink: Canvas; --room: Canvas; --raised: Canvas; --panel: Canvas; }
-  :is(button, a, li, [role=menuitemradio]):is([aria-pressed=true], [aria-current]:not([aria-current=false], .bar-name), [aria-checked=true]) { forced-color-adjust: none; --ink: HighlightText; --soft: HighlightText; background: Highlight !important; color: HighlightText !important; }
+  :is(input[type=range], .slide, .bars, .switch input, .languages input, progress, .story header ol) { forced-color-adjust: none; --ink: CanvasText; --soft: CanvasText; --on-ink: Canvas; --room: Canvas; --raised: Canvas; --panel: Canvas; --hair: color-mix(in srgb, CanvasText 45%, Canvas); --fill: var(--hair); /* the grey of the system can be as dark as its text, or a bright green */ }
+  /* how far it is goes by how thick the line is: that can be told whatever the colours are, and over the room too */
+  input[type=range] { --track: linear-gradient(CanvasText 0 0) 0 / var(--f) 100% no-repeat, linear-gradient(CanvasText 0 0) 0 / 100% 1px no-repeat; }
+  :root .slide::before { height: 1px; margin-top: 0; background: CanvasText; } :root .slide::after { opacity: 1; }
+  :is(button, a, li, [role=menuitemradio]):is([aria-pressed=true], [aria-current]:not([aria-current=false], .bar-name), [aria-checked=true]) { forced-color-adjust: none; --ink: HighlightText; --soft: HighlightText; --heart: HighlightText; background: Highlight !important; color: HighlightText !important; }
+  :is(button, a, [role=menuitemradio]):is([aria-pressed=true], [aria-current], [aria-checked=true]):focus-visible { outline: 2px solid CanvasText !important; outline-offset: 2px !important; box-shadow: inset 0 0 0 2px HighlightText !important; } /* the inner one for where the outer is cut off */
   input:checked + :is(.view, img), .page .finishes input:checked { outline: 3px solid Highlight; outline-offset: 3px; }
   :is(.cta, .chip, .find, .menu, .details > div, .ways button, .start-here, .offer, .page label input:not(.find input, [type=range], [type=radio], [type=checkbox], [type=file])):not(:focus-visible) { outline: 1px solid; outline-offset: -1px; }
 }

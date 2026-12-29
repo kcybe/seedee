@@ -39,6 +39,9 @@ suite('the settings', (it) => [
     const ada = await somebody(s), a = await on({ as: ada.person, at: '/settings' }), { page } = a; await page.getByRole('switch', { name: 'Remember what I play' }).waitFor(); await page.emulateMedia({ forcedColors: 'active' });
     const seen = await page.evaluate(() => { const o = (e, at) => getComputedStyle(e, at), page = o(document.querySelector('.store')).backgroundColor, sw = [...document.querySelectorAll('[role=switch]')], fill = (on) => o(sw.find((e) => e.checked === on)).backgroundColor; return { on: fill(true) !== page, off: fill(false) !== page && fill(false) !== fill(true), knob: o(sw[0], '::before').backgroundColor === page, slider: o(document.querySelector('#vol')).forcedColorAdjust, look: o(document.querySelector('.look input:checked + .view')).outlineStyle }; });
     assert.deepEqual(seen, { on: true, off: true, knob: true, slider: 'none', look: 'solid' });
+    // the line of the keyboard round what is chosen is on the page, and not in the colour of the page
+    await page.locator('.tabs a').first().focus(); await page.keyboard.press('Enter'); await a.at('/collection'); await page.locator('.tabs [aria-current]').focus();
+    const [line, letters, behind] = await page.evaluate(() => { const o = getComputedStyle(document.activeElement); return [o.outlineColor, getComputedStyle(document.querySelector('.store')).color, getComputedStyle(document.querySelector('.store')).backgroundColor]; }); assert.equal(line, letters); assert.notEqual(line, behind);
   }),
   it('there is only what somebody can do something with', async ({ s, on }) => {
     const ada = await s.member('Ada'), bob = await s.member('Bob'), switches = (a) => a.page.getByRole('switch').evaluateAll((all) => all.map((e) => e.labels[0].textContent)), rows = (a) => a.page.locator('.rows .row').evaluateAll((all) => all.map((b) => b.textContent));
