@@ -32,7 +32,7 @@ suite('from the names beside the player to their pages', (it) => [
     await page.click('#eject'); await a.view('browse');
     // the disc has a page, and a song on it leads to the record it is from; nobody has a page as who burned it
     const { data } = await ada.me('/api/discs', { method: 'POST', body: { name: 'For the road', from: from(3), day } }); await ada.me('/api/loved', { method: 'POST', body: from(2) });
-    for (const [id, title] of [[data.id, 'For the road'], ['loved', 'Loved songs']]) {
+    for (const [id, title] of [[data.id, 'For the road'], [(await ada.me('/api/home')).data.own.added.find((d) => d.id.startsWith('loved:')).id, 'Loved songs']]) {
       await page.goto(new URL(`/album/${encodeURIComponent(id)}`, page.url()).href); await press(a, 'Play disc'); await plays(a); assert.equal(await page.textContent('#s-title'), title);
       const { 's-artist': maker, 't-note': by, ...rest } = await ways(a); assert.deepEqual(rest, { 's-title': `/album/${id}`, 't-title': '/album/kid-a' }); assert.equal(maker, ''); if (by) assert.equal(by, who);
       await goes(a, { ...rest, ...(by && { 't-note': by }) }); await page.click('#eject'); await a.view('browse');

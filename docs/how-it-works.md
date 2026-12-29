@@ -143,7 +143,7 @@ What waits can be put in another order: with a mouse take a row anywhere, with a
 
 A song in line is heard after the one that plays, without a gap, and its disc doesn’t go into the player for it: the display shows `--` if it isn’t on the disc that is there, and after the last one that disc goes on where it was. It counts as played for itself and its own record. A disc in line waits for the one in the player to be over and then goes in, the way a changer does it, also when the disc there is on repeat. With REPEAT 1 that doesn’t happen, as that disc is never over. The back key, early in a song from the line, goes to what was before it and keeps the song in line.
 
-The names beside the player lead to their pages: the title to the record, the artist to theirs, and the *From …* under a song from the line to the record it is from. A name is plain text where no page would open, as for a mix, or for an artist while the server can’t be reached.
+The names beside the player lead to their pages: the title to the record, the artist to theirs, and the *From …* under a song from the line to the record it is from. A name is plain text where no page would open: who made a mix or burned a disc, for one, or an artist while the server can’t be reached.
 
 On the other pages a bar along the bottom has the song, its heart, the keys and, along its upper edge, where in the song it is: drag there, or use the arrow keys for five seconds and with Shift for ten. Pressing the song leads back to the player.
 
