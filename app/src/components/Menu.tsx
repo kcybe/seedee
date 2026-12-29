@@ -2,7 +2,7 @@
 import { useRouter, type LinkProps } from '@tanstack/react-router';
 import { useEffect } from 'react';
 import { idOf, seenOn, sung } from '~/lib/collection';
-import { canKeep, canPlay, hereIs, keepHere, letGo } from '~/lib/keeping';
+import { canPlay, keepHere, letGo, useHere } from '~/lib/keeping';
 import { useLive } from '~/lib/live';
 import { touch } from '~/lib/player';
 import { link } from '~/lib/server';
@@ -27,7 +27,7 @@ export function Menu() {
 type Entry = [name: string, job: (keys: boolean) => unknown] | false | null | undefined;
 function Entries({ of }: { of: Thing }) {
   const { disc, song, n } = of, router = useRouter(), collection = useCollection(), user = useUser(), { up } = useLive(link), pages = usePages(), discs = useDiscs(), name = nameOf(of);
-  const own = collection.find(disc), a = (own ?? disc) as Album, one = n !== undefined ? { at: n } : song && { id: song.yt[0]!, title: song.title }, mix = disc.kind === 'Mix';
+  const own = collection.find(disc), kept = useHere(song ? null : own) /* nothing until it is known what is here */, a = (own ?? disc) as Album, one = n !== undefined ? { at: n } : song && { id: song.yt[0]!, title: song.title }, mix = disc.kind === 'Mix';
   useEffect(() => { const { where } = asked.now; if (!(where instanceof Element && where.matches('.dots'))) return; where.setAttribute('aria-expanded', 'true'); return () => where.removeAttribute('aria-expanded'); }, []); // here and not with each of the dots, or all of them would listen
   // Not the page somebody is on.
   const other = (to: LinkProps | null | undefined | false) => { if (!to) return null; const { pathname, search } = router.buildLocation(to as never), now = router.state.location; return pathname === now.pathname && (search as { name?: string }).name === (now.search as { name?: string }).name ? null : to; };
@@ -46,7 +46,7 @@ function Entries({ of }: { of: Thing }) {
     await discs.toggle(disc);
     requestAnimationFrame(() => { if (li && !li.isConnected && document.activeElement === document.body) beside.find((o) => o?.isConnected)?.focus({ preventScroll: true }); });
   };
-  const is = !song && own && canKeep() ? hereIs(own).is : null, here = async (yes: boolean) => { await (yes ? keepHere : letGo)(own!); say(yes ? `${name} comes to this device` : `${name} is off this device`); };
+  const is = kept?.is, here = async (yes: boolean) => { await (yes ? keepHere : letGo)(own!); say(yes ? `${name} comes to this device` : `${name} is off this device`); };
   const playable = up || (!!a.tracks && canPlay(a)), play = of.play ?? (of.shelf ? () => { touch(); return playDisc(collection, a); } /* it goes in where it stands, whatever page Seedee starts with */ : () => discs.play(disc, one ?? null));
 
   const all: Entry[] = [

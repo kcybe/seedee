@@ -97,4 +97,11 @@ suite('the menu', (it) => [
     const { cable, gone: cut } = await import('./steps.js'), a = await on({ as: await s.member('Ada'), at: '/collection' }), c = await cable(a), tile = a.page.locator('.grid .tile').first(); await cut(a, c);
     await tile.click({ button: 'right' }); await menu(a).waitFor(); assert.deepEqual(await entries(a), ['Go to the record', 'Keep on this device']);
   }),
+  it('until it is known what is on this device the menu says nothing about it', async ({ s, on }) => {
+    const ada = await s.member('Ada'); await collection(s, ada, 'MPREb_okcomp');
+    // the database opens when the test says so
+    const a = await on({ as: ada, at: '/collection', first: () => { const { open } = IDBFactory.prototype, wait = new Promise((ok) => { window.known = ok; }); IDBFactory.prototype.open = function (...a) { const f = {}; void wait.then(() => { const r = open.apply(this, a); for (const on of ['onupgradeneeded', 'onsuccess', 'onerror']) r[on] = () => { f.result = r.readyState === 'done' && !r.error ? r.result : undefined; f.error = r.error; f[on]?.(); }; }); return f; }; } }), { page } = a;
+    await page.locator('.grid .tile', { hasText: 'OK Computer' }).click({ button: 'right' }); await menu(a).waitFor(); const about = async () => (await entries(a)).filter((e) => e.includes('device'));
+    assert.deepEqual(await about(), []); await page.evaluate(() => known()); await until(async () => (await about()).join() === 'Keep on this device');
+  }),
 ]);
