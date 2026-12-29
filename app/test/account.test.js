@@ -26,6 +26,20 @@ suite('the settings', (it) => [
       await a.page.getByText('gone for good').waitFor(); const [top, bar] = await last.evaluate((b) => [b.getBoundingClientRect().top, document.querySelector('.bar').getBoundingClientRect().bottom]); assert.ok(top >= bar, `${width}: ${top} is behind the bar, which ends at ${bar}`);
     }));
   }),
+  it('the keyboard goes back up a long page without getting behind the bar, and its line can be seen on a filled button too', async ({ s, on }) => {
+    const ada = await somebody(s);
+    await Promise.all([[1280, 500], [390, 600]].map(async ([width, height]) => {
+      const { page } = await on({ as: ada.person, at: '/album/kid-a', viewport: { width, height } }), at = () => page.evaluate(() => { const e = document.activeElement, o = getComputedStyle(e); return { is: e.textContent, top: e.getBoundingClientRect().top, bar: document.querySelector('.bar').getBoundingClientRect().bottom, line: o.outlineColor, page: getComputedStyle(e.closest('.store')).backgroundColor }; });
+      await page.locator('.list li').last().getByRole('button').first().focus(); let n = 0, now;
+      do { await page.keyboard.press('Shift+Tab'); now = await at(); n++; assert.ok(now.top >= now.bar, `${width}: ${now.is} at ${now.top} is behind the bar, which ends at ${now.bar}`); } while (now.is !== 'Play disc' && n < 80);
+      assert.equal(now.is, 'Play disc'); assert.notEqual(now.line, now.page);
+    }));
+  }),
+  it('in high contrast a switch, a slider and the look that is worn can still be told from the page', async ({ s, on }) => {
+    const ada = await somebody(s), a = await on({ as: ada.person, at: '/settings' }), { page } = a; await page.getByRole('switch', { name: 'Remember what I play' }).waitFor(); await page.emulateMedia({ forcedColors: 'active' });
+    const seen = await page.evaluate(() => { const o = (e, at) => getComputedStyle(e, at), page = o(document.querySelector('.store')).backgroundColor, sw = [...document.querySelectorAll('[role=switch]')], fill = (on) => o(sw.find((e) => e.checked === on)).backgroundColor; return { on: fill(true) !== page, off: fill(false) !== page && fill(false) !== fill(true), knob: o(sw[0], '::before').backgroundColor === page, slider: o(document.querySelector('#vol')).forcedColorAdjust, look: o(document.querySelector('.look input:checked + .view')).outlineStyle }; });
+    assert.deepEqual(seen, { on: true, off: true, knob: true, slider: 'none', look: 'solid' });
+  }),
   it('there is only what somebody can do something with', async ({ s, on }) => {
     const ada = await s.member('Ada'), bob = await s.member('Bob'), switches = (a) => a.page.getByRole('switch').evaluateAll((all) => all.map((e) => e.labels[0].textContent)), rows = (a) => a.page.locator('.rows .row').evaluateAll((all) => all.map((b) => b.textContent));
     const [a, b] = await Promise.all([on({ as: ada, at: '/settings' }), on({ as: bob, at: '/settings' })]), all = ['Start in your room', 'Even loudness', 'Sound effects', 'Remember what I play', 'Don’t suggest artists made by AI', 'Keep my collection on this device'], parts = (a) => a.page.locator('.settings h2').allTextContents();

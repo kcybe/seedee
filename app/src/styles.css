@@ -43,6 +43,7 @@ body[data-home] { background: var(--sheet-room, #f6f6f8); }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 svg { fill: currentColor; display: block; }
 :focus-visible { outline: 2px solid currentColor; outline-offset: 4px; border-radius: 8px; }
+:is(.cta, .deco-done, [aria-pressed=true]):focus-visible { outline-color: var(--ink); } /* what is filled with the ink has letters in the colour of the page, where a line of that can’t be seen */
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 .top, .browse, .sleeve, .transport { position: fixed; z-index: 2; }
@@ -128,7 +129,7 @@ h2 { font-weight: var(--heading-weight, 600); letter-spacing: -.035em; line-heig
 #tracks i { font-style: normal; font-variant-numeric: tabular-nums; color: var(--soft); }
 #tracks li { scroll-margin-block: 34px; }
 #tracks span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#tracks [aria-current=true] { font-weight: 700; background: color-mix(in srgb, var(--tint, var(--ink)) 13%, transparent); }
+#tracks [aria-current=true] { font-weight: 700; background: color-mix(in srgb, var(--marked, var(--tint, var(--ink))) 13%, transparent); }
 #tracks [aria-current=true] i { color: inherit; }
 .credit { font-size: 13px; color: var(--soft); margin-top: 12px; }
 .credit a { color: var(--ink); text-underline-offset: 3px; }
@@ -323,6 +324,8 @@ section + .finds { margin-top: clamp(32px, 4vw, 48px); padding-top: clamp(32px, 
 .rows > div > .row + div { padding: 4px 0 26px; animation: swap .35s var(--ease); } .rows .cta { justify-self: start; } .rows .buttons { gap: 14px 10px; align-items: center; justify-content: start; margin: 0; } .rows p + .buttons { margin-top: 16px; } .rows form + .buttons, .rows .buttons + .buttons { margin-top: 10px; }
 /* What opens is shown from its row on, below the bar, also when what was open above it goes away. */
 .rows > div:has(> .row) { scroll-margin-top: 70px; } @media (max-width: 760px) { .rows > div:has(> .row) { scroll-margin-top: 120px; } }
+/* So is whatever the keyboard goes back up to. The distance is theirs and not the page’s, or that would move as soon as something in the bar is meant. */
+.page :is(a, button, input, select):not(.lounge *, .deco *) { scroll-margin-top: 70px; } @media (max-width: 760px) { .page :is(a, button, input, select):not(.lounge *, .deco *) { scroll-margin-top: 120px; } }
 /* The licences: lines as they are written, broken where the page is narrower, and there to be copied */
 .notices { max-width: 80ch; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: 13px; line-height: 1.55; color: var(--soft); user-select: text; -webkit-user-select: text; }
 
@@ -393,3 +396,11 @@ section + .finds { margin-top: clamp(32px, 4vw, 48px); padding-top: clamp(32px, 
 }
 @media (max-width: 350px) { .bar { gap: 6px; } .bar .tabs a { padding: 7px 9px; font-size: 14px; } .bar-name { margin-left: -6px; } .bar-name svg { width: 46px; } }
 @media (prefers-reduced-motion: reduce) { *, .swap { transition-duration: 0s !important; /* and not a little: a colour would come to what is within something one frame later than to that */ animation: none !important; } }
+
+/* High contrast, as Windows has it: fills and shadows are left out, and whatever is drawn with nothing else would be gone. Those get the colours of the system, what is chosen gets its mark, and what only its fill set apart gets a line. */
+@media (forced-colors: active) {
+  :is(input[type=range], .slide, .bars, .switch input, .languages input, progress, .story header ol) { forced-color-adjust: none; --ink: CanvasText; --soft: CanvasText; --hair: GrayText; --fill: GrayText; --on-ink: Canvas; --room: Canvas; --raised: Canvas; --panel: Canvas; }
+  :is(button, a, li, [role=menuitemradio]):is([aria-pressed=true], [aria-current]:not([aria-current=false], .bar-name), [aria-checked=true]) { forced-color-adjust: none; --ink: HighlightText; --soft: HighlightText; background: Highlight !important; color: HighlightText !important; }
+  input:checked + :is(.view, img), .page .finishes input:checked { outline: 3px solid Highlight; outline-offset: 3px; }
+  :is(.cta, .chip, .find, .menu, .details > div, .ways button, .start-here, .offer, .page label input:not(.find input, [type=range], [type=radio], [type=checkbox], [type=file])):not(:focus-visible) { outline: 1px solid; outline-offset: -1px; }
+}

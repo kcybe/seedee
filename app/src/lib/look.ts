@@ -60,6 +60,7 @@ function styles(look: Look, record: string | null): Styles {
   const { room, ink } = tones(look, record), out: Styles = { '--room': room, '--ink': ink, '--waiting': waiting(room, ink), '--softly': softly(room, ink) }, red = heart(room, ink);
   if (red !== '#e0243b') out['--heart'] = red;
   if (lum(ink) > 0.4) Object.assign(out, { '--lift': '#000000', '--on-ink': room }); // by what the room wears now, as a dark record makes a light one dark
+  if (!look.marks && contrast(room, ink) < 6) out['--marked'] = lum(ink) > 0.4 ? '#000000' : '#ffffff'; // marked with the ink itself, what is chosen would come too close to its letters
   if (look.code === 'studio') return out;
   if (lum(look.ink ?? inkFor(look.room)) > 0.4) Object.assign(out, { 'color-scheme': 'only dark', '--alarm': contrast(room, '#ffa89e') > 4.5 ? '#ffa89e' : '#ffe1dc' });
   for (const [k, v] of Object.entries(paper(look))) out[`--sheet-${k}`] = v;
