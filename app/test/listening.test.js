@@ -89,6 +89,18 @@ suite('listening', (it) => [
     await page.locator('.face', { hasText: 'Radiohead' }).click(); await page.waitForURL('**/artist/**'); await page.goBack(); await total.waitFor();
     await page.getByRole('button', { name: `Play ${first.title} by Radiohead` }).click(); await a.view('playing'); await a.playing(); assert.equal(await a.title(), first.title);
   }),
+  it('at the end of a year Replay has a card for its Rewind, as wide as the page, with nothing over its words', async ({ s, on }) => {
+    const ada = await somebody(s), december = () => { Date.prototype.getMonth = () => 11; }; // it is only there then, and in January
+    await ada.send(...[8, 11, 14].map((h) => play(`2025-03-14T${String(h).padStart(2, '0')}:00Z`, { ms: 2 * HOUR, heard: 2 * HOUR })), other('2025-01-02T12:00Z'), other('2025-01-03T12:00Z'));
+    for (const viewport of [{ width: 1280, height: 820 }, { width: 390, height: 844 }]) {
+      const { page } = await on({ as: ada.person, at: '/replay?by=year&on=2025-06-01', viewport, first: december }); await page.locator('a[href="/rewind/2025"] .case').nth(1).waitFor();
+      assert.deepEqual(await page.evaluate(() => {
+        const card = document.querySelector('a[href="/rewind/2025"]'), box = (e) => e.getBoundingClientRect(), c = box(card), p = box(card.parentElement), r = document.createRange(), hit = [...card.querySelectorAll('.case')].map(box);
+        r.selectNodeContents(card.firstElementChild); const words = [...r.getClientRects()], over = words.some((w) => hit.some((h) => h.left < w.right && h.right > w.left && h.top < w.bottom && h.bottom > w.top));
+        return { wide: Math.round(c.width) === Math.round(p.width), over, within: words.every((w) => w.left >= c.left && w.right <= c.right && w.top >= c.top && w.bottom <= c.bottom) };
+      }), { wide: true, over: false, within: true }, `${viewport.width} px`);
+    }
+  }),
   it('Rewind goes by itself, by keys and by taps, waits while it is held, and Esc leaves it', async ({ s, on }) => {
     const ada = await somebody(s), a = await on({ as: ada.person, at: '/rewind/2025' }), { page } = a, leaf = () => page.getAttribute('.story section', 'data-leaf'), at = (key) => page.waitForSelector(`.story section[data-leaf=${key}]`);
     await page.getByRole('heading', { name: 'There isn’t enough of 2025' }).waitFor();
