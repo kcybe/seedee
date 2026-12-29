@@ -14,7 +14,13 @@ const PACKED = {
   br: (b: Buffer) => promisify(brotliCompress)(b, { params: { [constants.BROTLI_PARAM_QUALITY]: 1, [constants.BROTLI_PARAM_SIZE_HINT]: b.length } }),
   gzip: (b: Buffer) => promisify(gzip)(b, { level: 1 }),
 }
-const WAYS = Object.keys(PACKED) as (keyof typeof PACKED)[]
+type Way = keyof typeof PACKED
+/** The way that whoever asks likes best, by the weights they give, or the first of ours that they like as well. "Anything" is gzip, which everything knows. */
+function wayFor(accepts = ''): Way | undefined {
+  const likes = new Map(accepts.toLowerCase().split(',').map((one) => { const [name, ...more] = one.split(';').map((x) => x.trim()), q = more.find((x) => x.startsWith('q=')); return [name, q ? Number(q.slice(2)) || 0 : 1] }))
+  const like = (w: Way) => likes.get(w) ?? (w === 'gzip' ? likes.get('*') : 0) ?? 0, [best] = (Object.keys(PACKED) as Way[]).sort((a, b) => like(b) - like(a))
+  return like(best) > 0 ? best : undefined
+}
 
 // CORS keeps other websites from reading an answer, not from asking. A page somebody happens to have
 // open has no business with the server on their computer, so it is turned away before anything runs.
@@ -46,7 +52,7 @@ export default class DoorMiddleware {
     const whole = Buffer.isBuffer(body) ? body : Buffer.from(typeof body === 'string' ? body : JSON.stringify(body))
     if (whole.length < SMALL) return
     response.vary('accept-encoding')
-    const way = WAYS.find((w) => request.encoding([w]))
+    const way = wayFor(request.header('accept-encoding'))
     if (!way) return
     response.header('content-type', 'application/json; charset=utf-8').header('content-encoding', way).send(await PACKED[way](whole))
   }

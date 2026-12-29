@@ -26,6 +26,15 @@ const known = (id) => id.startsWith('node:') || builtinModules.includes(id) || N
 
 // `parts` is for the files outside the bundle that need something in it: the migrations, and tests/offline.js.
 const parts = [...migrations.map((f) => `database/migrations/${f}`), 'app/services/scrobbling.js', 'app/services/tidy.js'];
+// What is changed in packages, because it makes Node load much for nothing at every start. When one of them is updated and
+// doesn’t say this any more, the start would get slower without a word, so then there is nothing packed.
+const CHANGED = [
+  // Never used, and gone with this. To make them takes 10 ms.
+  [/@sindresorhus[\\/]is[\\/]/, 'new Intl.ListFormat(', '/* @__PURE__ */ new Intl.ListFormat('],
+  // AdonisJS asks of every answer whether it is a Response of `fetch`, and to know what that is Node loads all of `fetch`, 15 ms
+  // before the first answer goes out. Such a thing says its name, so only then is it asked.
+  [/@adonisjs[\\/]http-server[\\/]/, '(body instanceof Response)', "(body?.[Symbol.toStringTag] === 'Response' && body instanceof Response)"],
+], changed = new Set();
 const entry = path.join(from, 'packed.js'), NO_COMMANDS = '\0no-commands';
 fs.writeFileSync(entry, `import './bin/server.js'\nexport { default as rc } from './adonisrc.js'\nexport const parts = {\n${parts.map((f) => `  '${f}': () => import('./${f}'),\n`).join('')}}\n`);
 const bundle = await rolldown({
@@ -41,11 +50,7 @@ const bundle = await rolldown({
     load(id) { if (id === NO_COMMANDS) return 'export const errors = {}'; },
     // Some packages come bundled already and ask for others with a `require` of their own, which nothing would notice.
     transform(code, id) {
-      // Never used, and gone with this. To make them takes 10 ms of every start.
-      if (/@sindresorhus[\\/]is[\\/]/.test(id)) code = code.replaceAll('new Intl.ListFormat(', '/* @__PURE__ */ new Intl.ListFormat(');
-      // AdonisJS asks of every answer whether it is a Response of `fetch`, and to know what that is Node loads all of `fetch`, 15 ms
-      // before the first answer goes out. Such a thing says its name, so only then is it asked.
-      if (/@adonisjs[\\/]http-server[\\/]/.test(id)) code = code.replaceAll('(body instanceof Response)', "(body?.[Symbol.toStringTag] === 'Response' && body instanceof Response)");
+      for (const [where, was, is] of CHANGED) if (where.test(id) && code.includes(was)) { code = code.replaceAll(was, is); changed.add(was); }
       const asks = [...code.matchAll(/\(\/\* @__PURE__ \*\/ __require\(\)\)\("([^"]+)"\)/g)].filter(([, id]) => !known(id));
       return asks.reduce((all, [ask, id], i) => `import asked${i} from '${id}';\n${all.replace(ask, `asked${i}`)}`, code);
     },
@@ -63,6 +68,8 @@ const { output: [server, ...more] } = await bundle.write({
   comments: { legal: true, annotation: false, jsdoc: false }, // names stay as they are: Lucid reads them, and so do people in a log
 });
 fs.rmSync(entry);
+const same = CHANGED.filter(([, was]) => !changed.has(was)).map(([, was]) => was);
+if (same.length) stop(`These are no longer in the packages, so see whether they still cost time at the start, and change CHANGED in this file: ${same.join('  ')}`);
 if (more.length) stop(`There is more than one file: ${more.map((f) => f.fileName).join(', ')}`);
 const unnamed = fs.readdirSync(path.join(from, 'config')).filter((f) => f.endsWith('.js') && !server.moduleIds.some((id) => path.normalize(id) === path.join(from, 'config', f)));
 if (unnamed.length) stop(`bin/server.ts doesn’t name these of config/: ${unnamed.join(', ')}`);
@@ -77,6 +84,7 @@ const code = server.code.replace(/^import (?:\* as (?<all>[\w$]+)|(?<whole>[\w$]
   return !from.startsWith('node:') && !builtinModules.includes(from) ? line : [(all ?? whole) && `const ${all ?? whole} = ${it};`, some && `const {${some.replaceAll(' as ', ': ')}} = ${it};`].filter(Boolean).join(' ');
 });
 // V8 keeps a text that has anything but ASCII in it at twice the size, and takes longer over it.
+if (code === server.code || [...code.matchAll(/^import .* from "([^"]+)"/gm)].some(([, from]) => from.startsWith('node:') || builtinModules.includes(from))) stop('What Node has built in is still imported whole. The lines that ask for it look different now.');
 put('app/server.js', code.replace(/[^\x00-\x7f]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`));
 
 put('adonisrc.js', "export { rc as default } from './app/server.js'\n");

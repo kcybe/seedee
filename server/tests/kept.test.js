@@ -72,10 +72,10 @@ test('what is kept', { concurrency: 4 }, async (t) => {
       write('fetched', (d) => { const { path, body } = d.prepare('select path, body from songs').get(), { room: _, ...rest } = JSON.parse(body); d.prepare('update songs set body = ? where path = ?').run(JSON.stringify(rest), path); });
       write('seedee', (d) => { const { body } = d.prepare('select body from records where id = ?').get(id); d.prepare('update records set body = ? where id = ?').run(JSON.stringify({ ...JSON.parse(body), room: '#c02020' }), id); });
       const one = await stack({ SEEDEE_HOME: home });
-      try {
-        assert.equal(await room(one), '#c02020');
-        await until(async () => isBlue(await room(one)), 'the colour of the cover');
-      } finally { one.process.kill(); await one.gone; one.yt.close(); }
+      try { assert.equal(await room(one), '#c02020'); } finally { one.process.kill('SIGKILL'); await one.gone; one.yt.close(); }
+      // the app ends its server by closing this, which is also the only way on Windows that lets it finish
+      const app = await stack({ SEEDEE_HOME: home, SEEDEE_PARENT: 'app' });
+      try { await until(async () => isBlue(await room(app)), 'the colour of the cover'); } finally { app.process.stdin.end(); await app.gone; app.yt.close(); }
       assert.ok(isBlue(written()), 'a server that stops at once writes down what it found');
       const two = await stack({ SEEDEE_HOME: home });
       try { assert.ok(isBlue(await room(two))); } finally { await two.close(); }
@@ -99,6 +99,8 @@ test('what is kept', { concurrency: 4 }, async (t) => {
       const noise = sharp(Buffer.from(Uint8Array.from({ length: 700 * 700 * 3 }, () => Math.random() * 256)), { raw: { width: 700, height: 700, channels: 3 } });
       const covers = { small: await blue(1200, 900).jpeg().toBuffer(), large: await blue(1400).jpeg().toBuffer(), heavy: await noise.jpeg({ quality: 100 }).toBuffer(), turned: await blue(600, 300).withMetadata({ orientation: 6 }).jpeg().toBuffer(), coloured: await blue(600).withIccProfile('p3').jpeg().toBuffer(), png: await blue(600).png().toBuffer() };
       const given = async (name) => { const { id } = await send(ada, await songFile({ ...OK, album: name, title: name, trackNumber: 1, cover: covers[name] })), { data: { album } } = await me('/api/shelf', post({ id })), r = await me(album.art); assert.deepEqual([r.status, r.headers.get('content-type')], [200, 'image/jpeg']); return r.data; };
+      const { id: half } = await send(ada, await songFile({ ...OK, album: 'half', title: 'half', trackNumber: 1, cover: covers.small.subarray(0, covers.small.length / 2) }));
+      assert.ok((await me((await me('/api/shelf', post({ id: half }))).data.album.art)).status >= 400, 'one that was cut off is none');
       for (const name of Object.keys(covers)) {
         const got = await given(name), { width, height, exif, icc, format } = await sharp(got).metadata();
         assert.equal(Buffer.compare(got, covers[name]) === 0, name === 'small', name);
@@ -107,7 +109,11 @@ test('what is kept', { concurrency: 4 }, async (t) => {
     }),
 
     it('the file that plays for an upload is found among the records as they are now', async ({ call, member, send, yt, write }) => {
-      const ada = await member('Ada'), me = call.as(ada), plays = async (id) => { const { data } = await me(`/api/loudness?ids=${id}`); return !!data[id].file; };
+      const ada = await member('Ada'), me = call.as(ada), plays = async (id) => {
+        // by itself and as one of several, which are found in two ways
+        const [one, , again] = [await me(`/api/loudness?ids=${id}`), await me(`/api/loudness?ids=${id},nothing0000`), await me(`/api/loudness?ids=${id}`)].map((r) => !!r.data[id].file), several = !!(await me(`/api/loudness?ids=nothing0000,${id}`)).data[id].file;
+        assert.deepEqual([again, several], [one, one]); return one;
+      };
       yt.silent = true;
       await send(ada, await songFile({ ...OK, title: 'Airbag', trackNumber: 1 }));
       assert.equal(await plays('airbag00000'), false, 'nobody has the record that says so');

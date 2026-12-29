@@ -181,11 +181,11 @@ test('the server', { concurrency: 6 }, async (t) => {
         assert.match(r.vary, /accept-encoding/i);
         assert.equal(gunzipSync(r.body).toString(), plain); assert.ok(r.body.length < plain.length / 2);
       }
-      for (const [takes, how, open] of [['gzip, deflate, br', 'br', brotliDecompressSync], ['gzip, deflate, br, zstd', 'zstd', zstdDecompressSync], ['br;q=0, gzip', 'gzip', gunzipSync]]) {
+      for (const [takes, how, open] of [['gzip, deflate, br', 'br', brotliDecompressSync], ['gzip, deflate, br, zstd', 'zstd', zstdDecompressSync], ['br;q=0, gzip', 'gzip', gunzipSync], ['gzip;q=1, zstd;q=0.1', 'gzip', gunzipSync], ['zstd;q=0.5, br;q=0.8, gzip;q=0.1', 'br', brotliDecompressSync], ['*', 'gzip', gunzipSync], ['identity, *;q=0.1', 'gzip', gunzipSync]]) {
         const r = await as({ ...far, 'accept-encoding': takes });
         assert.deepEqual([r.how, r.length, open(r.body).toString()], [how, r.body.length, plain]);
       }
-      const others = [await as({ 'accept-encoding': 'gzip' }), await as({ ...far, 'accept-encoding': 'identity' }), await as({ host: far.host })];
+      const others = [await as({ 'accept-encoding': 'gzip' }), await as({ ...far, 'accept-encoding': 'identity' }), await as({ ...far, 'accept-encoding': '*;q=0' }), await as({ ...far, 'accept-encoding': 'gzip;q=0, *' }), await as({ host: far.host })];
       for (const r of others) assert.deepEqual([r.how, r.body.toString()], [undefined, plain], 'as it is on this computer, and for who can’t open it');
       assert.equal((await as(far, '/api/server')).how, undefined, 'a short one isn’t worth it');
       const user = JSON.parse(plain).user.id, at = Date.now() - 36e5;

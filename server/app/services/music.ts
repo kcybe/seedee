@@ -101,7 +101,7 @@ let arranged = 0, colours = 0
 /** Is another one after anything has changed of what the shelf shows from here. */
 export const folderNow = () => `${arranged} ${colours}`
 const entry = (at: string, stamp: string, s: Song): File => ({ ...s, path: at, stamp, id: `f-${hash([recordKey(s), s.side, s.no, name(s.title)].join('|'))}` })
-for (const r of knownSongs()) files.set(r.path as string, entry(r.path as string, r.stamp as string, JSON.parse(r.body as string) as Song))
+for (const r of knownSongs()) files.set(r.path, entry(r.path, r.stamp, r.song as Song))
 const asBefore = new WeakSet(files.values()) // those that haven’t changed since the server started, as far as it knows
 arrange()
 
@@ -235,7 +235,7 @@ async function roomOf(r: Own, told?: () => string | undefined) {
 const HEAVY = 300_000
 sharp.cache(false) // each picture is made once, and the cache would keep 50 MB of them
 async function fitsAsItIs(b: Uint8Array, px: number) {
-  if (b.length > HEAVY) return false
+  if (b.length > HEAVY || b.at(-2) !== 0xff || b.at(-1) !== 0xd9) return false // without these two at the end it was cut off, or something hangs on it
   const m = await sharp(b).metadata()
   return m.format === 'jpeg' && m.width <= px && m.height <= px && m.space === 'srgb' && !m.exif && !m.icc && !m.xmp && !m.iptc
 }
@@ -273,31 +273,41 @@ async function songsFor(ids: string[]): Promise<Map<string, File>> {
   void refresh(60_000).catch(() => {})
   const found = new Map(ids.flatMap((id) => { const f = byFile.get(id); return f ? [[id, f] as const] : [] })), left = files.size ? ids.filter((id) => !found.has(id) && VIDEO_ID.test(id)) : []
   if (!left.length) return found
+  // For one song the database finds its records quicker than all of them are gone through, unless that was done before.
+  if (left.length === 1 && !(kept.has('') && kept.still('', await recordsNow()))) { const f = await playsFor(left[0]); return f ? found.set(left[0], f) : found }
   const uploads = await byUpload()
   for (const id of left) { const f = uploads.get(id); if (f) found.set(id, f) }
   return found
 }
-// The files that play for uploads on YouTube, which only the records that somebody has can tell. Going through all of them for each
-// song would take longer than the rest of the answer. Whatever changes one of them says when, so they are as they were if there
-// are as many and none is newer; what else is written, like every play, doesn't count.
-let uploads = { mark: '', known: '' }
-const kept = keeping<Map<string, File>>(1)
-async function byUpload(): Promise<Map<string, File>> {
-  const mark = `${await databaseNow()} ${arranged}`
-  if (uploads.mark !== mark) {
-    const [r] = await db.rawQuery(`select count(*) || ' ' || max(at) || ' ' || sum(at) || ' ' || sum(length(body)) as mark from records`) as { mark: string | null }[]
-    uploads = { mark, known: `${r.mark} ${arranged}` }
+async function playsFor(id: string): Promise<File | undefined> {
+  const rows: { body: string }[] = await db.from('records').select('body').whereRaw('instr(body, ?) > 0', [`"${id}"`])
+  for (const a of [...starter, ...rows.map((r) => JSON.parse(r.body) as Album)]) {
+    const n = a.tracks.findIndex((t) => t.yt.includes(id)), f = n < 0 ? undefined : filesFor(a)[n]
+    if (f) return f
   }
-  return kept('', uploads.known, async () => {
-    const rows: { body: string }[] = await db.from('records').select('body'), by = new Map<string, File>()
-    for (const a of [...starter, ...rows.map((r) => JSON.parse(r.body) as Album)]) {
-      if (a.kind !== 'Mix' && !filesOf(a).length) continue
-      const there = filesFor(a), seen = new Set<string>()
-      a.tracks.forEach((t, n) => { for (const id of t.yt) if (!seen.has(id)) { seen.add(id); if (there[n] && !by.has(id)) by.set(id, there[n]) } })
-    }
-    return by
-  })
 }
+// The files that play for uploads on YouTube, which only the records that somebody has can tell. Going through all of them for each
+// disc would take longer than the rest of the answer. Whatever changes one of them says when, so they are as they were if there
+// are as many and none is newer; what else is written, like every play, doesn't count.
+let counted = { mark: '', now: '' }
+const kept = keeping<Map<string, File>>(1)
+async function recordsNow() {
+  const mark = `${await databaseNow()} ${arranged}`
+  if (counted.mark !== mark) {
+    const [r] = await db.rawQuery(`select count(*) || ' ' || max(at) || ' ' || sum(at) || ' ' || sum(octet_length(body)) as mark from records`) as { mark: string | null }[]
+    counted = { mark, now: `${r.mark} ${arranged}` }
+  }
+  return counted.now
+}
+const byUpload = async (): Promise<Map<string, File>> => kept('', await recordsNow(), async () => {
+  const rows: { body: string }[] = await db.from('records').select('body'), by = new Map<string, File>()
+  for (const a of [...starter, ...rows.map((r) => JSON.parse(r.body) as Album)]) {
+    if (a.kind !== 'Mix' && !filesOf(a).length) continue
+    const there = filesFor(a), seen = new Set<string>()
+    a.tracks.forEach((t, n) => { for (const id of t.yt) if (!seen.has(id)) { seen.add(id); if (there[n] && !by.has(id)) by.set(id, there[n]) } })
+  }
+  return by
+})
 
 // ---------- taking in a file ----------
 // A file appears in the folder whole or not at all, also when the folder is on another disk.

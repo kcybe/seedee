@@ -11,11 +11,16 @@ const STAY = 5 * 60_000
 export function keeping<T>(most: number) {
   const had = new Map<string, { mark: string; answer: Promise<T> }>()
   let clearing: ReturnType<typeof setTimeout> | undefined
-  return (key: string, mark: string, make: () => Promise<T>): Promise<T> => {
+  const ask = (key: string, mark: string, make: () => Promise<T>): Promise<T> => {
     const was = had.get(key), now = was?.mark === mark ? was : { mark, answer: make() }
     had.delete(key); had.set(key, now)
     if (had.size > most) had.delete(had.keys().next().value!)
     clearTimeout(clearing); clearing = setTimeout(() => had.clear(), STAY).unref()
     return now.answer.catch((e) => { if (had.get(key) === now) had.delete(key); throw e })
   }
+  return Object.assign(ask, {
+    has: (key: string) => had.has(key),
+    /** Whether the one that is kept is still right. If not it goes, so that nobody has to look again. */
+    still: (key: string, mark: string) => had.get(key)?.mark === mark || (had.delete(key), false),
+  })
 }
