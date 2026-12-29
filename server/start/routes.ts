@@ -12,10 +12,11 @@ const Media = () => import('#controllers/media_controller')
 const People = () => import('#controllers/people_controller')
 const Plays = () => import('#controllers/plays_controller')
 const Scrobbling = () => import('#controllers/scrobbling_controller')
+const Server = () => import('#controllers/server_controller')
 const Store = () => import('#controllers/store_controller')
 
 router.group(() => {
-  router.get('server', [Home, 'about'])
+  router.get('server', [Server, 'about'])
   router.get('home', [Home, 'home'])
   router.post('sign-up', [Accounts, 'signUp'])
   router.post('sign-in', [Accounts, 'signIn'])

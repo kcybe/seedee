@@ -40,9 +40,11 @@ const bundle = await rolldown({
     },
     load(id) { if (id === NO_COMMANDS) return 'export const errors = {}'; },
     // Some packages come bundled already and ask for others with a `require` of their own, which nothing would notice.
-    transform(code) {
+    transform(code, id) {
+      // Never used, and gone with this. To make them takes 10 ms of every start.
+      if (/@sindresorhus[\\/]is[\\/]/.test(id)) code = code.replaceAll('new Intl.ListFormat(', '/* @__PURE__ */ new Intl.ListFormat(');
       const asks = [...code.matchAll(/\(\/\* @__PURE__ \*\/ __require\(\)\)\("([^"]+)"\)/g)].filter(([, id]) => !known(id));
-      if (asks.length) return asks.reduce((all, [ask, id], i) => `import asked${i} from '${id}';\n${all.replace(ask, `asked${i}`)}`, code);
+      return asks.reduce((all, [ask, id], i) => `import asked${i} from '${id}';\n${all.replace(ask, `asked${i}`)}`, code);
     },
   }],
   onLog(level, log) {
@@ -65,8 +67,14 @@ if (unnamed.length) stop(`bin/server.ts doesn’t name these of config/: ${unnam
 const asked = [...server.imports, ...server.dynamicImports, ...[...server.code.matchAll(/(?<![\w$])(?:__)?require(?:\$\d+)?(?:\(\)\))?\(["']([\w@][^"']*)["']\)/g)].map((m) => m[1])];
 const missing = [...new Set(asked)].filter((id) => !known(id) && !id.startsWith('left-out/') && !/^(knex|enquirer|SonicBoom)$/.test(id)); // those three are in comments
 if (missing.length) stop(`These are asked for and not in it: ${missing.join(', ')}`);
+// Node reads every name that a module of its own has when it is imported, also those that load something large first, like the
+// WebSocket of node:http. Asked for this way it gives only what is wanted.
+const code = server.code.replace(/^import (?:\* as (?<all>[\w$]+)|(?<whole>[\w$]+)?(?:, )?(?:\{(?<some>[^}]+)\})?) from "(?<from>[^"]+)";$/gm, (line, ...found) => {
+  const { all, whole, some, from } = found.at(-1), it = `process.getBuiltinModule("${from}")`;
+  return !from.startsWith('node:') && !builtinModules.includes(from) ? line : [(all ?? whole) && `const ${all ?? whole} = ${it};`, some && `const {${some.replaceAll(' as ', ': ')}} = ${it};`].filter(Boolean).join(' ');
+});
 // V8 keeps a text that has anything but ASCII in it at twice the size, and takes longer over it.
-put('app/server.js', server.code.replace(/[^\x00-\x7f]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`));
+put('app/server.js', code.replace(/[^\x00-\x7f]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`));
 
 put('adonisrc.js', "export { rc as default } from './app/server.js'\n");
 for (const f of migrations) put(`database/migrations/${f}`, `import { parts } from '../../app/server.js'\nexport default (await parts['database/migrations/${f}']()).default\n`);
@@ -106,4 +114,4 @@ const entries = [...dirs].map((dir) => {
   return { name: `${p.name} ${p.version}${p.license ? ` (${p.license})` : ''}`, texts };
 }).sort((a, b) => a.name.localeCompare(b.name, 'en'));
 put('LICENCES.txt', `The packages in app/server.js and their licences. Seedee’s own is in LICENSE, and Node’s in NODE-LICENSE.\n\n${entries.map((e) => e.name).join('\n')}\n${entries.map((e) => `\n\n${'='.repeat(100)}\n${e.name}\n\n${e.texts.join('\n\n')}\n`).join('')}`);
-console.log(`pack: ${server.moduleIds.length} modules, ${dirs.size} packages, ${Math.round(server.code.length / 1024)} KB`);
+console.log(`pack: ${server.moduleIds.length} modules, ${dirs.size} packages, ${Math.round(code.length / 1024)} KB`);

@@ -1,4 +1,4 @@
-import type { DateTime } from 'luxon'
+import { Settings, type DateTime } from 'luxon'
 import type { Secret } from '@adonisjs/core/helpers'
 import hash from '@adonisjs/core/services/hash'
 import { compose } from '@adonisjs/core/helpers'
@@ -6,6 +6,8 @@ import { BaseModel, column } from '@adonisjs/lucid/orm'
 import { withAuthFinder } from '@adonisjs/auth/mixins/lucid'
 import { AccessToken, DbAccessTokensProvider } from '@adonisjs/auth/access_tokens'
 import type { Preferences } from '../types.ts'
+
+Settings.defaultLocale = 'en' // nothing here is written in anybody’s language, and finding out the computer’s takes a while
 
 // The framework also notes with every request when a key was last used. Nobody reads that, and with a full disk
 // the note fails, and with it everything somebody who is signed in asks for. So a key is only looked up.

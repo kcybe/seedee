@@ -7,7 +7,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { Readable } from 'node:stream';
 import test from 'node:test';
-import { gunzipSync } from 'node:zlib';
+import { brotliDecompressSync, gunzipSync, zstdDecompressSync } from 'node:zlib';
 import { stack } from './stack.js';
 import { RADIOHEAD, SONG } from './youtube.js';
 
@@ -174,12 +174,16 @@ test('the server', { concurrency: 6 }, async (t) => {
       for (let i = 0; i < 6; i++) assert.equal((await me('/api/discs', post({ name: `Disc ${i}`, from: { disc: 'MPREb_okcomp', song: 'airbag00000' } }))).status, 200);
       const plain = JSON.stringify((await me('/api/home')).data);
       const as = (headers, target = '/api/home') => new Promise((ok, no) => http.get(`${url}${target}`, { headers: { authorization: `Bearer ${ada.token}`, ...headers } }, async (r) => { const parts = []; for await (const b of r) parts.push(b); ok({ how: r.headers['content-encoding'], type: r.headers['content-type'], vary: r.headers.vary, body: Buffer.concat(parts), length: Number(r.headers['content-length']) }); }).on('error', no));
-      const far = { host: 'music.example.com', 'accept-encoding': 'gzip, deflate, br' };
+      const far = { host: 'music.example.com', 'accept-encoding': 'gzip, deflate' };
       for (const headers of [far, { ...far, host: '192.168.1.5:5190' }, { ...far, host: '127.0.0.1:5190', 'x-forwarded-for': '203.0.113.7' }]) {
         const r = await as(headers);
         assert.deepEqual([r.how, r.type, r.length], ['gzip', 'application/json; charset=utf-8', r.body.length]);
         assert.match(r.vary, /accept-encoding/i);
         assert.equal(gunzipSync(r.body).toString(), plain); assert.ok(r.body.length < plain.length / 2);
+      }
+      for (const [takes, how, open] of [['gzip, deflate, br', 'br', brotliDecompressSync], ['gzip, deflate, br, zstd', 'zstd', zstdDecompressSync], ['br;q=0, gzip', 'gzip', gunzipSync]]) {
+        const r = await as({ ...far, 'accept-encoding': takes });
+        assert.deepEqual([r.how, r.length, open(r.body).toString()], [how, r.body.length, plain]);
       }
       const others = [await as({ 'accept-encoding': 'gzip' }), await as({ ...far, 'accept-encoding': 'identity' }), await as({ host: far.host })];
       for (const r of others) assert.deepEqual([r.how, r.body.toString()], [undefined, plain], 'as it is on this computer, and for who can’t open it');

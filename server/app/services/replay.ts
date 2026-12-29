@@ -6,6 +6,7 @@ import type { Album, Colored, Disc, Heard, Lead, Replay, Rewind, Span } from '..
 import { catalogue } from './catalogue.ts'
 import { isWritten } from './cd.js'
 import { idOf } from './ids.js'
+import { databaseNow, keeping } from './keeping.ts'
 import { namesOf, ownRecord } from './music.ts'
 import { fold } from './names.js'
 import { cased, tile } from './pictures.ts'
@@ -120,39 +121,52 @@ export async function heardOn(userId: number, shelf: Album[]): Promise<Record<st
 const yearOf = (year: number, zone: string): [DateTime, DateTime] => { const from = DateTime.fromObject({ year }, { zone }); return [from, from.plus({ year: 1 })] }
 const long = (userId: number, year: DateTime) => heardIn(userId, [stretch(year, year.plus({ year: 1 }))]).then(([ms]) => ms!)
 
+// A replay is the same one until the database changes or the day ends, but for how long they had listened by this point in the one
+// before. That gets longer as this one goes on, by what they heard there since the point it was last asked about.
+const kept = keeping<Omit<Replay, 'few' | 'before'>>(6), sofar = keeping<{ until: number; ms: number }>(6)
+
 // `on` is a day in it, today if it is left out. `monday` is the day a week begins with there, 1 for Monday up to 7.
 export async function replayOf(userId: number, { by, on, zone, monday = 1 }: { by: Span; on?: string; zone: string; monday?: number }): Promise<Replay> {
-  const now = DateTime.now().setZone(zone), wanted = on ? DateTime.fromISO(on, { zone }) : now, day = (wanted.isValid && wanted < now ? wanted : now).startOf('day')
+  const mark = await databaseNow(), now = DateTime.now().setZone(zone), wanted = on ? DateTime.fromISO(on, { zone }) : now, day = (wanted.isValid && wanted < now ? wanted : now).startOf('day')
   const { first, few } = await one<{ first: number | null; few: number }>('select (select min(at) from plays where user_id = ?) as first, (select count(*) from (select 1 from plays where user_id = ? limit ?)) as few', [userId, userId, FEW])
   const begun = DateTime.fromMillis(first ?? +now, { zone })
   const unit = by === 'week' || by === 'month' ? 'day' : by === 'year' ? 'month' : now.diff(begun, 'days').days < 31 ? 'day' : now.diff(begun, 'months').months < 24 ? 'month' : 'year'
   const from = by === 'week' ? day.minus({ days: (day.weekday - monday + 7) % 7 }).startOf('day') : by === 'all' ? begun.startOf(unit) : day.startOf(by)
   const until = by === 'all' ? now.startOf(unit).plus({ [unit]: 1 }) : from.plus({ [by]: 1 }).startOf('day'), current = until > now
-  const edges = steps(from, unit, Math.round(until.diff(from, unit).as(unit)))
 
   // One that isn't over yet is compared with as much of the one before it.
   const last = by === 'all' ? null : from.minus({ [by]: 1 }).startOf('day'), units = ['months', 'days', 'milliseconds'] as const
   const then = last && (current ? DateTime.min(last.plus(now.diff(from, [...units])), from) : from)
   const season = now.month === 12 ? now.startOf('year') : now.month === 1 ? now.startOf('year').minus({ year: 1 }) : null
-  const piles = await pilesIn(userId, stretch(from, until)), artists = artistsOf(piles), ms = total(piles)
-  const [parts, near, discs, songs, before, late] = await Promise.all([
-    heardIn(userId, between(edges)),
-    one<{ earlier: number | null; later: number | null }>('select (select max(at) from plays where user_id = ? and at < ?) as earlier, (select min(at) from plays where user_id = ? and at >= ?) as later', [userId, +from, userId, +until]),
-    topDiscs(piles, 12), topSongs(piles, 12),
-    last && then ? heardIn(userId, [stretch(last, then)]).then(([ms]) => ms || null) : null,
-    season && (by === 'year' && season.year === from.year ? piles : pilesIn(userId, stretch(...yearOf(season.year, zone)), DISCS)),
-  ])
-  const told = by === 'year' && ms >= ENOUGH ? from.year : late && total(late) >= ENOUGH ? season!.year : null
-  const covers = told ? await topDiscs(told === season?.year ? late! : piles, 4) : []
-  const at = (ms: number | null) => (ms === null ? null : dayOf(DateTime.fromMillis(ms, { zone })))
-  return {
-    by, from: dayOf(from), to: dayOf(until.minus({ day: 1 })), now: current, few: FEW - few, before,
-    ms, plays: piles.reduce((n, p) => n + p.plays, 0),
-    earlier: at(near.earlier), later: current ? null : at(near.later) ?? dayOf(now),
-    unit, parts: parts.map((ms, i) => ({ from: dayOf(edges[i]!), ms })),
-    artists: artists.slice(0, 12), discs: discs.map(tile) as Replay['discs'], songs: songs.map(tile) as Replay['songs'],
-    rewind: told ? { year: told, discs: covers.map(tile) } : null,
-  }
+  const key = [userId, zone, +from, +until, unit].join(' ')
+  const before = last && then ? await sofar(key, mark, async () => ({ until: +last, ms: 0 })).then(async (so) => {
+    const { until, ms } = so, further = +then >= until
+    if (+then === until) return ms || null
+    const [more] = await heardIn(userId, [further ? [until, +then] : stretch(last, then)])
+    return Object.assign(so, { until: +then, ms: further ? ms + more! : more! }).ms || null
+  }) : null
+  const rest = await kept(`${key} ${by} ${current} ${dayOf(now)}`, mark, async () => {
+    const edges = steps(from, unit, Math.round(until.diff(from, unit).as(unit)))
+    const piles = await pilesIn(userId, stretch(from, until)), artists = artistsOf(piles), ms = total(piles)
+    const [parts, near, discs, songs, late] = await Promise.all([
+      heardIn(userId, between(edges)),
+      one<{ earlier: number | null; later: number | null }>('select (select max(at) from plays where user_id = ? and at < ?) as earlier, (select min(at) from plays where user_id = ? and at >= ?) as later', [userId, +from, userId, +until]),
+      topDiscs(piles, 12), topSongs(piles, 12),
+      season && (by === 'year' && season.year === from.year ? piles : pilesIn(userId, stretch(...yearOf(season.year, zone)), DISCS)),
+    ])
+    const told = by === 'year' && ms >= ENOUGH ? from.year : late && total(late) >= ENOUGH ? season!.year : null
+    const covers = told ? await topDiscs(told === season?.year ? late! : piles, 4) : []
+    const at = (ms: number | null) => (ms === null ? null : dayOf(DateTime.fromMillis(ms, { zone })))
+    return {
+      by, from: dayOf(from), to: dayOf(until.minus({ day: 1 })), now: current,
+      ms, plays: piles.reduce((n, p) => n + p.plays, 0),
+      earlier: at(near.earlier), later: current ? null : at(near.later) ?? dayOf(now),
+      unit, parts: parts.map((ms, i) => ({ from: dayOf(edges[i]!), ms })),
+      artists: artists.slice(0, 12), discs: discs.map(tile) as Replay['discs'], songs: songs.map(tile) as Replay['songs'],
+      rewind: told ? { year: told, discs: covers.map(tile) } : null,
+    }
+  })
+  return { ...rest, few: FEW - few, before }
 }
 
 // ---------- Rewind ----------

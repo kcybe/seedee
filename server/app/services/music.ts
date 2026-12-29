@@ -7,6 +7,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { Transform, type Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
+import app from '@adonisjs/core/services/app'
 import db from '@adonisjs/lucid/services/db'
 import { parseFile, selectCover, type IAudioMetadata } from 'music-metadata'
 import sharp from 'sharp'
@@ -91,13 +92,11 @@ async function read(file: string, called: string): Promise<Song> {
 // ---------- what is there ----------
 const files = new Map<string, File>(), records = new Map<string, Own>()
 const byId = new Map<string, Own>(), byFile = new Map<string, File>()
-// The same records by their name, with and without its edition, and every song by who plays it. The shelf does without, so they are made when somebody first looks for one.
-let names: { records: Map<string, Own[]>; editions: Map<string, Own[]>; songs: Map<string, File[]> } | null = null
-const byName = () => (names ??= {
-  records: Map.groupBy(records.values(), ({ files: [f] }) => recordName(f.artist, f.album)),
-  editions: Map.groupBy(records.values(), ({ files: [f] }) => keyFor(f.artist, f.album)),
-  songs: Map.groupBy([...records.values()].flatMap((r) => r.files).concat([...files.values()].filter((f) => fromMix(f.path))), (f) => songName(f.by, f.title)),
-})
+// The same records by their name, with and without its edition, and every song by who plays it. The shelf does without, so each is made when somebody first looks for one.
+const lazy = <T>(make: () => T) => { let made: T | undefined; return { get: () => (made ??= make()), forget: () => { made = undefined } } }
+const byName = lazy(() => Map.groupBy(records.values(), ({ files: [f] }) => recordName(f.artist, f.album)))
+const byEdition = lazy(() => Map.groupBy(records.values(), ({ files: [f] }) => keyFor(f.artist, f.album)))
+const bySong = lazy(() => Map.groupBy([...records.values()].flatMap((r) => r.files).concat([...files.values()].filter((f) => fromMix(f.path))), (f) => songName(f.by, f.title)))
 let arranged = 0, colours = 0
 /** Is another one after anything has changed of what the shelf shows from here. */
 export const folderNow = () => `${arranged} ${colours}`
@@ -108,7 +107,8 @@ arrange()
 
 function arrange() {
   for (const m of [records, byId, byFile]) m.clear()
-  names = null; arranged++
+  for (const m of [byName, byEdition, bySong]) m.forget()
+  arranged++
   const own = [...files.values()].filter((f) => !fromMix(f.path)), rank = new Map(own.map((f) => [f, BEST.indexOf(kind(f.path))]))
   for (const f of own.sort((a, b) => rank.get(a)! - rank.get(b)! || (a.path < b.path ? -1 : 1))) {
     const key = recordKey(f), r = records.get(key) ?? { id: `own:${hash(key)}`, key, files: [] }
@@ -171,9 +171,9 @@ export const refresh = async (age = 0) => { if (Date.now() - looked > age) await
 const disc = (r: Own): Disc => ({ id: r.id, title: r.files[0].album, artist: r.files[0].artist, lead: { name: r.files[0].artist }, year: r.files.find((f) => f.year)?.year ?? null, kind: 'Album', art: r.files.some((f) => f.cover) ? r.id : null })
 // The files that are from a record in the store: by its full name, or without "(Deluxe Edition)" if that leaves one record.
 function filesOf(d: Disc): File[] {
-  const same = new Set(namesOf(d).flatMap((n) => byName().records.get(n) ?? []))
+  const same = new Set(namesOf(d).flatMap((n) => byName.get().get(n) ?? []))
   if (same.size) return [...same].flatMap((r) => r.files)
-  const like = byName().editions.get(keyFor(d.lead?.name ?? d.artist, d.title)) ?? []
+  const like = byEdition.get().get(keyFor(d.lead?.name ?? d.artist, d.title)) ?? []
   return like.length === 1 ? like[0].files : []
 }
 export const ownDiscs = (): Disc[] => [...records.values()].map(disc)
@@ -194,7 +194,7 @@ export function filesFor(album: Album): (File | undefined)[] {
 
 // A song on a mix was saved for some mix, or is here with a record. Its length tells the recordings of it apart.
 const SPARE = 5000, off = (a: { ms: number }, b: { ms: number }) => Math.abs(a.ms - b.ms)
-const fileOf = (t: Track): File | undefined => byName().songs.get(songName(t.by ?? '', t.title))?.filter((f) => !t.ms || off(f, t) < SPARE).sort((a, b) => off(a, t) - off(b, t))[0]
+const fileOf = (t: Track): File | undefined => bySong.get().get(songName(t.by ?? '', t.title))?.filter((f) => !t.ms || off(f, t) < SPARE).sort((a, b) => off(a, t) - off(b, t))[0]
 
 /** `told` gives the colour that was found for it when it went on a shelf. Where the colour of the cover was never written down with
  * the file, as by an older version, that one will do until it is: the shelf doesn't wait for hundreds of covers to be read. */
@@ -208,7 +208,8 @@ export async function ownRecord(id: string, told?: () => string | undefined): Pr
 // others, it needs another name there.) A picture that can't be read is remembered as that until the next start.
 const painting = new WeakMap<File, Promise<string>>(), queued = new WeakSet<File>(), painted: File[] = []
 /** Writes down the colours that were found and aren't yet. They wait for each other a moment, which a server that stops doesn't. */
-export const keepRooms = () => { if (painted.length) keepAll(painted) }
+const keepRooms = () => { if (painted.length) keepAll(painted) }
+app.terminating(keepRooms)
 function paint(f: File) {
   if (!painting.has(f)) painting.set(f, pictureIn(f, 24).then((b) => {
     f.room = roomColor(new Uint8Array(b)); colours++
@@ -232,6 +233,7 @@ async function roomOf(r: Own, told?: () => string | undefined) {
 // Most covers are no larger than what we make of them. Such a one is given as it is, which is quicker, and better than a copy of a copy.
 // Not one that is turned, has colours of its own or carries anything else along, nor one that is heavy for its size.
 const HEAVY = 300_000
+sharp.cache(false) // each picture is made once, and the cache would keep 50 MB of them
 async function fitsAsItIs(b: Uint8Array, px: number) {
   if (b.length > HEAVY) return false
   const m = await sharp(b).metadata()
