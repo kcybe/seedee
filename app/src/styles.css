@@ -43,7 +43,7 @@ body[data-home] { background: var(--sheet-room, #f6f6f8); }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 svg { fill: currentColor; display: block; }
 :focus-visible { outline: 2px solid currentColor; outline-offset: 4px; border-radius: 8px; }
-:is(.cta, .deco-done, [aria-pressed=true]):focus-visible { outline-color: var(--ink); } /* what is filled with the ink has letters in the colour of the page, where a line of that can’t be seen */
+:is(.cta, [aria-pressed=true]:not(.deco *)):focus-visible { outline-color: var(--ink); } /* what is filled with the ink has letters in the colour of the page, where a line of that can’t be seen. In Decorate the line is inside the button, and right as it is. */
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 .top, .browse, .sleeve, .transport { position: fixed; z-index: 2; }
