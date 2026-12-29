@@ -22,6 +22,8 @@ const NEAR = {
 const THERE = { sideboard: 'Every room has its sideboard, with the CD player on it.' }, WALLS = ['wallpaper', 'parquet', 'floorboard', 'wainscot'];
 // What says nothing of a thing.
 const FILLER = new Set('a an the my your our some any of for with and in on to this that i want need new another more please'.split(' ')), SHADES = new Set(['light', 'dark', 'pale', 'bright', 'deep']);
+// What a rug or a window can be made once it is there, so of those it says nothing either, if there is another word.
+const SIZES = new Set('big large huge small little tiny'.split(' ')), sized = (def) => def.lies || def.glass;
 // The colours people ask for: how each looks on what takes any colour, and what else it's called.
 const HUES = {
   red: ['#a8322a', 'crimson', 'burgundy', 'maroon'], orange: ['#d4712f'], yellow: ['#dfb23f'], green: ['#4c7a52'], blue: ['#2f5f93', 'navy'], purple: ['#6c4a8c', 'violet', 'lilac', 'plum', 'mauve', 'lavender'], pink: ['#e08fae', 'magenta'], brown: ['#6d452c'], black: ['#1d1a19'],
@@ -94,7 +96,7 @@ export function find(text, style = '') {
     const right = [], dyed = [], hues = new Set(); for (const is of list) {
       const def = CHOICE[is]; let best = null; for (const way of ways) {
         let sum = 0; const by = []; for (const [i, q] of way.entries()) { // a colour that is also the name of a taste, as white is, is meant as a colour if it can be one; and what is as short as two letters may only be a beginning if more is to come
-          const r = rank(def, q), c = colours.get(q); if (r < NONE && !(r % 4 === 3 && c && !plainly && (way.length === 1 || dye(def, [c], false))) && (r < 4 || q.length > 2 || i === way.length - 1)) sum += r; else if (c) by.push(c); else { sum = NONE; break; }
+          const r = rank(def, q), c = colours.get(q); if (way.length > 1 && r >= NONE && SIZES.has(q) && sized(def)) continue; if (r < NONE && !(r % 4 === 3 && c && !plainly && (way.length === 1 || dye(def, [c], false))) && (r < 4 || q.length > 2 || i === way.length - 1)) sum += r; else if (c) by.push(c); else { sum = NONE; break; }
         }
         if (sum >= NONE || (plainly && by.length === way.length)) continue; const d = by.length && !plainly ? dye(def, by, by.length < way.length) : null; if (by.length && !plainly && !d) continue;
         if (!best || sum < best.sum) best = { is, sum, ...d, by: plainly ? [] : by };

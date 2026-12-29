@@ -20,6 +20,8 @@ test('what people call a thing finds it, or else what comes close', () => {
   has('lampshade', 'floorlamp', 'tablelamp'); has('shelving', 'pipeshelf', 'wallshelf'); has('headphones', 'headphones'); has('sofas', 'sofa'); has('couches', 'sofa'); has('shelves', 'bookcase'); has('kitchen', 'teaset');
   near('monitor', 'laptop', 'tvset'); near('jukebox', 'arcade', 'gramophone'); near('loveseat', 'sofa', 'popsofa'); near('radiator', 'fireplace');
   has('window', ...pieces().filter((is) => CHOICE[is].glass)); has('porthole', 'window-round'); has('french window', 'window-tall'); assert.equal(CHOICE[list(find('picture'))[0]].kind, 'wall', 'a picture is a picture first'); assert.equal(find('brass window').tints['window-round'], 'brass'); near('door', 'window-tall');
+  for (const [w, ...is] of [['big window', 'picture', 'round'], ['small window', 'sash', 'steel'], ['window sill', 'sash', 'plain'], ['windowsill', 'sash', 'picture'], ['wood window', 'sash', 'tall'], ['a large round window', 'round']]) { assert.equal(find(w).none, undefined, w); assert.ok(list(find(w)).every((o) => CHOICE[o].glass), w); has(w, ...is.map((o) => `window-${o}`)); }
+  has('big rug', 'persian'); assert.ok(!list(find('big')).includes('persian'), 'every rug is, and none is called so'); near('huge sofa', 'sofa');
 });
 test('it is found however it is said', () => {
   for (const w of ['the sofa', 'my sofa', 'a sofa, please', 'I want another sofa']) assert.deepEqual(list(find(w)), list(find('sofa')), w); assert.deepEqual(find('the').groups, find('').groups, 'nothing is said yet');

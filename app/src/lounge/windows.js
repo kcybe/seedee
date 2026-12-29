@@ -21,8 +21,8 @@ export const windowsOf = (room) => room.windows ?? (own[room.shell] ??= [ownOf(S
 // ---------- among the pieces ----------
 // They are chosen like any other thing for a wall, so here is what pieces.js says of those. Some pieces have the same names as these, so there each goes by another: that of its small picture.
 const ALSO = {
-  sash: ['sliding', 'georgian', 'cottage', 'classic'], picture: ['picture window', 'panorama', 'panoramic', 'bay', 'modern', 'view', 'glass'], tall: ['french', 'arch', 'arched', 'floor to ceiling', 'patio'], round: ['porthole', 'oculus', 'bullseye', 'circle'],
-  plain: ['casement', 'grid', 'lattice', 'muntins', 'daylight'], steel: ['crittall', 'loft', 'industrial', 'factory', 'metal'],
+  sash: ['sliding', 'georgian', 'cottage', 'classic', 'window sill', 'wooden'], picture: ['picture window', 'window sill', 'wooden', 'panorama', 'panoramic', 'bay', 'modern', 'view', 'glass'], tall: ['french', 'arch', 'arched', 'floor to ceiling', 'patio', 'wooden'], round: ['porthole', 'oculus', 'bullseye', 'circle', 'wooden'],
+  plain: ['casement', 'grid', 'lattice', 'muntins', 'daylight', 'window sill', 'wooden'], steel: ['crittall', 'loft', 'industrial', 'factory', 'metal'],
 };
 export const isWindow = (t) => Array.isArray(t?.size), idOf = (t) => (isWindow(t) ? `window-${t.is}` : t.is);
 export const GLASS = Object.fromEntries(Object.entries(WINDOWS).map(([is, [name, sizes]]) => [`window-${is}`, { name, also: ALSO[is], kind: 'window', glass: is, wall: true, any: true, size: sizes.m, round: is === 'round', tints: PAINTS[is] }]));
