@@ -1,10 +1,11 @@
 // The parts the store's pages are made of.
 import { Link, type LinkProps } from '@tanstack/react-router';
-import { memo, useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { memo, useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { From } from '~/lib/api';
 import { faceOf, idOf, type Sung } from '~/lib/collection';
 import { followServer, offlineOf, refreshDownloads, type Offline } from '~/lib/downloads';
 import { at, isHere, link } from '~/lib/server';
+import { useNear } from '~/lib/near';
 import type { Album, Disc, Lead, Person } from '~/lib/types';
 import { say, useDiscs, useOwn, useSource, useUser } from '~/lib/use';
 import { isLovedDisc } from '../../../server/app/services/cd.js';
@@ -43,14 +44,19 @@ export const Section = ({ title, children }: { title: string; children: ReactNod
 export const Empty = ({ title, text, children }: { title: string; text: string; children?: ReactNode }) => <div className="empty"><h1>{title}</h1><p>{text}</p>{children}</div>;
 export const Bones = ({ n }: { n: number }) => <ul className="grid waiting" aria-hidden="true">{Array.from({ length: n }, (_, i) => <li key={i}><span className="case"><span className="shell" /></span><i /><i /></li>)}</ul>;
 
-/** `id`: the name under which how far it was scrolled is remembered, for a page that asks for that. */
+// One that is far from the window (lib/near.ts): a name in its place. Should it be seen, it looks like one whose picture hasn't come yet.
+const Far = memo(function Far({ like, to, text }: { like: string; to: string; text: string }) { return <li><a className={`${like} far`} href={to}>{text}</a></li>; });
+
+/** `id`: the name under which how far it was scrolled is remembered, for a page that asks for that. There can be hundreds in such a row. */
 export function Faces<P extends Lead | Person>({ people, sub, id }: { people: P[]; sub?(a: P): string; id?: string }) {
+  const keys = useMemo(() => (id ? people.map((a) => a.id ?? a.name) : []), [people, id]), { list, near } = useNear(keys, true);
   return (
-    <ul className="faces" data-scroll-restoration-id={id}>
-      {people.map((a) => <li key={a.id ?? a.name}><Link className="face" {...artistLink(a)}><Picture className="portrait" name={a.name} src={('art' in a && a.art) || at(faceOf(a))} /><span>{a.name}</span>{sub && <small>{sub(a)}</small>}</Link></li>)}
+    <ul className="faces" data-scroll-restoration-id={id} {...list}>
+      {people.map((a, i) => near(i) ? <Face key={a.id ?? a.name} of={a} sub={sub?.(a)} /> : <Far key={a.id ?? a.name} like="face" to={a.id ? `/artist/${a.id}` : `/artist?name=${encodeURIComponent(a.name)}`} text={a.name} />)}
     </ul>
   );
 }
+const Face = memo(function Face({ of: a, sub }: { of: Lead | Person; sub?: string }) { return <li><Link className="face" {...artistLink(a)}><Picture className="portrait" name={a.name} src={('art' in a && a.art) || at(faceOf(a))} /><span>{a.name}</span>{sub && <small>{sub}</small>}</Link></li>; });
 
 type Sub = (d: Disc) => (string | number | null | undefined | false)[];
 export const artistAndYear: Sub = (d) => [d.artist, d.year];
@@ -62,10 +68,11 @@ export const Tile = ({ disc, sub, own = false }: { disc: Disc; sub: Sub; own?: b
 // `each`: a tile and its button that are something else than the way to its page and into the collection.
 interface Tiles { discs: Disc[]; sub: Sub; each?(d: Disc, i: number): ReactNode }
 export function Grid({ discs, sub, owned = false, each }: Tiles & { owned?: boolean }) {
+  const { list, near } = useNear(discs.map(idOf));
   useEffect(() => { if (owned) void refreshDownloads(); }, [owned]);
   return (
-    <ul className="grid">
-      {discs.map((d, i) => owned ? <Own key={idOf(d)} disc={d} sub={sub} /> : each ? <li key={idOf(d)}>{each(d, i)}</li> : <Found key={idOf(d)} disc={d} sub={sub} />)}
+    <ul className="grid" {...list}>
+      {discs.map((d, i) => !near(i) ? <Far key={idOf(d)} like="tile" to={`/album/${encodeURIComponent(idOf(d))}`} text={`${d.title}\n${line(sub(d))}`} /> : owned ? <Own key={idOf(d)} disc={d} sub={sub} /> : each ? <li key={idOf(d)}>{each(d, i)}</li> : <Found key={idOf(d)} disc={d} sub={sub} />)}
     </ul>
   );
 }

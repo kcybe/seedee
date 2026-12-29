@@ -250,6 +250,12 @@ section + .finds { margin-top: clamp(32px, 4vw, 48px); padding-top: clamp(32px, 
 :is(.dot, .cta)[aria-busy] { animation: wait .6s ease-in-out infinite alternate; pointer-events: none; }
 @keyframes wait { to { opacity: .4; } }
 
+/* One that is far from the window is its name in as much room as any other takes. The browser leaves out what is in it until it is near, but finds it. */
+.far { white-space: pre; overflow: hidden; text-overflow: ellipsis; }
+.tile.far { content-visibility: auto; height: calc(2px + 1.35 * (1rem + 14px)); padding-top: calc(100% * 125 / 142 + 13px); box-sizing: content-box; color: var(--soft); font-size: 14px; background: linear-gradient(90deg, #2b2c30, #17181a 1.5% 9%, #34363b 10%, #1b1c1f 11% 12%, var(--blank) 12% 98.6%, #1b1c1f 0) 0 0 / 100% calc(100% - 15px - 1.35 * (1rem + 14px)) no-repeat; }
+.tile.far::first-line { color: var(--ink); font-size: 1rem; font-weight: 600; letter-spacing: -.012em; }
+.face.far { white-space: normal; } .face.far::before { content: ''; display: block; aspect-ratio: 1; margin-bottom: 12px; border-radius: 50%; background: var(--blank); }
+
 /* a jewel case, with the disc looking out when it is pointed at */
 .case { position: relative; display: block; aspect-ratio: 142 / 125; }
 .shell { position: absolute; inset: 0; padding: 1.4% 1.4% 1.4% 12%; border-radius: 3px; background: linear-gradient(90deg, #2b2c30, #17181a 1.5% 9%, #34363b 10%, #1b1c1f 11%); box-shadow: 0 1px 2px rgb(0 0 0 / .2), 0 14px 28px -12px var(--dusk); }
