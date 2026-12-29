@@ -72,6 +72,9 @@ suite('what plays, over the shelf', (it) => [
     await until(() => page.evaluate(() => __cd.deck.el.duration > 190)); let box = await bar.boundingBox(); assert.ok(box.height >= 24, `${box.height} px to take it by`);
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2); await near(100); assert.match(await bar.getAttribute('aria-valuetext'), /^1:4\d of 3:20$/); assert.equal(await page.evaluate(() => new URL(location).pathname), '/collection', 'and it stays on the page');
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await page.mouse.down(); await page.mouse.move(box.x + box.width / 4, box.y); await page.waitForTimeout(100); assert.ok(await at() > 90, 'it goes there once it is let go'); await page.mouse.up(); await near(50);
+    // one right after the other, on a device so busy that whatever was put off comes in the middle of the second
+    await page.evaluate(() => { window.soon = setTimeout; window.setTimeout = (job, ms = 0, ...all) => soon(job, ms + 400, ...all); });
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2); await page.mouse.down(); await page.mouse.move(box.x + box.width / 4, box.y); await page.waitForTimeout(900); await page.mouse.up(); await page.evaluate(() => { window.setTimeout = soon; }); await near(50);
     // let go where it was taken up it goes along with the song again
     await page.mouse.move(box.x + box.width * 0.8, box.y + box.height / 2); await page.mouse.down(); await page.mouse.move(box.x + box.width * 0.6, box.y + 4); await page.mouse.up(); await near(120); const was = await bar.inputValue();
     await page.mouse.move(box.x + (box.width - 14) * (+was / 1000) + 7, box.y + box.height / 2); await page.mouse.down(); await page.mouse.up(); await until(async () => +(await bar.inputValue()) > +was + 3);

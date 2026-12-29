@@ -19,16 +19,16 @@ export function Scrub(ids: { id?: string; now?: string; end?: string }) {
       say(now.current, t.now); say(end.current, t.end); tells(t.now);
     };
     const hold = () => { holding = true; fill(); say(now.current, at()); tells(at()); };
-    const release = () => { tell((e) => e.seek(at())); holding = false; };
-    // Let go where it was taken up there is no ‘change’, and it would never go along with the song again.
-    const letGo = () => setTimeout(() => { holding = false; });
+    // It goes there as soon as it is let go. ‘change’ says so for the keys, but not of a bar that is let go where it was taken up, and then it would never go along with the song again.
+    const release = () => { if (holding) tell((e) => e.seek(at())); holding = false; };
+    const leave = () => { holding = false; }; // the finger scrolls the page after all
     // A step of the bar itself is a thousandth of the song, which is nothing. Shift is ten seconds here too.
     const key = (e: KeyboardEvent) => {
       const by = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key];
       if (!by || e.metaKey || e.ctrlKey || e.altKey) return;
       e.preventDefault(); tell((p) => p.seek(clock.now.now + by * (e.shiftKey ? 10 : 5)));
     };
-    const hears = { input: hold, change: release, pointerup: letGo, pointercancel: letGo, keydown: key as (e: Event) => void }, all = Object.entries(hears);
+    const hears = { input: hold, change: release, pointerup: release, pointercancel: leave, keydown: key as (e: Event) => void }, all = Object.entries(hears);
     for (const [what, job] of all) el.addEventListener(what, job);
     show(); const stop = clock.follow(show);
     return () => { stop(); for (const [what, job] of all) el.removeEventListener(what, job); };
