@@ -113,6 +113,8 @@ suite('looks', (it) => [
     // the colour of a record, the way this room takes it
     await b.page.evaluate(() => { __cd.room('#ffff00', 0); });
     assert.equal(await css(b, '--room'), tones(readLook('concrete'), '#ffff00').room);
+    // nothing in it is made stronger, as all of it could be read before
+    for (const c of ['#6d5f64', '#636367', '#cc2222']) { await b.page.evaluate((c) => { __cd.room(c, 0); }, c); assert.deepEqual([await css(b, '--softly'), await css(b, '--marked')], ['', ''], c); }
     const c = await on(); await dressed(c, 'studio');
   }),
   it('it is there from the first moment', async ({ s, on }) => {
