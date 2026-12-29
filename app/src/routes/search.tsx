@@ -1,6 +1,7 @@
 import { Link, createFileRoute, redirect, useNavigate, useRouter } from '@tanstack/react-router';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Bones, Empty, Faces, Grid, OwnTile, PlayButton, Section, Some, Songs, Sorter, Tile, artistAndYear, count } from '~/components/discs';
+import { firstFound, seeking } from '~/components/Recent';
 import { Trouble } from '~/components/Trouble';
 import { getFound, getPeople } from '~/lib/api';
 import { loose, type Fit } from '~/lib/collection';
@@ -66,6 +67,14 @@ function SearchPage() {
   // The mine that belong to what is looked at. The burned ones are with the others' then.
   const shelf = !only ? mine : only === 'songs' ? mine.filter((f) => f.song !== undefined) : only === 'albums' ? mine.filter((f) => f.song === undefined && f.disc.kind !== 'Mix') : [];
 
+  // Enter opens the first one, as soon as that is what was typed for: what is on the shelf is, and what the store said to the letters before isn't. With nothing there it changes nothing.
+  const { enter } = useLive(seeking);
+  useEffect(() => {
+    if (!enter || enter.slice(0, 80) !== q || (busy && !shelf.length)) return;
+    const first = firstFound(), field = document.getElementById('find'); seeking.set({ enter: '' });
+    if (first && document.activeElement === field) { field!.blur(); first.click(); }
+  });
+
   const title = <title>{`${q} · Seedee`}</title>, choose = (k: Only | 'all') => void navigate({ to: '/search', search: { q, ...(k !== 'all' && { only: k }) }, state: true, replace: true });
   if (!mine.length && !busy && !only && nothing) return <>{title}{trouble ? <Trouble error={trouble} reset={() => {}} /> : <Empty title={`Nothing for “${q}”`} text={others ? 'Try the name of a song, an album, an artist or a person.' : 'Try the name of a song, an album or an artist.'} />}</>;
 
@@ -116,7 +125,7 @@ function Mine({ fits, n }: { fits: Fit[]; n: number }) {
   const { show } = useDiscs();
   return (
     <Section title="On your shelf">
-      <Some discs={fits.map((f) => f.disc)} n={n} sub={artistAndYear} each={(d, i) => {
+      <Some discs={fits.map((f) => f.disc)} n={n} sub={artistAndYear} of={(disc, i) => { const { song } = fits[i]!; return { disc, paged: true, ...(song !== undefined && { song: fits[i]!.disc.tracks[song], n: song }) }; }} each={(d, i) => {
         const { disc, song } = fits[i]!, t = song === undefined ? undefined : disc.tracks[song];
         return <><OwnTile disc={d} sub={t ? () => [t.title, t.by ?? d.artist] : artistAndYear} to={{ to: '/', title: 'Show on the shelf', onClick: () => show(disc) }} /><PlayButton disc={disc} song={song} /></>;
       }} />

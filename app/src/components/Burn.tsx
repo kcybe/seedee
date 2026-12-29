@@ -17,7 +17,7 @@ export const roomLeft = (tracks: Track[]) => (tracks.length >= SONGS ? 'Full' : 
 
 // The song somebody wants on a disc.
 type Wanted = From & { title: string };
-const wanted = asking<Wanted>();
+export const wanted = asking<Wanted>();
 
 // Only for those with an account, and it is the server that burns.
 export function AddToDisc({ from }: { from: Wanted }) {

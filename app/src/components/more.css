@@ -1,0 +1,22 @@
+/* The menu of a disc or a song (Menu.tsx), and the three dots that ask for it. */
+.pop > .menu.things { width: 236px; } .things p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (pointer: coarse) { .pop .menu.things button { min-height: 44px; } } @media (max-height: 500px) { .pop .menu.things button { min-height: 36px; } .pop .menu.things button + button { margin-top: 0; } } /* a phone held sideways: as much of it as can be */
+.dots { position: relative; flex: none; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; transition: background .2s, color .2s, scale .25s var(--ease); } .dots::after { content: ''; position: absolute; inset: -9px -5px; }
+.dots svg { width: 22px; fill: none; stroke: currentColor; stroke-width: 3.2; stroke-linecap: round; } .dots:active { scale: .9; }
+@media (hover: hover) { .dots:hover { scale: 1.08; } .dots:active { scale: .9; } }
+
+/* On a tile, for a mouse: beside *Play*, as that is there (styles.css) */
+.grid .dots { display: none; }
+@media (hover: hover) and (not (any-pointer: coarse)) {
+  .grid .dots { display: grid; position: absolute; right: 58px; bottom: calc(23px + 1.35 * (1rem + 14px)); width: 40px; height: 40px; background: #fff; color: #1d1d1f; box-shadow: 0 6px 18px -4px rgb(0 0 0 / .5); transition: opacity .15s, translate .25s var(--ease), scale .25s var(--ease); } .grid .dots::after { inset: 0; }
+  .grid li:not(:hover) > .tile:not(:focus-visible) ~ .dots:not([aria-expanded=true]) { opacity: 0; translate: 0 6px; }
+}
+/* In a row: where nothing can be pointed at they stand there with the heart alone, and what the other buttons do is in the menu. */
+li > .dots { display: none; }
+@media (hover: none), (pointer: coarse) {
+  li > .dots { display: grid; width: 32px; height: 32px; color: var(--soft); } li > .dots::after { inset: -6px -4px; } li > .love + .dots { margin-left: 8px; } #tracks li > .dots { margin-right: 4px; }
+  .list li > .dots { width: 32px; min-height: 32px; margin-left: 8px; padding: 0; grid-template-columns: none; place-items: center; border-radius: 50%; }
+  :is(.list, #tracks, .songs) li > .dot { display: none; } .songs li:has(.queue) { flex-wrap: nowrap; padding-bottom: 0; } .songs li:has(.queue) > a { flex-basis: 0; } .songs li > .love { margin-right: 0; }
+}
+/* What is held is asked for its menu, and not for the browser's own, nor taken away. */
+:is(.grid, .songs, .list, #tracks, .queued) li, #stage, .floor { -webkit-touch-callout: none; } @media (hover: none), (any-pointer: coarse) { :is(.grid, .songs) li a { -webkit-user-drag: none; } }

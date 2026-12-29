@@ -17,6 +17,7 @@ import { AddToDisc } from './Burn';
 import { Heart, Picture, SongHeart, albumLink, artistLink } from './discs';
 import { Keep } from './discovery';
 import { Line, QueueButton } from './Line';
+import { More, menuOf, menuOn } from './More';
 import { Anew, Cube, Glass, Head, Left, Right, Wordmark } from './icons';
 import { Lyrics } from './Lyrics';
 import { Me } from './Me';
@@ -37,7 +38,7 @@ import { View } from './View';
 const face = ({ id, slug, title, artist, art, thumb, year, kind }: Disc): Disc => ({ id, slug, title, artist, art, thumb, year, kind });
 // Which pages there are for what plays, as a link that can't open anything is worse than a name. What stands on the shelf has its page here. Another record's is the server's to give, but not a mix's
 // or a burned disc's that has gone. The artist is found by their id, or by the name of a record in the store: somebody's own files can name anybody.
-function usePages() {
+export function usePages() {
   const collection = useCollection(), { up } = useLive(link), asks = useRouterState({ select: (s) => !(s.matches[0]?.loaderData as Home | undefined)?.closed }) && up;
   const record = (d: Disc) => { const id = d.id ?? d.slug; return id && (collection.shelf.some((a) => idOf(a) === id) || starter.some((a) => a.slug === id) || (asks && d.kind !== 'Mix')) ? albumLink(face(d)) : null; };
   return {
@@ -57,6 +58,7 @@ export function Shelf() {
   const canvas = useRef<HTMLCanvasElement>(null), collection = useCollection(), user = useUser(), id = user?.id, room = useHome(), path = useRouterState({ select: (s) => s.location.pathname }), bare = isShelf(path, room);
   useEffect(() => {
     startEngine(canvas.current!, collection, { say, pixels: () => say('Drawn in pixels, as this device is slow at drawing', { name: 'Change', job: openPixels }) });
+    return menuOn(canvas.current!, (x, y) => { const disc = tell((e) => e.at(x, y)); return disc && { disc, shelf: true }; });
   }, [collection]);
   useEffect(() => { if (id) void greet(user!.name); }, [id]);
   useEffect(() => (id ? followDownloads(collection) : undefined), [collection, id]);
@@ -113,7 +115,7 @@ export function Browse({ home = false, cover = false }) {
           {cover && <Picture key={`cover ${idOf(front)}`} className="cover" name={front.title} src={front.art} />}
           <div className="title swap" id="b-disc" key={idOf(front)}>
             <h2 id="b-title">{front.title.replace(/(\w{2}\.)(?=\S)/g, '$1\u200b') /* LONG.LIVE.A$AP may wrap after a dot */}</h2>
-            <div className="maker"><p id="b-artist">{metaLine(front)}</p><Heart disc={front} /></div>
+            <div className="maker"><p id="b-artist">{metaLine(front)}</p><Heart disc={front} /><More of={{ disc: front, shelf: true }} /></div>
             {away && <p className="away-note">Not on this device</p>}
             <Keep disc={front} />
           </div>
@@ -186,7 +188,7 @@ export function Sleeve() {
         {pane === 'lyrics' && (off ? <Lyrics album={off} track={0} /> : a?.tracks[track] && <Lyrics album={a} track={track} />)}
         {pane === 'line' && <Line />}
         {pane === 'songs' && <><ol id="tracks" ref={list}>
-          {a?.tracks.map((t, n) => <li key={n}><button title={t.title} aria-current={n === track} onClick={() => tell((e) => e.playTrack(n))}><i>{n + 1}</i><span>{t.title}{a.kind === 'Mix' && <small>{t.by}</small>}</span></button><QueueButton disc={a} song={{ at: n }} name={t.title} /><AddToDisc from={{ disc: idOf(a), song: t.yt[0], title: t.title }} /><SongHeart song={sung(a, t)} from={seenOn(a, t)} /></li>)}
+          {a?.tracks.map((t, n) => { const it = { disc: a, song: t, n, play: () => tell((e) => e.playTrack(n)) }; return <li key={n} ref={menuOf(it)}><button title={t.title} aria-current={n === track} onClick={it.play}><i>{n + 1}</i><span>{t.title}{a.kind === 'Mix' && <small>{t.by}</small>}</span></button><QueueButton disc={a} song={{ at: n }} name={t.title} /><AddToDisc from={{ disc: idOf(a), song: t.yt[0], title: t.title }} /><SongHeart song={sung(a, t)} from={seenOn(a, t)} /><More of={it} /></li>; })}
         </ol>
         <div className="credit"><p><span>{source}{kinds.length > 0 && ', scans from Cover Art Archive'}<br /></span>{a?.link && <a id="s-link" target="_blank" rel="noreferrer" href={a.link}>{a.kind === 'Video' ? 'Open on YouTube' : 'Full album on YouTube Music'}</a>}</p><Keep disc={a} /></div>
         <div className="scans" id="scans" hidden={!kinds.length} aria-label="Case artwork">

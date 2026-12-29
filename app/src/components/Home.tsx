@@ -87,7 +87,8 @@ export function Home({ of }: { of: Profile }) {
         <Suspense><Decorate world={world} tray={(high, wide) => visit((v) => v.tray(high, wide))} doc={deco} mine={visit((v) => v.ids) ?? []} change={(room) => keep(of, room)} done={done} back={back} near={shelf} reach={(to) => near(!!to)} /></Suspense>
       ) : (
         <>
-          <Floor shelf={shelf} hint="Look through your discs" press={(x, y, by) => { if (cd.now.view === 'loading') return void tell((e) => e.settle()); /* for somebody who has seen it before */ const on = visit((v) => v.press(x, y, by)); if (on?.front) tell((e) => e.load()); else if (on?.shelf) void discs(); }} />
+          <Floor shelf={shelf} hint="Look through your discs" press={(x, y, by) => { if (cd.now.view === 'loading') return void tell((e) => e.settle()); /* for somebody who has seen it before */ const on = visit((v) => v.press(x, y, by)); if (on?.front) tell((e) => e.load()); else if (on?.shelf) void discs(); }}
+            disc={(x, y, by) => { const on = chooses && shelf ? visit((v) => v.at(x, y, by)) : null; return on?.front ? front : on?.case !== undefined ? tell((e) => e.stands(on.case!)) : null; }} />
           <header>
             <h1 className="sr">Your room</h1>
             {shelf ? <button type="button" className="chip leave" onClick={rest}><Left /><span>Back to the room</span></button> : <Link className="chip" to={SHELF} title="Only the shelf, without the room" onClick={() => { if (plays) tell((e) => e.toShelf()); /* and not close to the player, where nothing leads back here */ }}>Shelf</Link>}

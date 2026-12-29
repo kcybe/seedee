@@ -16,6 +16,7 @@ import type { World } from './Decorate';
 import { Job } from './discs';
 import { goingOn, useGoOn } from './GoOn';
 import { Anew, Check, Left, Right } from './icons';
+import { menuOn } from './More';
 import './lounge.css';
 import { RepeatKey, ShuffleKey, SleepKey } from './Modes';
 import { Scrub } from './Scrub';
@@ -152,13 +153,15 @@ function Art({ src }: { src: string }) { const here = useSource(src), [gone, set
 
 // All of the panel: a pointer looks about a little, a finger or a held button turns, and whatever is there can be pressed.
 const NAMES = { prev: () => 'Previous track', play: () => (cd.now.playing ? 'Pause' : 'Play'), next: () => 'Next track', eject: () => 'Eject', shuffle: () => 'Shuffle', repeat: () => REPEATS[cd.now.repeat] };
-export function Floor({ shelf, hint, press }: { shelf: boolean; hint: string; press(x: number, y: number, by: number): void }) {
+/** `disc`: the one at that place, if they have a menu here. */
+export function Floor({ shelf, hint, press, disc }: { shelf: boolean; hint: string; press(x: number, y: number, by: number): void; disc?(x: number, y: number, by: number): Album | null | undefined }) {
   const down = useRef(new Map<number, { x: number; y: number; x0: number; y0: number; far?: boolean }>()), looked = useRef(0), pinch = useRef(0), pulled = useRef(0), el = useRef<HTMLDivElement>(null);
   const apart = () => { const [a, b] = [...down.current.values()]; return Math.hypot(a!.x - b!.x, a!.y - b!.y); }, pull = (by: number, step: number) => { pulled.current += by; const n = Math.trunc(pulled.current / step); if (n) { pulled.current -= n * step; visit((v) => v.leaf(n)); } };
   useEffect(() => {
     const roll = (e: WheelEvent) => { e.preventDefault(); const by = (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) * (e.deltaMode ? 24 : 1); if (lounge.now.shelf) pull(by, 90); else visit((v) => v.nearer(-by * (e.ctrlKey ? 0.01 : 0.0012))); }, on = el.current!;
     on.addEventListener('wheel', roll, { passive: false }); return () => on.removeEventListener('wheel', roll);
   }, []);
+  useEffect(() => (disc ? menuOn(el.current!, (x, y, by) => { const b = el.current!.getBoundingClientRect(), a = disc(x - b.left, y - b.top, by); return a && { disc: a, shelf: true }; }) : undefined));
   const at = (e: PointerEvent<HTMLDivElement>) => { const b = e.currentTarget.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top] as const; }; // from the corner of the panel
   const start = (e: PointerEvent<HTMLDivElement>) => { if (e.button) return; e.currentTarget.setPointerCapture(e.pointerId); const [x, y] = at(e); down.current.set(e.pointerId, { x, y, x0: x, y0: y }); pulled.current = 0; if (down.current.size === 2) pinch.current = apart(); };
   const move = (e: PointerEvent<HTMLDivElement>) => {

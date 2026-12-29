@@ -1,0 +1,12 @@
+/* The last searches, over the store: each with a cross of its own */
+.page .recent { margin: 0 0 clamp(28px, 4vw, 44px); } .recent header { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 10px; } .page .recent h2 { margin: 0; font-size: 17px; } .recent .text-btn { min-height: 40px; color: var(--soft); font-size: 15px; } .recent .text-btn:hover { color: var(--ink); }
+.recent ul { display: flex; flex-wrap: wrap; gap: 8px; } .recent li { display: flex; align-items: center; min-width: 0; max-width: 100%; border-radius: 20px; background: var(--fill); }
+.recent a { min-width: 0; padding: 0 2px 0 16px; line-height: 40px; border-radius: 20px 6px 6px 20px; font-weight: 600; font-size: 15px; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.recent li > button { flex: none; width: 36px; height: 40px; display: grid; place-items: center; border-radius: 6px 20px 20px 6px; color: var(--soft); } .recent li > button svg { width: 16px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+@media (hover: hover) { .recent li:hover { background: var(--pressed); } .recent li > button:hover { color: var(--ink); } }
+@media (pointer: coarse) { .recent a { line-height: 44px; } .recent li { border-radius: 22px; } .recent li > button { width: 44px; height: 44px; } }
+
+/* A few letters that say which discs of a collection are shown */
+.sift { display: flex; align-items: center; gap: 6px; width: 168px; height: 36px; padding: 0 12px; border-radius: 18px; background: var(--fill); color: var(--soft); } .sift:focus-within { outline: 2px solid var(--ink); }
+.sift svg { flex: none; width: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; } .sift input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none; color: var(--ink); font: 500 16px/1 'Instrument Sans Variable', system-ui, sans-serif; user-select: text; -webkit-user-select: text; -webkit-appearance: none; appearance: none; } .sift input::placeholder { color: var(--soft); opacity: 1; }
+@media (forced-colors: active) { .recent li, .sift:not(:focus-within) { outline: 1px solid; outline-offset: -1px; } :is(.grid .dots, .grid .dot.play) { border: 1px solid; } }

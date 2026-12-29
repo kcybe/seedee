@@ -975,7 +975,7 @@ export async function start(canvas, collection, ask) {
     if (S.loaded !== null && (hoverKey = (stage.art ? stage.keyAt(ptr) : under(player.hits)?.key) ?? null)) return;
     if (document.body.dataset.view === 'browse') hover = cases.indexOf(under(cases.filter((c) => c.group?.parent).map((c) => c.hit))?.case);
   }
-  canvas.addEventListener('pointerdown', (e) => { Object.assign(drag, { on: true, x: e.clientX, moved: 0, v: 0 }); canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener('pointerdown', (e) => { if (e.button) return; /* it asks for the menu of a disc */ Object.assign(drag, { on: true, x: e.clientX, moved: 0, v: 0 }); canvas.setPointerCapture(e.pointerId); });
   canvas.addEventListener('pointermove', (e) => {
     aim(e);
     if (!drag.on || document.body.dataset.view !== 'browse') return;
@@ -1191,6 +1191,8 @@ export async function start(canvas, collection, ask) {
     volume: setVolume,
     hush() { const on = deck.on || sleep.ending; if (sleep.ending) sleep.off(); if (on) deck.pause(0.5); return () => { if (on && S.loaded !== null && !S.busy && !deck.on) song.resume(); }; },
     play: (a, track) => { asksFor(a, track); insert(a, track); },
+    at(x, y) { if (document.body.dataset.view !== 'browse' || drag.free || sweeping()) return null; aim({ clientX: x, clientY: y }); pick(); return cases[hover]?.album ?? null; },
+    stands: (n) => cases[n]?.album,
     show: (a) => soon(() => bring(a)),
     touch: () => deck.unlock(),
     picture,

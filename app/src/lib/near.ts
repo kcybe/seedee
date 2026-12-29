@@ -1,13 +1,13 @@
 // Which of hundreds of tiles are near the window: only those are there. The others are their names, where they would be, so that the page is as long as it is
 // and whoever searches it finds them all. The first and the last are always there, for the keyboard to come in by, and the one that has the focus
 // with those before and after it, for Tab to go on to.
-import { useEffect, useLayoutEffect, useRef, useState, type SyntheticEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { flushSync } from 'react-dom';
 
 const MANY = 60; // fewer are all there
 // What was pressed or had the focus last, for each page of the history: on the way back it has it again, so that nobody with a keyboard begins anew at the first of hundreds.
 // Without the router's name for that page nothing is remembered, or it would be given to one that is opened anew.
-const left = new Map<string, string>(), here = () => (history.state as { __TSR_key?: string } | null)?.__TSR_key;
+const left = new Map<string, string>(); export const here = () => (history.state as { __TSR_key?: string } | null)?.__TSR_key;
 
 /** For a list of `keys`, each in an `<li>` as large as the others: a grid on the sheet, or `across` it one row that is scrolled by itself. `beside`: how many
  * stand side by side, or 0 as long as that isn't known; `tall`: how tall they are. `near` is asked for each such line. */
@@ -56,6 +56,11 @@ export function useNear(keys: string[], across = false) {
     return () => cancelAnimationFrame(soon);
   }, []);
   const touch = (e: SyntheticEvent) => { const { key } = (e.target as Element).closest('li')?.dataset ?? {}; if (!key) return; const page = here(); if (page) left.set(page, key); if (many) hold(key); };
+  /** Goes to one of them, wherever it is: it is there at once, in the middle of the window, and has the focus. */
+  const go = useCallback((key: string) => {
+    if (many) flushSync(() => hold(key));
+    const at = box.current?.querySelector<HTMLElement>(`[data-key="${CSS.escape(key)}"] a`); at?.scrollIntoView({ block: 'center', inline: 'nearest' }); at?.focus({ preventScroll: true });
+  }, [many]);
   const line = held ? Math.floor(keys.indexOf(held) / beside) : -1, last = Math.ceil(n / beside) - 1;
-  return { list: { ref: box, onFocus: touch, onClickCapture: touch }, many, beside, tall, near: (l: number) => !many || l === 0 || l === last || (line >= 0 && Math.abs(l - line) <= 1) || (l >= from && l < to) };
+  return { list: { ref: box, onFocus: touch, onClickCapture: touch }, go, many, beside, tall, near: (l: number) => !many || l === 0 || l === last || (line >= 0 && Math.abs(l - line) <= 1) || (l >= from && l < to) };
 }

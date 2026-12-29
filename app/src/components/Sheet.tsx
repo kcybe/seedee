@@ -12,6 +12,7 @@ import { toast, useOthers, useThere, useUser } from '~/lib/use';
 import { Dock } from './Dock';
 import { Glass, Left, Mic, Wordmark } from './icons';
 import { Me } from './Me';
+import { Recent, firstFound, led, seeking, walk } from './Recent';
 
 const isRoom = (path: string) => /^\/people\/[^/]+\/room$/.test(path);
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -30,7 +31,8 @@ export function openSearch(router: AnyRouter) {
 
 export function Sheet({ children }: { children: ReactNode }) {
   const sheet = useRef<HTMLDialogElement>(null), page = useRef<HTMLElement>(null), router = useRouter(), navigate = useNavigate();
-  const { path, was } = useRouterState({ select: (s) => ({ path: s.location.pathname, was: s.resolvedLocation?.pathname }), structuralSharing: true });
+  const { path, was, find } = useRouterState({ select: (s) => ({ path: s.location.pathname, was: s.resolvedLocation?.pathname, find: !!s.location.state.find }), structuralSharing: true }), { empty } = useLive(seeking);
+  useEffect(() => { if (path !== '/store') seeking.set({ empty: false }); }, [path]);
   const room = useHome(), open = !isShelf(path, room), start = path === '/'; // `start`: on this sheet that is one's own room
   useThere('sheet', open);
 
@@ -64,7 +66,7 @@ export function Sheet({ children }: { children: ReactNode }) {
         {open && (start || isRoom(path)) && <button type="button" className="bar-btn seek" aria-label="Search" title="Search (/)" onClick={() => openSearch(router)}><Glass /></button>}
         {open && <Me />}
       </header>
-      <main className="page" id="page" tabIndex={-1} ref={page}>{children}</main>
+      <main className="page" id="page" tabIndex={-1} ref={page} onKeyDown={path === '/search' || path === '/store' && (find || empty) ? walk : undefined} onClickCapture={path === '/search' ? (e) => { if ((e.target as Element).closest('li') && !(e.target as Element).closest('.dots')) led(router); } : undefined}>{path === '/store' && (find || empty) && <Recent />}{children}</main>
       <Dock />
       <Note id="store-note" />
     </dialog>
@@ -88,13 +90,16 @@ function Find() {
     else if (on) navigate({ to: '/store', state: { find }, replace: true });
   };
   return (
-    <form className="find" id="find-form" role="search" onSubmit={(e) => { e.preventDefault(); go(text.trim()); field.current!.blur(); }}>
+    <form className="find" id="find-form" role="search" onSubmit={(e) => {
+      e.preventDefault(); const q = text.trim(); go(q);
+      if (!q || matchMedia('(hover: none), (pointer: coarse)').matches) field.current!.blur(); else seeking.set({ enter: q }); // a phone's keyboard makes way for what was found, which is under it
+    }}>
       <Glass />
       <input
         id="find" ref={field} type="search" enterKeyHint="search" placeholder={others ? 'Music and people' : 'Artists, albums, songs'} autoComplete="off" autoCapitalize="off" spellCheck={false} maxLength={80} aria-label={others ? 'Search artists, albums, songs and people' : 'Search artists, albums and songs'}
-        value={text}
-        onChange={(e) => { const v = e.target.value; setText(v); clearTimeout(timer.current); timer.current = setTimeout(() => go(v.trim()), 60); /* what is on the shelf is there at once, and the store waits for a pause (routes/search.tsx) */ }}
-        onKeyDown={(e) => { if (e.key === 'Escape' && !e.nativeEvent.isComposing) { clearTimeout(timer.current); setText(asked); e.currentTarget.blur(); /* the page that comes takes the keyboard */ } else if (e.key === 'ArrowDown') { e.preventDefault(); document.querySelector<HTMLElement>('#page :is(a[href], button)')?.focus(); } }}
+        value={text} onFocus={() => { if (router.state.location.pathname === '/store' && !text) seeking.set({ empty: true }); }} onBlur={() => seeking.set({ enter: '' })}
+        onChange={(e) => { const v = e.target.value; setText(v); seeking.set({ enter: '' }); clearTimeout(timer.current); timer.current = setTimeout(() => go(v.trim()), 60); /* what is on the shelf is there at once, and the store waits for a pause (routes/search.tsx) */ }}
+        onKeyDown={(e) => { if (e.key === 'Escape' && !e.nativeEvent.isComposing) { clearTimeout(timer.current); setText(asked); e.currentTarget.blur(); /* the page that comes takes the keyboard */ } else if (e.key === 'ArrowDown') { e.preventDefault(); (firstFound() ?? document.querySelector<HTMLElement>('#page :is(a[href], button)'))?.focus(); } }}
       />
       {user && up && canListen() && <Link className="mic" to="/store/listen" aria-label="Find the song that is playing here" title="Which song is this?"><Mic /></Link>}
     </form>

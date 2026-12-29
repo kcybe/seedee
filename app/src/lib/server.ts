@@ -2,6 +2,7 @@
 // what is kept on this device (kept.ts) stand in for it while it doesn't.
 import { fileOf, homeKept, isKept, meet, removeAccount, somethingHere, songHere, soon } from './kept.ts';
 import { Live } from './live.ts';
+import { forgetSearches } from './recent.ts';
 import { forgetStill } from './still.ts';
 import type { Album, Home, Preferences, Room, ServerInfo, Track } from './types.ts';
 
@@ -23,6 +24,8 @@ export const forgetServer = () => write({ place: null });
 
 let pass: Pass | null = null; // of whoever this page shows. Another tab can have signed them out since, and somebody in.
 export function setPass(now: Pass) { clearLeft(); write({ passes: { ...read().passes, [server.place]: now } }); pass = now; }
+/** Whether who this page shows is still signed in on this device, as far as that is known here. */
+export const signedIn = () => !!pass && read().passes[server.place]?.token === pass.token;
 // The window can be closed before all of somebody's things are gone from this device, or its database not open at all. Then the next one goes on with it.
 let clears = 0;
 const clear = async (place: string) => { const n = ++clears; await removeAccount(place, () => read().passes[place]?.key); if (n === clears) write({ leaving: read().leaving.filter((p) => p !== place) }); }; // or somebody else has left since
@@ -33,7 +36,7 @@ export async function letGo() {
   pass = kept && kept.token !== was?.token ? kept : null;
   last = null;
   if (pass || !was) return;
-  write({ passes: others, leaving: [...new Set([...read().leaving, server.place])] }); forgetStill();
+  write({ passes: others, leaving: [...new Set([...read().leaving, server.place])] }); forgetStill(); forgetSearches(server.place);
   await soon(clear(server.place)).catch(() => {});
 }
 

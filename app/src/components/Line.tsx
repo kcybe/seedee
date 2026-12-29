@@ -14,6 +14,7 @@ import { sortable } from '~/lib/sortable';
 import type { Disc } from '~/lib/types';
 import { say, toast, useDiscs } from '~/lib/use';
 import { Cross, Down, Grip, Queue, Up } from './icons';
+import { menuOf, type Thing } from './More';
 import { asking, Pop, useOpener } from './Pop';
 import './line.css';
 
@@ -47,12 +48,12 @@ export function Queuer() {
 const named = (w: Waiting) => w.song?.title ?? w.album.title;
 const OVER = 10; // what is above the first row at the top of the list (line.css)
 const MORE = 30; // songs of a disc at a time: loved songs and a radio have hundreds
-interface Row { key: string; n?: number; title: string; by?: string; away: boolean; go(): void }
+interface Row { key: string; n?: number; title: string; by?: string; away: boolean; of: Thing; go(): void }
 
 // Songs that are there to be pressed. The second press of a double click lands on whatever has moved up to there, so it doesn't count.
 const Rows = ({ all, by }: { all: Row[]; by: string }) => (
   <ol aria-labelledby={by}>
-    {all.map((r) => <li key={r.key}><button type="button" title={r.away ? `${r.title}, not on this device` : r.title} data-away={r.away || undefined} onClick={(e) => { if (e.detail < 2) r.go(); }}><i>{r.n}</i><span>{r.title}{r.by && <small>{r.by}</small>}</span></button></li>)}
+    {all.map((r) => <li key={r.key} ref={menuOf({ ...r.of, play: r.go })}><button type="button" title={r.away ? `${r.title}, not on this device` : r.title} data-away={r.away || undefined} onClick={(e) => { if (e.detail < 2) r.go(); }}><i>{r.n}</i><span>{r.title}{r.by && <small>{r.by}</small>}</span></button></li>)}
   </ol>
 );
 
@@ -109,7 +110,7 @@ export function Line() {
   const coming = tell((e) => e.toCome(most)), had = new Set<number>(), changer = all.find((w) => !w.song);
   const rows = disc && coming ? coming.first.flatMap((n): Row[] => {
     const t = disc.tracks[n], key = had.has(n) ? `${n} again` : `${n}`; had.add(n);
-    return t ? [{ key, n: n + 1, title: t.title, by: disc.kind === 'Mix' ? t.by : undefined, away: away({ album: disc, song: t }), go: () => { own(); tell((e) => (cd.now.track === n && !cd.now.over ? e.seek(0) : e.playTrack(n))); requestAnimationFrame(() => document.getElementById('on-disc')?.scrollIntoView({ block: 'nearest' })); } }] : [];
+    return t ? [{ key, n: n + 1, title: t.title, by: disc.kind === 'Mix' ? t.by : undefined, away: away({ album: disc, song: t }), of: { disc, song: t, n }, go: () => { own(); tell((e) => (cd.now.track === n && !cd.now.over ? e.seek(0) : e.playTrack(n))); requestAnimationFrame(() => document.getElementById('on-disc')?.scrollIntoView({ block: 'nearest' })); } }] : [];
   }) : [];
   // One of those plays once more, as a song out of the line does, and the disc goes on where it was.
   const replay = (w: Waiting) => {
@@ -125,7 +126,7 @@ export function Line() {
       onScroll={look} onFocus={(e) => { held.current = { row: e.target, list: e.target.closest('ol') }; }} onBlur={() => { held.current = null; }}
       onKeyDown={(e) => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && keyOf(e).toLowerCase() === 'z' && undo.current) { e.preventDefault(); undo.current(); } }}
     >
-      {before.length > 0 && <details onToggle={look}><summary id="heard"><Down />Heard before</summary><Rows by="heard" all={before.map((w) => ({ key: w.key, title: named(w), by: w.song!.by ?? w.album.artist, away: away(w), go: () => replay(w) }))} /></details>}
+      {before.length > 0 && <details onToggle={look}><summary id="heard"><Down />Heard before</summary><Rows by="heard" all={before.map((w) => ({ key: w.key, title: named(w), by: w.song!.by ?? w.album.artist, away: away(w), of: { disc: w.album, song: w.song }, go: () => replay(w) }))} /></details>}
       <div ref={next}>
       {all.length > 0 && <>
         <header><h3 id="in-line">In line</h3><button type="button" className="text-btn" onClick={() => out('The line is empty', 'on-disc')}>Clear all</button></header>

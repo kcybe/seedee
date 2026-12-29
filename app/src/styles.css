@@ -240,7 +240,8 @@ section + .finds { margin-top: clamp(32px, 4vw, 48px); padding-top: clamp(32px, 
 /* The button that puts a disc into the collection turns into a tick as soon as it is pressed, and pulses until the server has it. */
 .keep .minus, .keep[aria-busy] .plus { opacity: 0; scale: .5; } .keep[aria-busy] .check { opacity: 1; scale: 1; }
 /* Nothing about a tile is said with `:has()`: Chromium would work out the style of all of them anew each time one comes or goes. */
-/* A mouse finds *Play* and *Add* on the cover it points at, so that a page full of discs isn't one full of buttons too. For a finger they stay beside the name, also on a laptop that has a mouse as well: it would press what it can't see. */
+/* *Play* stands on the corner of the cover, so that the name has the whole width. A mouse finds it there, with *Add* and the menu, on the cover it points at, so that a page full of discs isn't one full of buttons too. For a finger it is always there, also on a laptop that has a mouse as well, as it would press what it can't see; and *Add* stays beside the name, where its tick is read too. */
+.grid .dot.play { right: 10px; bottom: calc(23px + 1.35 * (1rem + 14px)); width: 40px; height: 40px; background: #fff; color: #1d1d1f; box-shadow: 0 6px 18px -4px rgb(0 0 0 / .5); } .grid .dot.play:focus-visible { outline-offset: -5px; }
 @media (hover: hover) and (not (any-pointer: coarse)) {
   .grid .dot:is(.play, .keep) { right: 10px; bottom: calc(23px + 1.35 * (1rem + 14px)); width: 40px; height: 40px; background: #fff; color: #1d1d1f; box-shadow: 0 6px 18px -4px rgb(0 0 0 / .5); transition: opacity .15s, translate .25s var(--ease), scale .25s var(--ease); } .grid .dot:is(.play, .keep):hover { scale: 1.06; } .grid .dot:is(.play, .keep):active { scale: .94; } .grid .dot:is(.play, .keep):focus-visible { outline-offset: -5px; } /* on the white, as any colour may be around it */
   .grid li:not(:hover) > .tile:not(:focus-visible) ~ .dot:is(.play, .keep):not([aria-busy], :focus-visible) { opacity: 0; translate: 0 6px; } .grid:not(.aside) .tile > :is(strong, span:last-child) { padding-right: 0; }
@@ -248,7 +249,7 @@ section + .finds { margin-top: clamp(32px, 4vw, 48px); padding-top: clamp(32px, 
   .keep[aria-pressed=true]:not([data-fresh]) .check { opacity: 0; scale: .5; } .keep[aria-pressed=true]:not([data-fresh]) .minus { opacity: 1; scale: 1; }
 }
 /* By touch the button is the tick, where it was pressed, and the line doesn't need one of its own. */
-@media (hover: none), (any-pointer: coarse) { .grid .keep[aria-pressed=true] { background: none; color: var(--soft); } .keep[aria-pressed=true] svg { width: 18px; } .tile > span:last-child > i { display: none; } }
+@media (hover: none), (any-pointer: coarse) { .grid:not(.aside) li:not(.adds) > .tile > :is(strong, span:last-child) { padding-right: 0; } .grid .keep[aria-pressed=true] { background: none; color: var(--soft); } .keep[aria-pressed=true] svg { width: 18px; } .tile > span:last-child > i { display: none; } }
 :is(.dot, .cta)[aria-busy] { animation: wait .6s ease-in-out infinite alternate; pointer-events: none; }
 @keyframes wait { to { opacity: .4; } }
 

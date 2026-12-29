@@ -56,6 +56,8 @@ export interface Engine {
   volume(v: number): void;
   play(album: Album, track?: number): void; // that song, or without one the disc as a whole, which goes on where it was
   show(album: Album): void;              // to the front of the shelf
+  at(x: number, y: number): Album | null; // the disc that is seen on the shelf at that place in the window
+  stands(n: number): Album | undefined;  // which one stands there
   picture(look: Look, canvas: HTMLCanvasElement): void; // draws the player as it is in that look
   hush(): () => void;                    // makes room for another sound; gives what ends that
   lend(frame: ((now: number, dt: number) => boolean) | null, dpr?: number): unknown; // the canvas, while a page covers the room: that draws on it instead, with the renderer of the stage it gets (cd/stage.js), and says whether it has anything to do
