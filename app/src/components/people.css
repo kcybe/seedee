@@ -6,8 +6,8 @@
 
 .person { display: grid; grid-template-columns: auto minmax(0, 1fr) clamp(200px, 25vw, 300px); align-items: center; gap: 24px clamp(20px, 3.4vw, 44px); }
 .person .avatar { width: clamp(96px, 15vw, 184px); height: clamp(96px, 15vw, 184px); font-size: clamp(40px, 6.4vw, 78px); }
-.person p { overflow-wrap: anywhere; } .person .handle { margin-top: 8px; font-size: 17px; color: var(--soft); } .person .motto { margin-top: 14px; font-size: 17px; line-height: 1.4; max-width: 46ch; text-wrap: pretty; } .person .facts { margin-top: 14px; }
-.person .buttons { margin: 22px 0 0; } .person .buttons .cta { height: 40px; padding: 0 18px; font-size: 15px; }
+.person p { overflow-wrap: anywhere; } .person .handle { margin-top: 8px; font-size: 17px; color: var(--soft); } .person .motto { margin-top: 14px; font-size: 17px; line-height: 1.4; max-width: 46ch; text-wrap: pretty; } .person .facts { margin-top: 14px; text-align: left; } /* a disc’s page puts its own in the middle when narrow */
+.person .buttons { margin: 22px 0 0; justify-content: start; } .person .buttons .cta { height: 40px; padding: 0 18px; font-size: 15px; }
 .person + section { margin-top: clamp(32px, 3.4vw, 44px); }
 .cube { width: 100%; aspect-ratio: 1; } .cube > * { width: 100%; height: 100%; }
 /* One's own name can be pressed. It is a title all the same, and stands where the name of anybody else does. */
@@ -62,7 +62,6 @@
   /* the picture beside the name, and the rest below both */
   .person { gap: 0 18px; } .page .person h1 { font-size: 32px; } .person .avatar { width: 92px; height: 92px; font-size: 40px; } .person .handle { margin-top: 4px; font-size: 16px; }
   .person .about { display: contents; } .about > :not(.names) { grid-column: 1 / -1; } .person .motto { margin-top: 24px; } .person .motto + .facts { margin-top: 6px; } .person .names + .facts { margin-top: 20px; } .person .cube { margin-top: 20px; }
-  .person .facts { text-align: left; } .person .buttons { justify-content: start; }
   .details > div { padding: 20px; } .details form { grid-template-columns: minmax(0, 1fr) auto; gap: 18px 16px; } .says { grid-column: 1 / -1; } .details form > p { grid-column: 1; } .details .cta { grid-column: 2; }
   .look-like { grid-column: 1 / -1; display: flex; align-items: center; gap: 16px; padding: 0; } .look-like .avatar { width: 108px; height: 108px; font-size: 46px; } .look-like > div { justify-items: start; margin: 0; }
   .head .tools { width: 100%; } .head .sorter { width: 100%; } .head .sorter button { flex: 1; padding: 6px 4px; }
