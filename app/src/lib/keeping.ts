@@ -73,7 +73,7 @@ function wanted(): Album[] {
 }
 function choose(discs: Album[]) {
   const { auto, limit } = settings(), hand = discs.filter((a) => rowOf(a)?.want === 'hand').sort((a, b) => rowOf(a)!.since - rowOf(b)!.since);
-  const gone = [...leaving].filter((id) => !discs.some((a) => idOf(a) === id));
+  const gone = [...new Set([...leaving, ...held().keys()])].filter((id) => !discs.some((a) => idOf(a) === id));
   let room = Math.min(limit, ceiling) - hand.reduce((n, a) => n + spaceOf(a), 0) - gone.reduce((n, id) => n + bytesOf(rows.get(id)?.names ?? []), 0);
   if (!auto) return hand;
   // The rest in the order they were last added or played, so what wasn't touched for longest is what doesn't fit.
@@ -205,19 +205,36 @@ async function sing() {
   singing = false;
 }
 
-/** Discs that were just taken off the shelf and can still be put back (takeOff in use.ts). What is here of them stays until then. */
-export const leaving = new Set<string>();
-/** They can't any more, or they are back. */
-export function hasLeft(id: string) { leaving.delete(id); void work(); }
+// Discs that were just taken off the shelf and can still be put back (takeOff in use.ts), in this window or another one. What is here of them stays until then. Each window says over and
+// over which it has, so those of one that was closed are nobody's after a moment. Two can have the same one.
+const NAME = 'seedee.leaving', HOLDS = 15_000, ME = Math.random().toString(36).slice(2), leaving = new Set<string>();
+let holding: ReturnType<typeof setInterval> | undefined, looking: ReturnType<typeof setTimeout> | undefined;
+// Until when each is held, by the disc and the window that has it. A time that is much too far off is from before the clock was changed.
+function holds(): [string, number][] { try { const now = Date.now(); return Object.entries(JSON.parse(localStorage.getItem(NAME) ?? '{}') as Record<string, number>).filter(([, until]) => until > now && until < now + 2 * HOLDS); } catch { return []; } }
+// Says anew what this window has, and leaves what others said.
+function holdOn() {
+  const all = [...holds().filter(([k]) => !k.endsWith(` ${ME}`)), ...[...leaving].map((id) => [`${id} ${ME}`, Date.now() + HOLDS])];
+  try { if (all.length) localStorage.setItem(NAME, JSON.stringify(Object.fromEntries(all))); else localStorage.removeItem(NAME); } catch { /* then only this window knows */ }
+}
+/** By the disc alone, whichever window has it. */
+function held() { const all = new Map<string, number>(); for (const [k, until] of holds()) { const id = k.slice(0, k.lastIndexOf(' ')); all.set(id, Math.max(until, all.get(id) ?? 0)); } return all; }
+/** This one can be put back from now on, until hasLeft(). */
+export function leaves(id: string) { leaving.add(id); holdOn(); holding ??= setInterval(holdOn, HOLDS / 3); }
+/** It can't any more, or it is back. */
+export function hasLeft(id: string) { leaving.delete(id); holdOn(); if (!leaving.size) { clearInterval(holding); holding = undefined; } void work(); }
 // A disc that isn't on the shelf here can be on the server's: it was put back, and the answer to that got lost. So the server is asked before anything goes, and without an answer nothing does.
 async function offShelf() {
-  const off = () => [...rows.keys()].filter((id) => id !== COVERS && !leaving.has(id) && !shelf!.discs.some((a) => idOf(a) === id));
-  if (!off().length) return [];
+  const off = () => {
+    const all = [...rows.keys()].filter((id) => id !== COVERS && !leaving.has(id) && !shelf!.discs.some((a) => idOf(a) === id)), theirs = held(), wait = all.flatMap((id) => theirs.get(id) ?? []);
+    if (wait.length) { clearTimeout(looking); looking = setTimeout(work, Math.max(...wait) - Date.now() + 500); } // the other window may be closed before it lets go
+    return all.filter((id) => !theirs.has(id));
+  };
+  const first = off(); if (!first.length) return [];
   // The question can also get lost while the server answers all others, and whatever is still to come here waits for this.
   const since = turn(), late = new Promise<null>((ok) => { setTimeout(ok, SLOW, null); }), home = await Promise.race([ask<Home>('/api/home').catch(() => null), late]);
   if (since !== turn() || !shelf || !home?.own || home.user?.id !== shelf.owner) return [];
   const there = new Set([...home.own.starters, ...home.own.added.map(idOf)]);
-  return off().filter((id) => !there.has(id));
+  return off().filter((id) => first.includes(id) && !there.has(id)); // one that could still be put back when this was asked can be back by now
 }
 // What has no place here any more goes: discs that left the shelf, and those that came by themselves and have to make room.
 async function sweep() {

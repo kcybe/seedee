@@ -52,6 +52,27 @@ suite('a disc taken off by mistake', (it) => [
     // the message goes, and it goes with it
     await press(a, 'Remove from collection'); await said(a, 'Removed OK Computer'); await later(a, 1000); assert.equal((await songs(a)).length, 2); await until(async () => !(await songs(a)).length, 20_000);
   }),
+  it('another window leaves what is kept on the device alone for as long as the disc can come back', async ({ s, on }) => {
+    const ada = await reader(s, OK, DAMN), a = await on({ as: ada.person }); await keep(a, OK); const kept = (await songs(a)).toSorted(); assert.equal(kept.length, 2);
+    const b = await on({ as: ada.person, context: a.context }), again = async () => { await b.page.goto(home); await there(b); assert.ok(!(await b.shelf()).includes('OK Computer'), 'which knows that it is off'); }, asked = []; a.page.on('request', (r) => { if (r.url().includes('/api/stream/')) asked.push(r.url()); });
+    await off(a, OK, 'Removed OK Computer'); await again(); await later(b, 2500); assert.deepEqual((await songs(a)).toSorted(), kept);
+    await undo(a).click(); await said(a, 'OK Computer is back on your shelf'); await nav(a, `/album/${OK}`); await line(a, 'On this device'); await later(a, 500); assert.deepEqual([(await songs(a)).toSorted(), asked], [kept, []]);
+    // the window it was taken off in is closed, and then the other one clears up
+    await off(a, OK, 'Removed OK Computer'); await again(); await a.page.close(); await later(b, 1500); assert.deepEqual((await songs(b)).toSorted(), kept); await until(async () => !(await songs(b)).length, 20_000);
+  }),
+  it('two windows that both took a disc off each keep it for as long as they can put it back', async ({ s, on }) => {
+    const ada = await reader(s, OK), a = await on({ as: ada.person }); await keep(a, OK); const kept = (await songs(a)).toSorted(), b = await on({ as: ada.person, context: a.context, at: `/album/${OK}` });
+    await off(a, OK, 'Removed OK Computer'); await later(a, 6000); await press(b, 'Remove from collection'); await said(b, 'Removed OK Computer'); await note(a).waitFor({ state: 'detached', timeout: 14_000 }); await later(a, 1500); assert.deepEqual((await songs(a)).toSorted(), kept, 'the other one still can');
+    await undo(b).click(); await said(b, 'OK Computer is back on your shelf'); await line(b, 'On this device'); await later(b, 500); assert.deepEqual((await songs(b)).toSorted(), kept); assert.equal(await b.page.evaluate(() => localStorage.getItem('seedee.leaving')), null);
+  }),
+  it('an answer from before a disc came back takes nothing of it from the device', async ({ s, on }) => {
+    const ada = await reader(s, OK, DAMN), a = await on({ as: ada.person }); await keep(a, OK); const kept = (await songs(a)).toSorted(); await keep(a, DAMN); const b = await on({ as: ada.person, context: a.context });
+    await off(a, OK, 'Removed OK Computer'); await b.page.goto(home); await there(b); const late = hold(); let asked = 0;
+    // the other window asks about another disc, and hears of the shelf as it was while this one was off
+    await b.page.route('**/api/home', async (r) => { const was = await r.fetch({ url: `${s.url}/api/home` }); asked++; await late.held; await r.fulfill({ response: was }); }); await ada.me(`/api/shelf/${DAMN}`, { method: 'DELETE' });
+    await b.page.evaluate((id) => { const c = __cd.collection, d = c.discs.find((x) => x.id === id); c.discs.splice(c.discs.indexOf(d), 1); c.dispatchEvent(new CustomEvent('change', { detail: { added: [], removed: [d] } })); }, DAMN); await until(() => asked > 0);
+    await undo(a).click(); await said(a, 'OK Computer is back on your shelf'); late.go(); await until(async () => (await songs(a)).length === kept.length, 20_000); await later(b, 1000); assert.deepEqual((await songs(a)).toSorted(), kept);
+  }),
   it('the app that is closed in the middle loses nothing but the way back', async ({ s, on }) => {
     const ada = await reader(s, OK), a = await on({ as: ada.person, at: `/album/${OK}` }), { page } = a; await press(a, 'Keep on this device'); await line(a, 'On this device'); const [{ at }] = (await ada.me('/api/home')).data.own.added;
     await press(a, 'Remove from collection'); await said(a, 'Removed OK Computer'); await page.goto(home); await there(a); assert.deepEqual(await a.shelf(), ['Kid A'], 'it was off from the first moment'); await until(async () => !(await songs(a)).length, 20_000);

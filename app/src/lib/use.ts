@@ -4,7 +4,7 @@ import { getAlbum, type From } from './api';
 import { idOf, starter, trackOf, type Collection, type Sung, type View } from './collection';
 import { startRadio, type RadioFrom } from './discovery';
 import { home } from './home';
-import { canPlay, hasLeft, leaving, whyNot } from './keeping';
+import { canPlay, hasLeft, leaves, whyNot } from './keeping';
 import { kept } from './kept.ts';
 import { keyOf } from './keys';
 import { join, waiting } from './line';
@@ -138,7 +138,7 @@ function takenOff(collection: Collection, refresh: () => Promise<void>): Offer {
 /** Takes a disc off the shelf. It is off at once, on every device, and for twelve seconds it can be put back as it was: the server knows what it had. */
 async function takeOff(collection: Collection, d: Album, refresh: () => Promise<void>) {
   const id = idOf(d), { owner } = collection;
-  leaving.add(id);
+  leaves(id);
   const gone = await collection.remove(d).catch((e) => { hasLeft(id); throw e; });
   if (collection.owner !== owner) return hasLeft(id);
   if (!gone) { hasLeft(id); return say(`Removed ${d.title}`); }
