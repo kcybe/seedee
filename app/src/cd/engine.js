@@ -915,13 +915,12 @@ export async function start(canvas, collection, ask) {
   // The shelf comes for the first time, as soon as all has its cover that can be seen of it: so many discs to each side. Somebody may leaf meanwhile.
   let awaited = 0;
   async function clothed() { if (!asleep()) dress(); for (let at = null; at !== S.focus;) { at = S.focus; await Promise.all(cases.slice(Math.max(0, at - awaited), at + awaited + 1).map((c) => c.covered)); } }
-  async function rise(since) {
-    const from = since + (calm ? 0 : 500), late = () => (from - performance.now()) / 1000;
+  async function rise() {
     await clothed();
     if (!rest) rest = setTimeout(() => whole(cases[S.focus]), 500); // nobody chose the first one, but it is the likeliest to be taken
     if (S.part !== 1 || S.busy || S.loaded !== null) return; // somebody took a disc, and then it comes with that, or when that is ejected
     awaited = 0; openAt(S.focus);
-    if (calm) { S.part = 0; halt(); } else gsap.to(S, { part: 0, duration: 2.2, delay: Math.max(0, late()), ease: 'power3.out' });
+    if (calm) { S.part = 0; halt(); } else gsap.to(S, { part: 0, duration: 2.2, ease: 'power3.out' });
   }
   // The shelf again, at once, with nothing in the player.
   function empty() {
@@ -1165,7 +1164,7 @@ export async function start(canvas, collection, ask) {
   setView(home() ? 'browse' : 'intro'); settled = true; if (cases[S.focus] && cases[S.focus].album === collection.newcomer) focus(S.focus); // which is where it opens the next time, too
   setTimeout(() => { if (document.body.dataset.view === 'intro') setView('browse'); }, calm ? 0 : 1500); // a disc may have been started from the store by now
 
-  const began = performance.now(), clothe = () => { void rise(began); noneSoon(); };
+  const began = performance.now(), clothe = () => { void rise(); noneSoon(); };
   await gap();
   // Behind a page nobody sees it, and what that shows goes first.
   if (open) clothe(); else (function later() { if (!covered() || performance.now() - began > LATER) clothe(); else setTimeout(later, 50); })();
