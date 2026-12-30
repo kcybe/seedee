@@ -1,6 +1,6 @@
 // The room: the canvas with the shelf and the player on it, and the controls around them.
 import { Link, useRouter, useRouterState, type LinkProps } from '@tanstack/react-router';
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { SHOWS, idOf, recordOf, seenOn, sung } from '~/lib/collection';
 import { followDownloads, useOffline, type Offline } from '~/lib/downloads';
 import { canPlay, followKept, useHere } from '~/lib/keeping';
@@ -23,7 +23,7 @@ import { Lyrics } from './Lyrics';
 import { Me } from './Me';
 import { RepeatKey, ShuffleKey, SleepKey } from './Modes';
 import { usePages } from './pages';
-import { Panes } from './Panes';
+import { Panes, Under } from './Panes';
 import { Pixels, openPixels } from './Pixels';
 import { Playing } from './Playing';
 import { MiniButton } from './Mini';
@@ -161,8 +161,14 @@ export function Sleeve() {
   // a song that isn't on the disc, out of the line or taken off while it played, is still heard, and its lyrics with it
   const off = useMemo(() => (track < 0 && a && song ? { ...(elsewhere ?? a), tracks: [song] } : null), [a, track, song, elsewhere]);
   const [scan, setScan] = useState<Scan | null>(null);
-  useEffect(() => { list.current?.scrollTo(0, 0); }, [a]);
-  useEffect(() => { list.current?.children[track]?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, [a, track, pane]);
+  // The list goes along with the song. Whoever comes back to it finds it as they left it, and at the song that plays if that is another one by now.
+  const stood = useRef({ a: null as Album | null, track: -1, top: 0, open: false, until: 0 });
+  useLayoutEffect(() => {
+    const ol = list.current, was = stood.current, { open } = was, now = performance.now(); if (!ol) { if (now < was.until) was.track = -1; /* left on its way there */ was.open = false; return; }
+    if (a !== was.a) ol.scrollTo(0, 0); else if (!open) ol.scrollTop = was.top;
+    const other = a !== was.a || track !== was.track; if (other) ol.children[track]?.scrollIntoView({ block: 'nearest', behavior: open ? 'smooth' : 'instant' });
+    stood.current = { a, track, top: ol.scrollTop, open: true, until: other && open ? now + 700 : 0 };
+  }, [a, track, pane]);
   const kinds = (Object.keys(SCANS) as Scan[]).filter((k) => scans[k]);
   const source = sourceOf(a, useOffline(a), useHere(a)?.is === 'whole');
   return (
@@ -171,15 +177,17 @@ export function Sleeve() {
         <h2 id="s-title">{a && <Way to={pages.record(a)}>{a.title}</Way>}</h2>
         <div className="maker"><p id="s-artist">{a && <><Way to={pages.artist(a)}>{a.artist}</Way>{a.year ? `, ${a.year}` : ''}</>}</p>{a && <Heart key={idOf(a)} disc={a} />}</div>
         <Panes />
+        <Under pane={pane}>
         {pane === 'lyrics' && (off ? <Lyrics album={off} track={0} /> : a?.tracks[track] && <Lyrics album={a} track={track} />)}
         {pane === 'line' && <Line />}
-        {pane === 'songs' && <><ol id="tracks" ref={list}>
+        {pane === 'songs' && <><ol id="tracks" ref={list} onScroll={(e) => { stood.current.top = e.currentTarget.scrollTop; }}>
           {a?.tracks.map((t, n) => { const it = { disc: a, song: t, n, play: () => tell((e) => e.playTrack(n)) }; return <li key={n} ref={menuOf(it)}><button title={t.title} aria-current={n === track} onClick={it.play}><i>{n + 1}</i><span>{t.title}{a.kind === 'Mix' && <small>{t.by}</small>}</span></button><QueueButton disc={a} song={{ at: n }} name={t.title} /><AddToDisc from={{ disc: idOf(a), song: t.yt[0], title: t.title }} /><SongHeart song={sung(a, t)} from={seenOn(a, t)} /><More of={it} /></li>; })}
         </ol>
         <div className="credit"><p><span>{source}{kinds.length > 0 && ', scans from Cover Art Archive'}<br /></span>{a?.link && <a id="s-link" target="_blank" rel="noreferrer" href={a.link}>{a.kind === 'Video' ? 'Open on YouTube' : 'Full album on YouTube Music'}</a>}</p><Keep disc={a} /></div>
         <div className="scans" id="scans" hidden={!kinds.length} aria-label="Case artwork">
           {kinds.map((k) => <button key={k} onClick={() => setScan(k)}><ScanImage src={scans[k]!} alt="" />{SCANS[k]}</button>)}
         </div></>}
+        </Under>
       </aside>
       <BigScan src={scan && scans[scan]} name={scan && SCANS[scan]} of={a} onClose={() => setScan(null)} />
     </>

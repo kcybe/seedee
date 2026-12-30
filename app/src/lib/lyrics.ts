@@ -4,10 +4,11 @@ import { getLyrics } from './api';
 import type { Album, LyricLine, Lyrics } from './types';
 
 // Asked once for as long as the app is open; a question that failed is asked again.
-const asked = new Map<string, Promise<Lyrics>>();
+const asked = new Map<string, Promise<Lyrics>>(), known = new Map<string, Lyrics>(); // and what came of it, for whoever can't wait
+const keyOf = (a: Album, n: number, to = '', say = false) => { const t = a.tracks[n]; return JSON.stringify([t.title, t.by ?? a.artist, t.ms, to, say]); };
 function lyricsOf(a: Album, n: number, to = '', say = false) {
-  const t = a.tracks[n], key = JSON.stringify([t.title, t.by ?? a.artist, t.ms, to, say]);
-  if (!asked.has(key)) asked.set(key, getLyrics(a, n, { to, say }).catch((e) => { asked.delete(key); throw e; }));
+  const key = keyOf(a, n, to, say);
+  if (!asked.has(key)) asked.set(key, getLyrics(a, n, { to, say }).then((l) => { known.set(key, l); return l; }, (e) => { asked.delete(key); throw e; }));
   return asked.get(key)!;
 }
 
@@ -18,7 +19,7 @@ export const extrasOf = (lyrics: Lyrics, to: string, say: boolean) => (lyrics.li
 
 // They come by themselves first, because translating takes longer and can fail. `trouble` is about either.
 export function useLyrics(album: Album, n: number, to: string, say: boolean, tries: number) {
-  const track = album.tracks[n], [bare, setBare] = useState<{ of?: object; lyrics?: Lyrics; trouble?: string }>({}), [full, setFull] = useState<{ of?: Lyrics; lyrics?: Lyrics; trouble?: string }>({});
+  const track = album.tracks[n], [bare, setBare] = useState<{ of?: object; lyrics?: Lyrics; trouble?: string }>(() => { const lyrics = known.get(keyOf(album, n)); return lyrics ? { of: track, lyrics } : {}; }), [full, setFull] = useState<{ of?: Lyrics; lyrics?: Lyrics; trouble?: string }>({});
   const now = bare.of === track ? bare : {}, { lyrics } = now, wanted = lyrics ? extrasOf(lyrics, to, say) : { to: '', say: false };
   useEffect(() => {
     let on = true;

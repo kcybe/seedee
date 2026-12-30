@@ -26,7 +26,7 @@
 .home .side { gap: 6px; } .home #vol { width: 84px; margin-right: 8px; } .home #panel { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; } .home #panel[aria-expanded=true] { background: rgb(255 255 255 / .18); } @media (hover: hover) { .home #panel:hover { background: rgb(255 255 255 / .12); } } .home #panel svg { display: block; }
 
 /* its songs, its lyrics and what comes next, beside the player */
-.home .sleeve { inset: calc(var(--gap) + 48px) var(--gap) var(--gap) auto; width: var(--side); padding: 18px 18px 14px; justify-content: flex-start; background: rgb(24 24 27 / .72); }
+.home .sleeve { inset: calc(var(--gap) + 48px) var(--gap) var(--gap) auto; width: var(--side); padding: 18px 18px 14px; background: rgb(24 24 27 / .72); }
 .home .sleeve h2 { font-size: 20px; line-height: 1.2; letter-spacing: -.02em; -webkit-line-clamp: 2; scale: 1; padding: 0; margin: 0; } .home .sleeve .maker { margin: 2px 0 12px; } .home .sleeve .panes { position: static; margin: 0 -8px 6px; }
 .home .sleeve .line { font-size: 21px; }
 @media (min-width: 761px), (max-height: 479px) { [data-view=playing] .home:has(.sleeve) .transport { inset-inline: 0 calc(var(--side) + var(--gap)); width: min(820px, 100% - var(--side) - 3 * var(--gap)); } }

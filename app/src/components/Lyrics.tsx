@@ -1,7 +1,8 @@
 // The words of the song that plays. They follow it, and a touch on a line plays from there.
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react';
 import { useLive } from '~/lib/live';
 import { foreign, litUntil, useLyrics } from '~/lib/lyrics';
+import { EASE, IN, OUT, calm } from '~/lib/pane';
 import { cd, clock, tell } from '~/lib/player';
 import { prefer, preferences, usePreferences } from '~/lib/preferences';
 import { link } from '~/lib/server';
@@ -15,9 +16,12 @@ export function Lyrics({ album, track }: { album: Album; track: number }) {
   const { translateTo, pronounce } = usePreferences(), [tries, retry] = useState(0), { lyrics, trouble } = useLyrics(album, track, translateTo, pronounce, tries);
   const { up } = useLive(link);
   useEffect(() => (trouble && !up ? link.follow(() => { if (link.now.up) retry((n) => n + 1); }) : undefined), [trouble, up]);
+  // What had to be waited for comes softly to its place. What is there at once comes with the pane.
+  const box = useRef<HTMLDivElement>(null), asked = useRef(0), here = !!(lyrics || trouble);
+  useLayoutEffect(() => { if (!here) asked.current = performance.now(); else if (asked.current && performance.now() - asked.current > OUT && !calm()) box.current!.animate({ opacity: [0, 1] }, { duration: IN, easing: EASE }); }, [here]);
   const empty = lyrics && !lyrics.lines.length && EMPTY[lyrics.kind as keyof typeof EMPTY];
   return (
-    <div className="lyrics">
+    <div className="lyrics" ref={box}>
       {!lyrics && !trouble && <p className="lyrics-note late" role="status">Looking for the lyrics…</p>}
       {!lyrics && trouble && !up && <p className="lyrics-note" role="status">These lyrics aren’t on this device</p>}
       {!lyrics && trouble && up && <div className="lyrics-note" role="status"><p>{trouble}</p><button className="text-btn" onClick={() => retry(tries + 1)}>Try again</button></div>}

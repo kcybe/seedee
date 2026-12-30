@@ -117,7 +117,7 @@ h2 { font-weight: var(--heading-weight, 600); letter-spacing: -.035em; line-heig
 @media (min-aspect-ratio: 1/1) { .browse .empty { position: absolute; inset: auto 0 58vh; } } /* where the discs would be */
 
 /* Track list */
-.sleeve { top: 0; bottom: 0; right: var(--r); width: clamp(280px, 27vw, 400px); display: flex; flex-direction: column; justify-content: center; padding: 88px 0 172px; translate: 24px 0; }
+.sleeve { top: 0; bottom: 0; right: var(--r); width: clamp(280px, 27vw, 400px); display: flex; flex-direction: column; padding: 88px 0 172px; translate: 24px 0; }
 .sleeve h2 { font-size: clamp(26px, 2.5vw, 40px); }
 /* where a look has --title-pop, the title beside the player comes up like a bubble: from that size, a little past its own, and back */
 .sleeve h2 { transform-origin: left center; }
@@ -378,7 +378,7 @@ section + .finds { margin-top: clamp(32px, 4vw, 48px); padding-top: clamp(32px, 
   .mini { grid-area: 2 / 2; justify-self: end; max-width: 100%; } .lead:not(:has(.chooser, .opener)) ~ .mini { grid-column: 1 / -1; justify-self: start; }
   .browse { flex-direction: column; align-items: center; text-align: center; gap: 20px; }
   .title { --space: 100vw; max-width: 100%; } .title .maker { justify-content: center; } .title .maker p { -webkit-line-clamp: 1; }
-  .sleeve { left: var(--pad); width: auto; top: 45%; padding: 0; bottom: calc(178px + var(--b)); justify-content: flex-start; translate: 0 18px; }
+  .sleeve { left: var(--pad); width: auto; top: 45%; padding: 0; bottom: calc(178px + var(--b)); translate: 0 18px; }
   .sleeve h2 { font-size: 22px; -webkit-line-clamp: 2; } .sleeve .maker { margin: 3px 0 4px; } .sleeve #s-artist { -webkit-line-clamp: 1; }
   #tracks li > button:first-child { padding: 8px 12px; } .credit { margin-top: 2px; } .credit span { display: none; }
   .scans { margin-top: 8px; }
