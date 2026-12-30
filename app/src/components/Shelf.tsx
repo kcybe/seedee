@@ -1,6 +1,6 @@
 // The room: the canvas with the shelf and the player on it, and the controls around them.
 import { Link, useRouter, useRouterState, type LinkProps } from '@tanstack/react-router';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type SyntheticEvent } from 'react';
 import { SHOWS, idOf, recordOf, seenOn, sung } from '~/lib/collection';
 import { followDownloads, useOffline, type Offline } from '~/lib/downloads';
 import { canPlay, followKept, useHere } from '~/lib/keeping';
@@ -155,19 +155,24 @@ function sourceOf(a: Album | null, o: Offline | null, here: boolean) {
   return o?.is === 'saved' ? 'Songs saved on the server' : 'Songs from YouTube';
 }
 
+const SCROLLS = /^(Arrow(Up|Down)|Page(Up|Down)|Home|End)$/; // unless they were taken for something else, as the arrows are for the volume
+// Whether the focus has moved the list from there or is about to: some browsers scroll before they say so, and some after.
+const reaches = (ol: Element, el: Element, top: number) => { const l = ol.getBoundingClientRect(), b = el.getBoundingClientRect(); return el.matches(':focus-visible') && (ol.scrollTop !== top || b.top < l.top || b.bottom > l.bottom); };
+
 export function Sleeve() {
   const { sleeve: a, track, song, elsewhere, scans } = useLive(cd), list = useRef<HTMLOListElement>(null), pane = usePane();
   const pages = usePages(); // which follows the collection: a burned disc can be changed while it is in the player
   // a song that isn't on the disc, out of the line or taken off while it played, is still heard, and its lyrics with it
   const off = useMemo(() => (track < 0 && a && song ? { ...(elsewhere ?? a), tracks: [song] } : null), [a, track, song, elsewhere]);
   const [scan, setScan] = useState<Scan | null>(null);
-  // The list goes along with the song. Whoever comes back to it finds it as they left it, and at the song that plays if that is another one by now.
-  const stood = useRef({ a: null as Album | null, track: -1, top: 0, open: false, until: 0 });
+  // The list goes along with the song. Whoever comes back to it finds the song that plays, however far the list had got on its way there, or their own place if they have scrolled since it began.
+  const stood = useRef({ a: null as Album | null, track: -1, top: 0, open: false, own: false, hand: null as Event | null }), hand = (e: SyntheticEvent) => { stood.current.hand = e.nativeEvent; };
   useLayoutEffect(() => {
-    const ol = list.current, was = stood.current, { open } = was, now = performance.now(); if (!ol) { if (now < was.until) was.track = -1; /* left on its way there */ was.open = false; return; }
+    const ol = list.current, was = stood.current, { open } = was; was.open = !!ol; if (!ol) return;
+    const other = a !== was.a || track !== was.track; if (other) was.own = false;
     if (a !== was.a) ol.scrollTo(0, 0); else if (!open) ol.scrollTop = was.top;
-    const other = a !== was.a || track !== was.track; if (other) ol.children[track]?.scrollIntoView({ block: 'nearest', behavior: open ? 'smooth' : 'instant' });
-    stood.current = { a, track, top: ol.scrollTop, open: true, until: other && open ? now + 700 : 0 };
+    if (other || (!open && !was.own)) ol.children[track]?.scrollIntoView({ block: 'nearest', behavior: open ? 'smooth' : 'instant' });
+    Object.assign(was, { a, track, top: ol.scrollTop, hand: null });
   }, [a, track, pane]);
   const kinds = (Object.keys(SCANS) as Scan[]).filter((k) => scans[k]);
   const source = sourceOf(a, useOffline(a), useHere(a)?.is === 'whole');
@@ -180,7 +185,8 @@ export function Sleeve() {
         <Under pane={pane}>
         {pane === 'lyrics' && (off ? <Lyrics album={off} track={0} /> : a?.tracks[track] && <Lyrics album={a} track={track} />)}
         {pane === 'line' && <Line />}
-        {pane === 'songs' && <><ol id="tracks" ref={list} onScroll={(e) => { stood.current.top = e.currentTarget.scrollTop; }}>
+        {pane === 'songs' && <><ol id="tracks" ref={list} onWheel={hand} onTouchMove={hand} onKeyDown={(e) => { if (SCROLLS.test(e.key)) hand(e); }} onFocus={(e) => { if (reaches(e.currentTarget, e.target, stood.current.top)) hand(e); }}
+          onScroll={(e) => { const was = stood.current; was.top = e.currentTarget.scrollTop; if (was.hand && !was.hand.defaultPrevented && performance.now() - was.hand.timeStamp < 200) was.own = true; }}>
           {a?.tracks.map((t, n) => { const it = { disc: a, song: t, n, play: () => tell((e) => e.playTrack(n)) }; return <li key={n} ref={menuOf(it)}><button title={t.title} aria-current={n === track} onClick={it.play}><i>{n + 1}</i><span>{t.title}{a.kind === 'Mix' && <small>{t.by}</small>}</span></button><QueueButton disc={a} song={{ at: n }} name={t.title} /><AddToDisc from={{ disc: idOf(a), song: t.yt[0], title: t.title }} /><SongHeart song={sung(a, t)} from={seenOn(a, t)} /><More of={it} /></li>; })}
         </ol>
         <div className="credit"><p><span>{source}{kinds.length > 0 && ', scans from Cover Art Archive'}<br /></span>{a?.link && <a id="s-link" target="_blank" rel="noreferrer" href={a.link}>{a.kind === 'Video' ? 'Open on YouTube' : 'Full album on YouTube Music'}</a>}</p><Keep disc={a} /></div>
