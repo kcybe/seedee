@@ -92,6 +92,8 @@ export async function moveIn(tones, seen) {
 /** To the settings: through the menu of one's own picture, or right away in a version from before there was one. Up to 0.8.0 they were called the account. */
 export const toSettings = async () => { await click('//*[self::a or self::button][starts-with(@aria-label, "Your account")]'); if (await js('return !!document.querySelector("[role=menu]")')) await click('//*[@role="menuitem"][normalize-space()="Settings" or normalize-space()="Account"]'); };
 export const DISC = '//a[contains(@class, "tile")][.//*[contains(text(), "Test tones")]]';
+/** What plays the disc on its page, where it says “Go on” once the disc was left in the middle. */
+export const PLAY = '//article//button[normalize-space()="Play disc" or normalize-space()="Go on"]';
 /** The disc of the tones, with its cover: the server made that from the picture in the first of them. */
 export const onTheShelf = () => until('the disc and its cover', () => js(`return [...document.querySelectorAll('a.tile')].some((a) => a.textContent.includes('Test tones') && a.querySelector('.cover img')?.naturalWidth > 0)`));
 

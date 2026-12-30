@@ -3,7 +3,7 @@
 //   node walk.mjs <installed app> <tones> <offers> <shots> <old> <new>
 import fs from 'node:fs';
 import path from 'node:path';
-import { click, close, end, find, heard, isOpen, js, moveIn, open, shot, tell, toSettings, until, wait } from '../try-download/window.mjs';
+import { PLAY, click, close, end, find, heard, isOpen, js, moveIn, open, shot, tell, toSettings, until, wait } from '../try-download/window.mjs';
 import { at, comesUp, folder, leftovers, runs, tidy } from './app.mjs';
 import { serve } from './server.mjs';
 
@@ -40,7 +40,7 @@ try {
   await moveIn(tones);
   must(runs() === old, `${old} runs`);
   await click('//a[contains(@class, "tile")][.//*[contains(text(), "Test tones")]]');
-  await click('//article//button[normalize-space()="Play disc"]');
+  await click(PLAY);
   await plays();
 
   await shelf();
@@ -85,7 +85,7 @@ try {
   await click(button('Look now')); await says('Something new to try.');
   await click('//nav[@class="tabs"]//a[normalize-space()="Collection"]');
   await click('//a[contains(@class, "tile")][.//*[contains(text(), "Test tones")]]');
-  await click('//article//button[normalize-space()="Play disc"]');
+  await click(PLAY);
   await plays();
   await shelf();
   await playing(async () => { await click(slip); await click(button('Update now')); await picture('5-getting'); await says(`Seedee ${fresh} is ready`, 180_000); }, 'the new version is fetched');
@@ -111,7 +111,7 @@ try {
   console.log(`     kept on this computer: ${JSON.parse(kept).map(([k]) => k).join(', ')}; changed since: ${differ.join(', ') || 'nothing'}`);
   await click('//nav//a[normalize-space()="Collection"]');
   await click('//a[contains(@class, "tile")][.//*[contains(text(), "Test tones")]]');
-  await click('//article//button[normalize-space()="Play disc"]');
+  await click(PLAY);
   await plays(); ok('and the disc plays');
   await picture('7-new');
   await shelf();

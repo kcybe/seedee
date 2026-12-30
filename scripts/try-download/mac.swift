@@ -1,7 +1,7 @@
 // Uses a window through macOS accessibility, as VoiceOver would: what is written in it, pressing, typing. For
 // mac.sh, on a runner that has granted the terminal that right. The app is Seedee unless APP names another.
 //   ax text                  everything that is written in its windows, one thing a line
-//   ax press <name>          the button, link or line of a menu of that name, waiting for it
+//   ax press <name>          the button, link or line of a menu of that name, waiting for it; one that stays pressed is a checkbox to macOS
 //   ax type <name> <words>   into the field of that name
 //   ax keys <chord|words>…   cmd+shift+g, cmd+a, return; anything else is typed as it is
 //   ax close                 the red button of the window
@@ -72,11 +72,11 @@ switch args.first {
 case "text":
   for e in everything(windows()) {
     let role = string(e, kAXRoleAttribute)
-    let text = ["AXStaticText", "AXTextField"].contains(role) ? string(e, kAXValueAttribute) : ["AXButton", "AXLink", "AXHeading", "AXWindow", "AXPopUpButton", "AXMenuItem"].contains(role) ? name(e) : ""
+    let text = ["AXStaticText", "AXTextField"].contains(role) ? string(e, kAXValueAttribute) : ["AXButton", "AXLink", "AXHeading", "AXWindow", "AXPopUpButton", "AXMenuItem", "AXCheckBox"].contains(role) ? name(e) : ""
     if !text.isEmpty { print(text) }
   }
 case "press" where args.count == 2:
-  let e = find(["AXButton", "AXLink", "AXPopUpButton", "AXMenuItem"], args[1])
+  let e = find(["AXButton", "AXLink", "AXPopUpButton", "AXMenuItem", "AXCheckBox"], args[1])
   let done = AXUIElementPerformAction(e, kAXPressAction as CFString)
   if done != .success { fail("\(args[1]) would not be pressed (\(done.rawValue)).") }
 case "type" where args.count == 3:

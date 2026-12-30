@@ -143,7 +143,7 @@ async function playDisc(name = 'Sine waves') {
   await toShelf();
   await collection();
   await page.locator('a.tile', { hasText: name }).first().click();
-  await page.locator('article').getByRole('button', { name: 'Play disc' }).click();
+  await page.locator('article').getByRole('button', { name: /^(Play disc|Go on)/ }).click(); // the second once it was left in the middle
   await page.waitForFunction(() => document.body.dataset.view === 'playing', null, { timeout: 180_000 });
   await until(`a song of ${name} to play`, async () => (await state()).playing, 120_000);
   await sounding();

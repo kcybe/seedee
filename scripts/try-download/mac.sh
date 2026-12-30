@@ -154,7 +154,10 @@ until_ "the disc is gone" says "Test tones"
 ok "the disc is still on the shelf"
 shot 7-again
 into 7
-until_ "the sofa is gone" sofa
+ax press "In this room" # there each thing is called by its colour too
+kept() { "$work/ax" text | grep -q '^Chesterfield, '; }
+until_ "the sofa is gone" kept
+sleep 2; shot 7-sofa
 ok "the sofa is still in the room"
 close
 else
