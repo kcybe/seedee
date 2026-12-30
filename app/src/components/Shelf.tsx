@@ -166,12 +166,12 @@ export function Sleeve() {
   const off = useMemo(() => (track < 0 && a && song ? { ...(elsewhere ?? a), tracks: [song] } : null), [a, track, song, elsewhere]);
   const [scan, setScan] = useState<Scan | null>(null);
   // The list goes along with the song. Whoever comes back to it finds the song that plays, however far the list had got on its way there, or their own place if they have scrolled since it began.
-  const stood = useRef({ a: null as Album | null, track: -1, top: 0, open: false, own: false, hand: null as Event | null }), hand = (e: SyntheticEvent) => { stood.current.hand = e.nativeEvent; };
+  const stood = useRef({ a: null as Album | null, track: -1, top: 0, open: false, own: false, hand: null as Event | null, at: 0 }), hand = (e: SyntheticEvent) => { Object.assign(stood.current, { hand: e.nativeEvent, at: performance.now() }); };
   useLayoutEffect(() => {
     const ol = list.current, was = stood.current, { open } = was; was.open = !!ol; if (!ol) return;
     const other = a !== was.a || track !== was.track; if (other) was.own = false;
     if (a !== was.a) ol.scrollTo(0, 0); else if (!open) ol.scrollTop = was.top;
-    if (other || (!open && !was.own)) ol.children[track]?.scrollIntoView({ block: 'nearest', behavior: open ? 'smooth' : 'instant' });
+    if (other || (!open && !was.own)) ol.children[track]?.scrollIntoView({ block: ol.clientHeight < 110 ? 'center' : 'nearest' /* which leaves room around the row, more than a low list has */, behavior: open ? 'smooth' : 'instant' });
     Object.assign(was, { a, track, top: ol.scrollTop, hand: null });
   }, [a, track, pane]);
   const kinds = (Object.keys(SCANS) as Scan[]).filter((k) => scans[k]);
@@ -186,7 +186,7 @@ export function Sleeve() {
         {pane === 'lyrics' && (off ? <Lyrics album={off} track={0} /> : a?.tracks[track] && <Lyrics album={a} track={track} />)}
         {pane === 'line' && <Line />}
         {pane === 'songs' && <><ol id="tracks" ref={list} onWheel={hand} onTouchMove={hand} onKeyDown={(e) => { if (SCROLLS.test(e.key)) hand(e); }} onFocus={(e) => { if (reaches(e.currentTarget, e.target, stood.current.top)) hand(e); }}
-          onScroll={(e) => { const was = stood.current; was.top = e.currentTarget.scrollTop; if (was.hand && !was.hand.defaultPrevented && performance.now() - was.hand.timeStamp < 200) was.own = true; }}>
+          onScroll={(e) => { const was = stood.current; was.top = e.currentTarget.scrollTop; if (was.hand && !was.hand.defaultPrevented && performance.now() - was.at < 200) was.own = true; }}>
           {a?.tracks.map((t, n) => { const it = { disc: a, song: t, n, play: () => tell((e) => e.playTrack(n)) }; return <li key={n} ref={menuOf(it)}><button title={t.title} aria-current={n === track} onClick={it.play}><i>{n + 1}</i><span>{t.title}{a.kind === 'Mix' && <small>{t.by}</small>}</span></button><QueueButton disc={a} song={{ at: n }} name={t.title} /><AddToDisc from={{ disc: idOf(a), song: t.yt[0], title: t.title }} /><SongHeart song={sung(a, t)} from={seenOn(a, t)} /><More of={it} /></li>; })}
         </ol>
         <div className="credit"><p><span>{source}{kinds.length > 0 && ', scans from Cover Art Archive'}<br /></span>{a?.link && <a id="s-link" target="_blank" rel="noreferrer" href={a.link}>{a.kind === 'Video' ? 'Open on YouTube' : 'Full album on YouTube Music'}</a>}</p><Keep disc={a} /></div>

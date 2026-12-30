@@ -15,7 +15,7 @@ const puts = async (a, songs, track = 0) => {
 };
 // Where the title, who made it, its heart and the tabs are, to a hundredth of a pixel; and the first row of what is under them.
 const head = (a) => a.page.evaluate(() => [...document.querySelectorAll('.sleeve h2, #s-artist, .sleeve .heart, .panes button')].map((e) => { const b = e.getBoundingClientRect(); return [e.id || e.textContent || 'heart', b.left, b.top, b.width, b.height].map((v) => (typeof v === 'number' ? +v.toFixed(2) : v)).join(' '); }));
-const first = (a) => a.page.evaluate(() => { const g = document.createRange(); g.selectNodeContents(document.querySelector('#tracks li span, .lines .line, .lyrics-note, .queued h3')); const b = g.getBoundingClientRect(); return b.top + b.height / 2 - document.querySelector('.sleeve').getBoundingClientRect().top; });
+const first = (a) => a.page.evaluate(() => { const g = document.createRange(); g.selectNodeContents(document.querySelector('#tracks li span, .lines .line, .lyrics-note, .queued h3')); const b = g.getBoundingClientRect(); return b.top + b.height / 2 + (document.querySelector('#tracks')?.scrollTop ?? 0) /* a low list has the song that plays in its middle */ - document.querySelector('.sleeve').getBoundingClientRect().top; });
 async function stands(a, sizes) {
   let was = null; const rows = [];
   for (const songs of sizes) {
@@ -79,6 +79,7 @@ suite('songs, lyrics and next', (it) => [
       await s.call.as(ada)('/api/account/preferences', { method: 'PATCH', body: { startInRoom } });
       for (const viewport of [{ width: 360, height: 640 }, { width: 390, height: 664 }]) {
         const a = await on({ as: ada, viewport }); if (startInRoom) await a.page.waitForFunction(() => document.body.dataset.home === 'there'); await stands(a, [14]);
+        await puts(a, 14, 6); await tab(a, 'Songs'); await a.page.waitForTimeout(700); const row = await a.page.evaluate(() => { const [l, b] = ['#tracks', '#tracks [aria-current=true]'].map((q) => document.querySelector(q).getBoundingClientRect()), mid = (b.top + b.bottom - l.top - l.bottom) / 2; return Math.abs(mid); }); assert.ok(row <= 2, `the song that plays is in the middle of its low list, ${row} off`);
         await tab(a, 'Lyrics'); await a.page.evaluate(() => { __cd.deck.el.currentTime = 32; }); await a.page.waitForFunction(() => document.querySelector('.lines [aria-current=true]')?.textContent.endsWith(' 4')); await a.page.waitForTimeout(700);
         const { rows, over, under } = await a.page.evaluate(() => { const l = document.querySelector('.lines'), q = l.getBoundingClientRect(), c = l.querySelector('[aria-current=true]'), g = document.createRange(); g.selectNodeContents(c); const b = g.getBoundingClientRect(); return { rows: Math.round(b.height / parseFloat(getComputedStyle(c).lineHeight)), over: b.top - q.top, under: q.bottom - b.bottom }; });
         assert.equal(rows, 2); assert.ok(over >= 10 && under >= 10, `clear of where the list fades, ${startInRoom ? 'in the room' : 'on the shelf'} at ${viewport.width}: ${over} and ${under}`);

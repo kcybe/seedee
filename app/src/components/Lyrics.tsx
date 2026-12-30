@@ -61,8 +61,8 @@ function Timed({ lyrics }: { lyrics: Words }) {
       if ((now === current && !back) || (away && !back)) return;
       rows[current]?.removeAttribute('aria-current'); rows[now]?.setAttribute('aria-current', 'true');
       if (!ol.contains(document.activeElement)) stopAt(rows[Math.max(0, now)]);
-      const li = rows[now]?.parentElement, high = ol.clientHeight; // a line that would not be whole there stands in the middle, on a small phone
-      ol.scrollTo({ top: li ? li.offsetTop - Math.min(high * 0.3, Math.max(0, (high - li.offsetHeight) / 2)) : 0, behavior: calm.matches || current === -2 ? 'instant' : 'smooth' });
+      const li = rows[now]?.parentElement, high = ol.clientHeight, fade = li ? (parseFloat(getComputedStyle(ol).getPropertyValue('--start')) || 18) - parseFloat(getComputedStyle(rows[now]).paddingTop) : 0; // a line that is high for its list stands in the middle, and one that is higher still begins where the list has stopped fading
+      ol.scrollTo({ top: li ? li.offsetTop - Math.min(high * 0.3, Math.max(fade, (high - li.offsetHeight) / 2)) : 0, behavior: calm.matches || current === -2 ? 'instant' : 'smooth' });
       current = now; away = 0;
     };
     const look = () => { away = performance.now() + REST; }, glide = () => { if (away) look(); }, picked = () => { away = 1; }, chosen = (e: Event) => stopAt(e.target);
