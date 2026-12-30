@@ -5,7 +5,7 @@ import { lrclib, services } from '../../server/tests/lyrics.js';
 import { suite } from './device.js';
 import { until } from './steps.js';
 
-const all = await Promise.all(Array.from({ length: 4 }, services)); after(() => all.forEach((x) => x.close()));
+const all = await Promise.all(Array.from({ length: 5 }, services)); after(() => all.forEach((x) => x.close()));
 const LINES = '[00:00.00]Line 1\n[00:50.00]Line 2', giving = (made, words) => { made.answers['lrclib.net/api/search'] = typeof words === 'function' ? words : lrclib(0, words); };
 const TABS = ['Songs', 'Lyrics', 'Next'], tab = (a, name) => a.page.locator('.panes').getByRole('button', { name, exact: true }).click(), frame = (a) => a.page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))));
 // Puts on a disc with as many songs, which is called what all of them are.
@@ -25,6 +25,8 @@ async function stands(a, sizes) {
   assert.ok(Math.max(...rows) - Math.min(...rows) < 12, `the first row is at ${rows.map((r) => r.toFixed(1))}`);
   return was;
 }
+const topOf = (a) => a.page.evaluate(() => Math.round(document.querySelector('#tracks').scrollTop)), inList = (a) => a.page.evaluate(() => { const l = document.querySelector('#tracks').getBoundingClientRect(), b = document.querySelector('#tracks [aria-current=true]').getBoundingClientRect(); return b.top >= l.top - 1 && b.bottom <= l.bottom + 1; });
+const wheels = async (a, by) => { await a.page.locator('#tracks').hover(); await a.page.mouse.wheel(0, by); await a.page.waitForTimeout(500); };
 const tabTo = async (a, name) => { if (await a.page.locator('.panes').count()) await a.page.evaluate((n) => [...document.querySelectorAll('.panes button')].find((b) => b.textContent === n).click(), name); };
 // Notes with every picture how much there is to be seen of each pane, and where the title is.
 const film = (a) => a.page.evaluate(() => { window.film = []; const note = () => { film.push({ seen: [...document.querySelectorAll('.pane')].map((e) => [e.firstElementChild?.id || e.firstElementChild?.className, +getComputedStyle(e).opacity]).filter(([, o]) => o > 0), top: document.querySelector('.sleeve h2').getBoundingClientRect().top, tabs: document.querySelector('.panes').getBoundingClientRect().top }); requestAnimationFrame(note); }; note(); });
@@ -59,12 +61,36 @@ suite('songs, lyrics and next', (it) => [
       for (const name of ['Lyrics', 'Songs']) { await tab(a, name); await a.page.waitForTimeout(90); } await until(async () => (await whole(a)).join() === WHOLE.join(), 2000); assert.equal(await a.page.locator('#tracks').count(), 1);
     }
   }, { FAKE_LYRICS: all[2].url }),
+  it('a song far down the disc is there again, also for somebody who left while the list was on its way to it', async ({ s, on }) => {
+    const a = await on({ calm: false, viewport: { width: 1280, height: 820 } }); s.yt.lasting(320); await puts(a, 300, 5); await a.page.waitForTimeout(300);
+    for (const [n, more] of [[290], [5, 'ArrowUp']]) { // the second time they make it louder on the way, which is no scrolling
+      await a.page.evaluate((n) => document.querySelectorAll('#tracks li')[n].firstElementChild.click(), n); await a.page.waitForFunction((n) => __cd.S.track === n && !__cd.S.busy, n); if (more) { await a.page.evaluate((n) => document.querySelectorAll('#tracks li')[n].firstElementChild.focus({ preventScroll: true }), n); await a.page.waitForTimeout(300); await a.page.keyboard.press(more); await a.page.waitForTimeout(300); } else await a.page.waitForTimeout(750);
+      await tab(a, 'Lyrics'); await a.page.waitForTimeout(300); await tab(a, 'Songs'); await frame(a); assert.ok(await inList(a), `song ${n + 1}`);
+    }
+  }),
+  it('and when the window has got lower meanwhile, but whoever has scrolled keeps their place', async ({ s, on }) => {
+    const a = await on({ calm: false, viewport: { width: 1280, height: 820 } }); s.yt.lasting(320); await puts(a, 14, 7); await a.page.waitForTimeout(300); assert.ok(await inList(a)); const high = await topOf(a);
+    await tab(a, 'Lyrics'); await a.page.setViewportSize({ width: 1280, height: 560 }); await a.page.waitForTimeout(300); await tab(a, 'Songs'); await frame(a); assert.ok(await inList(a)); assert.ok((await topOf(a)) > high);
+    await wheels(a, -900); assert.equal(await topOf(a), 0); await tab(a, 'Lyrics'); await a.page.setViewportSize({ width: 1280, height: 540 }); await a.page.waitForTimeout(300); await tab(a, 'Songs'); await frame(a); assert.equal(await topOf(a), 0, 'their place');
+  }),
+  it('a sung line of two rows can be read whole on a small phone, on the shelf and in one’s own room', async ({ s, on }) => {
+    const made = all[4], ada = await s.member('Ada'); await s.call.as(ada)('/api/profile', { method: 'PATCH', body: { seen: true } }); s.yt.lasting(320); giving(made, { syncedLyrics: Array.from({ length: 9 }, (_, n) => `[00:${n}0.00]Every single window on the harbour holds a little sea ${n + 1}`).slice(0, 6).join('\n') });
+    for (const startInRoom of [false, true]) {
+      await s.call.as(ada)('/api/account/preferences', { method: 'PATCH', body: { startInRoom } });
+      for (const viewport of [{ width: 360, height: 640 }, { width: 390, height: 664 }]) {
+        const a = await on({ as: ada, viewport }); if (startInRoom) await a.page.waitForFunction(() => document.body.dataset.home === 'there'); await stands(a, [14]);
+        await tab(a, 'Lyrics'); await a.page.evaluate(() => { __cd.deck.el.currentTime = 32; }); await a.page.waitForFunction(() => document.querySelector('.lines [aria-current=true]')?.textContent.endsWith(' 4')); await a.page.waitForTimeout(700);
+        const { rows, over, under } = await a.page.evaluate(() => { const l = document.querySelector('.lines'), q = l.getBoundingClientRect(), c = l.querySelector('[aria-current=true]'), g = document.createRange(); g.selectNodeContents(c); const b = g.getBoundingClientRect(); return { rows: Math.round(b.height / parseFloat(getComputedStyle(c).lineHeight)), over: b.top - q.top, under: q.bottom - b.bottom }; });
+        assert.equal(rows, 2); assert.ok(over >= 10 && under >= 10, `clear of where the list fades, ${startInRoom ? 'in the room' : 'on the shelf'} at ${viewport.width}: ${over} and ${under}`);
+      }
+    }
+  }, { FAKE_LYRICS: all[4].url }),
   it('the songs open where the one that plays is, or where somebody left them', async ({ s, on }) => {
-    const a = await on({ calm: false, viewport: { width: 1280, height: 820 } }), top = () => a.page.evaluate(() => Math.round(document.querySelector('#tracks').scrollTop)); s.yt.lasting(320); await puts(a, 60, 39);
-    const there = () => a.page.evaluate(() => { const l = document.querySelector('#tracks').getBoundingClientRect(), b = document.querySelector('#tracks [aria-current=true]').getBoundingClientRect(); return b.top >= l.top && b.bottom <= l.bottom; }); await until(there);
+    const a = await on({ calm: false, viewport: { width: 1280, height: 820 } }); const top = () => topOf(a), there = () => inList(a); s.yt.lasting(320); await puts(a, 60, 39);
+    await until(there);
     const back = () => a.page.evaluate(() => { document.querySelector('.panes button').click(); return new Promise((ok) => queueMicrotask(() => ok(Math.round(document.querySelector('#tracks').scrollTop)))); });
     await a.page.waitForTimeout(800); const stood = await top(); assert.ok(stood > 500); await tab(a, 'Lyrics'); assert.equal(await back(), stood, 'from its first moment'); assert.ok(await there()); await a.page.waitForTimeout(300); assert.equal(await top(), stood, 'and it doesn’t move');
-    await a.page.evaluate(() => { document.querySelector('#tracks').scrollTop = 120; }); await frame(a); await tab(a, 'Next'); await a.page.waitForTimeout(300); assert.equal(await back(), 120, 'as they left it');
+    await wheels(a, -900); const theirs = await top(); assert.ok(theirs < stood - 300 && !(await there())); await tab(a, 'Next'); await a.page.waitForTimeout(300); assert.equal(await back(), theirs, 'as they left it');
     await tab(a, 'Lyrics'); await a.page.click('#next'); await a.page.waitForFunction(() => __cd.S.track === 40 && !__cd.S.busy); await back(); assert.ok(await there(), 'another song plays by now');
   }),
   it('lyrics that had to be waited for come softly, and those that are there come at once', async ({ s, on }) => {

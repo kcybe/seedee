@@ -51,6 +51,11 @@
   .home .transport { padding: 12px 14px 8px; grid-template-columns: minmax(0, 1fr) auto; } .home .scrub { margin-top: 2px; }
   .home .sleeve { inset: 42% var(--gap) calc(var(--strip) + 2 * var(--gap)); width: auto; padding: 14px 16px 6px; } .home .sleeve h2 { font-size: 18px; -webkit-line-clamp: 1; padding: 0; } .home .sleeve .maker { margin: 0 0 6px; }
 }
+/* a small phone: room for a sung line of two rows, and the same for the songs and for what is next */
+@media (max-width: 760px) and (min-height: 480px) and (max-height: 700px) {
+  .home .sleeve { top: min(42%, 100% - var(--strip) - 2 * var(--gap) - 188px); padding-top: 10px; } .home .sleeve .maker { margin-bottom: 2px; } .home .sleeve .panes { margin-bottom: 2px; }
+  .home .sleeve .lines { --start: 10px; --end: 10px; } .home .sleeve .line { font-size: 18px; padding-block: 4px; }
+}
 /* a phone held sideways: what plays is beside its songs, as in a wide window, and those have most of the room */
 @media (max-height: 479px) {
   .home .sleeve { padding: 10px 14px 8px; } .home .sleeve h2 { font-size: 16px; -webkit-line-clamp: 1; } .home .sleeve .maker { margin: 0 0 2px; font-size: 13px; } .home .sleeve .panes { margin-bottom: 2px; } .home .sleeve .credit { margin-top: 4px; padding: 0; } .home .sleeve .credit :is(span, br) { display: none; }

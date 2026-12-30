@@ -11,7 +11,7 @@
 
 /* Lines */
 .lines { position: relative; flex: 1; min-height: 0; margin: 0 -12px; list-style: none; overflow: hidden auto; scrollbar-width: none; text-align: left; border-radius: 10px;
-  --fade: linear-gradient(transparent, #000 18px, #000 calc(100% - var(--end, 64px)), transparent); -webkit-mask: var(--fade); mask: var(--fade); }
+  --fade: linear-gradient(transparent, #000 var(--start, 18px), #000 calc(100% - var(--end, 64px)), transparent); -webkit-mask: var(--fade); mask: var(--fade); }
 .lyrics > .lines { padding: 14px 0 0; } /* also in a room, where a list of a page has none */ .lines::-webkit-scrollbar { display: none; }
 .lines::after { content: ''; display: block; padding-top: 60%; } /* not padding of the list itself: that would keep it from getting low enough for a phone */
 .lines[data-rtl] { text-align: right; }
@@ -41,7 +41,7 @@
   .panes { position: absolute; top: -5px; right: 0; margin: 0 -10px 0 0; } .sleeve:has(.panes) h2 { padding-right: 200px; }
   .lines { --end: 28px; margin-top: -3px; } .line { font-size: 22px; padding-block: 6px; } .lyrics .credit { margin-top: 0; }
 }
-@media (max-aspect-ratio: 1/1) and (max-height: 700px) { .lines { --end: 10px; } .line { font-size: 19px; padding-block: 4px; } } /* or there would be room for hardly more than the line that is sung */
+@media (max-aspect-ratio: 1/1) and (max-height: 700px) { .lines { --start: 10px; --end: 10px; } .line { font-size: 19px; padding-block: 4px; } } /* or there would be room for hardly more than the line that is sung */
 @media (min-aspect-ratio: 1/1) and (max-width: 940px), (min-aspect-ratio: 1/1) and (max-height: 470px) { .panes { margin: 2px -12px 4px; } .line { font-size: 19px; padding-block: 5px; } }
 /* a phone held sideways has no height to spare, but nothing else in this corner */
 @media (min-aspect-ratio: 1/1) and (max-height: 470px) { .panes { position: absolute; top: calc(10px + env(safe-area-inset-top, 0px)); left: 0; margin: 0 -12px; } }
