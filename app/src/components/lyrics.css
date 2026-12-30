@@ -2,7 +2,7 @@
 .panes { display: flex; gap: 2px; margin: -10px -12px 14px; isolation: isolate; }
 .panes button { --on: 0%; position: relative; padding: 5px 12px; border-radius: 999px; font-size: 14px; font-weight: 600; color: color-mix(in srgb, var(--ink) var(--on), var(--soft)); transition: --on .22s var(--ease); }
 .panes :is(button:hover, [aria-pressed=true]) { --on: 100%; }
-.panes i { position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: color-mix(in srgb, var(--marked, var(--tint, var(--ink))) 11%, transparent); } .panes :not([aria-pressed=true]) > i { visibility: hidden; }
+.panes i { position: absolute; z-index: -1; inset: 0; border-radius: inherit; transform-origin: 0 0; background: color-mix(in srgb, var(--marked, var(--tint, var(--ink))) 11%, transparent); } .panes :not([aria-pressed=true]) > i { visibility: hidden; }
 /* The room they have, whatever there is of it, so that the title and the tabs stay where they are. What goes lies over what comes (Panes.tsx) and is out of sight by itself. */
 .under { position: relative; } .under, .pane { flex: 1; min-height: 0; display: flex; flex-direction: column; } .going { position: absolute; inset: 0; display: flex; flex-direction: column; pointer-events: none; } .going > .pane { opacity: 0; }
 

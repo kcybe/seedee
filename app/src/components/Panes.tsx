@@ -21,22 +21,23 @@ export function Panes() {
   );
 }
 
-interface Left { pane: Pane; el: HTMLElement; list: Element | null; top: number; seen: number; at: string }
+interface Left { pane: Pane; el: HTMLElement; list?: { el: Element; rows: HTMLElement[]; top: number }; seen: number; at: string }
 
 /** What is under the tabs. A new pane is there from its first moment, to be pressed and scrolled, and only comes into sight softly. What goes is by then nothing but a picture:
     React is done with it, and its own elements are shown once more until they have faded. However quickly one goes through the tabs, only one pane is ever seen. */
 export function Under({ pane, children }: { pane: Pane; children: ReactNode }) {
-  const here = useRef<HTMLDivElement>(null), going = useRef<HTMLDivElement>(null), left = useRef<Left | null>(null), seen = useRef(pane), clear = useRef(0); // the last pane that was in sight, and when it is out of it
+  const here = useRef<HTMLDivElement>(null), going = useRef<HTMLDivElement>(null), left = useRef<Left | null>(null), seen = useRef(pane), out = useRef<Animation | null>(null); // the last pane that was in sight, and how it goes
   useLayoutEffect(() => {
-    const was = left.current, now = performance.now(); left.current = null;
+    const was = left.current; left.current = null;
     if (!was || was.pane === pane || calm()) return;
     if (was.seen) { // one that had not come into sight yet goes without a trace, and the one before it goes on fading
-      going.current!.replaceChildren(was.el); if (was.list) was.list.scrollTop = was.top;
-      was.el.animate({ opacity: [was.seen, 0], translate: [was.at, was.at] }, OUT).onfinish = () => was.el.remove();
-      seen.current = was.pane; clear.current = now + OUT;
+      const { list } = was, top = Math.ceil(list?.top ?? 0); // a list is scrolled by whole pixels, and by the rest its letters would move
+      if (list) { list.el.replaceChildren(...list.rows); if (list.rows[0]) list.rows[0].style.marginTop = `${top - list.top}px`; }
+      going.current!.replaceChildren(was.el); if (list) list.el.scrollTop = top;
+      out.current = was.el.animate({ opacity: [was.seen, 0], translate: [was.at, was.at] }, OUT); out.current.onfinish = () => was.el.remove(); seen.current = was.pane;
     }
     const side = Math.sign(ALL.indexOf(pane) - ALL.indexOf(seen.current));
-    here.current!.firstElementChild!.animate({ opacity: [0, 1], translate: [`${side * WAY}px`, '0px'] }, { duration: IN, delay: Math.max(0, clear.current - now), easing: EASE, fill: 'backwards' });
+    here.current!.firstElementChild!.animate({ opacity: [0, 1], translate: [`${side * WAY}px`, '0px'] }, { duration: IN, delay: OUT - Number(out.current?.currentTime ?? OUT), easing: EASE, fill: 'backwards' });
   }, [pane]);
   return (
     <div className="under" ref={here}>
@@ -46,12 +47,18 @@ export function Under({ pane, children }: { pane: Pane; children: ReactNode }) {
   );
 }
 
+// The rows of a list that are to be seen, and how far they are scrolled without the others: hundreds of songs would be laid out once more only to fade.
+function inSight(el: Element) {
+  const all = [...el.children] as HTMLElement[], top = el.scrollTop, at = all.map((r) => r.getBoundingClientRect().top), y = at.map((v) => v - at[0]), first = Math.max(0, y.findLastIndex((v) => v <= top - 40));
+  return { el, rows: all.filter((_, n) => n >= first && y[n] < top + el.clientHeight), top: top - (y[first] ?? 0) };
+}
+
 // Says how it looked just before it is taken away, which is the last time anybody can ask.
 function One({ leave, children }: { leave(l: Omit<Left, 'pane'>): void; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = box.current!;
-    return () => { const list = el.querySelector('#tracks, .lines, .queued'), { opacity, translate } = getComputedStyle(el); leave({ el, list, top: list?.scrollTop ?? 0, seen: +opacity, at: translate }); };
+    return () => { const list = el.querySelector('#tracks, .lines, .queued'), { opacity, translate } = getComputedStyle(el); leave({ el, list: list ? inSight(list) : undefined, seen: +opacity, at: translate }); };
   }, []);
   return <div className="pane" ref={box}>{children}</div>;
 }

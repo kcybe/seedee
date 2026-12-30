@@ -6,7 +6,7 @@ import { suite } from './device.js';
 import { until } from './steps.js';
 
 const all = await Promise.all(Array.from({ length: 4 }, services)); after(() => all.forEach((x) => x.close()));
-const LINES = Array.from({ length: 6 }, (_, i) => `[00:${String(i * 50).padStart(2, '0')}.00]Line ${i + 1}`).slice(0, 2).join('\n'), giving = (made, words) => { made.answers['lrclib.net/api/search'] = typeof words === 'function' ? words : lrclib(0, words); };
+const LINES = '[00:00.00]Line 1\n[00:50.00]Line 2', giving = (made, words) => { made.answers['lrclib.net/api/search'] = typeof words === 'function' ? words : lrclib(0, words); };
 const TABS = ['Songs', 'Lyrics', 'Next'], tab = (a, name) => a.page.locator('.panes').getByRole('button', { name, exact: true }).click(), frame = (a) => a.page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))));
 // Puts on a disc with as many songs, which is called what all of them are.
 const puts = async (a, songs, track = 0) => {
@@ -16,7 +16,7 @@ const puts = async (a, songs, track = 0) => {
 // Where the title, who made it, its heart and the tabs are, to a hundredth of a pixel; and the first row of what is under them.
 const head = (a) => a.page.evaluate(() => [...document.querySelectorAll('.sleeve h2, #s-artist, .sleeve .heart, .panes button')].map((e) => { const b = e.getBoundingClientRect(); return [e.id || e.textContent || 'heart', b.left, b.top, b.width, b.height].map((v) => (typeof v === 'number' ? +v.toFixed(2) : v)).join(' '); }));
 const first = (a) => a.page.evaluate(() => { const g = document.createRange(); g.selectNodeContents(document.querySelector('#tracks li span, .lines .line, .lyrics-note, .queued h3')); const b = g.getBoundingClientRect(); return b.top + b.height / 2 - document.querySelector('.sleeve').getBoundingClientRect().top; });
-async function stands(a, made, sizes) {
+async function stands(a, sizes) {
   let was = null; const rows = [];
   for (const songs of sizes) {
     await tabTo(a, 'Songs'); await puts(a, songs);
@@ -36,7 +36,7 @@ const WHOLE = [1, '1', 'none', 0, 0, 'visible'];
 
 suite('songs, lyrics and next', (it) => [
   ...[[1280, 820], [940, 600], [390, 844], [360, 640]].map(([width, height]) => it(`what is above them stands still at ${width} × ${height}, however many songs there are`, async ({ s, on }) => {
-    const [made] = all, a = await on({ viewport: { width, height } }); s.yt.lasting(320); giving(made, { syncedLyrics: LINES }); await stands(a, made, [1, 14, 60]);
+    const [made] = all, a = await on({ viewport: { width, height } }); s.yt.lasting(320); giving(made, { syncedLyrics: LINES }); await stands(a, [1, 14, 60]);
   }, { FAKE_LYRICS: all[0].url })),
   it('and in one’s own room, wide and on a phone, also without lyrics and while they are looked for', async ({ s, on }) => {
     const [, made] = all, ada = await s.member('Ada'); await s.call.as(ada)('/api/profile', { method: 'PATCH', body: { seen: true } }); await s.call.as(ada)('/api/account/preferences', { method: 'PATCH', body: { startInRoom: true } }); s.yt.lasting(320);
@@ -44,7 +44,7 @@ suite('songs, lyrics and next', (it) => [
     for (const viewport of [{ width: 1280, height: 820 }, { width: 390, height: 844 }]) {
       const a = await on({ as: ada, viewport }); await a.page.waitForFunction(() => document.body.dataset.home === 'there'); await puts(a, 1);
       const was = await head(a); await tab(a, 'Lyrics'); await a.page.getByText('Looking for the lyrics…').or(a.page.getByText('No lyrics for this song yet')).waitFor(); assert.deepEqual(await head(a), was); answer([]);
-      await a.page.getByText('No lyrics for this song yet').waitFor(); assert.deepEqual(await head(a), was); giving(made, { syncedLyrics: LINES }); await stands(a, made, [1, 14, 60]);
+      await a.page.getByText('No lyrics for this song yet').waitFor(); assert.deepEqual(await head(a), was); giving(made, { syncedLyrics: LINES }); await stands(a, [1, 14, 60]);
     }
   }, { FAKE_LYRICS: all[1].url }),
   it('three tabs within 60 ms end with the last one, whole, and nothing of another', async ({ s, on }) => {
