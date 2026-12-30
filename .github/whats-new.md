@@ -1,10 +1,13 @@
-# 0.8.0
+# 0.9.0
 
-Everything is tidier, and what you need is where you press.
+You can play music from your room now, and Seedee is a good deal quicker.
 
-- What plays stays along the bottom of your collection, the store and the other pages, with its keys and the volume, so you can pause without leaving a page.
-- The tone control is an equalizer now, in your account, with five bands on a curve. What you had set still counts.
-- “Play next”, “Play later” and “Add to a disc” open right at the button.
-- Point at a disc to play it, add it or take it out, right on the cover. A small tick marks those you have.
-- Your picture, name, handle and line are changed in one window, and nothing changes until you press Save.
-- The rooms are free of labels and cards, and while you decorate the pieces stay at hand.
+- The player in your room is real: its keys work, and you see the disc go in. In the settings you can choose to start there.
+- Furnish without a grid. Put and turn things where you like, add windows, rugs in four sizes and small toys.
+- Twenty new CD players, and every look has one of its own.
+- “Next” shows all that is coming, and you can drag it into another order. “Go on” takes up a disc where you left it.
+- A disc you took off by mistake comes back with Undo. There is a sleep timer, and ? shows all the keys.
+- The account page is called Settings and is in order. The arrow and Escape go back one step, on every page.
+- Seedee opens sooner, a large collection scrolls smoothly, and a paused player gives your graphics card a rest.
+
+Nothing you have is lost: your collection is copied before it is brought up to date. Older versions can’t open it after that.
