@@ -21,10 +21,11 @@ export function MiniButton() {
 }
 
 export function Mini() {
-  return useLive(glass).mini ? <Small /> : null;
+  const { mini, bare } = useLive(glass);
+  return mini ? <Small bare={bare} /> : null;
 }
 
-function Small() {
+function Small({ bare }: { bare: boolean }) {
   const box = useRef<HTMLDialogElement>(null), play = useRef<HTMLButtonElement>(null);
   const now = useLive(cd), { sleeve, loaded, song, track, elsewhere, playing, note, said: changed } = now, said = useLive(toast); // the store's line at the bottom can't be seen from here
   const a = loaded && sleeve, t = a ? song : null, of = a && (elsewhere ?? a); // the record of what plays, if it isn't the disc's own
@@ -34,7 +35,7 @@ function Small() {
   const art = artOf(now);
   return (
     <dialog
-      ref={box} className="mini-player" id="mini-player" aria-label="Mini player"
+      ref={box} className={`mini-player${bare ? ' bare' : ''}`} id="mini-player" aria-label="Mini player"
       onCancel={(e) => { e.preventDefault(); void setMini(false); }}
       onClose={() => { if (!box.current?.open && glass.now.mini) void setMini(false); }} // Escape twice closes it whatever the page says
       onMouseDown={(e) => { if (e.button === 0 && !(e.target as Element).closest('button')) { e.preventDefault(); dragWindow(); } }}

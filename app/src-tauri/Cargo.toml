@@ -26,8 +26,9 @@ tauri-plugin-updater = { version = "2.14", default-features = false, features = 
 base64 = "0.23" # already there under Tauri; reads which key a new version was signed with
 tokio = { version = "1", features = ["macros"] } # already there under Tauri; stops a download that is too big
 
-# already there under the single-instance plugin and the tray; asks whether there is a tray, and which PulseAudio
+# already there under the single-instance plugin, the tray and Tauri; asks whether there is a tray, and which PulseAudio, and lets a small window be round (frame.rs)
 [target.'cfg(target_os = "linux")'.dependencies]
+gtk = "0.19"
 zbus = "5"
 libloading = "0.9"
 
@@ -35,9 +36,13 @@ libloading = "0.9"
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
 
-# already there under Tauri; the job that ends the server with everything it started
+# already there under Tauri; takes the title off the small window (frame.rs)
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "bitflags", "NSButton", "NSControl", "NSResponder", "NSView", "NSWindow"] }
+
+# already there under Tauri; the job that ends the server with everything it started, and the corners of the small window (frame.rs)
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Security", "Win32_System_JobObjects", "Win32_System_Threading"] }
+windows-sys = { version = "0.61", features = ["Win32_Graphics_Dwm", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Threading"] }
 
 [profile.release]
 codegen-units = 1

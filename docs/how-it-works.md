@@ -244,7 +244,7 @@ Those of the player count at the player and on every page over it (`app/src/lib/
 
 The tray, or the menu bar on a Mac, says what is playing and has Play or Pause, Next, Previous, Eject, *Show Seedee* and *Quit*.
 
-*Mini player*, next to *Eject*, makes the window small: the disc, the title, three keys and the song's heart, above other windows. Drag it by anything that isn’t a button. It stays where you put it, also the next time, and *Full window* or Esc gives the big window its size and place back. It is the same window and the same player, and the room isn’t drawn meanwhile.
+*Mini player*, next to *Eject*, makes the window small: the disc, the title, three keys and the song's heart, above other windows. It wears the look of the room, and its corners and shadow are those of the system: a Mac and Windows 11 draw them, and on Linux the page makes the corners round where the desktop can show what is behind a window. Drag it by anything that isn’t a button. It stays where you put it, also the next time, and *Full window* or Esc gives the big window its size and place back. It is the same window and the same player, and the room isn’t drawn meanwhile.
 
 Three more switches in the settings are about the computer you’re at, so they aren’t kept on the server:
 

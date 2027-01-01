@@ -6,6 +6,9 @@
 .mini-player { padding: 0; background: var(--room, #e8e8eb); color: var(--ink); overflow: hidden; cursor: grab; transition: none; }
 .mini-player[open] { display: grid; grid-template: 'disc what full' auto 'disc keys keys' 1fr / auto minmax(0, 1fr) auto; column-gap: 14px; align-content: stretch; padding: 14px 14px 18px; }
 .mini-player::backdrop { background: var(--room, #e8e8eb); }
+/* Where the system makes no window round that has no title (src-tauri/src/frame.rs): all but the small window is open, and shows what is behind it. */
+.mini-player.bare { border-radius: 12px; box-shadow: inset 0 0 0 1px var(--hair); } .mini-player.bare::backdrop { background: none; }
+:root:has(.mini-player.bare[open]), :root:has(.mini-player.bare[open]) body { background: none; } :root:has(.mini-player.bare[open]) body { opacity: 0; } /* which is not for what lies on top of everything, as the small window does */
 .spins { grid-area: disc; align-self: center; position: relative; width: 96px; aspect-ratio: 1; border-radius: 50%; overflow: hidden; box-shadow: 0 6px 16px -6px rgb(0 0 0 / .45);
   -webkit-mask: radial-gradient(circle, transparent 7.5%, #000 8.5%); mask: radial-gradient(circle, transparent 7.5%, #000 8.5%);
   background: conic-gradient(from 20deg, #cfd1d7, #fbfbfd 6%, #c3cbe6 11%, #bfe3dc 14%, #efe6bd 17%, #edc6c8 20%, #c9cad1 26%, #a9abb4 40%, #dcdde2 50%, #fbfbfd 56%, #c3cbe6 61%, #bfe3dc 64%, #efe6bd 67%, #edc6c8 70%, #c9cad1 76%, #a9abb4 90%, #cfd1d7);
@@ -27,4 +30,4 @@
 .mini-player .full:hover { background: color-mix(in srgb, var(--tint, var(--ink)) 9%, transparent); }
 .mini-player .full svg { width: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .mini-player .love { grid-area: keys; justify-self: end; align-self: end; height: 40px; margin-right: -6px; cursor: pointer; color: inherit; }
-.far { position: absolute; inset: auto 0 0; height: 4px; --f: 0%; background: linear-gradient(90deg, var(--ink) var(--f), var(--hair) var(--f)); }
+.far { position: absolute; inset: auto 14px 10px 124px; height: 4px; border-radius: 2px; --f: 0%; background: linear-gradient(90deg, var(--ink) var(--f), var(--hair) var(--f)); }

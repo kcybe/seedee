@@ -32,9 +32,9 @@ export async function setKeys(on: boolean) { if (await takeKeys(on)) chooseHere(
 
 /** Make the window a small player, or give it its old size and place back. */
 export async function setMini(on: boolean) {
-  if (on) glass.set({ mini: true }); // the room shouldn't try to fit a window that small
-  const done = await invoke('mini_player', { on }).then(() => true, () => false);
-  glass.set({ mini: on && done }); // whatever became of the window, the way back to all of the app is there
+  glass.set(on ? { mini: true } : { bare: false }); // the room shouldn't try to fit a window that small; and a large one isn't see-through, not even while it grows
+  const [done, bare] = await invoke<boolean>('mini_player', { on }).then((bare) => [true, bare], () => [false, false]); // `bare`: the page has to make its corners round
+  glass.set({ mini: on && done, bare: on && bare }); // whatever became of the window, the way back to all of the app is there
 }
 export const dragWindow = () => { void invoke('drag_window').catch(() => {}); };
 

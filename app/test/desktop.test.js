@@ -5,8 +5,8 @@ import { suite } from './device.js';
 import { until } from './steps.js';
 
 // `tray`: there is one. `refused`: what it says instead of giving the shortcuts. `late`: whether a song that has waited
-// plays late, null for not known; then it is Linux.
-function shell({ tray, refused, late }) {
+// plays late, null for not known; then it is Linux. `bare`: the small window has no corners of its own.
+function shell({ tray, refused, late, bare }) {
   const calls = [], callbacks = new Map();
   if (late !== undefined) Object.defineProperty(Navigator.prototype, 'userAgent', { get: () => 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/60.5 Safari/605.1.15' });
   let n = 0;
@@ -17,6 +17,7 @@ function shell({ tray, refused, late }) {
       if (command === 'attach') window.__shell.news = args.news; else calls.push([command, args]);
       if (command === 'keep_playing') return window.__shell.tray;
       if (command === 'waited_late') return late;
+      if (command === 'mini_player') return args.on && !!bare;
       if (command === 'take_keys' && args.on && window.__shell.refused) throw window.__shell.refused;
     },
   };
@@ -109,6 +110,23 @@ suite('the desktop app', (it) => [
     assert.deepEqual(await small.evaluate((d) => [d.querySelectorAll('.far').length, d.querySelectorAll('.keys :disabled').length]), [0, 5]);
     await says(a, { full: true }); await small.waitFor({ state: 'detached' });
     assert.deepEqual(await last(a, 'mini_player'), { on: false });
+  }),
+  it('the small window is the page from edge to edge where the system makes it round, and is made round by the page where nothing else does', async ({ s, on }) => {
+    const seen = async (bare) => {
+      const a = await on({ as: await s.member('Ada'), first: inShell({ bare }) }), { page } = a; await insert(a);
+      await page.getByRole('button', { name: 'Mini player' }).click(); await page.locator(`.mini-player${bare ? '.bare' : ':not(.bare)'}`).waitFor(); await page.setViewportSize({ width: 360, height: 132 });
+      const cdp = await page.context().newCDPSession(page); await cdp.send('Emulation.setDefaultBackgroundColorOverride', { color: { r: 0, g: 0, b: 0, a: 0 } }); // as a window that shows what is behind it
+      const { data } = await cdp.send('Page.captureScreenshot', { format: 'png' });
+      const found = await page.evaluate(async (data) => {
+        const i = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob()), c = new OffscreenCanvas(i.width, i.height).getContext('2d'); c.drawImage(i, 0, 0);
+        const at = (x, y) => c.getImageData(x, y, 1, 1).data[3], out = []; for (let y = 0; y < 12; y++) for (let x = 0; x < 12; x++) if (Math.hypot(11.5 - x, 11.5 - y) > 13) out.push([x, y]); /* past the curve */ const far = document.querySelector('.far').getBoundingClientRect();
+        return { corners: [(x, y) => at(x, y), (x, y) => at(359 - x, y), (x, y) => at(x, 131 - y), (x, y) => at(359 - x, 131 - y)].map((f) => { const all = out.map(([x, y]) => f(x, y)); return [Math.min(...all), Math.max(...all)]; }), inside: [at(180, 1), at(1, 66), at(358, 66), at(180, 130)], far: [far.left >= 14, far.right <= 346, far.bottom <= 122] };
+      }, data);
+      await page.keyboard.press('Escape'); await page.locator('.mini-player').waitFor({ state: 'detached' });
+      return { ...found, after: await page.evaluate(() => [document.body, document.documentElement].map((e) => getComputedStyle(e)).map((s) => [s.opacity, s.backgroundColor !== 'rgba(0, 0, 0, 0)'])) };
+    };
+    const whole = [255, 255, 255, 255], rest = { inside: whole, far: [true, true, true], after: [['1', true], ['1', true]] };
+    assert.deepEqual(await seen(false), { corners: whole.map((a) => [a, a]), ...rest }); assert.deepEqual(await seen(true), { corners: whole.map(() => [0, 0]), ...rest });
   }),
   it('closed into the tray it goes on, draws nothing, and what is under way ends at once', async ({ s, on }) => {
     const a = await on({ as: await s.member('Ada'), first: inShell(), calm: false }), { page } = a; // with everything moving as slowly as it does

@@ -33,7 +33,7 @@ export const cd = new Live({
 });
 export const clock = new Live({ now: 0, end: 0 }); // seconds; changes with every frame
 export const sleep = new Live({ kind: 'off' as Sleep, left: '', nights: 0 }); // how the music is to end by itself (cd/sleep.js), what is left until then, and how often it has
-export const glass = new Live({ mini: false, away: false }); // what has become of the app’s window: made small, or closed away into the tray
+export const glass = new Live({ mini: false, bare: false, away: false }); // what has become of the app’s window: made small, and then perhaps without corners of its own, or closed away into the tray
 
 export interface Engine {
   greet(name: string): void;

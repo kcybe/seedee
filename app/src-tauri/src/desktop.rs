@@ -8,6 +8,7 @@ use tauri::{
     include_image, ipc::Channel, menu::{Menu, MenuItem, PredefinedMenuItem}, tray::{TrayIcon, TrayIconBuilder},
     AppHandle, LogicalSize, Manager, PhysicalPosition, PhysicalSize, State, WebviewWindow, Window, WindowEvent, Wry,
 };
+use crate::frame;
 use tauri_plugin_global_shortcut::{Builder, Code, GlobalShortcut, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
 const SMALL: LogicalSize<f64> = LogicalSize { width: 360.0, height: 132.0 };
@@ -157,17 +158,18 @@ pub fn window_event(window: &Window, event: &WindowEvent) {
 }
 
 // ---------- the small window ----------
+/// Says whether the page has to make the corners round, as nothing else does (frame.rs).
 #[tauri::command]
-pub async fn mini_player(app: AppHandle, on: bool) -> Result<(), String> {
+pub async fn mini_player(app: AppHandle, on: bool) -> Result<bool, String> {
     if on { shrink(&app) } else { grow(&app) }.map_err(|e| e.to_string())
 }
 #[tauri::command]
 pub fn drag_window(window: WebviewWindow) { let _ = window.start_dragging(); }
 
 // The same window, made small: a second one would be a second player with a sound of its own.
-fn shrink(app: &AppHandle) -> tauri::Result<()> {
-    let (Some(w), desk) = (main_window(app), app.state::<Desk>()) else { return Ok(()) };
-    if desk.big.lock().unwrap().is_some() { return Ok(()); }
+fn shrink(app: &AppHandle) -> tauri::Result<bool> {
+    let (Some(w), desk) = (main_window(app), app.state::<Desk>()) else { return Ok(false) };
+    if desk.big.lock().unwrap().is_some() { return Ok(frame::OPEN.load(Relaxed)); }
     let (maximized, fullscreen) = (w.is_maximized()?, w.is_fullscreen()?);
     if fullscreen {
         w.set_fullscreen(false)?;
@@ -177,31 +179,31 @@ fn shrink(app: &AppHandle) -> tauri::Result<()> {
     let big = Big { place: w.outer_position()?, size: w.inner_size()?, maximized, fullscreen };
     *desk.big.lock().unwrap() = Some(big); // no lock is held while the window is asked for something: the thread that answers may want it
     w.set_min_size(None::<LogicalSize<f64>>)?; // the usual smallest size is far bigger than this
-    w.set_decorations(false)?;
+    let open = frame::small(&w)?;
     w.set_size(SMALL)?;
     w.set_min_size(Some(SMALL))?;
     w.set_max_size(Some(SMALL))?;
     w.set_maximizable(false)?;
     w.set_always_on_top(true)?; // Wayland lets nobody do this, or say where a window goes
     if let Some(place) = place(app, &w) { w.set_position(place)?; }
-    Ok(())
+    Ok(open)
 }
-fn grow(app: &AppHandle) -> tauri::Result<()> {
+fn grow(app: &AppHandle) -> tauri::Result<bool> {
     remember(app);
-    let (Some(w), desk) = (main_window(app), app.state::<Desk>()) else { return Ok(()) };
-    let Some(big) = desk.big.lock().unwrap().take() else { return Ok(()) };
+    let (Some(w), desk) = (main_window(app), app.state::<Desk>()) else { return Ok(false) };
+    let Some(big) = desk.big.lock().unwrap().take() else { return Ok(false) };
     let least = app.config().app.windows.first().and_then(|c| Some(LogicalSize::new(c.min_width?, c.min_height?)));
     w.set_always_on_top(false)?;
     w.set_max_size(None::<LogicalSize<f64>>)?;
     w.set_min_size(None::<LogicalSize<f64>>)?;
     w.set_maximizable(true)?;
-    w.set_decorations(true)?;
+    frame::large(&w)?;
     w.set_size(big.size)?;
     w.set_min_size(least)?;
     w.set_position(big.place)?;
     if big.maximized { w.maximize()?; }
     if big.fullscreen { w.set_fullscreen(true)?; }
-    Ok(())
+    Ok(false)
 }
 fn note(app: &AppHandle) -> Option<PathBuf> { Some(app.path().app_config_dir().ok()?.join("mini.json")) }
 /// Where the small window is, kept for the next time, also after quitting.
